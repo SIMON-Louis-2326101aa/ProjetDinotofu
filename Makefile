@@ -68,12 +68,15 @@ ifneq ($(shell command -v ccache 2>/dev/null),)
   endif
 endif
 
-# Sélection automatique du linker le plus rapide (mold > lld > ld)
+# Sélection automatique du linker le plus rapide (mold > lld > ld, hors macOS Apple ld)
+UNAME_S := $(shell uname -s 2>/dev/null || echo Linux)
 ifeq ($(filter -fuse-ld=%,$(LDFLAGS)),)
-  ifneq ($(shell command -v mold 2>/dev/null),)
-    LDFLAGS += -fuse-ld=mold
-  else ifneq ($(shell command -v lld 2>/dev/null),)
-    LDFLAGS += -fuse-ld=lld
+  ifneq ($(UNAME_S),Darwin)
+    ifneq ($(shell command -v mold 2>/dev/null),)
+      LDFLAGS += -fuse-ld=mold
+    else ifneq ($(shell command -v lld 2>/dev/null),)
+      LDFLAGS += -fuse-ld=lld
+    endif
   endif
 endif
 
@@ -126,6 +129,7 @@ QT_MOC        = $(shell for cand in \
 	"$$(pkg-config --variable=libexecdir Qt6Core 2>/dev/null)/moc" \
 	"$$(command -v qmake6 >/dev/null 2>&1 && qmake6 -query QT_HOST_LIBEXECS 2>/dev/null)/moc" \
 	/usr/lib/qt6/moc /usr/lib/qt6/libexec/moc /usr/libexec/qt6/moc \
+	/opt/homebrew/share/qt/libexec/moc /usr/local/share/qt/libexec/moc \
 	"$$(command -v moc-qt6 2>/dev/null)" "$$(command -v moc 2>/dev/null)"; do \
 	if [ -x "$$cand" ]; then echo "$$cand"; break; fi; done)
 
@@ -164,6 +168,7 @@ ifneq ($(strip $(MISSING_SPEED_TOOLS)),)
 	@echo "            Arch / CachyOS : sudo pacman -S ccache mold"
 	@echo "            Debian / Ubuntu: sudo apt install ccache mold"
 	@echo "            Fedora         : sudo dnf install ccache mold"
+	@echo "            macOS          : brew install ccache"
 	@echo "---------------------------------------------------------"
 	@echo ""
 endif

@@ -1,3 +1,6 @@
+// EN: Cross-platform helper to hand off cleanly from the Qt6 GUI to the Terminal binary (Windows, Linux, macOS).
+// FR: Utilitaire multiplateforme pour basculer proprement de l'interface Qt6 vers le binaire Terminal (Windows, Linux, macOS).
+
 #include "TerminalHandoff.hpp"
 
 #include <QCoreApplication>
@@ -86,6 +89,24 @@ namespace TerminalHandoff
             workingDirectory
         );
         return 0;
+#elif defined(__APPLE__)
+        if (isatty(STDIN_FILENO) && isatty(STDOUT_FILENO))
+        {
+            if (chdir(workingDirectory.toUtf8().constData()) == 0)
+            {
+                std::vector<char*> args;
+                args.push_back(const_cast<char*>(executable.c_str()));
+                args.push_back(nullptr);
+                execv(executable.c_str(), args.data());
+            }
+            return 0;
+        }
+        QProcess::startDetached(
+            "open",
+            QStringList{"-a", "Terminal", QString::fromStdString(executable)},
+            workingDirectory
+        );
+        return 0;
 #else
         if (isatty(STDIN_FILENO) && isatty(STDOUT_FILENO))
         {
@@ -105,15 +126,36 @@ namespace TerminalHandoff
             QStringList prefixArgs;
         };
 
-        const std::vector<TerminalCandidate> terminals = {
-            {"x-terminal-emulator", {"-e"}},
+        const char* desktopEnv = std::getenv("XDG_CURRENT_DESKTOP");
+        const QString desktop = desktopEnv ? QString::fromUtf8(desktopEnv).toLower() : QString();
+
+        std::vector<TerminalCandidate> terminals;
+        if (desktop.contains("kde") || desktop.contains("plasma"))
+        {
+            terminals.push_back({"konsole", {"--workdir", workingDirectory, "-e"}});
+        }
+        else if (desktop.contains("gnome") || desktop.contains("ubuntu"))
+        {
+            terminals.push_back({"gnome-terminal", {"--working-directory=" + workingDirectory, "--"}});
+        }
+
+        const std::vector<TerminalCandidate> genericTerminals = {
             {"konsole", {"--workdir", workingDirectory, "-e"}},
-            {"gnome-terminal", {"--working-directory=" + workingDirectory, "--"}},
-            {"kitty", {"--directory", workingDirectory}},
             {"alacritty", {"--working-directory", workingDirectory, "-e"}},
+            {"kitty", {"--directory", workingDirectory}},
+            {"ghostty", {"-e"}},
+            {"wezterm", {"start", "--cwd", workingDirectory, "--"}},
+            {"gnome-terminal", {"--working-directory=" + workingDirectory, "--"}},
             {"xfce4-terminal", {"--working-directory", workingDirectory, "-x"}},
+            {"foot", {"-D", workingDirectory}},
+            {"tilix", {"-e"}},
+            {"terminator", {"-x"}},
+            {"lxterminal", {"-e"}},
+            {"mate-terminal", {"-x"}},
+            {"x-terminal-emulator", {"-e"}},
             {"xterm", {"-e"}},
         };
+        terminals.insert(terminals.end(), genericTerminals.begin(), genericTerminals.end());
 
         for (const TerminalCandidate& candidate : terminals)
         {

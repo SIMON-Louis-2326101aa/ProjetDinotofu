@@ -1,10 +1,16 @@
+// EN: Implementation of MainWindow with cross-platform background rendering and screen routing.
+// FR: Implémentation de MainWindow avec rendu multi-OS du fond d'écran et routage des écrans.
+
 #include "MainWindow.hpp"
 #include "TerminalHandoff.hpp"
 #include "screens/AccountActionScreen.hpp"
 #include "screens/AccountScreen.hpp"
 #include "screens/InDevelopmentScreen.hpp"
 
+#include <QDir>
 #include <QLabel>
+#include <QPaintEvent>
+#include <QPainter>
 #include <QPushButton>
 #include <QVBoxLayout>
 #include <QWidget>
@@ -15,9 +21,36 @@ MainWindow::MainWindow(QWidget* parent)
     : QMainWindow(parent)
 {
     setWindowTitle("Dinotofu");
+    setAttribute(Qt::WA_StyledBackground, true);
     resize(1468, 825);
 
+    const QString root = QDir::currentPath();
+    if (!backgroundPixmap.load(root + "/assets/logo/ecran_jeu.png"))
+    {
+        backgroundPixmap.load(root + "/assets/branding/dinotofu_banner.png");
+    }
+
     showMainMenu();
+}
+
+void MainWindow::paintEvent(QPaintEvent* event)
+{
+    if (!backgroundPixmap.isNull())
+    {
+        QPainter painter(this);
+        painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
+        const QPixmap scaled = backgroundPixmap.scaled(
+            size(),
+            Qt::KeepAspectRatioByExpanding,
+            Qt::SmoothTransformation
+        );
+        const int x = (width() - scaled.width()) / 2;
+        const int y = (height() - scaled.height()) / 2;
+        painter.drawPixmap(x, y, scaled);
+        return;
+    }
+
+    QMainWindow::paintEvent(event);
 }
 
 void MainWindow::showMainMenu()

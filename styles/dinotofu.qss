@@ -4,6 +4,10 @@ QMainWindow {
     background-position: center;
 }
 
+QMainWindow > QWidget {
+    background: transparent;
+}
+
 QLabel#MainTitle {
     color: #FCEC9C;
     font-family: "Cinzel Decorative";
