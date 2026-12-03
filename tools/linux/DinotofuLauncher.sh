@@ -562,55 +562,29 @@ open_url_or_file() {
     fi
 }
 
-start_gui_preview() {
-    local gui_debug_dir="${INSTALL_DIR}/gui_debug"
-    local gui_root="${INSTALL_DIR}"
-    if [[ -d "${INSTALL_DIR}/data/tools/gui" ]]; then
-        gui_root="${INSTALL_DIR}/data"
-    fi
-    local gui_file="${gui_root}/tools/gui/dinotofu_gui_experimental.html"
-    local fallback_gui_file="${gui_root}/tools/gui/dinotofu_gui_preview.html"
-    local server_script="${gui_root}/tools/gui/serve_gui_preview.py"
-    local port="${DINOTOFU_GUI_PREVIEW_PORT:-8787}"
-    if command -v python3 >/dev/null 2>&1; then
-        port="$(find_free_port "$port")"
-    fi
-
-    if [[ ! -f "$gui_file" && -f "$fallback_gui_file" ]]; then
-        gui_file="$fallback_gui_file"
-    fi
-
-    if [[ ! -f "$gui_file" ]]; then
-        return 1
-    fi
-
-    mkdir -p "$gui_debug_dir"
-    rm -f "${gui_debug_dir}/switch_to_terminal.request"
-    GUI_PREVIEW_HAS_SERVER="false"
-
-    if command -v python3 >/dev/null 2>&1 && [[ -f "$server_script" ]]; then
-        echo "Ouverture de l interface graphique experimentale : http://127.0.0.1:${port}/tools/gui/dinotofu_gui_experimental.html"
-        local server_out="${gui_debug_dir}/server_stdout.log"
-        local server_err="${gui_debug_dir}/server_stderr.log"
-        rm -f "$server_out" "$server_err"
-        nohup python3 "$server_script" --root "$gui_root" --port "$port" --gui-debug-dir "$gui_debug_dir" >"$server_out" 2>"$server_err" &
-        local server_pid=$!
-        echo "$server_pid" > "${gui_debug_dir}/server.pid"
-        if wait_for_gui_server "$port" 32; then
-            GUI_PREVIEW_HAS_SERVER="true"
-            open_url_or_file "http://127.0.0.1:${port}/tools/gui/dinotofu_gui_experimental.html"
-        else
-            echo "Serveur IG local non joignable sur 127.0.0.1:${port}. Ouverture du fichier HTML local en secours." >&2
-            echo "Logs serveur : ${server_out} / ${server_err}" >&2
-            open_url_or_file "$gui_file"
+find_gui_executable() {
+    for candidate in \
+        "${INSTALL_DIR}/output/DinotofuGUI" \
+        "${INSTALL_DIR}/output/DinotofuGui" \
+        "${INSTALL_DIR}/DinotofuGUI" \
+        "${INSTALL_DIR}/DinotofuGui" \
+        "${SCRIPT_DIR}/output/DinotofuGUI" \
+        "${SCRIPT_DIR}/DinotofuGUI"; do
+        if [[ -x "$candidate" ]]; then
+            printf '%s\n' "$candidate"
+            return 0
         fi
-    else
-        echo "Python3 introuvable : ouverture du fichier HTML local. Le live peut etre limite par le navigateur."
-        open_url_or_file "$gui_file"
+    done
+
+    if [[ -f "${SCRIPT_DIR}/Makefile" ]] && command -v make >/dev/null 2>&1 && pkg-config --exists Qt6Widgets 2>/dev/null; then
+        echo "==> Binaire Qt6 introuvable. Compilation locale de DinotofuGUI via make gui..." >&2
+        if make -C "${SCRIPT_DIR}" gui >/dev/null 2>&1 && [[ -x "${SCRIPT_DIR}/output/DinotofuGUI" ]]; then
+            printf '%s\n' "${SCRIPT_DIR}/output/DinotofuGUI"
+            return 0
+        fi
     fi
 
-    export DINOTOFU_GUI_DEBUG_DIR="$gui_debug_dir"
-    return 0
+    return 1
 }
 
 find_terminal_executable() {
@@ -666,45 +640,6 @@ launch_terminal() {
     exit 1
 }
 
-wait_for_gui_placeholder_action() {
-    local debug_dir="${INSTALL_DIR}/gui_debug"
-    local switch_file="${debug_dir}/switch_to_terminal.request"
-    local server_pid_file="${debug_dir}/server.pid"
-
-    while true; do
-        if [[ -f "$switch_file" ]]; then
-            rm -f "$switch_file"
-            return 10
-        fi
-
-        if [[ "$GUI_PREVIEW_HAS_SERVER" != "true" ]]; then
-            return 0
-        fi
-
-        if [[ -f "$server_pid_file" ]]; then
-            local server_pid
-            server_pid="$(cat "$server_pid_file" 2>/dev/null || true)"
-            if [[ -n "$server_pid" && "$server_pid" =~ ^[0-9]+$ ]] && ! kill -0 "$server_pid" 2>/dev/null; then
-                # Le serveur peut se fermer juste après avoir écrit la demande de bascule.
-                sleep 0.15
-                if [[ -f "$switch_file" ]]; then
-                    rm -f "$switch_file"
-                    return 10
-                fi
-                return 0
-            fi
-        fi
-
-        if [[ -t 0 ]]; then
-            if read -r -t 0.5 _; then
-                return 0
-            fi
-        else
-            sleep 0.5
-        fi
-    done
-}
-
 if [[ "$LAUNCH_MODE" == "auto" ]]; then
     if [[ -t 0 ]]; then
         echo ""
@@ -727,56 +662,26 @@ if [[ "$LAUNCH_MODE" == "auto" ]]; then
 fi
 
 if [[ "$LAUNCH_MODE" != "terminal" ]]; then
-    for candidate in \
-        "${INSTALL_DIR}/output/DinotofuGUI" \
-        "${INSTALL_DIR}/output/DinotofuGui" \
-        "${INSTALL_DIR}/DinotofuGUI" \
-        "${INSTALL_DIR}/DinotofuGui"; do
-        if [[ -x "$candidate" ]]; then
-            cd "$INSTALL_DIR"
-            trap 'exit 0' INT TERM
-            "$candidate" "$@" || true
-            exit 0
-        fi
-    done
-
     stop_dinotofu_background_processes "$INSTALL_DIR"
-    if start_gui_preview; then
+    gui_executable=""
+    if gui_executable="$(find_gui_executable)"; then
+        gui_run_dir="$(dirname "$gui_executable")"
+        if [[ "$(basename "$gui_run_dir")" == "output" ]]; then
+            gui_run_dir="$(dirname "$gui_run_dir")"
+        fi
+        cd "$gui_run_dir"
         echo ""
         echo "================================================="
-        echo " Dinotofu - Accueil graphique provisoire"
+        echo " Dinotofu - Interface graphique Qt6 (en dev)"
         echo "================================================="
-        echo "  L interface graphique est encore en production."
+        echo "  L interface graphique Qt6 est encore en production."
         echo "  Aucun moteur de jeu n est lance en arriere-plan."
-        if [[ "$GUI_PREVIEW_HAS_SERVER" == "true" ]]; then
-            echo "  Le bouton de la page peut basculer vers le Terminal."
-        else
-            echo "  Serveur local indisponible : utilise Entree pour passer au Terminal."
-        fi
-        echo ""
-        echo "  Appuie sur Entree ici pour fermer cet accueil sans lancer de partie."
+        echo "  Le bouton dedie permet de basculer vers le Terminal."
         echo "================================================="
-
-        cleanup_gui_placeholder() {
-            trap - INT TERM EXIT
-            stop_dinotofu_background_processes "$INSTALL_DIR"
-            exit 0
-        }
-        trap cleanup_gui_placeholder INT TERM EXIT
-
-        gui_action="stop"
-        if wait_for_gui_placeholder_action; then
-            gui_action="stop"
-        else
-            gui_status=$?
-            if [[ "$gui_status" -eq 10 ]]; then
-                gui_action="terminal"
-            fi
-        fi
-
-        trap - INT TERM EXIT
-        stop_dinotofu_background_processes "$INSTALL_DIR"
-        if [[ "$gui_action" == "terminal" ]]; then
+        trap 'exit 0' INT TERM
+        gui_exit=0
+        DINOTOFU_LAUNCHER_HANDOFF=1 "$gui_executable" "$@" || gui_exit=$?
+        if [[ "$gui_exit" -eq 42 ]]; then
             echo "==> Bascule vers la version terminale..."
             launch_terminal
         fi
@@ -784,7 +689,15 @@ if [[ "$LAUNCH_MODE" != "terminal" ]]; then
     fi
 
     if [[ "$LAUNCH_MODE" == "gui" ]]; then
-        echo "Version graphique introuvable. Bascule vers la version terminale si elle existe." >&2
+        echo ""
+        echo "================================================="
+        echo " Dinotofu - Interface graphique Qt6 indisponible"
+        echo "================================================="
+        echo "  L interface graphique Qt6 est encore en production."
+        echo "  Aucun moteur de jeu n est lance en arriere-plan."
+        echo "  Binaire DinotofuGUI introuvable (compile localement avec : make gui)."
+        echo "  Bascule automatique vers la version terminale..."
+        echo "================================================="
     fi
 fi
 

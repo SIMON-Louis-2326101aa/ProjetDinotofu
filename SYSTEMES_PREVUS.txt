@@ -21,11 +21,11 @@ Les fonctionnalités déjà terminées appartiennent à CHANGELOG.md / CHANGELOG
 ÉTAT ACTUEL
 -----------
 - Terminal : mode jouable et référence fonctionnelle.
-- Interface graphique : toujours en reconstruction ; elle ne doit jamais masquer une information indispensable disponible dans le terminal.
-- Version de consolidation actuelle : V3.56.00.
+- Interface graphique : nouvelle application desktop native Qt6 (`make gui` -> `output/DinotofuGUI`), en cours de développement ; l'ancien prototype HTML/JS a été retiré ; elle ne doit jamais masquer une information indispensable disponible dans le terminal.
+- Version de consolidation actuelle : V3.57.09.
 - Schéma de sauvegarde : 26.
 - V3.56.00 : les offres de quête distinguent désormais lieu accessible / chance réduite de trouvaille / lieu exact inaccessible, avec confirmation ou blocage selon le cas. Les contrats inter-ville versent seulement une prime logistique unique et plafonnée : aucun voyage gratuit illimité, détour ou retour remboursé.
-- Checkpoint important : V3.51.15.
+- Checkpoint important : V3.57.00.
 - Les systèmes de monnaie physique, mana, trois voies magiques, matériaux élémentaires, Sacrifice matériel, grimoires/parchemins à prérequis, mémoire/rumeurs sourcées, rivaux persistants, réputation locale, serments persistants, objets identifiés/mémoire, techniques combinées de base et progression 1-255 possèdent déjà un moteur actif.
 - V3.51.62 : `WorldRumorSystem` fournit une couche générique de rumeurs/légendes pour n’importe quel sujet (faction, ville, monstre, personnage) avec source, crédibilité, niveau de preuve, confirmations et contradictions. Une rumeur reste distincte d’un fait confirmé ; la fiche historique expose « Rumeurs & légendes » sans omniscience.
 - L'inventaire possède maintenant Épinglé / Verrouillé / Suivi. Favori est réservé aux munitions utilisées par le mode automatique dédié. Munitions et matériaux restent réglés sur « Toujours demander » par défaut ; les automatismes restent optionnels.

@@ -1,6 +1,6 @@
 # Dinotofu   
 
-Dinotofu est un RPG / jeu d'arène en C++23. La version terminal reste le socle stable, avec une interface graphique expérimentale HTML/JS pour préparer une version desktop plus confortable.   
+Dinotofu est un RPG / jeu d'arène en C++23. La version terminal reste le socle stable et jouable, tandis qu'une vraie application graphique desktop native en **Qt6** (`make gui`) remplace désormais l'ancien prototype HTML/JS.   
 
 ## Version actuelle   
 
@@ -37,7 +37,7 @@ La progression des boss est ordonnée sans révéler la liste complète au joueu
 
 ## Interface graphique   
 
-L’interface graphique est actuellement **en cours de refonte** et ne doit pas être considérée comme jouable. Son mode provisoire conserve uniquement l’accueil visuel : **Jouer** affiche un message de production, puis permet d’arrêter cet accueil et de basculer vers le Terminal. Aucun moteur de partie n’est lancé en arrière-plan pendant cette attente. Le terminal reste l’interface stable et le mode lancé par défaut sous Windows et Linux, en attendant une vraie application desktop.   
+L’ancienne interface HTML/CSS a été retirée et remplacée par une nouvelle application desktop **Qt6** (`make gui` -> `output/DinotofuGUI`), encore **en cours de développement**. Elle gère déjà le menu principal et les comptes locaux (création, import, export, suppression) via le vrai moteur `SaveManager`, puis affiche un écran **Interface graphique en production** permettant d'arrêter l'interface et de basculer directement vers le Terminal. Aucun moteur de partie n’est lancé en arrière-plan pendant cette attente. Le terminal reste l’interface complète et le mode lancé par défaut sous Windows et Linux.   
 
 ## Installer depuis une release GitHub   
 
@@ -59,7 +59,7 @@ Le raccourci **ProjetDinotofu Launcher** lance actuellement le Terminal par déf
 - `assets/branding/` : logo, bannière, couverture/menu et icônes officielles des launchers/raccourcis ;   
 - `assets/logo/` : copies propres des logos fournis et renommés ;   
 - `assets/visuals/` : décors IG fournis, séparés en biomes, villes et intérieurs ;   
-- `tools/gui/` : interface graphique expérimentale et serveur local ;   
+- `src/interface/qt/` et `styles/dinotofu.qss` : nouvelle interface graphique desktop Qt6 (en développement, compilée via `make gui`) ;   
 - `tools/windows/` et `tools/linux/` : launchers/installateurs ;   
 - `scripts/` : packaging, version, release et contrôles ;   
 - `release/` : manifeste et données de publication ;   

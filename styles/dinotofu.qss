@@ -1,0 +1,196 @@
+QMainWindow {
+    border-image: url(assets/logo/ecran_jeu.png) 0 0 0 0 stretch stretch;
+    background-repeat: no-repeat;
+    background-position: center;
+}
+
+QLabel#MainTitle {
+    color: #FCEC9C;
+    font-family: "Cinzel Decorative";
+    font-size: 92px;
+    font-weight: bold;
+}
+
+QLabel {
+    color: #FCEC9C;
+    font-family: "Cinzel Decorative";
+    font-size: 52px;
+    font-weight: bold;
+}
+
+QPushButton {
+    background-color: #F4C44C;
+    color: #101820;
+    border: none;
+    border-radius: 8px;
+
+    min-width: 350px;
+    max-width: 350px;
+
+    min-height: 50px;
+    max-height: 50px;
+
+    font-size: 16px;
+    font-weight: bold;
+}
+
+QPushButton:hover {
+    background-color: #FCDC94;
+}
+
+QPushButton:pressed {
+    background-color: #FCCC54;
+}
+
+QPushButton#secondaryButton {
+    background-color: #18283d;
+    color: #FCEC9C;
+    border: 2px solid #043073;
+}
+
+QPushButton#secondaryButton:hover {
+    background-color: #263b55;
+    border: 2px solid #F4C44C;
+}
+
+QPushButton#secondaryButton:pressed {
+    background-color: #101f35;
+}
+
+QPushButton#terminalSwitchButton {
+    background-color: #F4C44C;
+    color: #101820;
+    border: none;
+    border-radius: 8px;
+
+    min-width: 400px;
+    max-width: 440px;
+
+    min-height: 54px;
+    max-height: 54px;
+
+    font-size: 16px;
+    font-weight: bold;
+}
+
+QPushButton#terminalSwitchButton:hover {
+    background-color: #FCDC94;
+}
+
+QPushButton#terminalSwitchButton:pressed {
+    background-color: #FCCC54;
+}
+
+QFrame#inDevCard {
+    background-color: rgba(7, 20, 38, 228);
+    border: 2px solid #043073;
+    border-radius: 16px;
+}
+
+QLabel#inDevTitle {
+    color: #FCEC9C;
+    font-family: "Cinzel Decorative";
+    font-size: 32px;
+    font-weight: bold;
+}
+
+QLabel#inDevMessage {
+    color: #f0e6d2;
+    font-family: sans-serif;
+    font-size: 17px;
+    font-weight: normal;
+}
+
+QLabel#inDevHint {
+    color: #c2c8d6;
+    font-family: sans-serif;
+    font-size: 14px;
+    font-weight: normal;
+}
+
+QDialog {
+    background-color: #071426;
+    border: 2px solid #043073;
+    border-radius: 12px;
+}
+
+QLabel#dialogTitle {
+    color: #f5c542;
+    font-family: "Cinzel Decorative";
+    font-size: 26px;
+    font-weight: bold;
+}
+
+QLabel#dialogDescription {
+    color: white;
+    font-family: sans-serif;
+    font-size: 14px;
+    font-weight: normal;
+}
+
+QLabel#dialogMessage {
+    color: #f0e6d2;
+    font-family: sans-serif;
+    font-size: 14px;
+    font-weight: normal;
+}
+
+QLineEdit#accountNameInput {
+    background-color: #101f35;
+    color: white;
+    border: 2px solid #043073;
+    border-radius: 7px;
+    padding: 10px;
+    font-size: 15px;
+}
+
+QLineEdit#accountNameInput:focus {
+    border: 2px solid #f5c542;
+}
+
+QPushButton#dialogConfirmButton,
+QPushButton#dialogCancelButton {
+    min-width: 110px;
+    max-width: 140px;
+    min-height: 38px;
+    max-height: 38px;
+
+    border-radius: 7px;
+    font-size: 14px;
+    font-weight: bold;
+}
+
+QPushButton#dialogConfirmButton {
+    background-color: #043073;
+    color: white;
+}
+
+QPushButton#dialogConfirmButton:hover {
+    background-color: #06469c;
+}
+
+QPushButton#dialogConfirmButton:pressed {
+    background-color: #021d45;
+}
+
+QPushButton#dialogCancelButton {
+    background-color: #18283d;
+    color: white;
+    border: 1px solid #31445e;
+}
+
+QPushButton#dialogCancelButton:hover {
+    background-color: #263b55;
+}
+
+QLabel#accountStat {
+    color: #FCEC9C;
+    font-family: sans-serif;
+    font-size: 22px;
+    font-weight: normal;
+}
+
+QDialog#messageDialog {
+    background-color: #101820;
+    color: #f0e6d2;
+}

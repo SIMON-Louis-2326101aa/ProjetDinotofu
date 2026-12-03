@@ -62,8 +62,7 @@ make -j"$(nproc 2>/dev/null || echo 2)" TARGET_ARCH="${TARGET_ARCH:-x86-64}" OPT
 # -----------------------------------------------------------------------------
 mkdir -p "${STAGING_DIR}"
 cp -r assets "${STAGING_DIR}/" 2>/dev/null || true
-mkdir -p "${STAGING_DIR}/tools"
-cp -r tools/gui "${STAGING_DIR}/tools/gui" 2>/dev/null || true
+cp -r styles "${STAGING_DIR}/" 2>/dev/null || true
 mkdir -p "${STAGING_DIR}/Documentation"
 bash ./scripts/stage_release_documentation.sh "${STAGING_DIR}/Documentation" "Linux"
 cp SYSTEMES_PREVUS.txt PERSONNAGES_SPECIAUX_DINOTOFU.txt BOSS_DINOTOFU.txt TITRES_DINOTOFU.txt HISTOIRE_PREPARATION_DINOTOFU.txt "${STAGING_DIR}/Documentation/" 2>/dev/null || true

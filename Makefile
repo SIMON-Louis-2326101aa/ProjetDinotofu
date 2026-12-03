@@ -25,7 +25,8 @@
 #   make release-push    Bump patch, commit and push / Publier un patch
 #   make release-check   Verify source tree before sharing / Vérifier le projet avant ZIP
 #   make pre-push        Full source validation before Git push / Validation complète avant push Git
-#   make gui-preview     Build, launch the game and serve the GUI debug preview / Lancer aperçu IG
+#   make gui             Build the Qt6 graphical interface / Compiler l'interface graphique Qt6
+#   make run-gui         Build and launch the Qt6 GUI / Compiler et lancer l'interface Qt6
 #
 #
 # Direct launch after build:
@@ -106,10 +107,33 @@ STATIC_LIB := $(OBJ_DIR)/libdinotofu.a
 # SOURCES / FICHIERS OBJETS
 # =========================================================
 
-SRCS := $(shell find $(SRC_DIR) -type f -name "*.cpp")
-OBJS := $(patsubst $(SRC_DIR)/%.cpp,$(OBJ_DIR)/%.o,$(SRCS))
-DEPS := $(OBJS:.o=.d)
+ALL_SRCS := $(shell find $(SRC_DIR) -type f -name "*.cpp")
+QT_SRCS  := $(filter $(SRC_DIR)/gui_main.cpp $(SRC_DIR)/interface/qt/%,$(ALL_SRCS))
+SRCS     := $(filter-out $(QT_SRCS),$(ALL_SRCS))
+OBJS     := $(patsubst $(SRC_DIR)/%.cpp,$(OBJ_DIR)/%.o,$(SRCS))
+DEPS     := $(OBJS:.o=.d)
 LIB_OBJS := $(filter-out $(OBJ_DIR)/main.o,$(OBJS))
+
+# =========================================================
+# QT6 GRAPHICAL INTERFACE (OPTIONAL TARGET: make gui)
+# INTERFACE GRAPHIQUE QT6 (CIBLE OPTIONNELLE : make gui)
+# =========================================================
+
+GUI_TARGET   := $(BIN_DIR)/DinotofuGUI
+QT_CXXFLAGS   = $(shell pkg-config --cflags Qt6Widgets 2>/dev/null)
+QT_LIBS       = $(shell pkg-config --libs Qt6Widgets 2>/dev/null)
+QT_MOC        = $(shell for cand in \
+	"$$(pkg-config --variable=libexecdir Qt6Core 2>/dev/null)/moc" \
+	"$$(command -v qmake6 >/dev/null 2>&1 && qmake6 -query QT_HOST_LIBEXECS 2>/dev/null)/moc" \
+	/usr/lib/qt6/moc /usr/lib/qt6/libexec/moc /usr/libexec/qt6/moc \
+	"$$(command -v moc-qt6 2>/dev/null)" "$$(command -v moc 2>/dev/null)"; do \
+	if [ -x "$$cand" ]; then echo "$$cand"; break; fi; done)
+
+QT_HEADERS   := $(shell find $(SRC_DIR)/interface/qt -type f \( -name "*.hpp" -o -name "*.h" \) -exec grep -l "Q_OBJECT" {} + 2>/dev/null)
+MOC_SRCS     := $(patsubst $(SRC_DIR)/interface/qt/%.hpp,$(OBJ_DIR)/interface/qt/moc_%.cpp,$(filter %.hpp,$(QT_HEADERS)))
+MOC_OBJS     := $(MOC_SRCS:.cpp=.o)
+QT_OBJS      := $(patsubst $(SRC_DIR)/%.cpp,$(OBJ_DIR)/%.o,$(QT_SRCS))
+QT_DEPS      := $(QT_OBJS:.o=.d)
 
 
 # =========================================================
@@ -153,11 +177,35 @@ $(STATIC_LIB): $(LIB_OBJS)
 	@mkdir -p $(dir $@)
 	@$(AR) rcs $@ $^
 
+$(OBJ_DIR)/gui_main.o: $(SRC_DIR)/gui_main.cpp
+	@mkdir -p $(dir $@)
+	$(CXX) $(CXXFLAGS) $(QT_CXXFLAGS) -c $< -o $@
+
+$(OBJ_DIR)/interface/qt/moc_%.cpp: $(SRC_DIR)/interface/qt/%.hpp
+	@mkdir -p $(dir $@)
+	@test -n "$(QT_MOC)" || { echo "Erreur : outil Qt6 'moc' introuvable (installe qt6-base / qt6-base-dev)." >&2; exit 1; }
+	$(QT_MOC) $< -o $@
+
+$(OBJ_DIR)/interface/qt/moc_%.o: $(OBJ_DIR)/interface/qt/moc_%.cpp
+	@mkdir -p $(dir $@)
+	$(CXX) $(CXXFLAGS) $(QT_CXXFLAGS) -c $< -o $@
+
+$(OBJ_DIR)/interface/qt/%.o: $(SRC_DIR)/interface/qt/%.cpp
+	@mkdir -p $(dir $@)
+	$(CXX) $(CXXFLAGS) $(QT_CXXFLAGS) -c $< -o $@
+
 $(OBJ_DIR)/%.o: $(SRC_DIR)/%.cpp
 	@mkdir -p $(dir $@)
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
+$(GUI_TARGET): $(STATIC_LIB) $(QT_OBJS) $(MOC_OBJS)
+	@test -n "$(QT_LIBS)" || { echo "Erreur : bibliothèques Qt6Widgets introuvables (pkg-config Qt6Widgets)." >&2; exit 1; }
+	@mkdir -p $(BIN_DIR)
+	$(CXX) $(CXXFLAGS) -o $@ $(QT_OBJS) $(MOC_OBJS) $(STATIC_LIB) $(LDFLAGS) $(QT_LIBS)
+	@chmod u+x $@
+
 -include $(DEPS)
+-include $(QT_DEPS)
 
 
 # =========================================================
@@ -207,8 +255,9 @@ help:
 	@echo "   make release-check       Vérifier l'arborescence avant création d'archive"
 	@echo "   make pre-push            Nettoyer, auditer, valider les JSON, compiler et exécuter tous les tests avant Git"
 	@echo ""
-	@echo " Interface Graphique Expérimentale :"
-	@echo "   make gui-preview         Lancer le jeu avec le serveur d'aperçu web IG"
+	@echo " Interface Graphique Qt6 (en développement) :"
+	@echo "   make gui                 Compiler l'interface graphique Qt6 (output/DinotofuGUI)"
+	@echo "   make run-gui             Compiler et lancer l'interface graphique Qt6"
 	@echo ""
 	@echo " Raccourcis Système (Linux Desktop) :"
 	@echo "   make install-desktop     Créer le raccourci (.desktop) sur le bureau"
@@ -323,8 +372,15 @@ pre-push:
 	@chmod +x ./scripts/pre_push_check.sh
 	@./scripts/pre_push_check.sh
 
-gui-preview: all
-	@chmod +x ./tools/gui/run_gui_debug.sh
-	@./tools/gui/run_gui_debug.sh
+gui: show-speed-hints $(GUI_TARGET)
+	@echo ""
+	@echo "Interface Qt6 compilée avec succès."
+	@echo "Exécutable : $(GUI_TARGET)"
+	@echo "Pour lancer : ./$(GUI_TARGET)"
+	@echo ""
 
-.PHONY: all dev opt release show-speed-hints test check run launch clean rebuild strip help install-desktop desktop remove-desktop package-source package-linux-release package-windows-release bump-patch bump-minor bump-major release-push release-trigger release-check pre-push gui-preview
+run-gui: gui all
+	@echo "Lancement de DinotofuGUI..."
+	@./$(GUI_TARGET) $(ARGS)
+
+.PHONY: all dev opt release show-speed-hints test check run launch clean rebuild strip help install-desktop desktop remove-desktop package-source package-linux-release package-windows-release bump-patch bump-minor bump-major release-push release-trigger release-check pre-push gui run-gui

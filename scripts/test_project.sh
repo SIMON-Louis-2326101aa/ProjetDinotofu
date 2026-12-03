@@ -545,12 +545,15 @@ if [[ -f .github/workflows/release-dinotofu.yml ]]; then
 fi
 [[ -x scripts/trigger_release.sh ]] || fail "helper de déclenchement manuel GitHub absent/non exécutable"
 grep -q 'INSTALLER-DINOTOFU.sh' scripts/package_linux_release.sh || fail "installateur Linux joueur absent du packaging"
-grep -q '/gui/switch-terminal' tools/gui/dinotofu_gui_experimental.html || fail "bascule IG -> Terminal absente de l accueil graphique"
-grep -q 'switch_to_terminal.request' tools/gui/serve_gui_preview.py || fail "signal local IG -> Terminal absent du serveur"
-if grep -q 'launch_hidden_gui_backend' tools/linux/DinotofuLauncher.sh; then fail "le placeholder IG Linux ne doit plus lancer le moteur cache"; fi
-if grep -q 'moteur Dinotofu en arriere-plan IG' tools/windows/DinotofuLauncher.ps1; then fail "le placeholder IG Windows ne doit plus lancer le moteur cache"; fi
-grep -q 'Aucun moteur de jeu n est lance en arriere-plan' tools/linux/DinotofuLauncher.sh || fail "launcher Linux ne documente pas le placeholder leger"
-grep -q 'Aucun moteur de jeu n est lance en arriere-plan' tools/windows/DinotofuLauncher.ps1 || fail "launcher Windows ne documente pas le placeholder leger"
+[[ ! -d tools/gui ]] || fail "l'ancienne interface HTML/CSS tools/gui ne doit plus être présente"
+grep -q 'kSwitchToTerminalExitCode' src/interface/qt/TerminalHandoff.hpp || fail "code de bascule IG Qt6 -> Terminal absent"
+grep -q 'DINOTOFU_LAUNCHER_HANDOFF' src/interface/qt/TerminalHandoff.cpp || fail "protocole launcher IG Qt6 -> Terminal absent"
+grep -q 'DINOTOFU_LAUNCHER_HANDOFF' tools/linux/DinotofuLauncher.sh || fail "bascule IG Qt6 -> Terminal absente du launcher Linux"
+grep -q 'DINOTOFU_LAUNCHER_HANDOFF' tools/windows/DinotofuLauncher.ps1 || fail "bascule IG Qt6 -> Terminal absente du launcher Windows"
+if grep -q 'launch_hidden_gui_backend' tools/linux/DinotofuLauncher.sh; then fail "le mode IG Linux ne doit plus lancer le moteur cache"; fi
+if grep -q 'moteur Dinotofu en arriere-plan IG' tools/windows/DinotofuLauncher.ps1; then fail "le mode IG Windows ne doit plus lancer le moteur cache"; fi
+grep -q 'Aucun moteur de jeu n est lance en arriere-plan' tools/linux/DinotofuLauncher.sh || fail "launcher Linux ne documente pas l'absence de moteur cache"
+grep -q 'Aucun moteur de jeu n est lance en arriere-plan' tools/windows/DinotofuLauncher.ps1 || fail "launcher Windows ne documente pas l'absence de moteur cache"
 grep -q 'INSTALLER-DINOTOFU.cmd' scripts/package_windows_release.sh || fail "installateur Windows joueur absent du packaging"
 [[ -x scripts/stage_release_documentation.sh ]] || fail "helper de documentation des packs installateur absent/non exécutable"
 grep -q 'INSTALLATION.txt' scripts/stage_release_documentation.sh || fail "documentation des packs installateur non centralisée"

@@ -1199,64 +1199,6 @@ function Wait-GuiPlaceholderAction {
     }
 }
 
-function Start-ExperimentalGui {
-    param([string]$GuiDebugDir)
-
-    $guiRoot = $InstallDir
-    if (Test-Path (Join-Path $InstallDir "data\tools\gui")) {
-        $guiRoot = Join-Path $InstallDir "data"
-    }
-
-    $guiFileCandidates = @(
-        (Join-Path $guiRoot "tools\gui\dinotofu_gui_experimental.html"),
-        (Join-Path $guiRoot "tools\gui\dinotofu_gui_preview.html")
-    )
-    $guiFile = Get-FirstExistingPath $guiFileCandidates
-    if ([string]::IsNullOrWhiteSpace($guiFile)) { return $false }
-
-    New-Item -ItemType Directory -Path $GuiDebugDir -Force | Out-Null
-    Remove-Item (Join-Path $GuiDebugDir "switch_to_terminal.request") -Force -ErrorAction SilentlyContinue
-    $serverScript = Join-Path $guiRoot "tools\gui\serve_gui_preview.py"
-    $port = 8787
-    if (-not [string]::IsNullOrWhiteSpace($env:DINOTOFU_GUI_PREVIEW_PORT)) {
-        try { $port = [int]$env:DINOTOFU_GUI_PREVIEW_PORT } catch { $port = 8787 }
-    }
-    $port = Find-FreeGuiPort -PreferredPort $port
-
-    $pythonSpec = Get-PythonLaunchSpec
-
-    if ($pythonSpec -and (Test-Path $serverScript)) {
-        Write-Step "Ouverture de l interface graphique experimentale"
-        $serverOut = Join-Path $GuiDebugDir "server_stdout.log"
-        $serverErr = Join-Path $GuiDebugDir "server_stderr.log"
-        Remove-Item $serverOut, $serverErr -Force -ErrorAction SilentlyContinue
-
-        $arguments = @()
-        if ($pythonSpec.PrefixArgs) { $arguments += $pythonSpec.PrefixArgs }
-        $arguments += @($serverScript, "--root", $guiRoot, "--port", "$port", "--gui-debug-dir", $GuiDebugDir)
-
-        $serverProcess = Start-HiddenProcessNoWindow -FilePath $pythonSpec.FilePath -ArgumentList $arguments -WorkingDirectory $InstallDir
-        if ($serverProcess) { $serverProcess.Id | Set-Content -Path (Join-Path $GuiDebugDir "server.pid") -Encoding ASCII }
-        if (Test-GuiServerReady -Port $port -TimeoutMilliseconds 8000) {
-            Start-Process "http://127.0.0.1:$port/tools/gui/dinotofu_gui_experimental.html" | Out-Null
-        }
-        else {
-            Write-Warning "Serveur IG local non joignable sur 127.0.0.1:$port. Ouverture du fichier HTML local en secours."
-            Write-Warning "Logs serveur : $serverOut / $serverErr"
-            if ($serverProcess -and $serverProcess.HasExited) {
-                Write-Warning "Le serveur IG s'est arrete avec le code $($serverProcess.ExitCode)."
-            }
-            Start-Process $guiFile | Out-Null
-        }
-    }
-    else {
-        Write-Warning "Python introuvable : ouverture du fichier HTML local. Le chargement live peut etre limite par le navigateur."
-        Start-Process $guiFile | Out-Null
-    }
-
-    return $true
-}
-
 function Launch-Game {
     if ($Mode -eq "Auto") {
         Write-Host ""
@@ -1327,41 +1269,51 @@ function Launch-Game {
 
         $realGui = Get-FirstExistingPath $guiCandidates
         if (-not [string]::IsNullOrWhiteSpace($realGui)) {
-            Start-GameExecutable -ExecutablePath $realGui -Label "Dinotofu GUI"
+            Write-Host ""
+            Write-Host "=================================================" -ForegroundColor Green
+            Write-Host " Dinotofu - Interface graphique Qt6 (en dev)" -ForegroundColor Green
+            Write-Host "=================================================" -ForegroundColor Green
+            Write-Host "  L interface graphique Qt6 est encore en production."
+            Write-Host "  Aucun moteur de jeu n est lance en arriere-plan."
+            Write-Host "  Le bouton dedie permet de basculer vers le Terminal."
+            Write-Host "================================================="
+
+            $guiWorkDir = Split-Path -Parent $realGui
+            if ((Split-Path -Leaf $guiWorkDir) -eq "output") {
+                $guiWorkDir = Split-Path -Parent $guiWorkDir
+            }
+
+            $prevHandoff = $env:DINOTOFU_LAUNCHER_HANDOFF
+            $env:DINOTOFU_LAUNCHER_HANDOFF = "1"
+            try {
+                $guiProc = Start-Process -FilePath $realGui -WorkingDirectory $guiWorkDir -Wait -PassThru
+                $guiExit = if ($guiProc) { $guiProc.ExitCode } else { 0 }
+            }
+            finally {
+                if ($null -eq $prevHandoff) {
+                    Remove-Item Env:DINOTOFU_LAUNCHER_HANDOFF -ErrorAction SilentlyContinue
+                }
+                else {
+                    $env:DINOTOFU_LAUNCHER_HANDOFF = $prevHandoff
+                }
+            }
+
+            if ($guiExit -eq 42 -and -not [string]::IsNullOrWhiteSpace($terminal)) {
+                Start-TerminalHandoff -ExecutablePath $terminal
+            }
             return
         }
 
-        if (-not [string]::IsNullOrWhiteSpace($terminal)) {
-            $debugDir = Join-Path $InstallDir "gui_debug"
-            if (Start-ExperimentalGui -GuiDebugDir $debugDir) {
-                Write-Host ""
-                Write-Host "=================================================" -ForegroundColor Green
-                Write-Host " Dinotofu - Accueil graphique provisoire" -ForegroundColor Green
-                Write-Host "=================================================" -ForegroundColor Green
-                Write-Host "  L interface graphique est encore en production."
-                Write-Host "  Aucun moteur de jeu n est lance en arriere-plan."
-                Write-Host "  Le bouton de la page peut basculer vers le Terminal."
-                Write-Host ""
-                Write-Host "  Appuie sur Entree ici pour fermer cet accueil sans lancer de partie."
-                Write-Host "================================================="
-
-                $guiAction = "stop"
-                try {
-                    $guiAction = Wait-GuiPlaceholderAction -GuiDebugDir $debugDir
-                }
-                finally {
-                    Stop-DinotofuBackgroundProcesses -RootDir $InstallDir
-                }
-
-                if ($guiAction -eq "terminal") {
-                    Start-TerminalHandoff -ExecutablePath $terminal
-                }
-                return
-            }
-        }
-
         if ($Mode -eq "Gui") {
-            Write-Warning "Version graphique introuvable. Bascule vers la version terminale si elle existe."
+            Write-Host ""
+            Write-Host "=================================================" -ForegroundColor Yellow
+            Write-Host " Dinotofu - Interface graphique Qt6 indisponible" -ForegroundColor Yellow
+            Write-Host "=================================================" -ForegroundColor Yellow
+            Write-Host "  L interface graphique Qt6 est encore en production."
+            Write-Host "  Aucun moteur de jeu n est lance en arriere-plan."
+            Write-Host "  DinotofuGUI.exe n est pas encore embarque dans ce pack."
+            Write-Host "  Bascule vers la version terminale..."
+            Write-Host "================================================="
         }
     }
 

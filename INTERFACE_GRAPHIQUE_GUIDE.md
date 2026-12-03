@@ -2,9 +2,9 @@
 
 ## État actuel   
 
-L’interface graphique jouable a été retirée provisoirement pendant sa reconstruction. Le mode graphique actuel ne conserve que l’accueil officiel, le bouton **Jouer**, un message **Interface graphique en production**, puis une bascule vers la version terminale. Aucun moteur de partie ne tourne en arrière-plan tant que cet accueil est ouvert.   
+L’ancien prototype HTML/JavaScript (`tools/gui/`) a été retiré au profit de la nouvelle application desktop native **Qt6** (`src/gui_main.cpp`, `src/interface/qt/`, `styles/dinotofu.qss`, cible `make gui`). Cette interface Qt6 gère déjà le menu principal et la gestion complète des comptes locaux (création, liste, import, export, suppression) directement via `SaveManager`, puis affiche un écran **Interface graphique en production** avec un bouton **Arrêter et passer à la version terminale**. Aucun moteur de partie ne tourne en arrière-plan tant que cet écran est ouvert.   
 
-L’objectif final reste une vraie application desktop plutôt qu’une grosse interface web maintenue en parallèle. Les sections ci-dessous décrivent donc la **cible fonctionnelle future**, pas l’état jouable actuel.   
+Les sections ci-dessous décrivent la **cible fonctionnelle complète** de cette application desktop Qt6.   
 
 ## Principe général de la future interface   
 
@@ -102,10 +102,11 @@ Dans l’IG, une offre de guilde qui vise le même lieu jouable qu’une quête 
 
 ## Architecture   
 
-- `src/interface/` : passerelle C++ vers l’interface ;   
-- `include/interface/` : modèles et contrats ;   
-- `tools/gui/` : interface HTML/JavaScript et serveur local ;   
-- `include/interface/model/GuiSchemaVersion.hpp` : version du contrat JSON.   
+- `src/interface/qt/` et `src/gui_main.cpp` : application desktop Qt6 (compilée via `make gui` -> `output/DinotofuGUI`) ;   
+- `styles/dinotofu.qss` et `assets/fonts/` : feuille de style Qt6 et typographie ;   
+- `src/interface/` : passerelle C++ et rendu terminal ;   
+- `include/interface/` : modèles et contrats neutres ;   
+- `include/interface/model/GuiSchemaVersion.hpp` : version du contrat de données UI.   
 
 ## Contrat JSON   
 

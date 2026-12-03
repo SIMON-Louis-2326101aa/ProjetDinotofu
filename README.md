@@ -1,6 +1,6 @@
 # Dinotofu   
 
-Dinotofu is a C++23 RPG / arena game. The terminal version remains the stable foundation, while an experimental HTML/JavaScript graphical interface is being developed for a more comfortable desktop experience.   
+Dinotofu is a C++23 RPG / arena game. The terminal version remains the stable playable foundation, while a native **Qt6** desktop graphical interface (`make gui`) now replaces the retired HTML/JS prototype.   
 
 ## Current version   
 
@@ -37,7 +37,7 @@ Boss discovery follows an internal ordered progression without exposing the full
 
 ## Graphical interface   
 
-The graphical interface is currently **being rebuilt** and should not be considered playable. Its temporary mode now keeps only the visual welcome screen: **Play** shows the production notice and can then stop the placeholder and switch to Terminal mode. No game engine is launched in the background while this screen is waiting. Terminal mode remains the stable default on Windows and Linux until a real desktop application replaces the placeholder.   
+The legacy HTML/CSS prototype has been removed and replaced by a native **Qt6** desktop application (`make gui` -> `output/DinotofuGUI`), currently **under active development**. It already handles the main menu and local accounts (create, list, import, export, delete) directly through `SaveManager`, then displays an **Interface graphique en production** screen with a button to stop the GUI and switch cleanly to Terminal mode. No game engine runs in the background while waiting. Terminal mode remains the complete default experience on Windows and Linux.   
 
 ## Installing from a GitHub release   
 
@@ -56,7 +56,7 @@ The **ProjetDinotofu Launcher** currently starts Terminal mode by default. Graph
 - `include/`: C++ headers;   
 - `assets/config/`: reference JSON data;   
 - `assets/branding/`: official logo, banner, intro/menu cover and launcher/shortcut icons;   
-- `tools/gui/`: experimental graphical interface and local server;   
+- `src/interface/qt/` and `styles/dinotofu.qss`: native Qt6 desktop interface (in development, built with `make gui`);   
 - `tools/windows/` and `tools/linux/`: launchers/installers;   
 - `scripts/`: packaging, versioning, release, and validation scripts;   
 - `release/`: release manifest and publication data;   
