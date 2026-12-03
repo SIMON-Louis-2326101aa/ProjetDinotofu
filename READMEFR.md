@@ -57,8 +57,9 @@ Le raccourci **ProjetDinotofu Launcher** lance actuellement le Terminal par déf
 - `include/` : headers C++ ;   
 - `assets/config/` : données JSON de référence ;   
 - `assets/branding/` : logo, bannière, couverture/menu et icônes officielles des launchers/raccourcis ;   
-- `assets/logo/` : copies propres des logos fournis et renommés ;   
-- `assets/visuals/` : décors IG fournis, séparés en biomes, villes et intérieurs ;   
+- `assets/logo/` : copies propres des logos et du fond de l'interface Qt6 ;   
+- `docs/` : guides techniques bilingues FR/EN (installation, interface Qt6, bible visuelle) et notes techniques ;   
+- `CHEATS_DINOTOFU_FR.md` / `CHEATS_DINOTOFU_EN.md` : règles des codes de triche et introduction à `SYSTEM CALL` ;   
 - `src/interface/qt/` et `styles/dinotofu.qss` : nouvelle interface graphique desktop Qt6 (en développement, compilée via `make gui`) ;   
 - `tools/windows/` et `tools/linux/` : launchers/installateurs ;   
 - `scripts/` : packaging, version, release et contrôles ;   
@@ -71,7 +72,8 @@ Le raccourci **ProjetDinotofu Launcher** lance actuellement le Terminal par déf
 Compilation locale :   
 
 ```bash   
-make   
+make       # Version terminale (output/Dinotofu)   
+make gui   # Interface graphique Qt6 (output/DinotofuGUI)   
 ```   
 
 Validation complète avant un commit/push :   

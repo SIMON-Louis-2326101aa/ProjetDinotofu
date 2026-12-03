@@ -82,7 +82,6 @@ cp -r assets "${STAGING_DIR}/" 2>/dev/null || true
 cp -r styles "${STAGING_DIR}/" 2>/dev/null || true
 mkdir -p "${STAGING_DIR}/Documentation"
 bash ./scripts/stage_release_documentation.sh "${STAGING_DIR}/Documentation" "Windows"
-cp SYSTEMES_PREVUS.txt PERSONNAGES_SPECIAUX_DINOTOFU.txt BOSS_DINOTOFU.txt TITRES_DINOTOFU.txt HISTOIRE_PREPARATION_DINOTOFU.txt "${STAGING_DIR}/Documentation/" 2>/dev/null || true
 rm -rf "${STAGING_DIR}/assets/saves"
 cp output/Dinotofu.exe "${STAGING_DIR}/Dinotofu.exe"
 local_strip="${CROSS_CXX%g++}strip"

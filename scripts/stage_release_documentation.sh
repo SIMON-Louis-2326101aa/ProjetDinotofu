@@ -15,7 +15,8 @@ cp READMEFR.md "$DEST/README_FR.txt"
 cp README.md "$DEST/README_EN.txt"
 cp CHANGELOG_FR.md "$DEST/CHANGELOG_FR.txt"
 cp CHANGELOG.md "$DEST/CHANGELOG_EN.txt"
-cp CHEATS_DINOTOFU.txt "$DEST/CHEATS_DINOTOFU.txt" 2>/dev/null || true
+cp CHEATS_DINOTOFU_FR.md "$DEST/CHEATS_DINOTOFU_FR.txt" 2>/dev/null || true
+cp CHEATS_DINOTOFU_EN.md "$DEST/CHEATS_DINOTOFU_EN.txt" 2>/dev/null || true
 
 if [[ "$PACKAGE_KIND" == "installer" ]]; then
     cat > "$DEST/LISEZ-MOI.txt" <<TXT
