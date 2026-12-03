@@ -1519,7 +1519,7 @@ namespace
 
         monster.applyWeakening(2, 8 + monster.getLevel() / 24);
         if (random.between(1, 100) <= 40) monster.applyVulnerability(1, 6 + monster.getLevel() / 30);
-        lines.push_back("Panique de groupe : l'ennemi reste, mais son rythme et sa défense se dégradent brièvement.");
+        lines.push_back("Panique de groupe : l'ennemi reste, mais sa coordination et sa défense se dégradent brièvement.");
         showWaveTurnNotice("CHOC DE GROUPE", "wave.monster.group_shock", lines);
         return true;
     }
@@ -1941,7 +1941,7 @@ namespace
             monster.startPreparedSignature(profile.signatureMove, signatureTier);
             lines.push_back("Compétence annoncée : " + monster.getName() + " prend un temps de trop pour préparer quelque chose de lourd.");
             lines.push_back(MonsterPreparedActionSystem::telegraphLineForLabel(profile.signatureMove));
-            lines.push_back("Ce n'est pas un texte décoratif : au prochain tour de cet ennemi, la compétence part réellement si son rythme n'est pas cassé.");
+            lines.push_back("Ce n'est pas un texte décoratif : au prochain tour de cet ennemi, la compétence part réellement si elle n'est pas interrompue.");
             lines.push_back(MonsterPreparedActionSystem::interruptHintForLabel(profile.signatureMove));
             lines.push_back("Aucune autre intention n'est révélée : tu sais seulement ce que ton personnage vient de voir être préparé.");
             player.recordCanonicalEvent("competences_ennemies", "attaque_annoncee", "Une grosse compétence ennemie a été annoncée", 1);
@@ -1992,11 +1992,11 @@ namespace
             if (alliesTouched <= 0)
             {
                 monster.applyPrecisionBoost(2, 2 + monster.getLevel() / 50 + signatureTier);
-                lines.push_back("Technique : il garde son propre rythme en vie, faute d'allié à conduire.");
+                lines.push_back("Technique : il renforce sa propre posture, faute d'allié à conduire.");
             }
             else
             {
-                lines.push_back("Technique : ordre court, " + std::to_string(alliesTouched) + " allié(s) reprennent un meilleur tempo.");
+                lines.push_back("Technique : ordre court, " + std::to_string(alliesTouched) + " allié(s) se réorganisent.");
                 if (player.isInDefensePosture() || player.hasVulnerability())
                 {
                     player.applyWeakening(1 + (signatureTier >= 3 ? 1 : 0), 8 + monster.getLevel() / 22 + signatureTier * 2);
@@ -2286,7 +2286,7 @@ namespace
         }
 
         std::vector<std::string> lines;
-        lines.push_back(monster.getName() + " ne lance pas une attaque directe : il change le rythme du combat.");
+        lines.push_back(monster.getName() + " ne lance pas une attaque directe : il modifie la situation tactique.");
         const MonsterBehaviorProfile pressureProfileInfo = MonsterBehaviorProfileCatalog::build(monster);
         lines.push_back("Lecture du comportement : " + pressureProfileInfo.archetype + " - " + pressureProfileInfo.behaviorLine);
 
@@ -2298,7 +2298,7 @@ namespace
 
         if (containsPressureToken("rameuteur") || containsPressureToken("chef") || containsPressureToken("capitaine"))
         {
-            lines.push_back("Intention ennemie : il ne cherche pas seulement à blesser, il veut garder les autres dans son tempo.");
+            lines.push_back("Intention ennemie : il ne cherche pas seulement à blesser, il veut maintenir ses alliés coordonnés.");
         }
         else if (containsPressureToken("soigneur") || containsPressureToken("transfuseur"))
         {
@@ -2337,7 +2337,7 @@ namespace
             else
             {
                 player.applyWeakening(1, 6 + monster.getLevel() / 24);
-                lines.push_back("Pression opportuniste : l'ennemi transforme un statut visible en perte de rythme.");
+                lines.push_back("Pression opportuniste : l'ennemi exploite un statut visible pour gêner la prochaine action.");
             }
 
             player.takeDamage(damage);
@@ -2353,14 +2353,14 @@ namespace
             {
                 player.applyVulnerability(1, 5 + monster.getLevel() / 30);
             }
-            lines.push_back("Feinte ennemie : profil intelligent, mauvais angle, petite blessure et perte de tempo.");
+            lines.push_back("Feinte ennemie : profil intelligent, mauvais angle, petite blessure et perte d'initiative.");
             if (containsPressureToken("archer") || containsPressureToken("tireur") || containsPressureToken("harceleur"))
             {
                 lines.push_back("Lecture de distance : l'ennemi ne s'engage pas vraiment, il te force surtout à répondre trop tôt.");
             }
             else if (containsPressureToken("mage") || containsPressureToken("rune") || containsPressureToken("spectral"))
             {
-                lines.push_back("Pression occulte : ce n'est pas le choc qui compte, c'est le moment où ton rythme se dérègle.");
+                lines.push_back("Pression occulte : ce n'est pas le choc qui compte, mais la perturbation qu'il provoque.");
             }
             lines.push_back("Dégâts de feinte : " + std::to_string(damage) + ".");
             player.recordCanonicalEvent("pressions_ennemies_variees", "feinte_intelligente", "Un ennemi intelligent a utilisé une feinte", 1);

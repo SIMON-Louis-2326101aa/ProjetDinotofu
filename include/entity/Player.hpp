@@ -480,6 +480,7 @@ private:
     std::vector<std::string> activeTitles;
     std::string interfaceHintFrequency;
     bool revealHiddenTitles;
+    bool conciseCombatDisplay;
     bool graphicalImagesEnabled;
     int storyChapter;
     int storyStep;
@@ -596,6 +597,8 @@ public:
     void setInterfaceHintFrequency(const std::string& frequency);
     bool areHiddenTitlesRevealed() const;
     void setRevealHiddenTitles(bool enabled);
+    bool usesConciseCombatDisplay() const;
+    void setConciseCombatDisplay(bool enabled);
     bool areInterfaceHintsDisabled() const;
     bool areInterfaceHintsFrequent() const;
     bool areGraphicalImagesEnabled() const;

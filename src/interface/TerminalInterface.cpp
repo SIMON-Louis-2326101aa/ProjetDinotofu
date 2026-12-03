@@ -184,6 +184,8 @@ int TerminalInterface::askMenuChoice(
             {
                 std::cout << "Astuce : 0, r ou retour reviennent à l'écran précédent." << std::endl;
             }
+            Console::waitForEnter();
+            Console::clear();
             renderMenuScreen(screen);
             continue;
         }
@@ -248,6 +250,8 @@ int TerminalInterface::askMenuChoiceFromOptions(
                 std::cout << "Astuce : 0, r ou retour reviennent à l'écran précédent." << std::endl;
             }
             std::cout << "Le menu est réaffiché pour retrouver les descriptions." << std::endl;
+            Console::waitForEnter();
+            Console::clear();
             renderMenuScreen(screen);
             continue;
         }

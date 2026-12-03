@@ -46,7 +46,7 @@ namespace
             {"Gladiateur", 220, 13, 30, 44, 3, 3, "arène, riposte et pression constante", ClassCategory::Melee},
             {"Ravageur", 250, 15, 34, 50, 2, 4, "attaque frontale, casse-garde et risque", ClassCategory::Melee},
             {"Maître d'armes", 235, 11, 29, 42, 4, 3, "polyvalence martiale et lecture d'équipement", ClassCategory::Melee},
-            {"Pugiliste", 185, 10, 27, 42, 5, 2, "poings, garde courte et tempo nerveux", ClassCategory::Melee},
+            {"Pugiliste", 185, 10, 27, 42, 5, 2, "poings, garde courte et enchaînements rapides", ClassCategory::Melee},
             {"Faucheur", 205, 13, 32, 49, 3, 4, "grande lame, pression et finition risquée", ClassCategory::Melee},
             {"Sabreur rapide", 175, 13, 29, 47, 4, 2, "lame légère, initiative et critiques propres", ClassCategory::Melee},
             {"Chevalier bouclier", 285, 7, 20, 31, 5, 2, "protection frontale, contre et stabilité", ClassCategory::Melee},
@@ -92,14 +92,14 @@ namespace
             {"Miragien", 140, 6, 26, 46, 4, 5, "illusions, erreurs de cible et duel mental", ClassCategory::Magic},
             {"Hydromancien", 155, 6, 25, 39, 5, 4, "eau, amortissement et soins mineurs", ClassCategory::Magic},
             {"Géomancien", 175, 6, 24, 37, 5, 4, "terre, résistance et terrain difficile", ClassCategory::Magic},
-            {"Chronomancien", 135, 5, 28, 52, 4, 5, "tempo, retard et gros risque d'instabilité", ClassCategory::Magic},
+            {"Chronomancien", 135, 5, 28, 52, 4, 5, "manipulation du temps, retard et fort risque d'instabilité", ClassCategory::Magic},
             {"Démoniste", 150, 9, 30, 48, 3, 5, "malédictions, pactes et dégâts sombres", ClassCategory::Magic},
             {"Aéromancien", 145, 7, 27, 44, 4, 5, "vent, esquive et déplacement", ClassCategory::Magic},
             {"Lumomancien", 150, 6, 24, 38, 6, 4, "lumière, soin mineur et anti-morts", ClassCategory::Magic},
             {"Umbromancien", 145, 8, 30, 48, 3, 5, "ombre, affaiblissement et duel mental", ClassCategory::Magic},
             {"Cristallomancien", 160, 7, 26, 41, 5, 4, "barrières, éclats et terrain tranchant", ClassCategory::Magic},
             {"Sonomancien", 140, 6, 25, 45, 4, 5, "ondes, interruption et confusion légère", ClassCategory::Magic},
-            {"Mage de sang", 155, 10, 31, 50, 3, 5, "sacrifice, vol de rythme et danger personnel", ClassCategory::Magic},
+            {"Mage de sang", 155, 10, 31, 50, 3, 5, "sacrifice, drain d'énergie et danger personnel", ClassCategory::Magic},
             {"Bibliomancien", 135, 5, 27, 47, 5, 5, "grimoires, préparation et savoir dangereux", ClassCategory::Magic},
 
             {"Invocateur", 160, 6, 22, 34, 5, 4, "alliés invoqués et stratégie", ClassCategory::Invocation},
@@ -247,7 +247,7 @@ namespace
         const std::string name = normalizeCatalogClassName(currentClass.name);
         if (name.find("assassin") != std::string::npos || name.find("voleur") != std::string::npos || name.find("roublard") != std::string::npos || name.find("sabreur") != std::string::npos)
         {
-            return "équipement attendu : arme courte/lame légère et armure mobile, sinon la classe perd son vrai rythme";
+            return "équipement attendu : arme courte/lame légère et armure mobile, sinon la classe perd son fonctionnement";
         }
         if (name.find("colosse") != std::string::npos || name.find("gardien") != std::string::npos || name.find("tank") != std::string::npos || name.find("bouclier") != std::string::npos)
         {

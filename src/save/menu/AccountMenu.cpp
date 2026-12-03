@@ -16,6 +16,7 @@
 #include "progression/TitleCatalog.hpp"
 
 #include <algorithm>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -105,11 +106,14 @@ namespace
                 const std::string date = info.unlockedAt.empty() ? "date historique inconnue" : info.unlockedAt;
                 const std::string character = info.characterName.empty() ? "personnage historique inconnu" : info.characterName;
                 lines.push_back("- [obtenu] " + info.name + " | " + date + " | avec " + character);
+                lines.push_back("  Description : " + TitleCatalog::unlockHintFor(info.name));
+                lines.push_back("  Effet : " + TitleCatalog::effectFor(info.name));
             }
         }
 
         lines.push_back("");
         lines.push_back("TITRES RESTANTS");
+        std::map<std::string, int> hiddenByCategory;
         for (const TitleCatalog::TitleDefinition& definition : TitleCatalog::availableTitleDefinitions())
         {
             if (std::find(unlocked.begin(), unlocked.end(), definition.name) != unlocked.end())
@@ -120,11 +124,21 @@ namespace
             if (definition.visibleBeforeUnlock)
             {
                 lines.push_back("- [à obtenir] " + definition.name);
-                lines.push_back("  " + definition.unlockHint);
+                lines.push_back("  Description : " + definition.unlockHint);
+                if (!definition.effect.empty()) lines.push_back("  Effet : " + definition.effect);
             }
             else
             {
-                lines.push_back("- ????");
+                ++hiddenByCategory[definition.category.empty() ? std::string("Autres") : definition.category];
+            }
+        }
+        if (!hiddenByCategory.empty())
+        {
+            lines.push_back("");
+            lines.push_back("TITRES CACHÉS");
+            for (const auto& [category, count] : hiddenByCategory)
+            {
+                lines.push_back("- " + category + " : +" + std::to_string(count) + " titre(s) caché(s) ???");
             }
         }
 

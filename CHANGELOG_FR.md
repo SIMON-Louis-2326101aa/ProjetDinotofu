@@ -1,5 +1,26 @@
 # Journal des modifications Dinotofu   
 
+## V3.57.09 — Retours joueurs : combat adaptatif, lisibilité et quêtes enrichies   
+
+- Passe centrée sur les retours de joueurs avant reprise du développement normal : priorité à la cohérence du combat, à la lisibilité terminal, aux inspections utiles et aux contrats plus variés.   
+- Les recrues alliées peuvent désormais devenir de vraies cibles ennemies en PvE : les attaques redirigées remplacent une attaque existante sur le joueur quand c'est possible au lieu d'ajouter gratuitement des dégâts supplémentaires. Les soutiens ne sont fortement prioritaires qu'après observation crédible d'un soin/appel/comportement révélateur, avec une préférence probabiliste et non omnisciente.   
+- La protection est désormais concrète : une garde dédiée peut intercepter presque entièrement un coup destiné à sa cible ; une garde standard redistribue une part bornée des dégâts vers le protecteur. Les provocations concurrentes conservent un ordre de priorité chronologique : la première active reste prioritaire jusqu'à sa disparition.   
+- Les ordres de groupe ne consomment plus le tour lors d'une rotation/changement d'ordre. Une autorité tactique persistante progresse avec les ordres réellement donnés par le joueur et améliore leur compréhension/exécution sans bonus de statistiques ni suppression des refus de sécurité/personnalité.   
+- Sélection de personnage : difficulté affichée sur les fiches et possibilité de se déconnecter du compte pour revenir à l'authentification. Création de personnage : les races disposent maintenant d'une vraie inspection, parallèle à celle des classes, avec identité de gameplay, bonus, passifs et informations connues.   
+- Les titres de compte affichent désormais leur description/condition et leur effet. Les titres encore secrets ne remplissent plus l'écran de lignes `????` : ils sont regroupés en fin de catégorie avec un compteur de titres cachés restants. Le catalogue reste V3.57.02 / 419 titres.   
+- Nouveau réglage persistant `Affichage combat : détaillé / concis`. Le mode concis garde le nom de l'action et ses effets utiles en retirant les blocs secondaires. Le vocabulaire de combat a également été nettoyé : plus de `hitbox` visible au joueur et réduction des formulations artificielles autour de « tempo », « rythme » ou « mordre » lorsqu'elles ne décrivent pas réellement la situation.   
+- Les compétences tactiques impossibles à apprendre/utiliser avec le build actuel restent cachées tant qu'elles n'ont jamais été découvertes. Une compétence déjà connue reste visible même si elle devient temporairement indisponible. Les choix sont renumérotés continûment après filtrage.   
+- Le terminal utilise désormais `Réponse :` comme invite standard. L'aide des menus attend une confirmation puis efface l'écran avant de réafficher les choix. Plusieurs passages narratifs/tutoriel suivent aussi le flux texte -> continuer -> écran nettoyé -> choix pour éviter les menus noyés sous le texte précédent.   
+- Le tutoriel Jean-Michel conserve son humour mais ajoute une salle d'essais couvrant les systèmes fréquents : race/classe/inspection, inventaire et consommables, alliés/ordres/protection, journal, paramètres et sauvegarde. Les systèmes de boss/endgame sont seulement évoqués en conversation, sans démonstration lourde.   
+- Les consommables des recrues restent à charges finies ; l'audit confirme que les soins alliés décrémentent réellement `healingPotionCharges` et ne sont pas recréés à chaque tour.   
+- Les récompenses de quête affichent désormais `Argent :` pour éviter l'ambiguïté avec des pièces d'argent. Une phase 2 obligatoire active empêche la quête d'apparaître comme terminée et dispose d'un filtre de journal `À continuer`.   
+- Les quêtes peuvent maintenant porter plusieurs objectifs parallèles indépendants, sauvegardés avec leur progression, tandis que les étapes/phases pré-déclarées restent ordonnées. Le catalogue peut générer certains contrats multi-objectifs et certains services/explorations à étapes connues dès l'acceptation.   
+- Les boutiques expliquent désormais la raison réelle d'une indisponibilité lors de l'inspection. Correction d'un bug concret : les rations de survie pouvaient avoir du stock tout en étant absentes de la liste des objets directement achetables ; elles sont maintenant réellement achetables lorsque le stock et les règles d'accès le permettent.   
+- Tests ajoutés/étendus : objectifs parallèles, priorité chronologique des provocations, persistance du mode combat concis et des objectifs de quête, influence probabiliste de l'autorité, disponibilité réelle des rations. Runner global porté à **121 lancés / 121 attendus / 121 PASS** avant bump.   
+- Nettoyage du dépôt : retrait d'un guide GitHub/push local qui n'avait pas vocation à rester dans le code ; les workflows canoniques `.github/workflows/ci.yml` et `release-dinotofu.yml` restent inchangés comme références du dépôt.   
+
+---   
+
 ## V3.57.08 — Passe pré-push : suites de quêtes typées, services urbains et garde-fous Git   
 
 - Passe conçue comme dernier jalon de consolidation avant le premier push Git : privilégier des systèmes terminés, lisibles et testables plutôt que lancer un nouveau chantier massif juste avant la publication du dépôt.   

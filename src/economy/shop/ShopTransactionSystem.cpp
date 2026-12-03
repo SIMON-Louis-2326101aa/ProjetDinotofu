@@ -524,6 +524,7 @@ bool ShopTransactionSystem::canBeBoughtNow(const ShopItem& item)
         || id == "wandering_ember_scroll"
         || id == "minor_purification_scroll"
         || id == "crawling_venom_scroll"
+        || id == "survival_ration"
         || id == "stabilizing_tea"
         || id == "miner_bracing_tonic"
         || id == "cartographer_focus_ink"
@@ -701,6 +702,19 @@ bool ShopTransactionSystem::canBeBoughtNow(const ShopItem& item)
         || id == "travel_pass_note"
         || id == "warm_meal_voucher"
         || id == "client_recommendation";
+}
+
+std::string ShopTransactionSystem::purchaseAvailabilityReason(const ShopItem& item)
+{
+    if (item.isSoldOut())
+    {
+        return "stock épuisé";
+    }
+    if (canBeBoughtNow(item))
+    {
+        return "disponible à l'achat";
+    }
+    return "vente directe non activée pour cet objet ; il peut exister dans le catalogue ou être obtenu par une autre activité";
 }
 
 bool ShopTransactionSystem::buyItem(

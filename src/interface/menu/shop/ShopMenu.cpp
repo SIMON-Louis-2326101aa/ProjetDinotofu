@@ -2396,7 +2396,7 @@ namespace
             }
             else if (!canBuyNow)
             {
-                label += " | Indisponible";
+                label += " | Indisponible : " + ShopTransactionSystem::purchaseAvailabilityReason(items[i]);
             }
             else if (locallyBlocked)
             {
@@ -2431,7 +2431,7 @@ namespace
             }
             else if (!canBuyNow)
             {
-                itemData.status = "Indisponible";
+                itemData.status = "Indisponible : " + ShopTransactionSystem::purchaseAvailabilityReason(items[i]);
             }
             else if (locallyBlocked)
             {
@@ -2782,7 +2782,11 @@ namespace
 
         if (!ShopTransactionSystem::canBeBoughtNow(item))
         {
-            screen.addLine("Statut : le marchand refuse de sortir cet article pour le moment.");
+            screen.addLine("Raison de l'indisponibilité : " + ShopTransactionSystem::purchaseAvailabilityReason(item) + ".");
+        }
+        else if (item.isSoldOut())
+        {
+            screen.addLine("Raison de l'indisponibilité : stock épuisé.");
         }
 
         if (withActions)
@@ -2810,7 +2814,9 @@ namespace
                 "Acheter avec le portefeuille",
                 canBuyWithGold
                     ? "Acheter cet article avec l'ensemble des pièces disponibles, converties automatiquement."
-                    : "Achat impossible maintenant : argent, stock ou disponibilité insuffisante.",
+                    : (accessBlockReason.empty()
+                        ? "Achat impossible : " + ShopTransactionSystem::purchaseAvailabilityReason(item) + "."
+                        : "Achat impossible : " + accessBlockReason + "."),
                 canBuyWithGold,
                 "shop.item.buy",
                 buyData

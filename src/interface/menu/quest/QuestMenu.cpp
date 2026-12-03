@@ -27,6 +27,7 @@
 #include "quest/QuestCatalog.hpp"
 #include "quest/GuildQuestAccessPolicy.hpp"
 #include "quest/QuestSecondPhaseSystem.hpp"
+#include "quest/QuestObjectiveSystem.hpp"
 #include "quest/IntercityQuestSystem.hpp"
 #include "quest/QuestLocationAccessSystem.hpp"
 #include "quest/language/QuestLanguageSystem.hpp"
@@ -607,7 +608,7 @@ namespace
         }
         else if (displayedGold > 0)
         {
-            text += " | Argent +" + Money::formatEconomyUnits(displayedGold);
+            text += " | Argent : +" + Money::formatEconomyUnits(displayedGold);
         }
 
         if (!quest.rewardMaterialId.empty() && quest.rewardMaterialQuantity > 0)
@@ -2142,6 +2143,7 @@ namespace
         for (const std::string& routeLine : IntercityQuestSystem::journalLines(quest)) lines.push_back(routeLine);
         lines.push_back("Prochaine action : " + questNextActionText(quest));
         lines.push_back("Progression : " + std::to_string(quest.progress) + "/" + std::to_string(quest.target));
+        for (const std::string& objectiveLine : QuestObjectiveSystem::journalLines(quest)) lines.push_back(objectiveLine);
         for (const std::string& stepLine : questStepProgressLines(quest))
         {
             lines.push_back(stepLine);
@@ -2177,6 +2179,7 @@ namespace
         lines.push_back("Comment faire : " + questProgressMethodText(quest));
         lines.push_back("Prochaine action : " + questNextActionText(quest));
         lines.push_back("Avancée notée : " + std::to_string(quest.progress) + "/" + std::to_string(quest.target));
+        for (const std::string& objectiveLine : QuestObjectiveSystem::journalLines(quest)) lines.push_back(objectiveLine);
         for (const std::string& stepLine : questStepProgressLines(quest))
         {
             lines.push_back(stepLine);
@@ -2225,6 +2228,7 @@ namespace
             screen.addLine("Récompenses potentielles : " + questPotentialRewardText(quest));
             screen.addLine("Avancement : " + std::to_string(quest.progress) + "/" + std::to_string(quest.target) + " (" + questStateText(quest) + ")");
             screen.addLine("Prochaine action : " + questNextActionText(quest));
+            for (const std::string& objectiveLine : QuestObjectiveSystem::journalLines(quest)) screen.addLine(objectiveLine);
             for (const std::string& stepLine : questStepProgressLines(quest))
             {
                 screen.addLine(stepLine);
@@ -2334,6 +2338,7 @@ namespace
     enum class QuestJournalFilter
     {
         Active,
+        ContinueRequired,
         ReadyToTurnIn,
         Guild,
         Personal,
@@ -2349,6 +2354,7 @@ namespace
         switch (filter)
         {
             case QuestJournalFilter::Active: return "Quêtes actives";
+            case QuestJournalFilter::ContinueRequired: return "À continuer";
             case QuestJournalFilter::ReadyToTurnIn: return "Prêtes à rendre";
             case QuestJournalFilter::Guild: return "Contrats de guilde";
             case QuestJournalFilter::Personal: return "Demandes PNJ";
@@ -2368,6 +2374,8 @@ namespace
         {
             case QuestJournalFilter::Active:
                 return "Tout ce qui n'est pas encore rendu.";
+            case QuestJournalFilter::ContinueRequired:
+                return "Quêtes dont une suite obligatoire est déjà connue et doit encore être accomplie avant validation.";
             case QuestJournalFilter::ReadyToTurnIn:
                 return "Quêtes terminées ou livraisons dont les matériaux sont prêts.";
             case QuestJournalFilter::Guild:
@@ -2395,6 +2403,8 @@ namespace
         {
             case QuestJournalFilter::Active:
                 return !quest.turnedIn && !quest.failed;
+            case QuestJournalFilter::ContinueRequired:
+                return !quest.turnedIn && !quest.failed && quest.phaseTwoActive && quest.phaseTwoMandatory && !quest.phaseTwoCompleted;
             case QuestJournalFilter::ReadyToTurnIn:
                 return !quest.turnedIn && !quest.failed && isReadyToTurnIn(player, quest);
             case QuestJournalFilter::Guild:
@@ -4020,6 +4030,7 @@ void QuestMenu::displayQuestJournal(const Player& player)
         screen.addOption(7, "Filtre : livraison", "Matériaux ou objets à rapporter.", true, "quest.journal.filter.delivery");
         screen.addOption(8, "Filtre : principales finies", "Archive séparée des étapes principales déjà validées.", true, "quest.journal.filter.main_turned_in");
         screen.addOption(9, "Filtre : rendues", "Archives des quêtes secondaires, contrats et demandes déjà validés.", true, "quest.journal.filter.turned_in");
+        screen.addOption(10, "Filtre : à continuer", "Suites obligatoires connues qui empêchent encore la validation de la quête.", true, "quest.journal.filter.continue_required");
         PagedMenu::addNavigationOptions(screen, pageIndex, totalPages);
 
         int choice = TerminalInterface::askMenuChoiceFromOptions(screen, "Choix invalide.");
@@ -4030,7 +4041,7 @@ void QuestMenu::displayQuestJournal(const Player& player)
             return;
         }
 
-        if (choice >= 1 && choice <= 9)
+        if (choice >= 1 && choice <= 10)
         {
             switch (choice)
             {
@@ -4043,6 +4054,7 @@ void QuestMenu::displayQuestJournal(const Player& player)
                 case 7: activeFilter = QuestJournalFilter::Delivery; break;
                 case 8: activeFilter = QuestJournalFilter::MainTurnedIn; break;
                 case 9: activeFilter = QuestJournalFilter::TurnedIn; break;
+                case 10: activeFilter = QuestJournalFilter::ContinueRequired; break;
                 default: break;
             }
             pageIndex = 0;

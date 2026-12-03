@@ -1,5 +1,26 @@
 # Dinotofu changelog   
 
+## V3.57.09 — Player feedback: adaptive combat, readability and richer quests   
+
+- Player-feedback pass before normal development resumes, focused on combat coherence, terminal readability, useful inspection screens and more varied contracts.   
+- Recruited allies can now become genuine enemy targets in PvE. Redirected attacks replace an existing hit on the player when possible instead of adding free extra damage. Support characters receive strong priority only after credible observation of healing/calling/revealing behavior, with probabilistic rather than omniscient targeting.   
+- Protection now has real damage consequences: dedicated guarding can intercept almost an entire hit for one protected target, while standard guarding redistributes a bounded damage share to the protector. Competing taunts preserve chronological priority: the first active taunt remains authoritative until it expires.   
+- Team rotation/order changes no longer consume the player's combat turn. Persistent tactical authority grows from orders actually issued by the player and improves how reliably allies understand/follow them, without stat bonuses or removing personality/safety refusals.   
+- Character selection now displays difficulty and provides account logout. Character creation gains race inspection alongside class inspection, with gameplay identity, known bonuses, passives and affinities.   
+- Account titles now display their description/condition and effect. Secret titles are grouped at the bottom of each category with a remaining-hidden count instead of flooding the screen with `????`. Title catalog remains V3.57.02 / 419 titles.   
+- Added persistent `Combat display: detailed / concise`. Concise mode keeps the action name and useful effects while hiding secondary mastery/requirement blocks. Player-facing combat wording was also cleaned up: no visible `hitbox`, and fewer artificial uses of “tempo”, “rhythm” or “bite” where those words did not describe the actual mechanic.   
+- Tactical skills that are impossible for the current build and have never been discovered are hidden instead of shown as blocked. Previously discovered skills stay visible when temporarily unavailable. Display numbering is rebuilt sequentially after filtering.   
+- Terminal menus now use `Réponse :` as the standard input prompt. Menu help waits for confirmation and clears before choices are redrawn. Several tutorial/story flows now follow text -> continue -> clear -> choices so decisions are not buried below old narration.   
+- Jean-Michel's tutorial keeps its humor and adds an everyday-systems room covering race/class inspection, inventory/consumables, allies/orders/protection, journal, settings and saves. Boss/endgame systems are mentioned conversationally only, without heavy demonstrations.   
+- Recruited-ally consumables remain finite; the audit confirms healing actions decrement `healingPotionCharges` instead of recreating supplies every turn.   
+- Quest reward labels now use `Argent :` to avoid ambiguity. An active mandatory phase 2 prevents the quest from appearing completed and is exposed through a dedicated `À continuer` journal filter.   
+- Quests can now contain multiple independent parallel objectives with persistent progress, while authored stages/phases remain ordered. The catalog can generate selected multi-objective contracts and some service/exploration contracts with known ordered stages from acceptance.   
+- Shop inspection now explains the actual reason an item is unavailable. Fixed a concrete catalog bug where survival rations could have stock while being omitted from the direct-purchase whitelist; stocked rations are now purchasable when access rules allow it.   
+- Added/extended tests for parallel quest objectives, chronological taunt priority, concise-combat/quest-objective save round trips, probabilistic authority and survival-ration availability. Global runner increased to **121 launched / 121 awaited / 121 PASS** before bump.   
+- Repository cleanup: removed a local GitHub/push guide that was not meant to live in source. Canonical `.github/workflows/ci.yml` and `release-dinotofu.yml` remain the repository workflow references.   
+
+---   
+
 ## V3.57.08 — Pre-push pass: typed quest follow-ups, city services and Git safeguards   
 
 - This pass is designed as the final consolidation milestone before the first Git push: finish readable, testable systems instead of opening a large new subsystem immediately before publishing the repository.   

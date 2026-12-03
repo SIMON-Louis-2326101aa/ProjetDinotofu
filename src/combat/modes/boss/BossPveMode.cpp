@@ -2313,6 +2313,20 @@ namespace
 
         if (candidates.empty()) return nullptr;
 
+        Player* firstProvoker = nullptr;
+        std::uint64_t firstProvocationPriority = 0;
+        for (Player* candidate : candidates)
+        {
+            if (!candidate->isProvoking()) continue;
+            const std::uint64_t priority = candidate->getProvocationPriority();
+            if (firstProvoker == nullptr || (priority > 0 && priority < firstProvocationPriority))
+            {
+                firstProvoker = candidate;
+                firstProvocationPriority = priority;
+            }
+        }
+        if (firstProvoker != nullptr) return firstProvoker;
+
         int totalScore = std::accumulate(scores.begin(), scores.end(), 0);
         int roll = random.between(1, std::max(1, totalScore));
         int cursor = 0;

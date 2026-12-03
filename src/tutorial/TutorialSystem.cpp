@@ -49,7 +49,7 @@ namespace
                 "Débloqué avec : " + DummyName + ".",
                 "Ce trophée appartient au compte ; le cobaye, lui, appartient surtout au service qualité."
             },
-            false
+            true
         );
         return true;
     }
@@ -74,7 +74,7 @@ namespace
                 "Instructeur : Non. C'est une ville, pas ta cuisine.",
                 "Les lieux importants changent selon la ville : guilde, commerces, auberge, artisans, stockage et événements locaux."
             },
-            false
+            true
         );
 
         bool visitedSomething = false;
@@ -104,7 +104,7 @@ namespace
                         "Jean-Michel Test : Et si je ne lis rien ?",
                         "Instructeur : Alors le registre aura une très belle anecdote à raconter."
                     },
-                    false
+                    true
                 );
             }
             else if (choice == 2)
@@ -118,7 +118,7 @@ namespace
                         "Jean-Michel Test : J'allais acheter neuf cailloux.",
                         "Instructeur : Je sais."
                     },
-                    false
+                    true
                 );
             }
             else if (choice == 3)
@@ -130,7 +130,7 @@ namespace
                         "Instructeur : Les auberges servent surtout de point de repos, de passage et parfois d'information.",
                         "Tous les services ne sont pas identiques partout : le monde n'a pas signé de contrat de franchise."
                     },
-                    false
+                    true
                 );
             }
         }
@@ -151,7 +151,7 @@ namespace
                 "Jean-Michel Test : Donc je lis avant d'accepter ?",
                 "Instructeur : Je commence à croire en toi. Très légèrement."
             },
-            false
+            true
         );
 
         return askContinueOrLeave("CONTRAT ACCEPTÉ");
@@ -183,7 +183,7 @@ namespace
                         "Jean-Michel Test : J'ai regardé le sol et il s'est passé quelque chose.",
                         "Instructeur : Notez la date."
                     },
-                    false
+                    true
                 );
                 continue;
             }
@@ -196,7 +196,7 @@ namespace
                     "Inventaire temporaire du tutoriel : Herbe bleue x1.",
                     "Rien de cette étape ne sera ajouté à ton vrai personnage."
                 },
-                false
+                true
             );
             return true;
         }
@@ -219,7 +219,7 @@ namespace
             false,
             false,
             false,
-            false
+            true
         );
         Random random;
         bool defendedLastTurn = false;
@@ -235,7 +235,7 @@ namespace
                 "Instructeur : Tutoriel.",
                 "Le cobaye utilise de vraies bases de PV et de dégâts, mais cette rencontre reste isolée et sans conséquence."
             },
-            false
+            true
         );
 
         while (!trainingSlime.isDead())
@@ -263,7 +263,7 @@ namespace
                         "Jean-Michel Test : Il est payé ?",
                         "Instructeur : Plus que toi."
                     },
-                    false
+                    true
                 );
                 continue;
             }
@@ -282,7 +282,7 @@ namespace
                         DummyName + " inflige " + std::to_string(damage) + " dégâts" + (critical ? " critiques." : "."),
                         "Instructeur : Les dégâts réels dépendront ensuite de ta classe, de ton équipement, de tes effets et de la situation."
                     },
-                    false
+                    true
                 );
             }
             else
@@ -294,7 +294,7 @@ namespace
                         DummyName + " se met en garde.",
                         "Instructeur : Défendre sacrifie de la pression immédiate pour mieux encaisser ou préparer la suite selon le système de combat."
                     },
-                    false
+                    true
                 );
             }
 
@@ -320,7 +320,7 @@ namespace
                         "Instructeur : Dans une vraie partie, personne ne promet ce filet de sécurité.",
                         "Jean-Michel Test : Je proteste contre le mot « sérieuse »."
                     },
-                    false
+                    true
                 );
             }
         }
@@ -334,8 +334,98 @@ namespace
                 "Jean-Michel Test : Donc ça devient pire ?",
                 "Instructeur : Beaucoup plus intéressant."
             },
-            false
+            true
         );
+        return true;
+    }
+
+    bool runEverydaySystemsRoom()
+    {
+        bool identitySeen = false;
+        bool inventorySeen = false;
+        bool teamSeen = false;
+        bool journalSeen = false;
+
+        while (!(identitySeen && inventorySeen && teamSeen && journalSeen))
+        {
+            MenuScreen room("TUTORIEL — SALLE D'ESSAIS", "tutorial.everyday_systems.room");
+            room.addSubtitle("Les systèmes que tu reverras souvent en partie");
+            room.addLine("Instructeur : On ne va pas simuler tout Dinotofu. On va juste éviter que tu découvres quatre menus importants en plein danger.");
+            room.addOption(1, "Race, classe et inspection", identitySeen ? "Déjà vu." : "Comprendre ce que l'inspection doit ajouter à la fiche courte.", true, "tutorial.everyday.identity");
+            room.addOption(2, "Inventaire, équipement et consommables", inventorySeen ? "Déjà vu." : "Objets, équipement, charges et raisons d'indisponibilité.", true, "tutorial.everyday.inventory");
+            room.addOption(3, "Alliés, ordres et protection", teamSeen ? "Déjà vu." : "Ordres, autorité, garde dédiée, protection et provocation.", true, "tutorial.everyday.team");
+            room.addOption(4, "Journal, paramètres et sauvegarde", journalSeen ? "Déjà vu." : "Suivre une quête, régler l'affichage et retrouver compte/personnage.", true, "tutorial.everyday.journal");
+            room.addOption(5, "Continuer", "Disponible après les quatre postes.", identitySeen && inventorySeen && teamSeen && journalSeen, "tutorial.everyday.next");
+            room.addOption(0, "Quitter le tutoriel", "Retour à la sélection des personnages.", true, "tutorial.everyday.leave");
+
+            const int choice = TerminalInterface::askMenuChoiceFromOptions(room, "Choisis un poste de la salle d'essais.");
+            Console::clear();
+            if (choice == 0) return false;
+            if (choice == 5) return true;
+
+            if (choice == 1)
+            {
+                identitySeen = true;
+                MessageScreen::show(
+                    "RACE, CLASSE ET INSPECTION",
+                    "tutorial.everyday.identity.info",
+                    {
+                        "La fiche courte sert à choisir vite. Inspecter doit apporter des informations supplémentaires, pas répéter la même ligne.",
+                        "Une race peut changer tes contraintes, passifs, affinités et manière de jouer sans être simplement meilleure qu'une autre.",
+                        "Une classe décrit surtout ton rôle, tes outils et tes affinités de combat.",
+                        "Jean-Michel Test : Donc je peux inspecter avant de choisir ?",
+                        "Instructeur : Oui. Nous avons finalement découvert le concept révolutionnaire de lire avant de signer."
+                    }
+                );
+            }
+            else if (choice == 2)
+            {
+                inventorySeen = true;
+                MessageScreen::show(
+                    "INVENTAIRE ET CONSOMMABLES",
+                    "tutorial.everyday.inventory.info",
+                    {
+                        "Armes, armures, matériaux et consommables n'obéissent pas tous aux mêmes règles.",
+                        "Les consommables ont des quantités réelles : un allié ou un ennemi capable d'en utiliser ne possède pas une réserve infinie par magie.",
+                        "En boutique, inspecte un objet indisponible : le jeu doit expliquer la raison réelle du blocage.",
+                        "Jean-Michel Test : Et si j'achète neuf cailloux maintenant ?",
+                        "Instructeur : Le tutoriel ne peut pas tout réparer."
+                    }
+                );
+            }
+            else if (choice == 3)
+            {
+                teamSeen = true;
+                MessageScreen::show(
+                    "ALLIÉS, ORDRES ET PROTECTION",
+                    "tutorial.everyday.team.info",
+                    {
+                        "Les alliés sont de vraies cibles possibles. Les ennemis réagissent surtout à ce qu'ils ont observé : soin, appel de renforts, danger évident ou ordre direct.",
+                        "Donner des ordres construit une autorité tactique : les alliés comprennent mieux tes habitudes, sans recevoir de bonus gratuit aux statistiques.",
+                        "Protection dédiée : un allié se place devant une cible et peut intercepter presque entièrement un coup.",
+                        "Protection standard : une partie des dégâts est transférée au protecteur. Provocation : elle attire les attaques compatibles.",
+                        "Si plusieurs provocations existent, la première active garde la priorité jusqu'à sa fin.",
+                        "Jean-Michel Test : Je peux provoquer le formateur ?",
+                        "Instructeur : Tu le fais depuis le début."
+                    }
+                );
+            }
+            else if (choice == 4)
+            {
+                journalSeen = true;
+                MessageScreen::show(
+                    "JOURNAL, PARAMÈTRES ET SAUVEGARDE",
+                    "tutorial.everyday.journal.info",
+                    {
+                        "Le journal sépare les quêtes actives, celles prêtes à rendre et les suites obligatoires à continuer.",
+                        "Les paramètres permettent notamment de réduire les explications de combat au nom de l'action et à ses effets utiles.",
+                        "Depuis le jeu, sauvegarde avant de revenir à la sélection des personnages. Depuis cette sélection, tu peux aussi te déconnecter pour changer de compte.",
+                        "L'aide affiche d'abord son texte ; les choix reviennent seulement après validation pour éviter de tout empiler à l'écran."
+                    }
+                );
+            }
+        }
+
         return true;
     }
 
@@ -349,9 +439,12 @@ namespace
                 "Jean-Michel Test : Elles sont où ?",
                 "Instructeur : Imaginaires.",
                 "Dans une vraie mission, les récompenses peuvent être de l'argent, de la réputation, une relation, une information, une opportunité ou une suite de contrat.",
-                "Le monde peut aussi réagir à ce que tu fais : villes, rumeurs, économie, groupes, blessures et conséquences ne vivent pas uniquement dans un menu."
+                "Le monde peut aussi réagir à ce que tu fais : villes, rumeurs, économie, groupes, blessures et conséquences ne vivent pas uniquement dans un menu.",
+                "Instructeur : Plus tard, certains boss et rencontres ont leurs propres règles. On te les apprendra quand elles auront une raison d'exister.",
+                "Jean-Michel Test : Donc pas de démonstration du dragon cosmique maintenant ?",
+                "Instructeur : Tu viens de battre un slime. Restons humbles."
             },
-            false
+            true
         );
 
         MessageScreen::show(
@@ -366,7 +459,7 @@ namespace
                 "Instructeur : Nous ajouterons probablement d'autres mécaniques plus tard.",
                 "Jean-Michel Test : ..."
             },
-            false
+            true
         );
     }
 }
@@ -410,6 +503,7 @@ bool TutorialSystem::run(const std::string& accountName)
     if (!runQuestLesson()) return false;
     if (!runExplorationLesson()) return false;
     if (!runCombatLesson()) return false;
+    if (!runEverydaySystemsRoom()) return false;
 
     showFinalLesson();
     grantAccountTutorialTitle(accountName, CompletedTitle);

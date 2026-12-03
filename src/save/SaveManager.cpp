@@ -1442,6 +1442,7 @@ bool SaveManager::savePlayerSnapshot(
     file << "    \"equippedArmorName\": \"" << escapeJson(armor.getName()) << "\",\n";
     file << "    \"interfaceHintFrequency\": \"" << escapeJson(player.getInterfaceHintFrequency()) << "\",\n";
     file << "    \"revealHiddenTitles\": " << (player.areHiddenTitlesRevealed() ? "true" : "false") << ",\n";
+    file << "    \"conciseCombatDisplay\": " << (player.usesConciseCombatDisplay() ? "true" : "false") << ",\n";
     file << "    \"graphicalImagesEnabled\": " << (player.areGraphicalImagesEnabled() ? "true" : "false") << ",\n";
     file << "    \"imagePolicy\": \"images_supplementary_no_hidden_information_terminal_disabled\",\n";
     file << "    \"storyModeStarted\": " << (player.hasStoryModeStarted() ? "true" : "false") << ",\n";
@@ -2678,6 +2679,11 @@ bool SaveManager::savePlayerSnapshot(
              << ", \"linkedQuestRequiredState\": \"" << escapeJson(quest.linkedQuestRequiredState) << "\""
              << ", \"retroactiveProgress\": " << (quest.retroactiveProgress ? "true" : "false")
              << ", \"hideFutureSteps\": " << (quest.hideFutureSteps ? "true" : "false")
+             << ", \"extraObjectiveLabels\": \"" << escapeJson(quest.extraObjectiveLabels) << "\""
+             << ", \"extraObjectiveTypes\": \"" << escapeJson(quest.extraObjectiveTypes) << "\""
+             << ", \"extraObjectiveKeys\": \"" << escapeJson(quest.extraObjectiveKeys) << "\""
+             << ", \"extraObjectiveTargets\": \"" << escapeJson(quest.extraObjectiveTargets) << "\""
+             << ", \"extraObjectiveProgress\": \"" << escapeJson(quest.extraObjectiveProgress) << "\""
              << ", \"phaseTwoChecked\": " << (quest.phaseTwoChecked ? "true" : "false")
              << ", \"phaseTwoOffered\": " << (quest.phaseTwoOffered ? "true" : "false")
              << ", \"phaseTwoActive\": " << (quest.phaseTwoActive ? "true" : "false")
@@ -3146,6 +3152,7 @@ bool SaveManager::loadPlayerSnapshot(
     int equippedArmorIndex = extractIntValue(content, "equippedArmorIndex", -1);
     std::string interfaceHintFrequency = extractStringValue(content, "interfaceHintFrequency", "faible");
     bool revealHiddenTitles = extractBoolValue(content, "revealHiddenTitles", false);
+    bool conciseCombatDisplay = extractBoolValue(content, "conciseCombatDisplay", false);
     std::string ammunitionSelectionPolicy = extractStringValue(content, "ammunitionSelectionPolicy", "ask");
     std::string magicMaterialSelectionPolicy = extractStringValue(content, "magicMaterialSelectionPolicy", "ask");
     std::string lootPickupPolicy = extractStringValue(content, "lootPickupPolicy", "all");
@@ -3218,6 +3225,7 @@ bool SaveManager::loadPlayerSnapshot(
     player.setClone(extractBoolValue(content, "clone", false));
     player.setInterfaceHintFrequency(interfaceHintFrequency);
     player.setRevealHiddenTitles(revealHiddenTitles);
+    player.setConciseCombatDisplay(conciseCombatDisplay);
     player.setAmmunitionSelectionPolicy(ammunitionSelectionPolicy);
     player.setMagicMaterialSelectionPolicy(magicMaterialSelectionPolicy);
     player.setGraphicalImagesEnabled(graphicalImagesEnabled);
@@ -4516,6 +4524,11 @@ bool SaveManager::loadPlayerSnapshot(
         quest.linkedQuestRequiredState = extractStringValue(object, "linkedQuestRequiredState", "turned_in");
         quest.retroactiveProgress = extractBoolValue(object, "retroactiveProgress", false);
         quest.hideFutureSteps = extractBoolValue(object, "hideFutureSteps", false);
+        quest.extraObjectiveLabels = extractStringValue(object, "extraObjectiveLabels", "");
+        quest.extraObjectiveTypes = extractStringValue(object, "extraObjectiveTypes", "");
+        quest.extraObjectiveKeys = extractStringValue(object, "extraObjectiveKeys", "");
+        quest.extraObjectiveTargets = extractStringValue(object, "extraObjectiveTargets", "");
+        quest.extraObjectiveProgress = extractStringValue(object, "extraObjectiveProgress", "");
         quest.phaseTwoChecked = extractBoolValue(object, "phaseTwoChecked", false);
         quest.phaseTwoOffered = extractBoolValue(object, "phaseTwoOffered", false);
         quest.phaseTwoActive = extractBoolValue(object, "phaseTwoActive", false);

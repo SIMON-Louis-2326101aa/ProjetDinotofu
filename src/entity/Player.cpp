@@ -369,6 +369,7 @@ Player::Player() : Entity()
     activeTitles.clear();
     interfaceHintFrequency = "faible";
     revealHiddenTitles = false;
+    conciseCombatDisplay = false;
     graphicalImagesEnabled = false;
     storyChapter = 0;
     storyStep = 0;
@@ -517,6 +518,7 @@ Player::Player(
     activeTitles.clear();
     interfaceHintFrequency = "faible";
     revealHiddenTitles = false;
+    conciseCombatDisplay = false;
     graphicalImagesEnabled = false;
     storyChapter = 0;
     storyStep = 0;
@@ -762,6 +764,16 @@ bool Player::areHiddenTitlesRevealed() const
 void Player::setRevealHiddenTitles(bool enabled)
 {
     revealHiddenTitles = enabled;
+}
+
+bool Player::usesConciseCombatDisplay() const
+{
+    return conciseCombatDisplay;
+}
+
+void Player::setConciseCombatDisplay(bool enabled)
+{
+    conciseCombatDisplay = enabled;
 }
 
 bool Player::areInterfaceHintsDisabled() const

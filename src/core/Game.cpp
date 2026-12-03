@@ -2676,6 +2676,7 @@ void Game::openInterfaceSettingsMenu()
         screen.addSubtitle("Réglages modifiables à tout moment");
         mainPlayer.forceTerminalImagePolicy();
         screen.addLine("Fréquence actuelle des indications : " + mainPlayer.getInterfaceHintFrequencyLabel());
+        screen.addLine(std::string("Affichage combat : ") + (mainPlayer.usesConciseCombatDisplay() ? "concis" : "détaillé"));
         screen.addLine("Images : désactivées en terminal, non activables depuis le terminal.");
         screen.addLine("Règle images : elles seront toujours un supplément visuel. Aucune info ne doit disparaître si elles sont activées en IG.");
         screen.addLine("null : aucune indication volontaire hors inspection ou avertissement vital.");
@@ -2695,6 +2696,13 @@ void Game::openInterfaceSettingsMenu()
                 : "Par défaut les titres secrets restent en ????. L'activation peut spoiler l'histoire et le contenu général du jeu.",
             true,
             "settings.titles.spoilers");
+        screen.addOption(7,
+            std::string("Affichage combat : ") + (mainPlayer.usesConciseCombatDisplay() ? "concis" : "détaillé"),
+            mainPlayer.usesConciseCombatDisplay()
+                ? "Affiche surtout le nom des actions et leurs effets utiles. Réactive le mode détaillé si tu veux davantage d'explications."
+                : "Réduit les descriptions de combat aux effets importants pour éviter le spam d'informations.",
+            true,
+            "settings.combat_display");
 
         const int choice = TerminalInterface::askMenuChoiceFromOptions(screen, "Choisis un réglage.");
         Console::clear();
@@ -2762,6 +2770,22 @@ void Game::openInterfaceSettingsMenu()
                     );
                 }
             }
+            continue;
+        }
+
+
+        if (choice == 7)
+        {
+            mainPlayer.setConciseCombatDisplay(!mainPlayer.usesConciseCombatDisplay());
+            saveCurrentProgress("Affichage combat");
+            MessageScreen::show(
+                "AFFICHAGE COMBAT",
+                "utility.settings.combat_display.changed",
+                {std::string("Mode activé : ") + (mainPlayer.usesConciseCombatDisplay() ? "concis." : "détaillé."),
+                 mainPlayer.usesConciseCombatDisplay()
+                    ? "Les menus de combat privilégient désormais le nom de l'action et ses effets utiles."
+                    : "Les menus de combat affichent de nouveau les explications complètes."}
+            );
             continue;
         }
 

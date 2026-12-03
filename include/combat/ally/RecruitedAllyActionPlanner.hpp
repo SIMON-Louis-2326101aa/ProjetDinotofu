@@ -39,6 +39,7 @@ struct RecruitedAllyActionContext
     bool techniqueAllowed = true;
     int dangerPercent = 50;
     int relationshipScore = 0;
+    int authorityPercent = 45;
 };
 
 struct RecruitedAllyActionDecision

@@ -1139,7 +1139,7 @@ namespace QuestStorySupport
                 };
                 const std::vector<std::string> statuses = chapterOneReferentStatusLines(player);
                 lines.insert(lines.end(), statuses.begin(), statuses.end());
-                MessageScreen::show("MIRA — BILAN DES QUATRE", "quest.story.mira.referents_notified", lines, false);
+                MessageScreen::show("MIRA — BILAN DES QUATRE", "quest.story.mira.referents_notified", lines, true);
                 return true;
             }
 
@@ -1153,7 +1153,7 @@ namespace QuestStorySupport
                 };
                 const std::vector<std::string> statuses = chapterOneReferentStatusLines(player);
                 lines.insert(lines.end(), statuses.begin(), statuses.end());
-                MessageScreen::show("MIRA — LE TOUR N'EST PAS FINI", "quest.story.mira.referents_pending", lines, false);
+                MessageScreen::show("MIRA — LE TOUR N'EST PAS FINI", "quest.story.mira.referents_pending", lines, true);
                 return true;
             }
 
@@ -1171,7 +1171,7 @@ namespace QuestStorySupport
                     : (questIsTurnedInInLog(player, "story_ch1_mira_main")
                         ? "[fait] Mira a validé le bilan. La conclusion du chapitre est prête."
                         : "Il reste au moins une quête de référent à terminer ou à rendre auprès de son propriétaire."));
-                MessageScreen::show("MIRA — FAIRE RESPIRER LES MURS", "quest.story.mira.bundle_status", lines, false);
+                MessageScreen::show("MIRA — FAIRE RESPIRER LES MURS", "quest.story.mira.bundle_status", lines, true);
                 return true;
             }
 
@@ -1207,7 +1207,7 @@ namespace QuestStorySupport
             {
                 lines.push_back("Les autres référents restent disponibles dans n'importe quel ordre.");
             }
-            MessageScreen::show("DE LA PART DE MIRA", "quest.story.referent.main_added", lines, false);
+            MessageScreen::show("DE LA PART DE MIRA", "quest.story.referent.main_added", lines, true);
             return true;
         }
 
@@ -1226,7 +1226,7 @@ namespace QuestStorySupport
             lines.push_back("Indice de Lysa : les Feuilles amères de soin s'obtiennent surtout chez l'Herboriste, via les stocks de plantes, certains services de ville ou l'exploration végétale comme la Forêt ancienne.");
             lines.push_back("Elle accepte des feuilles normales ou de meilleure qualité : la livraison vérifie l'équivalent de quantité dans l'inventaire.");
         }
-        MessageScreen::show("DEMANDE PRINCIPALE", "quest.story.referent.main_status", lines, false);
+        MessageScreen::show("DEMANDE PRINCIPALE", "quest.story.referent.main_status", lines, true);
         return true;
     }
 

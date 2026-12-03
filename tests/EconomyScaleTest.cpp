@@ -3,6 +3,7 @@
 #include "item/Inventory.hpp"
 #include "economy/shop/ShopCatalog.hpp"
 #include "economy/shop/ShopPriceRules.hpp"
+#include "economy/shop/ShopTransactionSystem.hpp"
 #include "quest/QuestCatalog.hpp"
 #include "progression/DifficultyRules.hpp"
 #include "progression/DifficultyMode.hpp"
@@ -270,6 +271,11 @@ int main()
             {
                 sawSurvivalRation = true;
                 assert(item.getBuyPrice() <= 20);
+                if (item.getStock() > 0)
+                {
+                    assert(ShopTransactionSystem::canBeBoughtNow(item));
+                    assert(ShopTransactionSystem::purchaseAvailabilityReason(item) == "disponible à l'achat");
+                }
             }
             else if (item.getId() == "warm_meal_voucher")
             {

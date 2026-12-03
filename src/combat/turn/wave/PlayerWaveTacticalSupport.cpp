@@ -452,7 +452,7 @@ namespace PlayerWaveTacticalSupport
         }
 
         MenuScreen targetScreen("SIGNAL À COUPER", screenId + ".target");
-        targetScreen.addLine("Choisis l'appelant, le chef ou la créature de bande dont tu veux briser le rythme.");
+        targetScreen.addLine("Choisis l'appelant, le chef ou la créature de bande que tu veux perturber.");
         targetScreen.addBackOption("Retour", screenId + ".back");
 
         for (int option = 0; option < static_cast<int>(signalTargets.size()); ++option)
@@ -1474,7 +1474,7 @@ namespace PlayerWaveTacticalSupport
         }
         else
         {
-            hint = "Corps lisible : une observation du rythme peut quand même ouvrir une zone faible.";
+            hint = "Corps lisible : une observation attentive peut quand même révéler une zone vulnérable.";
         }
 
         if (!profile.durabilityLine.empty())

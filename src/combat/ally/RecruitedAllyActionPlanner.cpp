@@ -88,7 +88,18 @@ RecruitedAllyActionDecision RecruitedAllyActionPlanner::decide(
         return {RecruitedAllyActionType::SelfHeal, false, "survie personnelle prioritaire"};
     }
 
-    if (context.orderedHeal)
+    const bool hasOrder = context.orderedHeal || context.orderedGuard || context.orderedTechnique || context.hasDirectOrder;
+    bool followsOrder = true;
+    if (hasOrder)
+    {
+        int followChance = 38 + context.authorityPercent / 2
+            + RecruitedAllyCombatRoster::maturityTier(ally) * 4
+            + std::clamp(context.relationshipScore, -40, 60) / 8;
+        followChance = std::clamp(followChance, 52, 98);
+        followsOrder = random.between(1, 100) <= followChance;
+    }
+
+    if (context.orderedHeal && followsOrder)
     {
         if (context.leaderPresent && context.leaderCanBeHealed && context.leaderHpPercent < 100)
             return {RecruitedAllyActionType::HealLeader, true, "ordre de soin du chef"};
@@ -111,7 +122,7 @@ RecruitedAllyActionDecision RecruitedAllyActionPlanner::decide(
         }
     }
 
-    if (context.orderedGuard)
+    if (context.orderedGuard && followsOrder)
     {
         return {RecruitedAllyActionType::Guard, true, "ordre de garde"};
     }
@@ -119,15 +130,17 @@ RecruitedAllyActionDecision RecruitedAllyActionPlanner::decide(
     if (context.techniqueAllowed && context.techniqueAvailable)
     {
         int chance = naturalTechniqueChance(ally, std::max(1, context.enemyCount), context.bossContext);
-        if (context.orderedTechnique)
+        if (context.orderedTechnique && followsOrder)
             chance = orderedTechniqueChance(ally, true);
-        else if (context.hasDirectOrder)
+        else if (context.hasDirectOrder && followsOrder)
             chance = orderedTechniqueChance(ally, false);
+        else if (hasOrder && !followsOrder)
+            chance = std::min(chance, 22);
 
         if (random.between(1, 100) <= chance)
         {
-            return {RecruitedAllyActionType::Technique, context.orderedTechnique || context.hasDirectOrder,
-                context.orderedTechnique ? "technique demandée par le chef" : "fenêtre tactique détectée"};
+            return {RecruitedAllyActionType::Technique, followsOrder && (context.orderedTechnique || context.hasDirectOrder),
+                followsOrder && context.orderedTechnique ? "technique demandée par le chef" : "fenêtre tactique détectée"};
         }
     }
 

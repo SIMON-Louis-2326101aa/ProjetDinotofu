@@ -4,7 +4,7 @@ Dinotofu is a C++23 RPG / arena game. The terminal version remains the stable fo
 
 ## Current version   
 
-- Current version: **V3.57.08**   
+- Current version: **V3.57.09**   
 - Important save checkpoint: **V3.57.00**. Characters last adapted before this checkpoint must complete the explicit transition ritual before normal loading.    This checkpoint protects the onboarding consolidation, isolated tutorial and account/title progression introduced around V3.57.   
 - Before that transition, Dinotofu creates a dedicated non-overwriting pre-update backup. Very old or unversioned characters keep the stronger legacy warning, but they can no longer bypass the mandatory V3.57.00 backup + transition ritual.   
 

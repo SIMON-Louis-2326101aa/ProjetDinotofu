@@ -106,6 +106,8 @@ wait_bg_test() {
 run_bg_test "rival" "tests/RivalEmergenceSystemTest.cpp" "src/combat/rival/RivalEmergenceSystem.cpp"
 run_bg_test "lang" "tests/LanguageSystemTest.cpp" "src/progression/language/LanguageSystem.cpp" -ffunction-sections -fdata-sections -Wl,--gc-sections
 run_bg_test "quest_lang" "tests/QuestLanguageSystemTest.cpp" "src/quest/language/QuestLanguageSystem.cpp" -ffunction-sections -fdata-sections -Wl,--gc-sections
+run_bg_test "quest_objectives" "tests/QuestObjectiveSystemTest.cpp" "$PROJECT_OBJECTS"
+run_bg_test "provocation_priority" "tests/ProvocationPriorityTest.cpp" "$PROJECT_OBJECTS"
 run_bg_test "living" "tests/LivingWorldContentTest.cpp" "$PROJECT_OBJECTS_LIVING"
 run_bg_test "biome" "tests/BiomeNonCombatInteractionSystemTest.cpp" "src/adventure/content/BiomeNonCombatInteractionSystem.cpp"
 run_bg_test "npc_rel" "tests/NpcRelationshipSystemTest.cpp" "src/world/npc/NpcRelationshipSystem.cpp"
@@ -370,6 +372,8 @@ grep -q 'language_goblin_primer' src/economy/shop/LibraryInformationCatalog.cpp 
 grep -q 'QuestLanguageSystem::canRead' src/interface/menu/quest/QuestMenu.cpp || fail "contrats étrangers non reliés au journal"
 wait_bg_test "lang" "catalogue de langues invalide"
 wait_bg_test "quest_lang" "affectation des langues de quête invalide"
+wait_bg_test "quest_objectives" "objectifs parallèles de quête invalides"
+wait_bg_test "provocation_priority" "priorité chronologique des provocations invalide"
 pass "langues, bibliothèque, dialogues et contrats étrangers testés"
 
 [[ -f include/adventure/flavor/ExplorationLanguageTrace.hpp && -f src/adventure/flavor/ExplorationLanguageTrace.cpp ]] || fail "traces linguistiques d'exploration absentes"

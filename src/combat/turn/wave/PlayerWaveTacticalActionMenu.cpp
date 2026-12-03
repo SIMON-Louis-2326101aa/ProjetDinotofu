@@ -123,70 +123,130 @@ namespace
 
         MenuScreen screen("ACTIONS TACTIQUES", "wave.combat.tactical_actions");
         screen.addSubtitle("Objets, terrain, observation active et ouvertures");
-        screen.addLine("Chaque geste prend le tour, mais change la façon dont la ligne respire.");
-        screen.addLine("Les actifs restent choisis. Les usages réussis montent leur maîtrise, et certains passifs naissent après 3 essais.");
-        screen.addLine("Les paliers donnent surtout fiabilité, précision, souffle ou petit rythme : pas de bonus absurde trop tôt.");
+        screen.addLine("Chaque geste affiché consomme le tour s'il est réellement utilisé.");
+        screen.addLine("Les techniques trop avancées et encore jamais utilisées restent cachées jusqu'à devenir accessibles.");
+        screen.addLine("Les usages réussis améliorent surtout la fiabilité, la précision et le contrôle, sans bonus de statistiques gratuit.");
         screen.addBackOption("Retour", "wave.combat.tactical_actions.back");
-        screen.addOption(1, "Lancer une lanterne sur une cible", "Consomme une lanterne. Dégâts légers et effet de zone selon le type." + tacticalMasteryMenuHint(player, "lanterne_cible") + tacticalLevelRequirementHint(player, "lanterne_cible"), (hasLantern && hasEnemy) && tacticalLevelUnlocked(player, "lanterne_cible"), "wave.combat.tactical_actions.lantern_target");
-        screen.addOption(2, "Jeter une lanterne au sol", "Consomme une lanterne. Gêne plusieurs ennemis actifs et prépare le terrain." + tacticalMasteryMenuHint(player, "lanterne_sol") + tacticalLevelRequirementHint(player, "lanterne_sol"), (hasLantern && hasEnemy) && tacticalLevelUnlocked(player, "lanterne_sol"), "wave.combat.tactical_actions.lantern_floor");
-        screen.addOption(3, "Coup de pied / repousser", "Petit dégât, affaiblit brièvement une cible et force un mauvais appui." + tacticalMasteryMenuHint(player, "coup_de_pied") + tacticalLevelRequirementHint(player, "coup_de_pied"), (hasEnemy) && tacticalLevelUnlocked(player, "coup_de_pied"), "wave.combat.tactical_actions.kick");
-        screen.addOption(4, "Poussière / objet au sol", "Gêne une cible sans consommer de ressource spéciale." + tacticalMasteryMenuHint(player, "poussiere") + tacticalLevelRequirementHint(player, "poussiere"), (hasEnemy) && tacticalLevelUnlocked(player, "poussiere"), "wave.combat.tactical_actions.dust");
-        screen.addOption(5, "Observer activement", "Révèle la cible et applique une petite vulnérabilité tactique." + tacticalMasteryMenuHint(player, "observation_active") + tacticalLevelRequirementHint(player, "observation_active"), (hasEnemy) && tacticalLevelUnlocked(player, "observation_active"), "wave.combat.tactical_actions.observe");
-        screen.addOption(6, "Exploiter une ouverture", "Transforme blessure/statut/vulnérabilité en réaction tactique. Disponible si une cible est ouverte." + tacticalMasteryMenuHint(player, "exploitation_ouverture") + tacticalLevelRequirementHint(player, "exploitation_ouverture"), (hasOpening) && tacticalLevelUnlocked(player, "exploitation_ouverture"), "wave.combat.tactical_actions.exploit_opening");
-        screen.addOption(7, "Piège improvisé de terrain", "Consomme un petit matériau et gêne la ligne ennemie avec un bricolage rapide, distinct d'une vraie bombe d'atelier." + tacticalMasteryMenuHint(player, "piege_artisan") + tacticalLevelRequirementHint(player, "piege_artisan"), (hasEnemy && hasTrapMaterial) && tacticalLevelUnlocked(player, "piege_artisan"), "wave.combat.tactical_actions.craft_trap");
-        screen.addOption(8, "Enduire / fusionner vite l'arme", "Consomme un composant pour préparer l'arme et appliquer un effet de terrain sur une cible." + tacticalMasteryMenuHint(player, "preparation_arme") + tacticalLevelRequirementHint(player, "preparation_arme"), (hasEnemy && hasWeaponPreparation) && tacticalLevelUnlocked(player, "preparation_arme"), "wave.combat.tactical_actions.weapon_coating");
-        screen.addOption(9, "Brise-garde", "Contrôle court : dégâts faibles, vulnérabilité et affaiblissement. Plus utile contre les cibles déjà solides." + tacticalMasteryMenuHint(player, "brise_garde") + tacticalLevelRequirementHint(player, "brise_garde"), (hasEnemy) && tacticalLevelUnlocked(player, "brise_garde"), "wave.combat.tactical_actions.guard_break");
-        screen.addOption(10, "Tenir la ligne / couvrir", "Action de soutien : garde, provocation courte et bonus défensif sans taper plus fort." + tacticalMasteryMenuHint(player, "posture_soutien") + tacticalLevelRequirementHint(player, "posture_soutien"), (true) && tacticalLevelUnlocked(player, "posture_soutien"), "wave.combat.tactical_actions.support_stance");
-        screen.addOption(11, "Casser la formation", "Perturbe plusieurs ennemis, retire certaines postures et prépare une vraie reprise de tempo." + tacticalMasteryMenuHint(player, "rupture_formation") + tacticalLevelRequirementHint(player, "rupture_formation"), (hasFormation) && tacticalLevelUnlocked(player, "rupture_formation"), "wave.combat.tactical_actions.break_formation");
-        screen.addOption(12, "Couper le signal", "Bouscule un appelant ou une race de bande avant que l'appel ne parte vraiment." + tacticalMasteryMenuHint(player, "coupe_signal") + tacticalLevelRequirementHint(player, "coupe_signal"), (hasSignal) && tacticalLevelUnlocked(player, "coupe_signal"), "wave.combat.tactical_actions.cut_signal");
-        screen.addOption(13, "Viser une faille de corps", "Cherche une jointure, un noyau, un ventre mou ou une zone fragile selon la matière." + tacticalMasteryMenuHint(player, "lecture_corps") + tacticalLevelRequirementHint(player, "lecture_corps"), (hasEnemy) && tacticalLevelUnlocked(player, "lecture_corps"), "wave.combat.tactical_actions.body_weakpoint");
-        screen.addOption(14, "Forcer une chaîne d'états", "Fait réagir plusieurs blessures, venins, brûlures ou failles déjà présents sur une cible." + tacticalMasteryMenuHint(player, "chaine_etats") + tacticalLevelRequirementHint(player, "chaine_etats"), (hasStatusCombo) && tacticalLevelUnlocked(player, "chaine_etats"), "wave.combat.tactical_actions.status_chain");
-        screen.addOption(15, "Marquer une proie", "Désigne une cible, révèle sa lecture et prépare le prochain vrai impact contre elle." + tacticalMasteryMenuHint(player, "marque_proie") + tacticalLevelRequirementHint(player, "marque_proie"), (hasEnemy) && tacticalLevelUnlocked(player, "marque_proie"), "wave.combat.tactical_actions.mark_prey");
-        screen.addOption(16, "Sens du retrait", "Recule proprement : garde courte, souffle repris et ligne moins facile à punir." + tacticalMasteryMenuHint(player, "retrait_controle") + tacticalLevelRequirementHint(player, "retrait_controle"), (true) && tacticalLevelUnlocked(player, "retrait_controle"), "wave.combat.tactical_actions.controlled_retreat");
-        screen.addOption(17, "Lire la menace", "Repère le rôle dangereux d'une cible et prépare la réponse adaptée." + tacticalMasteryMenuHint(player, "lecture_menace") + tacticalLevelRequirementHint(player, "lecture_menace"), (hasEnemy) && tacticalLevelUnlocked(player, "lecture_menace"), "wave.combat.tactical_actions.threat_read");
-        screen.addOption(18, "Lecture du balayage bas", "Geste large contre les petites cibles, ailes basses, pattes ou appuis nerveux." + tacticalMasteryMenuHint(player, "balayage_bas") + tacticalLevelRequirementHint(player, "balayage_bas"), (hasMobileTarget) && tacticalLevelUnlocked(player, "balayage_bas"), "wave.combat.tactical_actions.low_sweep");
-        screen.addOption(19, "Étouffer la concentration", "Bouscule un soigneur, lanceur, porteur d'effet ou profil instable avant son prochain geste." + tacticalMasteryMenuHint(player, "rupture_concentration") + tacticalLevelRequirementHint(player, "rupture_concentration"), (hasFocusTarget) && tacticalLevelUnlocked(player, "rupture_concentration"), "wave.combat.tactical_actions.focus_break");
-        screen.addOption(20, "Rompre l'allonge", "Casse la distance d'un tireur, lancier, duelliste ou lanceur trop bien placé." + tacticalMasteryMenuHint(player, "rupture_allonge") + tacticalLevelRequirementHint(player, "rupture_allonge"), (hasReachTarget) && tacticalLevelUnlocked(player, "rupture_allonge"), "wave.combat.tactical_actions.reach_break");
-        screen.addOption(21, "Percer le rempart", "Cherche un angle contre bouclier, carapace, armure lourde ou corps verrouillé." + tacticalMasteryMenuHint(player, "perce_rempart") + tacticalLevelRequirementHint(player, "perce_rempart"), (hasShieldTarget) && tacticalLevelUnlocked(player, "perce_rempart"), "wave.combat.tactical_actions.shield_pierce");
-        screen.addOption(22, "Rompre l'ancrage occulte", "Perturbe une marque, une aura, un mort-vivant, un spectre ou une énergie instable." + tacticalMasteryMenuHint(player, "rupture_ancrage") + tacticalLevelRequirementHint(player, "rupture_ancrage"), (hasOccultTarget) && tacticalLevelUnlocked(player, "rupture_ancrage"), "wave.combat.tactical_actions.anchor_break");
-        screen.addOption(23, "Souffle rallié", "Resserre ton rythme : garde, précision et moral sans chercher un dégât immédiat." + tacticalMasteryMenuHint(player, "souffle_ralliement") + tacticalLevelRequirementHint(player, "souffle_ralliement"), (true) && tacticalLevelUnlocked(player, "souffle_ralliement"), "wave.combat.tactical_actions.rally_breath");
-        screen.addOption(24, "Élan canalisé", "Attaque vive : dégâts directs puis souffle offensif si le mouvement traverse vraiment." + tacticalMasteryMenuHint(player, "frappe_elan") + tacticalLevelRequirementHint(player, "frappe_elan"), (hasEnemy) && tacticalLevelUnlocked(player, "frappe_elan"), "wave.combat.tactical_actions.momentum_strike");
-        screen.addOption(25, "Réflexe de voile", "Protection courte : garde, résistance élémentaire et petite régénération de survie." + tacticalMasteryMenuHint(player, "voile_urgence") + tacticalLevelRequirementHint(player, "voile_urgence"), (true) && tacticalLevelUnlocked(player, "voile_urgence"), "wave.combat.tactical_actions.emergency_ward");
-        screen.addOption(26, "Instabilité apprivoisée", "Geste magique ou alchimique : petit impact et effet élémentaire imprévisible." + tacticalMasteryMenuHint(player, "etincelle_instable") + tacticalLevelRequirementHint(player, "etincelle_instable"), (hasEnemy) && tacticalLevelUnlocked(player, "etincelle_instable"), "wave.combat.tactical_actions.wild_spark");
-        screen.addOption(27, "Voix de guerre", "Buff de tempo : puissance, précision et garde courte avant la prochaine mêlée." + tacticalMasteryMenuHint(player, "cri_guerre") + tacticalLevelRequirementHint(player, "cri_guerre"), (true) && tacticalLevelUnlocked(player, "cri_guerre"), "wave.combat.tactical_actions.war_cry");
-        screen.addOption(28, "Pas de l'ombre", "Technique agile : voleur, assassin, roublard, rôdeur, duelliste ou appuis naturellement félins/renards." + tacticalMasteryMenuHint(player, "pas_ombre") + tacticalLevelRequirementHint(player, "pas_ombre"), (canShadowStep) && tacticalLevelUnlocked(player, "pas_ombre"), "wave.combat.tactical_actions.shadow_step");
-        screen.addOption(29, "Coup en arc", "Attaque large : touche jusqu'à deux ennemis actifs avec moins de précision mais plus de présence." + tacticalMasteryMenuHint(player, "coup_arc") + tacticalLevelRequirementHint(player, "coup_arc"), (hasEnemy) && tacticalLevelUnlocked(player, "coup_arc"), "wave.combat.tactical_actions.arc_sweep");
-        screen.addOption(30, "Signe de vigueur", "Soutien personnel : souffle, soin lent et purge légère d'un mauvais état." + tacticalMasteryMenuHint(player, "signe_vigueur") + tacticalLevelRequirementHint(player, "signe_vigueur"), (true) && tacticalLevelUnlocked(player, "signe_vigueur"), "wave.combat.tactical_actions.vigor_sign");
-        screen.addOption(31, "Feinte sournoise", "Technique de lames basses : faux angle, petite entaille et ouverture discrète." + tacticalMasteryMenuHint(player, "feinte_sournoise") + tacticalLevelRequirementHint(player, "feinte_sournoise"), (hasEnemy && canRogueFeint) && tacticalLevelUnlocked(player, "feinte_sournoise"), "wave.combat.tactical_actions.rogue_feint");
-        screen.addOption(32, "Suture de bataille", "Technique de soutien : referme un peu, stabilise et retire parfois un mauvais état." + tacticalMasteryMenuHint(player, "suture_bataille") + tacticalLevelRequirementHint(player, "suture_bataille"), (canBattleSuture) && tacticalLevelUnlocked(player, "suture_bataille"), "wave.combat.tactical_actions.battle_suture");
-        screen.addOption(33, "Canalisation arcanique", "Technique de canalisateur : prépare le prochain geste magique ou alchimique sans frapper tout de suite." + tacticalMasteryMenuHint(player, "canalisation_arcanique") + tacticalLevelRequirementHint(player, "canalisation_arcanique"), (canArcaneChannel) && tacticalLevelUnlocked(player, "canalisation_arcanique"), "wave.combat.tactical_actions.arcane_channel");
-        screen.addOption(34, "Serment du rempart", "Technique de front : attire les regards, durcit la garde et tient la ligne." + tacticalMasteryMenuHint(player, "serment_rempart") + tacticalLevelRequirementHint(player, "serment_rempart"), (canGuardianOath) && tacticalLevelUnlocked(player, "serment_rempart"), "wave.combat.tactical_actions.rampart_oath");
-        screen.addOption(35, "Tir d'arrêt", "Technique de pisteur : projectile ou geste précis pour stopper une avance." + tacticalMasteryMenuHint(player, "tir_arret") + tacticalLevelRequirementHint(player, "tir_arret"), (hasEnemy && canStoppingShot) && tacticalLevelUnlocked(player, "tir_arret"), "wave.combat.tactical_actions.stopping_shot");
-        screen.addOption(36, "Rage maîtrisée", "Technique de front : frappe dure puis canalise l'élan au lieu de le laisser déborder." + tacticalMasteryMenuHint(player, "rage_maitrisee") + tacticalLevelRequirementHint(player, "rage_maitrisee"), (hasEnemy && canMasteredRage) && tacticalLevelUnlocked(player, "rage_maitrisee"), "wave.combat.tactical_actions.mastered_rage");
-        screen.addOption(37, "Ordre de bataille", "Technique de commandement : rythme, précision et tenue de ligne sans frapper directement." + tacticalMasteryMenuHint(player, "ordre_bataille") + tacticalLevelRequirementHint(player, "ordre_bataille"), (canBattleOrder) && tacticalLevelUnlocked(player, "ordre_bataille"), "wave.combat.tactical_actions.battle_order");
-        screen.addOption(38, "Totem de souffle", "Technique de nature : ancre courte, souffle lent et protection vivante." + tacticalMasteryMenuHint(player, "totem_souffle") + tacticalLevelRequirementHint(player, "totem_souffle"), (canBreathTotem) && tacticalLevelUnlocked(player, "totem_souffle"), "wave.combat.tactical_actions.breath_totem");
-        screen.addOption(39, "Bombe d'atelier", "Technique d'artisan : projectile bricolé, effet instable et vrai impact de terrain." + tacticalMasteryMenuHint(player, "bombe_atelier") + tacticalLevelRequirementHint(player, "bombe_atelier"), (hasEnemy && canWorkshopBomb) && tacticalLevelUnlocked(player, "bombe_atelier"), "wave.combat.tactical_actions.workshop_bomb");
-        screen.addOption(40, "Prière d'acier", "Technique sacrée : protection, souffle et purification courte sous pression." + tacticalMasteryMenuHint(player, "priere_acier") + tacticalLevelRequirementHint(player, "priere_acier"), (canSteelPrayer) && tacticalLevelUnlocked(player, "priere_acier"), "wave.combat.tactical_actions.steel_prayer");
-        screen.addOption(41, "Mantra intérieur", "Technique martiale : souffle, précision, garde et purge d'un mauvais rythme." + tacticalMasteryMenuHint(player, "mantra_interieur") + tacticalLevelRequirementHint(player, "mantra_interieur"), (canInnerMantra) && tacticalLevelUnlocked(player, "mantra_interieur"), "wave.combat.tactical_actions.inner_mantra");
-        screen.addOption(42, "Image trompeuse", "Technique d'illusion : laisse une fausse ouverture et revient par un angle plus sûr." + tacticalMasteryMenuHint(player, "image_trompeuse") + tacticalLevelRequirementHint(player, "image_trompeuse"), (hasEnemy && canTrickImage) && tacticalLevelUnlocked(player, "image_trompeuse"), "wave.combat.tactical_actions.trick_image");
-        screen.addOption(43, "Lien d'invocation", "Technique de lien : ancre une présence alliée ou spectrale autour de la ligne." + tacticalMasteryMenuHint(player, "lien_invocation") + tacticalLevelRequirementHint(player, "lien_invocation"), (canSummoningLink) && tacticalLevelUnlocked(player, "lien_invocation"), "wave.combat.tactical_actions.summoning_link");
-        screen.addOption(44, "Pacte sanguin", "Technique risquée : paie un peu de chair pour obtenir élan, morsure et souffle noir." + tacticalMasteryMenuHint(player, "pacte_sanguin") + tacticalLevelRequirementHint(player, "pacte_sanguin"), (hasEnemy && canBloodPact) && tacticalLevelUnlocked(player, "pacte_sanguin"), "wave.combat.tactical_actions.blood_pact");
-        screen.addOption(45, "Remède de fortune", "Technique de terrain : stabilise le corps avec soin, dosage et gestes rapides." + tacticalMasteryMenuHint(player, "remede_fortune") + tacticalLevelRequirementHint(player, "remede_fortune"), (canFieldRemedy) && tacticalLevelUnlocked(player, "remede_fortune"), "wave.combat.tactical_actions.field_remedy");
-        screen.addOption(46, "Lame élémentaire", "Technique élémentaire : charge l'arme ou la main puis frappe avec une couleur instable." + tacticalMasteryMenuHint(player, "lame_elementaire") + tacticalLevelRequirementHint(player, "lame_elementaire"), (hasEnemy && canElementalBlade) && tacticalLevelUnlocked(player, "lame_elementaire"), "wave.combat.tactical_actions.elemental_blade");
-        screen.addOption(47, "Cercle protecteur", "Technique de garde : trace un cercle court qui protège le corps et calme la ligne." + tacticalMasteryMenuHint(player, "cercle_protecteur") + tacticalLevelRequirementHint(player, "cercle_protecteur"), (canProtectiveCircle) && tacticalLevelUnlocked(player, "cercle_protecteur"), "wave.combat.tactical_actions.protective_circle");
-        screen.addOption(48, "Flèche entravante", "Technique de tireur : cloue un appui, une aile ou une fuite avec un tir précis." + tacticalMasteryMenuHint(player, "fleche_entravante") + tacticalLevelRequirementHint(player, "fleche_entravante"), (hasEnemy && canBindingShot) && tacticalLevelUnlocked(player, "fleche_entravante"), "wave.combat.tactical_actions.binding_shot");
-        screen.addOption(49, "Chant revigorant", "Technique de présence : relève le souffle, nettoie la peur et remet du rythme." + tacticalMasteryMenuHint(player, "chant_revigorant") + tacticalLevelRequirementHint(player, "chant_revigorant"), (canInspiringChant) && tacticalLevelUnlocked(player, "chant_revigorant"), "wave.combat.tactical_actions.inspiring_chant");
-        screen.addOption(50, "Instinct de bête", "Technique sauvage : laisse parler les réflexes, gagne l'élan et mord une ouverture." + tacticalMasteryMenuHint(player, "instinct_bete") + tacticalLevelRequirementHint(player, "instinct_bete"), (hasEnemy && canBeastInstinct) && tacticalLevelUnlocked(player, "instinct_bete"), "wave.combat.tactical_actions.beast_instinct");
-        screen.addOption(51, "Danse de lame", "Technique de duel : 2 coups avec une arme légère, 3 coups si deux armes légères sont prêtes." + tacticalMasteryMenuHint(player, "danse_lame") + tacticalLevelRequirementHint(player, "danse_lame"), (hasEnemy && canBladeDance) && tacticalLevelUnlocked(player, "danse_lame"), "wave.combat.tactical_actions.blade_dance");
+        std::vector<int> displayedToOriginalChoice(1, 0);
+        int nextDisplayedChoice = 1;
+        auto addTacticalOption = [&](
+            int originalChoice,
+            const std::string& actionKey,
+            const std::string& title,
+            const std::string& detail,
+            bool enabledNow,
+            const std::string& screenId)
+        {
+            const bool unlockedByLevel = tacticalLevelUnlocked(player, actionKey);
+            const bool alreadyUsed = tacticalMasteryLevel(player, actionKey) > 0
+                || canonicalEventCount(player, "actions_tactiques_combat", actionKey) > 0;
 
-        const int choice = TerminalInterface::askMenuChoiceFromOptions(screen, "Choix invalide.");
+            bool compatibleWithBuild = true;
+            if (actionKey == "pas_ombre") compatibleWithBuild = canShadowStep;
+            else if (actionKey == "feinte_sournoise") compatibleWithBuild = canRogueFeint;
+            else if (actionKey == "suture_bataille") compatibleWithBuild = canBattleSuture;
+            else if (actionKey == "canalisation_arcanique") compatibleWithBuild = canArcaneChannel;
+            else if (actionKey == "serment_rempart") compatibleWithBuild = canGuardianOath;
+            else if (actionKey == "tir_arret") compatibleWithBuild = canStoppingShot;
+            else if (actionKey == "rage_maitrisee") compatibleWithBuild = canMasteredRage;
+            else if (actionKey == "ordre_bataille") compatibleWithBuild = canBattleOrder;
+            else if (actionKey == "totem_souffle") compatibleWithBuild = canBreathTotem;
+            else if (actionKey == "bombe_atelier") compatibleWithBuild = canWorkshopBomb;
+            else if (actionKey == "priere_acier") compatibleWithBuild = canSteelPrayer;
+            else if (actionKey == "mantra_interieur") compatibleWithBuild = canInnerMantra;
+            else if (actionKey == "image_trompeuse") compatibleWithBuild = canTrickImage;
+            else if (actionKey == "lien_invocation") compatibleWithBuild = canSummoningLink;
+            else if (actionKey == "pacte_sanguin") compatibleWithBuild = canBloodPact;
+            else if (actionKey == "remede_fortune") compatibleWithBuild = canFieldRemedy;
+            else if (actionKey == "lame_elementaire") compatibleWithBuild = canElementalBlade;
+            else if (actionKey == "cercle_protecteur") compatibleWithBuild = canProtectiveCircle;
+            else if (actionKey == "fleche_entravante") compatibleWithBuild = canBindingShot;
+            else if (actionKey == "chant_revigorant") compatibleWithBuild = canInspiringChant;
+            else if (actionKey == "instinct_bete") compatibleWithBuild = canBeastInstinct;
+            else if (actionKey == "danse_lame") compatibleWithBuild = canBladeDance;
+
+            if ((!unlockedByLevel || !compatibleWithBuild) && !alreadyUsed)
+            {
+                return;
+            }
+
+            std::string displayedDetail = detail;
+            if (player.usesConciseCombatDisplay())
+            {
+                const std::size_t masteryPos = displayedDetail.find(" Maîtrise :");
+                if (masteryPos != std::string::npos) displayedDetail.erase(masteryPos);
+                const std::size_t levelPos = displayedDetail.find(" Niveau requis :");
+                if (levelPos != std::string::npos) displayedDetail.erase(levelPos);
+            }
+            screen.addOption(nextDisplayedChoice, title, displayedDetail, enabledNow && unlockedByLevel && compatibleWithBuild, screenId);
+            displayedToOriginalChoice.push_back(originalChoice);
+            ++nextDisplayedChoice;
+        };
+        addTacticalOption(1, "lanterne_cible", "Lancer une lanterne sur une cible", "Consomme une lanterne. Dégâts légers et effet de zone selon le type." + tacticalMasteryMenuHint(player, "lanterne_cible") + tacticalLevelRequirementHint(player, "lanterne_cible"), (hasLantern && hasEnemy) && tacticalLevelUnlocked(player, "lanterne_cible"), "wave.combat.tactical_actions.lantern_target");
+        addTacticalOption(2, "lanterne_sol", "Jeter une lanterne au sol", "Consomme une lanterne. Gêne plusieurs ennemis actifs et prépare le terrain." + tacticalMasteryMenuHint(player, "lanterne_sol") + tacticalLevelRequirementHint(player, "lanterne_sol"), (hasLantern && hasEnemy) && tacticalLevelUnlocked(player, "lanterne_sol"), "wave.combat.tactical_actions.lantern_floor");
+        addTacticalOption(3, "coup_de_pied", "Coup de pied / repousser", "Petit dégât, affaiblit brièvement une cible et force un mauvais appui." + tacticalMasteryMenuHint(player, "coup_de_pied") + tacticalLevelRequirementHint(player, "coup_de_pied"), (hasEnemy) && tacticalLevelUnlocked(player, "coup_de_pied"), "wave.combat.tactical_actions.kick");
+        addTacticalOption(4, "poussiere", "Poussière / objet au sol", "Gêne une cible sans consommer de ressource spéciale." + tacticalMasteryMenuHint(player, "poussiere") + tacticalLevelRequirementHint(player, "poussiere"), (hasEnemy) && tacticalLevelUnlocked(player, "poussiere"), "wave.combat.tactical_actions.dust");
+        addTacticalOption(5, "observation_active", "Observer activement", "Révèle la cible et applique une petite vulnérabilité tactique." + tacticalMasteryMenuHint(player, "observation_active") + tacticalLevelRequirementHint(player, "observation_active"), (hasEnemy) && tacticalLevelUnlocked(player, "observation_active"), "wave.combat.tactical_actions.observe");
+        addTacticalOption(6, "exploitation_ouverture", "Exploiter une ouverture", "Transforme blessure/statut/vulnérabilité en réaction tactique. Disponible si une cible est ouverte." + tacticalMasteryMenuHint(player, "exploitation_ouverture") + tacticalLevelRequirementHint(player, "exploitation_ouverture"), (hasOpening) && tacticalLevelUnlocked(player, "exploitation_ouverture"), "wave.combat.tactical_actions.exploit_opening");
+        addTacticalOption(7, "piege_artisan", "Piège improvisé de terrain", "Consomme un petit matériau et gêne la ligne ennemie avec un bricolage rapide, distinct d'une vraie bombe d'atelier." + tacticalMasteryMenuHint(player, "piege_artisan") + tacticalLevelRequirementHint(player, "piege_artisan"), (hasEnemy && hasTrapMaterial) && tacticalLevelUnlocked(player, "piege_artisan"), "wave.combat.tactical_actions.craft_trap");
+        addTacticalOption(8, "preparation_arme", "Enduire / fusionner vite l'arme", "Consomme un composant pour préparer l'arme et appliquer un effet de terrain sur une cible." + tacticalMasteryMenuHint(player, "preparation_arme") + tacticalLevelRequirementHint(player, "preparation_arme"), (hasEnemy && hasWeaponPreparation) && tacticalLevelUnlocked(player, "preparation_arme"), "wave.combat.tactical_actions.weapon_coating");
+        addTacticalOption(9, "brise_garde", "Brise-garde", "Contrôle court : dégâts faibles, vulnérabilité et affaiblissement. Plus utile contre les cibles déjà solides." + tacticalMasteryMenuHint(player, "brise_garde") + tacticalLevelRequirementHint(player, "brise_garde"), (hasEnemy) && tacticalLevelUnlocked(player, "brise_garde"), "wave.combat.tactical_actions.guard_break");
+        addTacticalOption(10, "posture_soutien", "Tenir la ligne / couvrir", "Action de soutien : garde, provocation courte et bonus défensif sans taper plus fort." + tacticalMasteryMenuHint(player, "posture_soutien") + tacticalLevelRequirementHint(player, "posture_soutien"), (true) && tacticalLevelUnlocked(player, "posture_soutien"), "wave.combat.tactical_actions.support_stance");
+        addTacticalOption(11, "rupture_formation", "Casser la formation", "Perturbe plusieurs ennemis, retire certaines postures et désorganise la ligne ennemie et facilite la reprise de l’initiative." + tacticalMasteryMenuHint(player, "rupture_formation") + tacticalLevelRequirementHint(player, "rupture_formation"), (hasFormation) && tacticalLevelUnlocked(player, "rupture_formation"), "wave.combat.tactical_actions.break_formation");
+        addTacticalOption(12, "coupe_signal", "Couper le signal", "Bouscule un appelant ou une race de bande avant que l'appel ne parte vraiment." + tacticalMasteryMenuHint(player, "coupe_signal") + tacticalLevelRequirementHint(player, "coupe_signal"), (hasSignal) && tacticalLevelUnlocked(player, "coupe_signal"), "wave.combat.tactical_actions.cut_signal");
+        addTacticalOption(13, "lecture_corps", "Viser une faille de corps", "Cherche une jointure, un noyau, un ventre mou ou une zone fragile selon la matière." + tacticalMasteryMenuHint(player, "lecture_corps") + tacticalLevelRequirementHint(player, "lecture_corps"), (hasEnemy) && tacticalLevelUnlocked(player, "lecture_corps"), "wave.combat.tactical_actions.body_weakpoint");
+        addTacticalOption(14, "chaine_etats", "Forcer une chaîne d'états", "Fait réagir plusieurs blessures, venins, brûlures ou failles déjà présents sur une cible." + tacticalMasteryMenuHint(player, "chaine_etats") + tacticalLevelRequirementHint(player, "chaine_etats"), (hasStatusCombo) && tacticalLevelUnlocked(player, "chaine_etats"), "wave.combat.tactical_actions.status_chain");
+        addTacticalOption(15, "marque_proie", "Marquer une proie", "Désigne une cible, révèle sa lecture et prépare le prochain impact contre elle." + tacticalMasteryMenuHint(player, "marque_proie") + tacticalLevelRequirementHint(player, "marque_proie"), (hasEnemy) && tacticalLevelUnlocked(player, "marque_proie"), "wave.combat.tactical_actions.mark_prey");
+        addTacticalOption(16, "retrait_controle", "Sens du retrait", "Recule proprement : garde courte, souffle repris et ligne moins facile à punir." + tacticalMasteryMenuHint(player, "retrait_controle") + tacticalLevelRequirementHint(player, "retrait_controle"), (true) && tacticalLevelUnlocked(player, "retrait_controle"), "wave.combat.tactical_actions.controlled_retreat");
+        addTacticalOption(17, "lecture_menace", "Lire la menace", "Repère le rôle dangereux d'une cible et prépare la réponse adaptée." + tacticalMasteryMenuHint(player, "lecture_menace") + tacticalLevelRequirementHint(player, "lecture_menace"), (hasEnemy) && tacticalLevelUnlocked(player, "lecture_menace"), "wave.combat.tactical_actions.threat_read");
+        addTacticalOption(18, "balayage_bas", "Lecture du balayage bas", "Geste large contre les petites cibles, ailes basses, pattes ou appuis nerveux." + tacticalMasteryMenuHint(player, "balayage_bas") + tacticalLevelRequirementHint(player, "balayage_bas"), (hasMobileTarget) && tacticalLevelUnlocked(player, "balayage_bas"), "wave.combat.tactical_actions.low_sweep");
+        addTacticalOption(19, "rupture_concentration", "Étouffer la concentration", "Bouscule un soigneur, lanceur, porteur d'effet ou profil instable avant son prochain geste." + tacticalMasteryMenuHint(player, "rupture_concentration") + tacticalLevelRequirementHint(player, "rupture_concentration"), (hasFocusTarget) && tacticalLevelUnlocked(player, "rupture_concentration"), "wave.combat.tactical_actions.focus_break");
+        addTacticalOption(20, "rupture_allonge", "Rompre l'allonge", "Casse la distance d'un tireur, lancier, duelliste ou lanceur trop bien placé." + tacticalMasteryMenuHint(player, "rupture_allonge") + tacticalLevelRequirementHint(player, "rupture_allonge"), (hasReachTarget) && tacticalLevelUnlocked(player, "rupture_allonge"), "wave.combat.tactical_actions.reach_break");
+        addTacticalOption(21, "perce_rempart", "Percer le rempart", "Cherche un angle contre bouclier, carapace, armure lourde ou corps verrouillé." + tacticalMasteryMenuHint(player, "perce_rempart") + tacticalLevelRequirementHint(player, "perce_rempart"), (hasShieldTarget) && tacticalLevelUnlocked(player, "perce_rempart"), "wave.combat.tactical_actions.shield_pierce");
+        addTacticalOption(22, "rupture_ancrage", "Rompre l'ancrage occulte", "Perturbe une marque, une aura, un mort-vivant, un spectre ou une énergie instable." + tacticalMasteryMenuHint(player, "rupture_ancrage") + tacticalLevelRequirementHint(player, "rupture_ancrage"), (hasOccultTarget) && tacticalLevelUnlocked(player, "rupture_ancrage"), "wave.combat.tactical_actions.anchor_break");
+        addTacticalOption(23, "souffle_ralliement", "Souffle rallié", "Resserre ton rythme : garde, précision et moral sans chercher un dégât immédiat." + tacticalMasteryMenuHint(player, "souffle_ralliement") + tacticalLevelRequirementHint(player, "souffle_ralliement"), (true) && tacticalLevelUnlocked(player, "souffle_ralliement"), "wave.combat.tactical_actions.rally_breath");
+        addTacticalOption(24, "frappe_elan", "Élan canalisé", "Attaque vive : dégâts directs puis souffle offensif si le mouvement traverse vraiment." + tacticalMasteryMenuHint(player, "frappe_elan") + tacticalLevelRequirementHint(player, "frappe_elan"), (hasEnemy) && tacticalLevelUnlocked(player, "frappe_elan"), "wave.combat.tactical_actions.momentum_strike");
+        addTacticalOption(25, "voile_urgence", "Réflexe de voile", "Protection courte : garde, résistance élémentaire et petite régénération de survie." + tacticalMasteryMenuHint(player, "voile_urgence") + tacticalLevelRequirementHint(player, "voile_urgence"), (true) && tacticalLevelUnlocked(player, "voile_urgence"), "wave.combat.tactical_actions.emergency_ward");
+        addTacticalOption(26, "etincelle_instable", "Instabilité apprivoisée", "Geste magique ou alchimique : petit impact et effet élémentaire imprévisible." + tacticalMasteryMenuHint(player, "etincelle_instable") + tacticalLevelRequirementHint(player, "etincelle_instable"), (hasEnemy) && tacticalLevelUnlocked(player, "etincelle_instable"), "wave.combat.tactical_actions.wild_spark");
+        addTacticalOption(27, "cri_guerre", "Voix de guerre", "Bonus de combat : puissance, précision et garde courte avant la prochaine mêlée." + tacticalMasteryMenuHint(player, "cri_guerre") + tacticalLevelRequirementHint(player, "cri_guerre"), (true) && tacticalLevelUnlocked(player, "cri_guerre"), "wave.combat.tactical_actions.war_cry");
+        addTacticalOption(28, "pas_ombre", "Pas de l'ombre", "Technique agile : voleur, assassin, roublard, rôdeur, duelliste ou appuis naturellement félins/renards." + tacticalMasteryMenuHint(player, "pas_ombre") + tacticalLevelRequirementHint(player, "pas_ombre"), (canShadowStep) && tacticalLevelUnlocked(player, "pas_ombre"), "wave.combat.tactical_actions.shadow_step");
+        addTacticalOption(29, "coup_arc", "Coup en arc", "Attaque large : touche jusqu'à deux ennemis actifs avec moins de précision mais plus de présence." + tacticalMasteryMenuHint(player, "coup_arc") + tacticalLevelRequirementHint(player, "coup_arc"), (hasEnemy) && tacticalLevelUnlocked(player, "coup_arc"), "wave.combat.tactical_actions.arc_sweep");
+        addTacticalOption(30, "signe_vigueur", "Signe de vigueur", "Soutien personnel : souffle, soin lent et purge légère d'un mauvais état." + tacticalMasteryMenuHint(player, "signe_vigueur") + tacticalLevelRequirementHint(player, "signe_vigueur"), (true) && tacticalLevelUnlocked(player, "signe_vigueur"), "wave.combat.tactical_actions.vigor_sign");
+        addTacticalOption(31, "feinte_sournoise", "Feinte sournoise", "Technique de lames basses : faux angle, petite entaille et ouverture discrète." + tacticalMasteryMenuHint(player, "feinte_sournoise") + tacticalLevelRequirementHint(player, "feinte_sournoise"), (hasEnemy && canRogueFeint) && tacticalLevelUnlocked(player, "feinte_sournoise"), "wave.combat.tactical_actions.rogue_feint");
+        addTacticalOption(32, "suture_bataille", "Suture de bataille", "Technique de soutien : referme un peu, stabilise et retire parfois un mauvais état." + tacticalMasteryMenuHint(player, "suture_bataille") + tacticalLevelRequirementHint(player, "suture_bataille"), (canBattleSuture) && tacticalLevelUnlocked(player, "suture_bataille"), "wave.combat.tactical_actions.battle_suture");
+        addTacticalOption(33, "canalisation_arcanique", "Canalisation arcanique", "Technique de canalisateur : prépare le prochain geste magique ou alchimique sans frapper tout de suite." + tacticalMasteryMenuHint(player, "canalisation_arcanique") + tacticalLevelRequirementHint(player, "canalisation_arcanique"), (canArcaneChannel) && tacticalLevelUnlocked(player, "canalisation_arcanique"), "wave.combat.tactical_actions.arcane_channel");
+        addTacticalOption(34, "serment_rempart", "Serment du rempart", "Technique de front : attire les regards, durcit la garde et tient la ligne." + tacticalMasteryMenuHint(player, "serment_rempart") + tacticalLevelRequirementHint(player, "serment_rempart"), (canGuardianOath) && tacticalLevelUnlocked(player, "serment_rempart"), "wave.combat.tactical_actions.rampart_oath");
+        addTacticalOption(35, "tir_arret", "Tir d'arrêt", "Technique de pisteur : projectile ou geste précis pour stopper une avance." + tacticalMasteryMenuHint(player, "tir_arret") + tacticalLevelRequirementHint(player, "tir_arret"), (hasEnemy && canStoppingShot) && tacticalLevelUnlocked(player, "tir_arret"), "wave.combat.tactical_actions.stopping_shot");
+        addTacticalOption(36, "rage_maitrisee", "Rage maîtrisée", "Technique de front : frappe dure puis canalise l'élan au lieu de le laisser déborder." + tacticalMasteryMenuHint(player, "rage_maitrisee") + tacticalLevelRequirementHint(player, "rage_maitrisee"), (hasEnemy && canMasteredRage) && tacticalLevelUnlocked(player, "rage_maitrisee"), "wave.combat.tactical_actions.mastered_rage");
+        addTacticalOption(37, "ordre_bataille", "Ordre de bataille", "Technique de commandement : améliore la coordination, la précision et la tenue de ligne sans frapper directement." + tacticalMasteryMenuHint(player, "ordre_bataille") + tacticalLevelRequirementHint(player, "ordre_bataille"), (canBattleOrder) && tacticalLevelUnlocked(player, "ordre_bataille"), "wave.combat.tactical_actions.battle_order");
+        addTacticalOption(38, "totem_souffle", "Totem de souffle", "Technique de nature : ancre courte, souffle lent et protection vivante." + tacticalMasteryMenuHint(player, "totem_souffle") + tacticalLevelRequirementHint(player, "totem_souffle"), (canBreathTotem) && tacticalLevelUnlocked(player, "totem_souffle"), "wave.combat.tactical_actions.breath_totem");
+        addTacticalOption(39, "bombe_atelier", "Bombe d'atelier", "Technique d'artisan : projectile bricolé, effet instable et vrai impact de terrain." + tacticalMasteryMenuHint(player, "bombe_atelier") + tacticalLevelRequirementHint(player, "bombe_atelier"), (hasEnemy && canWorkshopBomb) && tacticalLevelUnlocked(player, "bombe_atelier"), "wave.combat.tactical_actions.workshop_bomb");
+        addTacticalOption(40, "priere_acier", "Prière d'acier", "Technique sacrée : protection, souffle et purification courte sous pression." + tacticalMasteryMenuHint(player, "priere_acier") + tacticalLevelRequirementHint(player, "priere_acier"), (canSteelPrayer) && tacticalLevelUnlocked(player, "priere_acier"), "wave.combat.tactical_actions.steel_prayer");
+        addTacticalOption(41, "mantra_interieur", "Mantra intérieur", "Technique martiale : souffle, précision, garde et purge d'un mauvais état." + tacticalMasteryMenuHint(player, "mantra_interieur") + tacticalLevelRequirementHint(player, "mantra_interieur"), (canInnerMantra) && tacticalLevelUnlocked(player, "mantra_interieur"), "wave.combat.tactical_actions.inner_mantra");
+        addTacticalOption(42, "image_trompeuse", "Image trompeuse", "Technique d'illusion : laisse une fausse ouverture et revient par un angle plus sûr." + tacticalMasteryMenuHint(player, "image_trompeuse") + tacticalLevelRequirementHint(player, "image_trompeuse"), (hasEnemy && canTrickImage) && tacticalLevelUnlocked(player, "image_trompeuse"), "wave.combat.tactical_actions.trick_image");
+        addTacticalOption(43, "lien_invocation", "Lien d'invocation", "Technique de lien : ancre une présence alliée ou spectrale autour de la ligne." + tacticalMasteryMenuHint(player, "lien_invocation") + tacticalLevelRequirementHint(player, "lien_invocation"), (canSummoningLink) && tacticalLevelUnlocked(player, "lien_invocation"), "wave.combat.tactical_actions.summoning_link");
+        addTacticalOption(44, "pacte_sanguin", "Pacte sanguin", "Technique risquée : sacrifie un peu de vitalité pour gagner en puissance et déclencher un effet sombre." + tacticalMasteryMenuHint(player, "pacte_sanguin") + tacticalLevelRequirementHint(player, "pacte_sanguin"), (hasEnemy && canBloodPact) && tacticalLevelUnlocked(player, "pacte_sanguin"), "wave.combat.tactical_actions.blood_pact");
+        addTacticalOption(45, "remede_fortune", "Remède de fortune", "Technique de terrain : stabilise le corps avec soin, dosage et gestes rapides." + tacticalMasteryMenuHint(player, "remede_fortune") + tacticalLevelRequirementHint(player, "remede_fortune"), (canFieldRemedy) && tacticalLevelUnlocked(player, "remede_fortune"), "wave.combat.tactical_actions.field_remedy");
+        addTacticalOption(46, "lame_elementaire", "Lame élémentaire", "Technique élémentaire : charge l'arme ou la main puis frappe avec une couleur instable." + tacticalMasteryMenuHint(player, "lame_elementaire") + tacticalLevelRequirementHint(player, "lame_elementaire"), (hasEnemy && canElementalBlade) && tacticalLevelUnlocked(player, "lame_elementaire"), "wave.combat.tactical_actions.elemental_blade");
+        addTacticalOption(47, "cercle_protecteur", "Cercle protecteur", "Technique de garde : trace un cercle court qui protège le corps et calme la ligne." + tacticalMasteryMenuHint(player, "cercle_protecteur") + tacticalLevelRequirementHint(player, "cercle_protecteur"), (canProtectiveCircle) && tacticalLevelUnlocked(player, "cercle_protecteur"), "wave.combat.tactical_actions.protective_circle");
+        addTacticalOption(48, "fleche_entravante", "Flèche entravante", "Technique de tireur : cloue un appui, une aile ou une fuite avec un tir précis." + tacticalMasteryMenuHint(player, "fleche_entravante") + tacticalLevelRequirementHint(player, "fleche_entravante"), (hasEnemy && canBindingShot) && tacticalLevelUnlocked(player, "fleche_entravante"), "wave.combat.tactical_actions.binding_shot");
+        addTacticalOption(49, "chant_revigorant", "Chant revigorant", "Technique de présence : relève le souffle, réduit la peur et aide le groupe à se reprendre." + tacticalMasteryMenuHint(player, "chant_revigorant") + tacticalLevelRequirementHint(player, "chant_revigorant"), (canInspiringChant) && tacticalLevelUnlocked(player, "chant_revigorant"), "wave.combat.tactical_actions.inspiring_chant");
+        addTacticalOption(50, "instinct_bete", "Instinct de bête", "Technique sauvage : laisse parler les réflexes, gagne de l'élan et exploite une ouverture." + tacticalMasteryMenuHint(player, "instinct_bete") + tacticalLevelRequirementHint(player, "instinct_bete"), (hasEnemy && canBeastInstinct) && tacticalLevelUnlocked(player, "instinct_bete"), "wave.combat.tactical_actions.beast_instinct");
+        addTacticalOption(51, "danse_lame", "Danse de lame", "Technique de duel : 2 coups avec une arme légère, 3 coups si deux armes légères sont prêtes." + tacticalMasteryMenuHint(player, "danse_lame") + tacticalLevelRequirementHint(player, "danse_lame"), (hasEnemy && canBladeDance) && tacticalLevelUnlocked(player, "danse_lame"), "wave.combat.tactical_actions.blade_dance");
+
+        const int displayedChoice = TerminalInterface::askMenuChoiceFromOptions(screen, "Choix invalide.");
         Console::clear();
 
-        if (choice == 0)
+        if (displayedChoice == 0)
+        {
+            return false;
+        }
+        if (displayedChoice < 1 || displayedChoice >= static_cast<int>(displayedToOriginalChoice.size()))
         {
             return false;
         }
 
+        const int choice = displayedToOriginalChoice[static_cast<std::size_t>(displayedChoice)];
         const std::string& selectedActionKey = tacticalActionKeyForChoice(choice);
         if (!selectedActionKey.empty() && !tacticalLevelUnlocked(player, selectedActionKey))
         {
@@ -492,7 +552,7 @@ namespace
             {
                 damage += 8 + player.getLevel() / 9;
                 target.applyWeakening(2, 14 + player.getLevel() / 16);
-                lines.push_back("Réaction : choc thermique. La cible perd brutalement son rythme.");
+                lines.push_back("Réaction : choc thermique. La cible est brièvement désorientée.");
             }
             else if (target.hasPoison() && target.hasBleeding())
             {
@@ -662,7 +722,7 @@ namespace
                 player.applyPowerBoost(2, prepared ? 14 : 9);
                 player.applyPrecisionBoost(2, prepared ? 2 : 1);
                 damage += (prepared ? 4 : 2) + std::max(0, masteryBonus / 2);
-                lines.push_back("Effet : l'huile stabilise le prochain rythme offensif du personnage.");
+                lines.push_back("Effet : l'huile stabilise la prochaine attaque du personnage.");
             }
             else if (coating.id == "echoing_resin")
             {
@@ -675,7 +735,7 @@ namespace
             {
                 ElementalAffinitySystem::applyFrost(target, (prepared ? 3 : 2) + masteryDuration);
                 target.applyWeakening(1 + masteryDuration, (prepared ? 10 : 6) + masteryBonus);
-                lines.push_back("Effet : le sel lunaire mord les articulations et ralentit la cible.");
+                lines.push_back("Effet : le sel lunaire raidit les articulations et ralentit la cible.");
             }
 
             if (daggerWork)
@@ -833,7 +893,7 @@ namespace
             lines.push_back("Effet : provocation courte, garde élémentaire et précision légère.");
             if (supportTrained)
             {
-                lines.push_back("Rythme de soutien : la posture tient mieux et rend un peu de souffle.");
+                lines.push_back("Soutien : la posture tient mieux et rend un peu de souffle.");
             }
             else
             {
@@ -903,7 +963,7 @@ namespace
 
             lines.push_back("Cibles perturbées : " + std::to_string(affected) + ".");
             lines.push_back("Postures cassées : " + std::to_string(brokenPostures) + ".");
-            lines.push_back(trained ? "Lecture de formation : la rupture ouvre mieux les ennemis coordonnés." : "La ligne ennemie respire moins bien après ce choc de rythme.");
+            lines.push_back(trained ? "Lecture de formation : la rupture ouvre mieux les ennemis coordonnés." : "La ligne ennemie se désorganise après ce choc.");
             lines.push_back(tacticalMasteryShortResultLine(player, "rupture_formation"));
 
             MessageScreen::show(
@@ -980,7 +1040,7 @@ namespace
             lines.push_back("Impact court : " + std::to_string(damage) + " dégâts.");
             if (weakenedCaller)
             {
-                lines.push_back("Le second appel reste possible, mais son rythme se perd pendant " + std::to_string(cooldown) + " tours.");
+                lines.push_back("Le second appel reste possible, mais il devient indisponible pendant " + std::to_string(cooldown) + " tours.");
             }
             else if (dedicated)
             {
@@ -1130,7 +1190,7 @@ namespace
                 target.takeDamage(damage);
                 target.applyWeakening(1, 3);
                 lines.push_back("Le geste accroche mal la faille cherchée.");
-                lines.push_back("Éraflure : " + std::to_string(damage) + " dégâts, mais la cible perd un peu de rythme.");
+                lines.push_back("Éraflure : " + std::to_string(damage) + " dégâts, et la cible est légèrement déstabilisée.");
                 if (profile.incomingAccuracyModifier <= -8 && random.between(1, 100) <= 35)
                 {
                     player.applyWeakening(1, 4);
@@ -1187,7 +1247,7 @@ namespace
             {
                 damage += std::max(2, player.getLevel() / 12 + 2);
                 target.applyWeakening(2 + masteryDuration, (trained ? 13 : 9) + masteryBonus);
-                lines.push_back("Le chaud et le froid se disputent la chair et cassent le rythme.");
+                lines.push_back("Le chaud et le froid se heurtent et déstabilisent la cible.");
             }
             if (target.hasShock() && (target.hasVulnerability() || target.hasNextHitVulnerability()))
             {
@@ -1276,7 +1336,7 @@ namespace
             updateTacticalLearning(player, "marque_proie");
 
             std::vector<std::string> lines;
-            lines.push_back(player.getName() + " marque " + targetName + " pour le prochain vrai impact.");
+            lines.push_back(player.getName() + " marque " + targetName + " pour le prochain impact.");
             lines.push_back("Entaille de repère : " + std::to_string(damage) + " dégâts.");
             if (elusive)
             {
@@ -1407,7 +1467,7 @@ namespace
             if (archetype.find("soigneur") != std::string::npos || archetype.find("lanceur") != std::string::npos)
             {
                 target.applyWeakening(2 + masteryDuration, (trained ? 12 : 8) + masteryBonus);
-                lines.push_back("La main utile tremble avant de retrouver son rythme.");
+                lines.push_back("La main utile tremble avant de retrouver sa précision.");
                 pressure += 3;
             }
             if (archetype.find("porte-bouclier") != std::string::npos || archetype.find("gardien") != std::string::npos)
@@ -1540,7 +1600,7 @@ namespace
             {
                 target.applyWeakening(1, trained ? 8 : 5);
                 damage = std::max(1, damage / 2);
-                lines.push_back("La cible n'a pas de vrai rituel à couper, mais le geste perturbe quand même son rythme.");
+                lines.push_back("La cible n'a pas de vrai rituel à interrompre, mais le geste la perturbe quand même.");
             }
 
             target.takeDamage(damage);
@@ -1702,7 +1762,7 @@ namespace
                 target.applyVulnerability(2, (trained ? 14 : 9) + masteryBonus);
                 target.applyWeakening(1 + masteryDuration, (trained ? 10 : 6) + masteryBonus);
                 player.applyElementalWard(1 + masteryDuration, (trained ? 12 : 7) + masteryBonus);
-                lines.push_back("L'aura se décale et la cible tient moins bien son rythme.");
+                lines.push_back("L'aura se décale et la cible perd en stabilité.");
                 if (archetype.find("mort-vivant") != std::string::npos || archetype.find("spectral") != std::string::npos)
                 {
                     target.applyBurning(1, std::max(1, player.getLevel() / 32 + 1));
@@ -1716,7 +1776,7 @@ namespace
                 if (archetype.find("énergie") != std::string::npos || archetype.find("cristal") != std::string::npos)
                 {
                     target.applyShock(1 + masteryDuration);
-                    lines.push_back("La résonance saute une note et se mord elle-même.");
+                    lines.push_back("La résonance se désaccorde et se retourne contre son porteur.");
                 }
             }
             else
@@ -1732,7 +1792,7 @@ namespace
             player.recordCanonicalEvent("actions_tactiques_combat", "rupture_ancrage", "Ancrage rompu", 1);
             updateTacticalLearning(player, "rupture_ancrage");
             lines.push_back("Rupture courte : " + std::to_string(damage) + " dégâts.");
-            lines.push_back(trained ? "L'ancrage tremble vraiment : le prochain rythme est plus facile à salir." : "Le lien bouge, mais il faudra répéter ce genre de lecture.");
+            lines.push_back(trained ? "L'ancrage tremble vraiment : la prochaine action est plus facile à perturber." : "Le lien bouge, mais il faudra répéter ce genre de lecture.");
             lines.push_back(tacticalMasteryShortResultLine(player, "rupture_ancrage"));
             MessageScreen::show("ANCRAGE ROMPU", "wave.combat.tactical_actions.anchor_break.result", lines, false);
             return true;
@@ -1828,7 +1888,7 @@ namespace
             player.recordChallengeCombatAction("skill");
 
             std::vector<std::string> lines;
-            lines.push_back(player.getName() + " traverse la distance et frappe " + targetName + " sans casser son propre rythme.");
+            lines.push_back(player.getName() + " traverse la distance et frappe " + targetName + " sans perdre son équilibre.");
             lines.push_back("Dégâts : " + std::to_string(damage) + ".");
             lines.push_back(trained ? "L'élan reste dans le corps : la reprise offensive arrive plus naturellement." : "Le coup porte, et l'élan laisse une réponse possible derrière.");
             lines.push_back(tacticalMasteryShortResultLine(player, "frappe_elan"));
@@ -1861,7 +1921,7 @@ namespace
 
             std::vector<std::string> lines;
             lines.push_back(player.getName() + " ramène un voile court contre la peau et les coutures de l'équipement.");
-            lines.push_back("La garde tient mieux, les éléments mordent moins fort et le souffle revient par à-coups.");
+            lines.push_back("La garde tient mieux, les dégâts élémentaires sont atténués et le souffle revient par à-coups.");
             if (veryLowHp)
             {
                 lines.push_back("Le corps prend ce qu'il peut : la régénération dure un peu plus longtemps.");
@@ -1901,7 +1961,7 @@ namespace
             {
                 target.applyFrost(1 + masteryDuration);
                 target.applyWeakening(1, 5 + player.getLevel() / 35 + masteryBonus);
-                lines.push_back("Le froid casse le tempo avant de se dissiper.");
+                lines.push_back("Le froid ralentit brièvement la cible avant de se dissiper.");
             }
             else if (roll == 3)
             {
@@ -1961,7 +2021,7 @@ namespace
             player.recordChallengeCombatAction("skill");
 
             std::vector<std::string> lines;
-            lines.push_back(player.getName() + " pousse un cri court, pas pour faire joli, mais pour imposer le rythme.");
+            lines.push_back(player.getName() + " pousse un cri court pour reprendre l'initiative.");
             lines.push_back("La prochaine mêlée gagne en puissance, précision et tenue.");
             if (shaken > 0)
             {
@@ -2315,7 +2375,7 @@ namespace
         {
             if (!playerHasWarriorBurstAffinity(player))
             {
-                MessageScreen::show("RAGE MAL TENUE", "wave.combat.tactical_actions.mastered_rage.locked", {"Ce geste demande l'habitude d'encaisser, de pousser et de retenir l'élan avant qu'il ne morde son porteur."}, false);
+                MessageScreen::show("RAGE MAL TENUE", "wave.combat.tactical_actions.mastered_rage.locked", {"Ce geste demande l'habitude d'encaisser, de pousser et de retenir l'élan avant de perdre le contrôle."}, false);
                 return false;
             }
 
@@ -2359,7 +2419,7 @@ namespace
                 {
                     player.getName() + " laisse monter la rage juste assez pour frapper sans perdre la ligne.",
                     targetName + " reçoit " + std::to_string(damage) + " dégâts.",
-                    wounded ? "La blessure rend l'élan plus mordant, mais la garde tient." : "L'élan reste contenu dans les appuis."
+                    wounded ? "La blessure rend l'élan plus brutal, mais la garde tient." : "L'élan reste contenu dans les appuis."
                 },
                 false
             );
@@ -2396,7 +2456,7 @@ namespace
 
             std::vector<std::string> lines;
             lines.push_back(player.getName() + " donne un ordre court, assez sec pour remettre les appuis en place.");
-            lines.push_back("Le rythme gagne en précision, en garde et en élan.");
+            lines.push_back("La posture gagne en précision, en garde et en élan.");
             if (unsettled > 0) lines.push_back(std::to_string(unsettled) + " adversaire(s) perdent brièvement leur assurance.");
             MessageScreen::show("ORDRE DE BATAILLE", "wave.combat.tactical_actions.battle_order.result", lines, false);
             return true;
@@ -2464,7 +2524,7 @@ namespace
             if (roll == 1)
             {
                 target.applyBurning(2 + masteryDuration, std::max(1, player.getLevel() / 30 + 2 + masteryBonus / 2));
-                effectLine = "Une mèche mord l'air et laisse une brûlure courte.";
+                effectLine = "Une mèche s'embrase et laisse une brûlure courte.";
             }
             else if (roll == 2)
             {
@@ -2884,7 +2944,7 @@ namespace
             player.recordChallengeCombatAction("skill");
             std::vector<std::string> lines = {
                 player.getName() + " pose une phrase courte, assez ferme pour redonner un axe au combat.",
-                "Le rythme donne précision, puissance courte et souffle régulier.",
+                "La posture donne précision, puissance courte et souffle régulier.",
                 tacticalMasteryLine(player, "chant_revigorant")
             };
             if (!purged.empty()) lines.push_back("La voix chasse aussi : " + purged.front() + ".");

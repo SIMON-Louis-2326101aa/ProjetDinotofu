@@ -47,7 +47,7 @@ void MenuFrame::backOption(const std::string& label)
 void MenuFrame::prompt()
 {
     std::cout << std::endl;
-    std::cout << "> ";
+    std::cout << "Réponse : ";
 }
 
 // EN: end closes a framed menu visually.

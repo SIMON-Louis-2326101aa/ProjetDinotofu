@@ -35,6 +35,7 @@ namespace
         result.characterLoaded = false;
         result.specialIdentityValidated = false;
         result.tutorialRequested = false;
+        result.logoutRequested = false;
         result.playerName = "";
         result.difficulty = DifficultyMode::Normal;
         result.deathRule = DeathRuleRules::defaultForDifficulty(result.difficulty);
@@ -84,6 +85,20 @@ namespace
         const long long minutes = (totalSeconds % 3600) / 60;
         const long long seconds = totalSeconds % 60;
         return std::to_string(hours) + " h " + std::to_string(minutes) + " min " + std::to_string(seconds) + " s";
+    }
+
+
+    std::string difficultyDisplayName(DifficultyMode difficulty)
+    {
+        switch (difficulty)
+        {
+            case DifficultyMode::Easy: return "Facile";
+            case DifficultyMode::Hard: return "Difficile";
+            case DifficultyMode::Nightmare: return "Cauchemar";
+            case DifficultyMode::Lethal: return "Léthal";
+            case DifficultyMode::Normal:
+            default: return "Normal";
+        }
     }
 
     std::string characterStoryLabel(const CharacterSaveSummary& character)
@@ -162,6 +177,7 @@ namespace
             "select",
             character.characterName,
             "Race / classe : " + character.raceName + " / " + character.className
+                + " | Difficulté : " + difficultyDisplayName(character.difficulty)
                 + " | Créé V" + character.createdForVersion
                 + " | Adapté V" + character.lastAdaptedVersion,
             status,
@@ -418,6 +434,7 @@ CharacterMenuResult CharacterMenu::open(const std::string& accountName, Player& 
                 + " | " + characters[i].raceName
                 + " / " + characters[i].className
                 + " | Niveau " + std::to_string(characters[i].level)
+                + " | Difficulté " + difficultyDisplayName(characters[i].difficulty)
                 + " | Jeu " + formatRealPlayTime(characters[i].realPlayTimeSeconds)
                 + " | " + Money::formatWalletTotalFromCopper(characters[i].totalCopperCurrency)
                 + " | " + DeathRuleRules::displayName(characters[i].deathRule)
@@ -463,12 +480,29 @@ CharacterMenuResult CharacterMenu::open(const std::string& accountName, Player& 
             )
         );
 
+        const int logoutChoice = tutorialChoice + 1;
+        characterListScreen.addOption(
+            logoutChoice,
+            "Se déconnecter du compte",
+            "Revenir à la liste des comptes sans supprimer ni modifier les personnages.",
+            true,
+            "save.characters.logout",
+            makeCharacterMenuItem("logout", "Déconnexion", "Changer de compte local.", "Disponible")
+        );
+
         int choice = TerminalInterface::askMenuChoice(
             characterListScreen,
             0,
-            tutorialChoice,
-            "Veuillez choisir un personnage affiché, 0 pour en créer un, ou le tutoriel Jean-Michel Test."
+            logoutChoice,
+            "Veuillez choisir un personnage affiché, 0 pour en créer un, le tutoriel, ou Se déconnecter."
         );
+
+        if (choice == logoutChoice)
+        {
+            CharacterMenuResult result = createEmptyResult();
+            result.logoutRequested = true;
+            return result;
+        }
 
         if (choice == tutorialChoice)
         {
@@ -531,6 +565,7 @@ CharacterMenuResult CharacterMenu::open(const std::string& accountName, Player& 
         selectedCharacterScreen.addLine("Race / classe : " + selectedCharacter.raceName + " / " + selectedCharacter.className);
         selectedCharacterScreen.addLine("Apparence : " + std::to_string(selectedCharacter.characterAge) + " ans | " + selectedCharacter.visualPresentation + " | " + selectedCharacter.visualVariant);
         selectedCharacterScreen.addLine("Niveau : " + std::to_string(selectedCharacter.level));
+        selectedCharacterScreen.addLine("Difficulté : " + difficultyDisplayName(selectedCharacter.difficulty));
         selectedCharacterScreen.addLine("Jour actuel : " + characterWorldTimeLabel(selectedCharacter));
         selectedCharacterScreen.addLine("Règle de mort : " + DeathRuleRules::displayName(selectedCharacter.deathRule));
         selectedCharacterScreen.addLine("Créateur : " + selectedCharacter.creatorAccountName);

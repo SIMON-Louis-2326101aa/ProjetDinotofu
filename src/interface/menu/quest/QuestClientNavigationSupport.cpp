@@ -35,6 +35,10 @@ namespace QuestClientNavigationSupport
         {
             return false;
         }
+        if (quest.phaseTwoActive && quest.phaseTwoMandatory && !quest.phaseTwoCompleted)
+        {
+            return false;
+        }
         if (quest.objectiveType == "service")
         {
             return quest.completed && hasRequiredQuestMaterial(player, quest);

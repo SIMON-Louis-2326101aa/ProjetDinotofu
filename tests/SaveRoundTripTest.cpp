@@ -39,6 +39,7 @@ int main()
     original.getInventory().setCoinStacks(originalCoins);
     const long long originalCopperTotal = original.getInventory().getTotalCopper();
     original.setLoadedRealPlayTimeSeconds(3661);
+    original.setConciseCombatDisplay(true);
 
     // V3.51.51: bag tier and local vault optimizations / physical vault money are persistent.
     original.setLoadedBackpackTier(3);
@@ -281,6 +282,11 @@ int main()
     quest.phaseTwoTravelSourceCityId = "valebrume";
     quest.phaseTwoTravelDestinationCityId = "rocheveille";
     quest.phaseTwoTravelDistanceKm = 35;
+    quest.extraObjectiveLabels = "Trouver le témoin|Récupérer le sceau";
+    quest.extraObjectiveTypes = "investigation|material";
+    quest.extraObjectiveKeys = "temoin_meron|guild_card";
+    quest.extraObjectiveTargets = "1|2";
+    quest.extraObjectiveProgress = "1|1";
     quest.intercityMission = true;
     quest.intercityKind = "information";
     quest.intercitySourceCityId = "valebrume";
@@ -507,6 +513,7 @@ int main()
     std::cout.rdbuf(previousOutput);
     assert(loadedOk);
     assert(loadOutput.str().find("OBJET SUIVI OBTENU") == std::string::npos);
+    assert(loaded.usesConciseCombatDisplay());
 
 
     assert(loaded.getHomeState().owned);
@@ -813,6 +820,11 @@ int main()
         assert(loadedQuest.phaseTwoTravelSourceCityId == "valebrume");
         assert(loadedQuest.phaseTwoTravelDestinationCityId == "rocheveille");
         assert(loadedQuest.phaseTwoTravelDistanceKm == 35);
+        assert(loadedQuest.extraObjectiveLabels == quest.extraObjectiveLabels);
+        assert(loadedQuest.extraObjectiveTypes == quest.extraObjectiveTypes);
+        assert(loadedQuest.extraObjectiveKeys == quest.extraObjectiveKeys);
+        assert(loadedQuest.extraObjectiveTargets == quest.extraObjectiveTargets);
+        assert(loadedQuest.extraObjectiveProgress == quest.extraObjectiveProgress);
         assert(loadedQuest.intercityMission);
         assert(loadedQuest.intercityKind == "information");
         assert(loadedQuest.intercitySourceCityId == "valebrume");

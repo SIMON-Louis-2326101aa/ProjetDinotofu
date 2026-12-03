@@ -99,11 +99,6 @@ namespace
         return player.areHiddenTitlesRevealed() || title.visibleBeforeUnlock || player.hasTitle(title.name);
     }
 
-    std::string secretTitleLine()
-    {
-        return "- [secret] ???? — Titre caché : découvre l'exploit pour révéler son nom.";
-    }
-
     std::string skillNameFromId(const std::string& id)
     {
         static const std::map<std::string, std::string> names = {
@@ -1224,11 +1219,13 @@ void StatisticsMenu::displayTitleCatalog(Player& player)
                 : "Les titres visibles affichent seulement comment les obtenir. Les titres secrets restent volontairement cachés.");
             std::string currentCategory;
             int hiddenCount = 0;
+            std::map<std::string, int> hiddenByCategory;
             for (const TitleCatalog::TitleDefinition& title : TitleCatalog::availableTitleDefinitions())
             {
                 if (!titleIsRevealed(player, title))
                 {
                     ++hiddenCount;
+                    ++hiddenByCategory[title.category.empty() ? std::string("Autres") : title.category];
                     continue;
                 }
 
@@ -1248,9 +1245,9 @@ void StatisticsMenu::displayTitleCatalog(Player& player)
             {
                 lines.push_back("");
                 lines.push_back("Titres secrets non découverts : " + std::to_string(hiddenCount));
-                for (int i = 0; i < hiddenCount; ++i)
+                for (const auto& [category, count] : hiddenByCategory)
                 {
-                    lines.push_back(secretTitleLine());
+                    lines.push_back("- " + category + " : +" + std::to_string(count) + " titre(s) caché(s) ???");
                 }
             }
 

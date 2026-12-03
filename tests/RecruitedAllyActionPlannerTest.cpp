@@ -59,12 +59,24 @@ int main()
 
     {
         auto ally = makeAlly("Gardien");
-        RecruitedAllyActionContext context;
-        context.orderedGuard = true;
-        Random random(4u);
-        const auto decision = RecruitedAllyActionPlanner::decide(ally, context, random);
-        assert(decision.type == RecruitedAllyActionType::Guard);
-        assert(decision.followsOrder);
+        RecruitedAllyActionContext lowAuthority;
+        lowAuthority.orderedGuard = true;
+        lowAuthority.authorityPercent = 0;
+        RecruitedAllyActionContext highAuthority = lowAuthority;
+        highAuthority.authorityPercent = 85;
+
+        int lowFollowed = 0;
+        int highFollowed = 0;
+        for (unsigned int seed = 1; seed <= 400; ++seed)
+        {
+            Random lowRandom(seed);
+            Random highRandom(seed);
+            if (RecruitedAllyActionPlanner::decide(ally, lowAuthority, lowRandom).followsOrder) ++lowFollowed;
+            if (RecruitedAllyActionPlanner::decide(ally, highAuthority, highRandom).followsOrder) ++highFollowed;
+        }
+        assert(highFollowed > lowFollowed);
+        assert(highFollowed >= 300);
+        assert(lowFollowed <= 300);
     }
 
     {

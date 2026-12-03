@@ -64,6 +64,14 @@ struct Quest
     bool retroactiveProgress = false;
     bool hideFutureSteps = false;
 
+    // Optional parallel objectives. Unlike stageLabels, these do not impose an order.
+    // Pipe-separated fields preserve compatibility with older save schemas.
+    std::string extraObjectiveLabels;
+    std::string extraObjectiveTypes;
+    std::string extraObjectiveKeys;
+    std::string extraObjectiveTargets;
+    std::string extraObjectiveProgress;
+
     // Optional dynamic second phase. The original objective stays visible in the journal through
     // phaseTwoPreviousSummary so a surprise follow-up never erases what the player just completed.
     bool phaseTwoChecked = false;

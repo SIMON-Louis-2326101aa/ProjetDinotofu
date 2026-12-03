@@ -15,6 +15,8 @@
 
 namespace
 {
+    std::uint64_t nextProvocationPriority = 1;
+
     int stableNormalDamageRoll(Random& random, int minimumDamage, int maximumDamage)
     {
         if (maximumDamage < minimumDamage)
@@ -61,6 +63,7 @@ Entity::Entity()
     healingThreatMarked = false;
     provocationActive = false;
     provocationTurns = 0;
+    provocationPriority = 0;
     defensePostureActive = false;
     defenseReductionPercent = 0;
     defenseCounterChance = 0;
@@ -123,6 +126,7 @@ Entity::Entity(
     healingThreatMarked = false;
     provocationActive = false;
     provocationTurns = 0;
+    provocationPriority = 0;
     defensePostureActive = false;
     defenseReductionPercent = 0;
     defenseCounterChance = 0;
@@ -245,6 +249,11 @@ int Entity::getProvocationTurns() const
     return provocationTurns;
 }
 
+std::uint64_t Entity::getProvocationPriority() const
+{
+    return provocationPriority;
+}
+
 // EN: markHealingThreat declares or implements a focused behavior used by this module.
 // FR: markHealingThreat déclare ou implémente un comportement précis utilisé par ce module.
 void Entity::markHealingThreat()
@@ -268,8 +277,14 @@ void Entity::startProvocation(int turns)
         return;
     }
 
+    if (!isProvoking())
+    {
+        provocationPriority = nextProvocationPriority++;
+        if (nextProvocationPriority == 0) nextProvocationPriority = 1;
+    }
+
     provocationActive = true;
-    provocationTurns = turns;
+    provocationTurns = std::max(provocationTurns, turns);
 }
 
 // EN: decreaseProvocationTurn declares or implements a focused behavior used by this module.
@@ -293,6 +308,7 @@ void Entity::clearProvocation()
 {
     provocationActive = false;
     provocationTurns = 0;
+    provocationPriority = 0;
 }
 
 

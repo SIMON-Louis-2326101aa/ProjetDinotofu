@@ -528,6 +528,21 @@ namespace
         return text;
     }
 
+    int playerOrderAuthorityPercent(const Player& player)
+    {
+        int issued = 0;
+        for (const PlayerJournalRecord& record : player.getCanonicalJournalRecords())
+        {
+            if (record.category == "ordres_tactiques_joueur") issued += std::max(0, record.count);
+        }
+        return std::clamp(45 + std::min(40, issued * 2), 45, 85);
+    }
+
+    void recordPlayerOrderUse(Player& player, const std::string& key, const std::string& label)
+    {
+        player.recordCanonicalEvent("ordres_tactiques_joueur", key, label, 1);
+    }
+
 
     EmployerTacticalOrder issueEmployerTacticalOrder(
         Player& player,
@@ -976,7 +991,7 @@ namespace
         }
         if (profile.find("mage") != std::string::npos || profile.find("chaman") != std::string::npos || profile.find("sorcier") != std::string::npos)
         {
-            return ally.name + " attend le premier désordre pour poser son rythme magique";
+            return ally.name + " attend le premier désordre pour lancer sa magie";
         }
         return ally.name + " rejoint la ligne sans grand discours, mais avec une intention claire";
     }
@@ -1157,7 +1172,7 @@ namespace
         {
             return "Lecture de cible : " + targetProfile.durabilityLine;
         }
-        return "Le coup force surtout la cible à révéler un peu plus son rythme.";
+        return "Le coup force surtout la cible à révéler davantage sa façon de combattre.";
     }
 
     int chooseRecruitedAllyTargetIndexWithOrders(
@@ -1196,7 +1211,7 @@ namespace
     {
         if (recruitedAllyMaturityTier(ally) >= 4)
         {
-            return "  Lecture alliée : " + ally.name + " transforme son expérience en vrai tempo de combat, pas seulement en dégâts. Sa technique doit changer le tour.";
+            return "  Lecture alliée : " + ally.name + " transforme son expérience en avantage tactique, pas seulement en dégâts. Sa technique doit changer le tour.";
         }
         if (recruitedAllyMaturityTier(ally) >= 2)
         {
@@ -1354,7 +1369,7 @@ namespace
         wave.removeDeadAndReplace();
         recordRecruitedAllyHitContribution(ally, totalDamage, killed);
         ally.activeSkillCooldown = recruitedAllyTechniqueCooldown(ally, 3, hasDirectOrder, forceTechnique);
-        lines.push_back("- " + recruitedAllyTechniqueGesture(ally, ally.name + " cherche son propre rythme") + " : " + targetName + " subit " + std::to_string(hitCount) + " frappe(s), " + std::to_string(totalDamage) + " dégâts. CD " + std::to_string(ally.activeSkillCooldown) + " tours.");
+        lines.push_back("- " + recruitedAllyTechniqueGesture(ally, ally.name + " cherche une ouverture sûre") + " : " + targetName + " subit " + std::to_string(hitCount) + " frappe(s), " + std::to_string(totalDamage) + " dégâts. CD " + std::to_string(ally.activeSkillCooldown) + " tours.");
         lines.push_back(recruitedAllyTechniqueMaturityLine(ally, hasDirectOrder));
         return true;
     }
@@ -1549,7 +1564,6 @@ namespace
         RecruitedAllyOrderState& orders
     )
     {
-        (void)player;
         if (activeAllies.empty())
         {
             MessageScreen::show("CONSIGNE CIBLÉE", "combat.team_orders.unique.empty", {"Aucune recrue active à commander."}, false);
@@ -1598,6 +1612,7 @@ namespace
         if (orderChoice == 1)
         {
             unique.healOneTurn = true;
+            recordPlayerOrderUse(player, "soin_cible", "Ordre ciblé de soin/couverture");
             MessageScreen::show("CONSIGNE DONNÉE", "combat.team_orders.unique.heal.done", {ally.name + " tentera de soigner/couvrir au prochain tour.", "Cette consigne expire après le tour allié."}, false);
         }
         else if (orderChoice == 2)
@@ -1607,6 +1622,7 @@ namespace
             {
                 unique.hasPriorityTarget = true;
                 unique.priorityTargetName = targetName;
+                recordPlayerOrderUse(player, "priorite_cible", "Ordre ciblé de priorité ennemie");
                 MessageScreen::show("PRIORITÉ ENREGISTRÉE", "combat.team_orders.unique.focus.done", {ally.name + " priorisera " + targetName + " jusqu'à sa mort/disparition."}, false);
             }
         }
@@ -1632,17 +1648,20 @@ namespace
             {
                 unique.switchRequested = true;
                 unique.switchInName = reserveAllies[static_cast<std::size_t>(reserveChoice - 1)].name;
+                recordPlayerOrderUse(player, "switch", "Ordre ciblé de rotation d'une recrue");
                 MessageScreen::show("SWITCH PLANIFIÉ", "combat.team_orders.unique.switch.done", {ally.name + " switchera avec " + unique.switchInName + " pendant son propre tour."}, false);
             }
         }
         else if (orderChoice == 4)
         {
             unique.guardOneTurn = true;
+            recordPlayerOrderUse(player, "protection_cible", "Ordre ciblé de protection du chef");
             MessageScreen::show("CONSIGNE DONNÉE", "combat.team_orders.unique.guard.done", {ally.name + " jouera plus prudemment pendant 1 tour."}, false);
         }
         else if (orderChoice == 5)
         {
             unique.forceTechniqueOneTurn = true;
+            recordPlayerOrderUse(player, "technique_cible", "Ordre ciblé de technique");
             MessageScreen::show("TECHNIQUE DEMANDÉE", "combat.team_orders.unique.technique.done", {ally.name + " utilisera sa technique active au prochain tour si la situation le permet.", "Maturité " + recruitedAllyMaturityName(ally) + " : l'ordre aide, mais ne transforme pas une recrue en vétéran.", "Cette consigne expire après le tour allié."}, false);
         }
         else if (orderChoice == 6)
@@ -1652,7 +1671,7 @@ namespace
         }
     }
 
-    void openGroupAllyOrderMenu(EnemyCombatQueue& wave, RecruitedAllyOrderState& orders)
+    void openGroupAllyOrderMenu(Player& player, EnemyCombatQueue& wave, RecruitedAllyOrderState& orders)
     {
         MenuScreen screen("CONSIGNE DE GROUPE", "combat.team_orders.group");
         screen.addLine("Consignes de soin/protection : actives 1 tour, à redire chaque fois.");
@@ -1677,6 +1696,7 @@ namespace
         if (choice == 1)
         {
             orders.groupHealOneTurn = true;
+            recordPlayerOrderUse(player, "soin_groupe", "Ordre de groupe : soin");
             MessageScreen::show("CONSIGNE DE GROUPE", "combat.team_orders.group.heal.done", {"Un soutien disponible tentera un vrai soin de groupe ce tour.", "La ligne reçoit l'effet principal ; la réserve ne peut recevoir que 5 à 15 % selon la portée.", "Cette consigne expire après le tour allié."}, false);
         }
         else if (choice == 2)
@@ -1686,6 +1706,7 @@ namespace
             {
                 orders.groupPriorityTarget = true;
                 orders.groupPriorityTargetName = targetName;
+                recordPlayerOrderUse(player, "priorite_groupe", "Ordre de groupe : priorité ennemie");
                 MessageScreen::show("PRIORITÉ DE GROUPE", "combat.team_orders.group.focus.done", {"Toute l'équipe priorisera " + targetName + " jusqu'à sa mort/disparition."}, false);
             }
         }
@@ -1704,12 +1725,14 @@ namespace
             if (DuoMasterySystem::combinedTechniqueReady(orders.combinedTechniqueRecoveryEnemyPhases))
             {
                 orders.groupCombinedTechniqueOneTurn = true;
+                recordPlayerOrderUse(player, "technique_duo", "Ordre de groupe : technique combinée");
                 MessageScreen::show("TECHNIQUE COMBINÉE", "combat.team_orders.group.combo.done", {"Les deux recrues actives tenteront une vraie technique de duo.", "Le duo consomme leurs deux tours alliés et demande leurs deux techniques prêtes.", "Après une tentative réelle, une fenêtre de récupération empêche de chaîner A -> B -> A -> B avant de laisser le combat respirer."}, false);
             }
         }
         else if (choice == 6)
         {
             orders.groupSpreadTargetsOneTurn = true;
+            recordPlayerOrderUse(player, "repartition_cibles", "Ordre de groupe : répartir les cibles");
             MessageScreen::show("CIBLES RÉPARTIES", "combat.team_orders.group.spread.done", {"L'équipe répartira ses cibles pendant 1 tour au lieu de tunnel automatiquement.", "Cette consigne est utile contre plusieurs ennemis, moins contre un boss seul."}, false);
         }
         else if (choice == 7)
@@ -1776,7 +1799,7 @@ namespace
         const int maxSwaps = std::min({2, static_cast<int>(activeAllies.size()), static_cast<int>(reserveAllies.size())});
         MenuScreen countScreen("ROTATION DU CHEF", "combat.team_rotation.count");
         countScreen.addLine("La rotation échange 1 ou 2 membres entre la ligne et la réserve.");
-        countScreen.addLine("Une rotation réussie consomme TON tour de chef. Une rotation refusée ne consomme pas ton tour, mais bloque toute nouvelle rotation jusqu'au prochain tour.");
+        countScreen.addLine("Une rotation réussie ne consomme pas ton tour de combat. Une rotation refusée bloque seulement une nouvelle tentative immédiate.");
         countScreen.addBackOption("Retour", "combat.team_rotation.back");
         countScreen.addOption(1, "Échanger 1 membre", "Remplace un membre actif par un membre en réserve.", true, "combat.team_rotation.one");
         countScreen.addOption(2, "Échanger 2 membres", "Réorganise deux places principales en une seule action de chef.", maxSwaps >= 2, "combat.team_rotation.two");
@@ -1869,11 +1892,12 @@ namespace
             inIt->enteredFromReserveThisPhase = false;
             lines.push_back("- " + outgoingNames[step] + " recule ; " + incomingNames[step] + " prend sa place. Son entrée n'accorde aucun tour gratuit pendant cette phase.");
         }
-        lines.push_back("La rotation est réussie : le tour du chef est consommé.");
+        lines.push_back("La rotation est réussie : ton tour de combat reste disponible.");
         player.recordCanonicalEvent("rotations_tactiques_alliees", "chef:" + player.getName(),
-            player.getName() + " a consommé son tour pour " + std::to_string(requested) + " rotation(s) tactique(s).", requested);
+            player.getName() + " a ordonné " + std::to_string(requested) + " rotation(s) tactique(s) sans consommer son action de combat.", requested);
+        recordPlayerOrderUse(player, "rotation_chef", "Ordre de rotation du chef");
         MessageScreen::show("ROTATION DU CHEF", "combat.team_rotation.success", lines, false);
-        return true;
+        return false;
     }
 
     enum class EmployerLeaderRotationOutcome
@@ -2036,8 +2060,9 @@ namespace
         }
 
         MenuScreen screen("CONSIGNES D'ÉQUIPE", "combat.team_orders");
-        screen.addLine("Donner une consigne classique ne consomme pas le tour du joueur.");
-        screen.addLine("Rotation du chef : échange 1 ou 2 membres avec la réserve et consomme le tour seulement si elle réussit.");
+        screen.addLine("Donner ou modifier une consigne ne consomme pas le tour du joueur.");
+        screen.addLine("Rotation du chef : échange 1 ou 2 membres avec la réserve sans consommer ton action de combat.");
+        screen.addLine("Autorité tactique actuelle : " + std::to_string(playerOrderAuthorityPercent(player)) + "% — elle progresse avec l'usage réel des ordres, sans donner de bonus de statistiques.");
         screen.addLine("Une recrue faible rang lit moins bien le combat, utilise moins de techniques et suit mieux une consigne claire qu'un instinct flou.");
         screen.addLine("Consigne ciblée : vise une recrue précise. Switch disponible uniquement ici.");
         screen.addLine("Consigne de groupe : consigne globale. Soin/protection/technique/répartition = 1 tour ; priorité cible = jusqu'à mort/disparition.");
@@ -2049,7 +2074,7 @@ namespace
         screen.addOption(1, "Consigne ciblée", "Demander du soin, prioriser une cible, protéger le chef ou switch une recrue précise.", true, "combat.team_orders.unique");
         screen.addOption(2, "Consigne de groupe", "Soin global, cible prioritaire, tenir la ligne, percée coordonnée ou cibles réparties. Pas de switch ici.", true, "combat.team_orders.group");
         screen.addOption(3, "Voir l'état des consignes", "Récapitulatif des priorités et consignes 1 tour.", true, "combat.team_orders.status");
-        screen.addOption(4, "Rotation du chef", "Échanger 1 ou 2 membres actifs avec la réserve. Une réussite consomme ton tour de chef.", !reserveAllies.empty() && !activeAllies.empty() && !leaderRotationLockedForTurn, "combat.team_orders.leader_rotation");
+        screen.addOption(4, "Rotation du chef", "Échanger 1 ou 2 membres actifs avec la réserve sans consommer ton tour de combat.", !reserveAllies.empty() && !activeAllies.empty() && !leaderRotationLockedForTurn, "combat.team_orders.leader_rotation");
         const int choice = TerminalInterface::askMenuChoiceFromOptions(screen, "Choisis un type de consigne.");
         Console::clear();
         if (choice == 1)
@@ -2058,7 +2083,7 @@ namespace
         }
         else if (choice == 2)
         {
-            openGroupAllyOrderMenu(wave, orders);
+            openGroupAllyOrderMenu(player, wave, orders);
         }
         else if (choice == 3)
         {
@@ -2765,6 +2790,7 @@ namespace
             actionContext.techniqueAvailable = ally.activeSkillCooldown <= 0;
             actionContext.techniqueAllowed = true;
             actionContext.relationshipScore = employerTeam ? 0 : RecruitedAllyCombatRoster::relationshipScore(player, ally.name);
+            actionContext.authorityPercent = employerTeam ? 70 : playerOrderAuthorityPercent(player);
 
             const RecruitedAllyActionDecision action = RecruitedAllyActionPlanner::decide(ally, actionContext, random);
 
@@ -3052,65 +3078,203 @@ namespace
             return;
         }
 
-        const int hpLost = std::max(0, playerHpBeforeEnemyTurn - player.getHp());
-        int baseRisk = 2 + std::min(12, hpLost / std::max(1, player.getMaxHp() / 12));
-        if (player.isDead())
+        const int originalPlayerLoss = std::max(0, playerHpBeforeEnemyTurn - player.getHp());
+        const int enemyPressure = wave.hasActiveEnemies()
+            ? std::max(1, wave.getActiveEnemy(0).getLevel())
+            : std::max(1, player.getLevel());
+
+        std::map<std::string, int> redirectedDamage;
+        std::vector<std::string> lines;
+
+        // Protection dédiée : une recrue explicitement chargée de protéger le chef se place
+        // réellement entre lui et une attaque. On simule une attaque de la phase, pas toute la salve.
+        if (originalPlayerLoss > 0)
         {
-            baseRisk += 18;
-        }
-        if (baseRisk <= 2 && random.between(1, 100) > 5)
-        {
-            return;
+            for (RecruitedAllyCombatSupport& ally : allies)
+            {
+                auto orderIt = orders.uniqueOrders.find(ally.name);
+                const bool dedicatedGuard = orderIt != orders.uniqueOrders.end() && orderIt->second.guardOneTurn;
+                if (!dedicatedGuard || ally.currentHp <= 0) continue;
+
+                if (random.between(1, 100) <= 95)
+                {
+                    const int oneHit = std::min(originalPlayerLoss, std::max(4, enemyPressure / 2 + player.getMaxHp() / 10));
+                    player.heal(oneHit);
+                    int protectorDamage = std::max(1, oneHit - std::max(0, ally.armorQuality / 2));
+                    redirectedDamage[ally.name] += protectorDamage;
+                    ally.protectedThisRound = true;
+                    lines.push_back("- " + ally.name + " se place directement devant " + player.getName()
+                        + " : " + std::to_string(oneHit) + " dégâts destinés au joueur sont interceptés.");
+                }
+                else
+                {
+                    lines.push_back("- " + ally.name + " tente de couvrir " + player.getName()
+                        + ", mais l'angle de l'attaque passe cette fois hors de sa garde.");
+                }
+                break;
+            }
         }
 
-        std::vector<std::string> lines;
+        // Protection standard de groupe : elle redistribue une partie raisonnable de la pression,
+        // sans transformer toute la ligne en immunité permanente.
+        const int remainingPlayerLoss = std::max(0, playerHpBeforeEnemyTurn - player.getHp());
+        if (remainingPlayerLoss > 0 && orders.groupGuardOneTurn)
+        {
+            auto protectorIt = std::find_if(allies.begin(), allies.end(), [](const RecruitedAllyCombatSupport& ally) {
+                return ally.currentHp > 0 && RecruitedAllyActionPlanner::isGuardProfile(ally);
+            });
+            if (protectorIt == allies.end())
+            {
+                protectorIt = std::find_if(allies.begin(), allies.end(), [](const RecruitedAllyCombatSupport& ally) {
+                    return ally.currentHp > 0;
+                });
+            }
+            if (protectorIt != allies.end())
+            {
+                const int transferPercent = std::clamp(35 + protectorIt->armorQuality, 25, 45);
+                const int transferred = std::max(1, remainingPlayerLoss * transferPercent / 100);
+                player.heal(transferred);
+                int protectorDamage = std::max(1, transferred - std::max(0, protectorIt->armorQuality / 3));
+                redirectedDamage[protectorIt->name] += protectorDamage;
+                protectorIt->protectedThisRound = true;
+                lines.push_back("- Protection de ligne : " + protectorIt->name + " reprend "
+                    + std::to_string(transferred) + " dégâts qui visaient " + player.getName() + ".");
+            }
+        }
+
+        // Les ennemis ne lisent pas la fiche de classe. Un soigneur devient une vraie priorité
+        // surtout après avoir été vu en train de soigner. Un rôle très évident peut seulement éveiller
+        // les soupçons. Même identifié, il n'est pas ciblé à 100 % : on garde de l'adaptation et du hasard.
+        std::string directTargetName;
+        if (wave.hasActiveEnemies() && !allies.empty())
+        {
+            std::vector<std::size_t> knownPriority;
+            std::vector<int> weights;
+            int totalWeight = 0;
+            for (std::size_t i = 0; i < allies.size(); ++i)
+            {
+                const RecruitedAllyCombatSupport& ally = allies[i];
+                if (ally.currentHp <= 0)
+                {
+                    weights.push_back(0);
+                    continue;
+                }
+
+                const bool observedSupport = ally.healingDone > 0 || ally.supportActions > 0;
+                if (observedSupport) knownPriority.push_back(i);
+
+                int weight = 12;
+                if (observedSupport) weight += 75;
+                else if (RecruitedAllyActionPlanner::isSupportProfile(ally)) weight += 12;
+                if (ally.teamLeader) weight += 10;
+                if (RecruitedAllyActionPlanner::isGuardProfile(ally)) weight += 5;
+                weight += std::min(18, ally.damageDealt / 20);
+                weights.push_back(weight);
+                totalWeight += weight;
+            }
+
+            const int allyTargetChance = std::clamp(28 + wave.getActiveEnemyCount() * 9, 32, 68);
+            if (random.between(1, 100) <= allyTargetChance)
+            {
+                std::size_t chosen = allies.size();
+                if (!knownPriority.empty() && random.between(1, 100) <= 83)
+                {
+                    chosen = knownPriority[static_cast<std::size_t>(random.between(0, static_cast<int>(knownPriority.size()) - 1))];
+                }
+                else if (totalWeight > 0)
+                {
+                    int roll = random.between(1, totalWeight);
+                    int cursor = 0;
+                    for (std::size_t i = 0; i < weights.size(); ++i)
+                    {
+                        cursor += weights[i];
+                        if (roll <= cursor)
+                        {
+                            chosen = i;
+                            break;
+                        }
+                    }
+                }
+                if (chosen < allies.size()) directTargetName = allies[chosen].name;
+            }
+        }
+
+        int directTargetDamage = 0;
+        bool directTargetRedirectedPlayerHit = false;
+        if (!directTargetName.empty())
+        {
+            const int lossStillOnPlayer = std::max(0, playerHpBeforeEnemyTurn - player.getHp());
+            const int estimatedHit = std::max(3, enemyPressure / 2 + random.between(3, 10));
+            if (lossStillOnPlayer > 0)
+            {
+                directTargetDamage = std::min(lossStillOnPlayer, estimatedHit);
+                player.heal(directTargetDamage);
+                directTargetRedirectedPlayerHit = true;
+            }
+            else
+            {
+                directTargetDamage = estimatedHit;
+            }
+        }
+
         for (auto it = allies.begin(); it != allies.end();)
         {
             RecruitedAllyCombatSupport& ally = *it;
-            if (ally.turnsTaken <= 0)
+            const bool directlyTargeted = !directTargetName.empty() && directTargetName == ally.name;
+            if (ally.turnsTaken <= 0 && redirectedDamage[ally.name] <= 0 && !directlyTargeted)
             {
                 ++it;
                 continue;
             }
 
-            int risk = baseRisk + std::max(0, ally.turnsTaken - 1) * 2;
-            if (recruitedAllyJobContains(ally, "gardien") || recruitedAllyJobContains(ally, "tank"))
+            int damage = redirectedDamage[ally.name];
+            if (directlyTargeted)
             {
-                risk += 3;
+                damage += directTargetDamage;
             }
-            if (recruitedAllyJobContains(ally, "soigneur") || recruitedAllyJobContains(ally, "mage d'appui"))
+            else if (damage <= 0 && random.between(1, 100) <= 4)
             {
-                risk += 2;
+                damage = std::max(2, enemyPressure / 3 + random.between(1, 5));
             }
-            risk = std::clamp(risk, 1, 35);
-            if (random.between(1, 100) > risk)
+
+            if (damage <= 0)
             {
                 ++it;
                 continue;
             }
 
-            const int enemyPressure = wave.hasActiveEnemies()
-                ? std::max(1, wave.getActiveEnemy(0).getLevel())
-                : std::max(1, player.getLevel());
-            int damage = std::max(3, enemyPressure / 2 + random.between(3, 10) + hpLost / std::max(4, player.getMaxHp() / 8));
-            if (orders.groupGuardOneTurn || orders.uniqueOrders[ally.name].guardOneTurn || ally.protectedThisRound)
+            if (!directlyTargeted && (orders.groupGuardOneTurn || ally.protectedThisRound))
             {
-                damage = std::max(1, damage * 60 / 100);
+                damage = std::max(1, damage * 70 / 100);
             }
             damage = std::max(1, damage - std::max(0, ally.armorQuality / 2));
-            if (recruitedAllyJobContains(ally, "gardien") || recruitedAllyJobContains(ally, "tank"))
+            if (RecruitedAllyActionPlanner::isGuardProfile(ally))
             {
                 damage = std::max(1, damage * 85 / 100);
             }
+
             ally.currentHp -= damage;
-            lines.push_back("- " + ally.name + " encaisse " + std::to_string(damage) + " dégâts collatéraux (" + recruitedAllyHealthLine(ally) + ").");
+            if (directlyTargeted)
+            {
+                const bool observedSupport = ally.healingDone > 0 || ally.supportActions > 0;
+                lines.push_back("- " + ally.name + " est directement visé par la riposte ennemie et encaisse "
+                    + std::to_string(damage) + " dégâts (" + recruitedAllyHealthLine(ally) + ")."
+                    + (directTargetRedirectedPlayerHit ? " L'attaque a été dirigée vers la recrue plutôt que vers le joueur." : "")
+                    + (observedSupport ? " Son soutien a été repéré pendant le combat." : ""));
+            }
+            else
+            {
+                lines.push_back("- " + ally.name + " encaisse " + std::to_string(damage)
+                    + " dégâts pendant la mêlée (" + recruitedAllyHealthLine(ally) + ").");
+            }
+
             if (ally.currentHp > 0)
             {
                 ++it;
                 continue;
             }
 
-            const bool severe = player.isDead() || hpLost > player.getMaxHp() / 3 || damage > ally.maxHp / 3 || random.between(1, 100) <= 25;
+            const bool severe = player.isDead() || damage > ally.maxHp / 3 || random.between(1, 100) <= 25;
             const int recoveryDays = severe ? random.between(2, 4) : 1;
             const std::string severity = severe ? "grave" : "surveillance";
             markRecruitedAllyAwaitingInfirmaryTransfer(player, ally, recoveryDays, severity, difficulty, lines);
@@ -3120,8 +3284,9 @@ namespace
 
         if (!lines.empty())
         {
+            lines.push_back("Les ennemis choisissent leurs cibles selon ce qu'ils ont réellement vu, leur profil et la situation : aucune priorité n'est totalement automatique.");
             lines.push_back("Une recrue tombée reste hors de la ligne tant que l'infirmerie ne l'a pas remise sur pied.");
-            MessageScreen::show("INFIRMERIE DES RECRUES", "combat.pve.recruited_allies.infirmary", lines, false);
+            MessageScreen::show("PRESSION SUR L'ÉQUIPE", "combat.pve.recruited_allies.enemy_pressure", lines, false);
         }
     }
 
@@ -3595,6 +3760,7 @@ namespace
                 actionContext.techniqueAvailable = ally.activeSkillCooldown <= 0;
                 actionContext.techniqueAllowed = true;
                 actionContext.relationshipScore = RecruitedAllyCombatRoster::relationshipScore(player, ally.name);
+                actionContext.authorityPercent = playerOrderAuthorityPercent(player);
 
                 const RecruitedAllyActionDecision action = RecruitedAllyActionPlanner::decide(ally, actionContext, random);
 
@@ -4343,7 +4509,7 @@ void MonsterPveMode::run(
             showCombatPhaseGate(
                 "FIN DU TOUR JOUEUR",
                 "combat.pve.phase.player_resolved",
-                {"Action du joueur résolue.", "Le souffle du combat reprend, sans casser le rythme."}
+                {"Action du joueur résolue.", "Le combat continue."}
             );
         }
 
@@ -4849,7 +5015,7 @@ bool MonsterPveMode::runExplorationWave(
             showCombatPhaseGate(
                 "FIN DU TOUR JOUEUR",
                 "exploration.wave.phase.player_resolved",
-                {"Action du joueur résolue.", "Le souffle du combat reprend, sans casser le rythme."}
+                {"Action du joueur résolue.", "Le combat continue."}
             );
         }
 

@@ -841,6 +841,62 @@ namespace
             quest.objective = "Retrouver " + quest.bountyTargetName + ", confirmer la cible, préparer l'interception puis la capturer ou la neutraliser. La cible peut ne pas savoir qu'elle est chassée tant qu'elle ne détecte aucun signe crédible.";
             quest.targetFamily = "Humain recherché / prime ciblée";
         }
+
+        // Some ordinary contracts expose several independent objectives from the start.
+        // They are not sequential stages: each counter advances only when its own condition is met.
+        if ((questTemplate.type == "combat" || questTemplate.type == "bestiaire")
+            && rankPower(finalRank) >= 3 && randomBetween(1, 100) <= 18)
+        {
+            const std::string normalizedFamily = lowerQuestCatalogText(quest.targetFamily);
+            std::string secondaryFamily = "Créatures naturelles";
+            std::string secondaryLabel = "Repousser une seconde menace naturelle signalée sur la route";
+            if (normalizedFamily.find("nature") != std::string::npos
+                || normalizedFamily.find("bête") != std::string::npos
+                || normalizedFamily.find("slime") != std::string::npos
+                || normalizedFamily.find("rat") != std::string::npos)
+            {
+                secondaryFamily = "Humanoïdes / embuscades";
+                secondaryLabel = "Repousser aussi un petit groupe humanoïde signalé dans le secteur";
+            }
+
+            const int secondaryTarget = std::clamp(finalTarget / 2, 1, 3);
+            quest.extraObjectiveLabels = secondaryLabel;
+            quest.extraObjectiveTypes = questTemplate.type == "bestiaire" ? "bestiaire" : "combat";
+            quest.extraObjectiveKeys = secondaryFamily;
+            quest.extraObjectiveTargets = std::to_string(secondaryTarget);
+            quest.extraObjectiveProgress = "0";
+            quest.objective += " Le contrat comporte aussi un second objectif indépendant, indiqué séparément dans le journal.";
+        }
+
+        // Ordered stages are known in advance on some service/exploration contracts.
+        if ((questTemplate.type == "service" || questTemplate.type == "exploration")
+            && finalTarget >= 2 && randomBetween(1, 100) <= 28)
+        {
+            std::vector<std::string> labels;
+            for (int step = 0; step < finalTarget; ++step)
+            {
+                if (questTemplate.type == "exploration")
+                {
+                    labels.push_back(step + 1 == finalTarget
+                        ? "Confirmer le dernier repère et préparer le retour"
+                        : "Confirmer le repère de terrain " + std::to_string(step + 1));
+                }
+                else
+                {
+                    labels.push_back(step + 1 == finalTarget
+                        ? "Faire valider la dernière tâche prévue"
+                        : "Faire confirmer la tâche " + std::to_string(step + 1));
+                }
+            }
+            quest.stageLabels.clear();
+            for (std::size_t i = 0; i < labels.size(); ++i)
+            {
+                if (i > 0) quest.stageLabels += "|";
+                quest.stageLabels += labels[i];
+            }
+            quest.hideFutureSteps = false;
+        }
+
         QuestLanguageSystem::assignOptionalForeignLanguage(quest);
         return quest;
     }
