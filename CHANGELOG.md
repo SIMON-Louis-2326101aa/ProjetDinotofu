@@ -311,7 +311,6 @@
 
 ---   
 
-
 ## V3.51.79 — Consistent quest ranks, proportional autonomous XP and HQ mission cashbox   
 
 - New central `GuildQuestAccessPolicy`: **solo** players may only accept guild quests up to their own guild rank; with a **real active party**, they may attempt at most **one rank higher**. Orange/red reliability penalties may still lower that ceiling.   
@@ -436,6 +435,7 @@
 - C++23 pre/post-bump build: **OK**. Full suite: **86 / 86 C++ tests PASS** through the isolated stdin-closed runner; project static checks: **PASS**.   
 - Bump `3.51.71 -> 3.51.72`: **OK**. Save schema **26**, important checkpoint **V3.51.15** and title catalog **V3.51.51** unchanged.   
 
+---   
 
 ## V3.51.71 — Expanded anatomy and genuinely differentiated monster weak points   
 
@@ -451,6 +451,8 @@
 
 - Post-bump C++23 build: **OK**, confirmed `Dinotofu V3.51.71`. All **85 C++ tests** referenced by `test_project.sh` compile and pass through an isolated runner used to avoid a container-specific job-control issue; the same script's static validation checks also pass completely.   
 - Bump `3.51.70 -> 3.51.71`: **OK**. Save schema **26**, important checkpoint **V3.51.15** and title catalog **V3.51.51** remain unchanged.   
+
+---   
 
 ## V3.51.70 — Combat-ready Hestia, real equipped artifact and tactical anatomy   
 
@@ -470,6 +472,8 @@
 - Pre-bump C++23 build: **OK**. Full pre-bump suite: **ALL DINOTOFU TESTS PASS (`TEST_EXIT=0`)**.   
 - Bump `3.51.69 -> 3.51.70`: **OK**, save schema 26, checkpoint V3.51.15 and title catalog V3.51.51 preserved. Post-bump rebuild: **OK**, `Dinotofu V3.51.70` confirmed. Full post-bump suite: **ALL DINOTOFU TESTS PASS (`POST_BUMP_TEST_EXIT=0`)**.   
 
+---   
+
 ## V3.51.69 — Playable Hestia missing-person case, active housing and real sacrifice   
 
 - New `HestiaMissingPersonQuestSystem`: Hestia's encounter appears only after **20 actually completed quests** once story mode has started. Diane presents it only as an old **missing-person case**; no divine identity, light magic or future importance is spoiled.   
@@ -482,6 +486,8 @@
 
 - Pre-bump C++23 build: **OK**. Full pre-bump suite: **ALL DINOTOFU TESTS PASS (`TEST_EXIT=0`)**.   
 - Bump `3.51.68 -> 3.51.69`: **OK**, save schema 26 and checkpoint V3.51.15 preserved. Post-bump rebuild: **OK**, `Dinotofu V3.51.69` confirmed. Full post-bump suite: **ALL DINOTOFU TESTS PASS (`POST_BUMP_TEST_EXIT=0`)**.   
+
+---   
 
 ## V3.51.68 — Persistent Hestia, housing, soul artifact, Arone and Reaper doctrine   
 
@@ -498,6 +504,8 @@
 
 - Final post-bump validation: C++23 rebuild OK, `Dinotofu V3.51.68` confirmed, full suite `POST_BUMP_TEST_EXIT=0`.   
 - Final cleanup: removed legacy name-based Hestia combat bonuses (free dodge and old revive dome), so her power now truly depends on readaptation and awakenings.   
+
+---   
 
 ## V3.51.67 — Playable targeted bounties, hunt awareness and credible interception   
 
@@ -516,6 +524,8 @@
 
 - Bump `3.51.66 -> 3.51.67` with `--no-commit`: **OK**. Post-bump C++23 rebuild: **OK**. Full post-bump suite: **ALL DINOTOFU TESTS PASS (`POST_BUMP_TEST_EXIT=0`)**.   
 - Save schema **26**, checkpoint **V3.51.15** and title catalog **V3.51.51** unchanged. Loans/debt/overdraft/collections and story work remain paused.   
+
+---   
 
 ## V3.51.66 — Update notes   
 
@@ -541,6 +551,8 @@
 - Bump `3.51.64 -> 3.51.65` with `--no-commit`: **OK**. Post-bump C++23 rebuild: **OK**.   
 - Save schema **26**, checkpoint **V3.51.15**, title catalog **V3.51.51** unchanged. Loan/debt/overdraft collection work and story remain paused.   
 
+---   
+
 ## V3.51.64 — Bounty pursuit, credible escape denial, suicidal-order refusal and reactive criminal networks   
 
 - New generic `BountyPursuitSystem` for bounty hunters: tracking, route control, stealth, coordination, target mobility, terrain knowledge, prepared escape routes and observed escape attempts now produce an actual pursuit plan.   
@@ -559,6 +571,8 @@
 - This complete validation also revalidates the V3.51.63 foundations whose global rebuild had not completed inside the previous environment window.   
 - Save schema **26**, checkpoint **V3.51.15**, title catalog **V3.51.51** unchanged. Loan/debt/overdraft/collection development and story remain paused.   
 
+---   
+
 ## V3.51.63 — Reaper doctrine, legends separated from facts, and lightweight persistent injury strain   
 
 - REAPERS-13 remains a **major but optional faction/clan**: no main-story takeover, no automatic recruitment, no free rank.   
@@ -572,6 +586,8 @@
 - New `ReaperDoctrineSystemTest`; `RecruitedAllyConditionSystemTest` also covers slower injury-strain recovery.   
 - Technical validation is limited in this environment: full C++23 rebuilds did not finish inside the available execution windows, although no compiler error was emitted before timeout. New tests are wired into the runner, but this pass does **not claim** a full green suite.   
 - Save schema **26**, checkpoint **V3.51.15**, title catalog **V3.51.51** unchanged. Guild-loan/debt/overdraft/collection development and story remain paused.   
+
+---   
 
 ## V3.51.62 — Living recovery leads, criminal lifecycle, world rumors, and lightweight recruit condition   
 
@@ -611,7 +627,6 @@
 
 ---   
 
-
 ## V3.51.60 — Broad pass: exact post-KO loot, ally initiative, criminal pressure and first REAPERS-13 world presence   
 
 - Ordinary waves completed while the player is KO no longer select abstract enemy bundles before loot generation. For every defeated enemy, the engine now generates the **exact loot** it would have produced in an isolated staging inventory: materials, physical currency, exact weapon and exact armor when their normal rolls succeed.   
@@ -628,7 +643,6 @@
 - C++23 build and full suite **before and after bump: OK / all Dinotofu tests pass (`TEST_EXIT=0`, then `POST_BUMP_TEST_EXIT=0`)**. Save schema **26**, checkpoint **V3.51.15** and title catalog **V3.51.51** remain unchanged. Loan/debt/overdraft/collection development and story remain paused.   
 
 ---   
-
 
 ## V3.51.59 — Broad pass: priority items, post-KO recovery, interactive crime network and boss rotation   
 
@@ -729,7 +743,6 @@
 - No new loan/debt/overdraft development resumed. Save schema stays **26**, important checkpoint **V3.51.15**, title catalog **V3.51.51** unchanged.   
 
 ---   
-
 
 ## V3.51.53 — Exposed vaults, lawful defense and shared couriers   
 
@@ -1187,7 +1200,6 @@
 
 ---   
 
-
 ## V3.51.24 — Transactional exchanges and equipment-transfer audit completion   
 
 - Voluntary exchanges between two characters now go through `ExchangeTransferSystem` for money, weapons, armor, consumables and materials. Each transfer removes the resource from the giver before adding it to the receiver, preventing duplication if an unexpected removal failure occurs.   
@@ -1246,6 +1258,8 @@
 ---   
 
 Detailed English version history for Dinotofu. The matching French history is stored in `CHANGELOG_FR.md`. README files remain focused on installation and useful player information.   
+
+---   
 
 ## V3.51.19 — Configurable loot pickup and loot provenance   
 
@@ -1762,7 +1776,6 @@ Detailed English version history for Dinotofu. The matching French history is st
 
 ---   
 
-
 ## V3.50.18 — RP text cleanup, class-skill pacing and elite density   
 
 - Cleaned player-facing text that read like patch notes or development commentary: `Future IG`, future asset mentions, development priorities, meta-lore wording, announced future functionality, and unnecessary comparisons with previous behavior were removed or rewritten in-world. Real progression feedback (unlocks, quest progress, actual state changes) remains visible. Necessary save-migration messages also remain explicit.   
@@ -1830,9 +1843,13 @@ Detailed English version history for Dinotofu. The matching French history is st
 
 ---   
 
-## V3.50.12 — Update notes   
+## V3.50.12 — Mandatory V3.50.12 checkpoint, legacy migration and release trigger   
 
-- Version synchronization placeholder. Replace with detailed release notes before publishing.   
+- Updated the important save checkpoint to **V3.50.12** (save schema kept at **23**).   
+- Legacy saves with unknown version metadata are now treated as older than the checkpoint so they cannot silently bypass the pre-update backup and transition ritual.   
+- `SaveManager` now falls back `createdForVersion` to `gameVersion` when missing and writes `SaveSchemaVersion::Current` centrally.   
+- Added `tests/LegacySaveMigrationTest.cpp` and extended `ImportantSaveCheckpointTest` to protect mandatory legacy save migration.   
+- Added `scripts/trigger_release.sh` and updated launchers/release workflows (`DinotofuLauncher.sh`, `release-dinotofu.yml`).   
 
 ---   
 
@@ -1850,6 +1867,7 @@ Detailed English version history for Dinotofu. The matching French history is st
 ---   
 
 ## V3.50.10 — Merge stabilization, legacy updater recovery and forced old-save migration   
+
 - Audited the user-merged V3.50.09 against the previously delivered V3.50.09 byte-for-byte. Gameplay/content modules were not overwritten: the merge added 3 files and modified 14 source/tooling files, almost entirely around CI, Makefile, installers, launchers, packaging and `main.cpp`. The new `.gitattributes`, CI workflow, multilingual desktop-directory handling, default repository wiring and `data/assets` runtime fallback were retained where safe.   
 - Fixed a legacy updater regression caused by historical configs containing the literal placeholder `TON_COMPTE/TON_REPO`. New Linux and Windows launchers/installers now recognize that placeholder (and malformed repo values) as unconfigured and automatically fall back to `SIMON-Louis-2326101aa/ProjetDinotofu`, allowing old installations that receive the new bootstrap scripts to find GitHub Releases again.   
 - Linux update comparison now uses semantic version ordering instead of “any different version”, preventing an accidental downgrade when a local development build is newer than the published release. Windows already used semantic comparison and keeps that behavior.   
@@ -1861,7 +1879,10 @@ Detailed English version history for Dinotofu. The matching French history is st
 - Kept the safe merge improvements: automatic parallel Makefile targets/check/help, `.gitattributes`, cross-platform CI, improved desktop-folder discovery, explicit GitHub repository defaults, release-asset upload failures, and support in `main.cpp`/launchers for both legacy `assets/` and future `data/assets` layouts.   
 - Main-story progression is unchanged and remains locked immediately after the Chapter 3 introduction. This release is a merge/update/migration stabilization pass, not a story-content expansion.   
 
+---   
+
 ## V3.50.09 — Mandatory save checkpoint and major exploration split   
+
 - **V3.50.09 is a new important save checkpoint.** `VersionInfo::importantSaveUpdateVersion()` now points to 3.50.09. A character whose `lastAdaptedVersion` predates this checkpoint cannot silently resume normal play: the character menu explicitly marks it as requiring an important save update and offers the known heavy transition ritual.   
 - Before the transition is allowed, `SaveManager::createImportantUpdateBackup()` creates a dedicated checkpoint under `assets/saves/update_backups/V3.50.09/<account>/`, including the character save, account save and a small manifest. The pre-update character/account copies use fixed `__before_V3.50.09` names and are deliberately **never overwritten** by later attempts or ordinary `.bak` rotation. If the checkpoint backup cannot be created, Dinotofu refuses to adapt/recreate the save instead of risking a destructive migration.   
 - Completing the heavy transition marks the character as adapted to the current version, so the ritual is requested once for this checkpoint rather than at every launch. Existing pre-V3.00.00 legacy compatibility/recreation rules remain separate. Save schema remains **23** because this checkpoint protects/migrates existing state without adding a new serialized field.   
@@ -1871,7 +1892,10 @@ Detailed English version history for Dinotofu. The matching French history is st
 - Structural tests now require the exploration module/support files and enforce a `< 7,000` line guard on `QuestMenu.cpp`, preventing the extracted engine from quietly drifting back into the monolith. Existing biome living-content, ambient-event, multilingual trace and non-combat-interaction checks now target the exploration module where those responsibilities actually live.   
 - Full C++17 build/link and the complete `make test` suite pass with `-Wall -Wextra`. Main-story progression remains locked immediately after the Chapter 3 introduction; this pass changes save safety and architecture only, not story reach.   
 
+---   
+
 ## V3.50.08 — Story/runtime separation, tactical support modules and richer biome choices   
+
 - Continued the no-`.inc` structural pass with real `.cpp/.hpp` boundaries. The already-existing story runtime moved out of `Game.cpp` into `GameStory.cpp`; no new main-story scene was added and the Chapter 3 development lock remains unchanged. `Game.cpp` falls from roughly 6,225 to **3,250 lines**, while `GameStory.cpp` contains the isolated existing story runtime.   
 - `QuestMenu.cpp` falls again from roughly 14,100 to **12,334 lines**. Main-story synchronization/browsing now lives in `QuestStoryMenu.cpp`, story-only helpers in `QuestStorySupport.cpp/.hpp`, and shared quest-kind/progress presentation logic in `QuestPresentationSupport.cpp/.hpp`. The split exposed hidden cross-file dependencies, which were centralized instead of duplicated.   
 - `PlayerWaveTacticalActionMenu.cpp` falls from roughly 4,410 to **2,901 lines**. Seventy-four helpers for affinity, targeting, tactical mastery, equipment synergy, formations, coatings, lanterns, traps and body/status selection now live in `PlayerWaveTacticalSupport.cpp/.hpp`; the action module keeps execution responsibilities instead of low-level shared helpers.   
@@ -1881,7 +1905,10 @@ Detailed English version history for Dinotofu. The matching French history is st
 - Full C++17 build/link and the complete `make test` suite pass with `-Wall -Wextra` before the release bump. Save schema remains **23** because this pass introduces no new persistent save fields.   
 - Main story progression remains locked immediately after the Chapter 3 introduction. Current priority remains living-world depth, meaningful content, combat variety, stability and continued decomposition of oversized files.   
 
+---   
+
 ## V3.50.07 — Modularized player turns, biome interactions and richer enemy tactics   
+
 - Major combat-structure pass: `PlayerWaveCombatTurn.cpp` drops from roughly 4,769 to **394 lines**. Thousands of player tactical-action lines now live in the real `PlayerWaveTacticalActionMenu.cpp/.hpp` module (~4,410 lines), while the main turn file returns to being a readable orchestrator. No `.inc` fragments were introduced, and project invariants now enforce this split.   
 - Added and wired `BiomeNonCombatInteractionSystem` into exploration. Several biomes can now surface small contextual local choices — conflicting road markers, a forgotten snare, a damaged marsh footbridge, a tended grave, a drowned register page, rope near a drake nest, a disputed debt or an oath bell — with exploration consequences, history traces and occasional quest progress. The same interaction cannot be farmed by reopening the menu on the same day.   
 - Prepared enemy signatures now have observable mechanical families: heavy charge, heavy shot, massive restraint, pack cry, ritual and committed strike. Each family has its own damage-interruption threshold, effect and telegraph; shock, frost and entanglement remain valid hard interrupts.   
@@ -1893,7 +1920,10 @@ Detailed English version history for Dinotofu. The matching French history is st
 - Save schema remains **23**: these systems reuse existing persistent NPC facts and canonical history, while prepared combat actions remain transient combat state.   
 - Main story progression remains locked immediately after the Chapter 3 introduction. Development continues to prioritize a living world, variety, consequences, systems and progressive reduction of oversized files.   
 
+---   
+
 ## V3.50.06 — Inter-city knowledge, interruptible threats and deeper modularization   
+
 - Continued the no-`.inc` structural pass with real `.cpp/.hpp` boundaries. Character creation, difficulty/death-rule selection, race/class/appearance choices and local party setup moved from `Game.cpp` into `GameSetup.cpp`; `Game.cpp` falls from roughly 7,642 to 6,225 lines.   
 - `QuestMenu.cpp` falls again from roughly 14,989 to 14,017 lines. Location navigation and notable-NPC browsing now live in `QuestLocationNpcMenu.cpp`, while shared client status, ready-to-turn-in rules, material-delivery checks and recommended-client navigation live in `QuestClientNavigationSupport.cpp`. Regression tests now protect the new file-size boundaries.   
 - NPC knowledge can now travel between real cities without teleportation. Inter-city propagation uses `CityTravelRules` distances and a network-specific carrier/delay such as guard messenger, guild courier, merchant caravan, pilgrim, relay traveler, archive copy or artisan convoy. Fresh information therefore cannot appear in another city before enough world days have elapsed.   
@@ -1904,7 +1934,10 @@ Detailed English version history for Dinotofu. The matching French history is st
 - Full C++17 build/link passes with `-Wall -Wextra`, and the full `make test` suite passes. Save schema remains 23 because the new inter-city propagation reuses already-persisted NPC fact metadata and prepared combat actions are transient combat state.   
 - Main story progression remains locked immediately after the Chapter 3 introduction. Development priority stays on world life, systems, content, stability and continued decomposition of oversized files.   
 
+---   
+
 ## V3.50.05 — Information networks, group tactics and further modularization   
+
 - Continued structural cleanup without `.inc` fragments: the city/travel/inn/municipal-vault/route-discovery block moved out of `QuestMenu.cpp` into `QuestWorldMenuSupport.cpp`, while deadline expiration is centralized in `QuestDeadlineSupport.cpp`. `QuestMenu.cpp` falls from roughly 16,457 to 14,989 lines.   
 - `ShopMenu.cpp` falls from roughly 6,123 to 4,075 lines. City services, subscriptions, local events, lodging, transport and municipal work now live in `ShopCityServiceMenu.cpp`, reusing `ShopServiceSupport` instead of duplicating payment/display helpers.   
 - Living NPC profiles now carry a structured information network: guard, trade, guild, scholar, contacts, inns, artisans, temple or neighborhood. Relay priority considers profession, source/recipient network, evidence strength and the actual age of the fact.   
@@ -1916,8 +1949,10 @@ Detailed English version history for Dinotofu. The matching French history is st
 - Full C++17 build/link passes with `-Wall -Wextra`, and the complete `make test` suite passes after updating expectations for real relay delays.   
 - Main story progression still stops after the Chapter 3 introduction. Current priority remains living systems, free content, consistency, stability and splitting oversized files.   
 
+---   
 
 ## V3.50.04 — Major modularization, conflicting rumors and living world   
+
 - Major structural pass with no `.inc` fragments: oversized files are split only into real `.cpp/.hpp` modules with explicit responsibilities and independently compilable boundaries.   
 - `Player.cpp` drops from roughly 8,394 to 4,507 lines. Skills, cheats, challenge tracking, municipal storage, equipment lifecycle and attack resolution now live in dedicated player modules.   
 - `MonsterPveMode.cpp` drops from roughly 4,917 to 3,608 lines. Cooperative PvE now lives in `MonsterPveCoopMode.cpp`, while wave bestiary/journal/dialogue support lives in `PveWaveNarrativeSupport.cpp`.   
@@ -1930,7 +1965,10 @@ Detailed English version history for Dinotofu. The matching French history is st
 - Post-extraction cleanup removed obsolete helpers and updated project invariants to target the new modules. Full compilation/linking was validated with `-Wall -Wextra`.   
 - Main-story progression still does not advance beyond the Chapter 3 introduction; current priority remains world life, systems, free content, stability and modularization.   
 
+---   
+
 ## V3.50.03 — Local rumors, biome micro-events and item memory   
+
 - Added sourced local NPC-to-NPC information propagation. An NPC only relays facts they actually know, within the same city, with confidence loss at every relay and preservation of the previous source identity. Professions prioritize plausible subjects: guards favor threats/attacks/rivals, scholars favor writings/unusual creatures, guild contacts favor quests and danger, and so on.   
 - Relays do not create omniscience: information does not teleport between cities and a relayed statement becomes an explicit `rumeur_locale`. Re-learning the exact same relay from the same source is blocked so reopening a menu cannot manufacture certainty.   
 - NPCs capable of initiative can now occasionally start a conversation themselves. Their opening line is driven by profession, profile and memories they actually hold, keeping a clear distinction between what the NPC believes and invisible global world state.   
@@ -1942,7 +1980,10 @@ Detailed English version history for Dinotofu. The matching French history is st
 - Final portability validation now covers every shell script in the project; a remaining CRLF-formatted `tools/linux/DinotofuLauncher.sh` was normalized to LF to prevent a Linux shell syntax failure.   
 - Main story progression still does not advance beyond the Chapter 3 introduction. Development remains focused on systems, consistency, world life, variety and free content.   
 
+---   
+
 ## V3.50.02 — NPC memory, group morale and local repair   
+
 - Added persistent NPC factual memory. A named NPC can now remember a fact with source, subject, place, first/last reinforcement day, confidence, evidence level and number of times heard. NPC memory is saved in schema 22 and old saves safely start with no invented memories.   
 - NPC knowledge remains deliberately non-omniscient. Player testimony, direct observation, proof, registers and rumors are distinguished, and repeated hearing from the exact same source cannot magically manufacture certainty.   
 - Added memory aging: proofs and direct interactions remain reliable much longer, while unsupported testimony and rumors lose effective confidence over time. The original stored source is preserved instead of silently rewriting history.   
@@ -1957,13 +1998,18 @@ Detailed English version history for Dinotofu. The matching French history is st
 - Extended save round-trip tests to cover NPC facts, language study progress, a full rival lifecycle, duo mastery and exact per-instance equipment memory. Added dedicated tests for duo mastery, enemy surrender/group profiles and local-reputation repair.   
 - Continued modularization with real `.cpp/.hpp` modules only; no `.inc` fragments were introduced. Main story progression remains capped immediately after the Chapter 3 introduction.   
 
+---   
+
 ## V3.50.01   
+
 - Added persistent multilingual exploration traces for advanced biomes. Written clues now use the player's actual language knowledge and can remain unreadable, partially understood, or fully translated.   
 - Added a structured living NPC profile foundation with profession, temperament, native language, conversation capability, local memory intent and fact-based reactions.   
 - Wired multilingual traces into careful exploration observations and world history without granting omniscient knowledge.   
 - Expanded save round-trip coverage to include a complete rival lifecycle (escape, wounds, visible mark, return) and persistent allied-duo mastery records.   
 - Added lightweight C++ tests for living-world content and language traces.   
 - Story progression remains capped after the chapter 3 introduction.   
+
+---   
 
 ## V3.50.00 — Languages, living encounters and exploration identity   
 
@@ -2063,6 +2109,340 @@ Detailed English version history for Dinotofu. The matching French history is st
 
 - V3.49.89 adds the Rival and Unstable Fate church oaths. Escapes, panic reactions and signature skills can leave clearer rival traces, while unstable fate creates small oscillations only when an actual trace already exists: memory, broken oath, rival or marked item.   
 
+---   
+
+## V3.49.88 — Bound Forge / Bonds oaths and logical traces (recovered from history)   
+
+- Added the **Bound Forge** oath (linking class-coherent weapons toward future memory items) and **Bonds** oath (preparing allied combo techniques through orders, recruits and shared pressure).   
+- Established the non-omniscience trace rule: every trace requires a logical carrier (witness, rumor, ledger, weapon, armor, recruit, boss, city or grave).   
+- Enemy rivals only emerge from an observed escape, real survival or plausible rumor.   
+
+---   
+
+## V3.49.87 — Long traces, consequences and Witness / Scars / Legacy oaths (recovered)   
+
+- Added the **Witness**, **Scars** and **Legacy** church oaths.   
+- The Witness oath requires a logical source (witness, trace, rumor, ledger, bestiary or real observation).   
+- The Scars oath prepares under-pressure effects without rewarding self-injury farming; the Legacy oath prepares Mortal/Lethal traces (grave, inherited weapon, letter, rumor, boss mark).   
+- Breaking an oath costs a rite or gold and leaves a persistent trace.   
+
+---   
+
+## V3.49.86 — Loadout-aware tactical mastery   
+
+- V3.49.86 ties active mastery more directly to class/loadout coherence. A coherent weapon or armor can lightly support linked tactical actions, while a class malus can make the gesture less clean even with mastery. Class audit now shows survival, crit identity and expected equipment, and observation-style passives reduce surprise against enemy signature skills.   
+
+---   
+
+## V3.49.85 — Initial church oaths foundation (recovered from history)   
+
+- Introduced the church oaths: **Kept Flame**, **Candid Shadows**, **Pilgrim**, **Memory** and **Silence**.   
+- Set the anti-free-stacking rule: oaths carry real constraints and structured church-breaking consequences (cost, witness, reparation, confession or trace).   
+
+---   
+
+## V3.49.83 — Validated rules for world memory, scars, rivalries and adaptive bosses (recovered)   
+
+- Consolidated core design rules for non-omniscient world memory, scars/traumas, durable enemy rivalries, unstable fate and selectively adaptive bosses.   
+
+---   
+
+## V3.49.81 — Readable synergies and mastery impact   
+
+- V3.49.81 adds a global build read to the Character menu and run preparation: weapon, armor, class bonus/malus and overall coherence. Active/passive mastery labels describe impact more clearly, recruited ally techniques scale more with maturity and orders, and enemy signature skills become slightly more present when an enemy is trained, elite or facing an already-open player.   
+
+---   
+
+## V3.49.74 — Wider mastery effects and sortie preparation   
+
+- V3.49.74 continues the six active work tracks at once: several older affinity techniques now receive real mastery scaling, tactical passives remain supporting effects instead of automatic actions, enemy pressure gains more contextual intent lines, recruited allies scale their technique frequency more clearly with maturity, and World / city gains a sortie preparation reader for care, tools, observation, chests, combat crafting and mercenary options.   
+
+---   
+
+## V3.49.73 — Enabled mastery passives and clearer city signals   
+
+- V3.49.73 connects enabled mastery passives to more real tactical effects: an unlocked and enabled passive can now lightly support power, secondary chance, duration or rhythm without ever triggering the active action by itself. World / city also shows clearer local signals such as current city, guild registration and travel time.   
+
+---   
+
+## V3.49.70 — FireFlight group mortal mark   
+
+- V3.49.70 changes FireFlight's mortal mark from a single-target panic test into a group-wide mark over all opponents facing him. For 2 boss turns, any marked opponent who falls is treated as a real permanent death, with RP pressure lines making it clear that FireFlight is playing with the whole group rather than only one target.   
+
+---   
+
+## V3.49.69 — FireFlight mortal mark and recruit hesitation   
+
+- V3.49.69 turns FireFlight's panic window into a targeted **mortal mark** placed on the player. For 2 boss turns, falling under this mark is treated as permanent death rather than a normal non-lethal defeat. The pass also adds a small low-rank recruit hesitation rule: inexperienced allies may back out of an advanced technique without a clear order and fall back to a simpler action.   
+
+---   
+
+## V3.49.68 — Variable mastery caps and FireFlight mortal window   
+
+- V3.49.68 stops treating 10 active levels and 5 passive levels as mandatory caps for every skill. They are now absolute maximums only, while simpler skills can end earlier and display their local cap. FireFlight also gains a rare 2-turn mortal-rules window for extra panic without changing the saved difficulty.   
+
+---   
+
+## V3.49.67 — Active/passive progression readability   
+
+- V3.49.67 improves skill progression feedback. Active tactical mastery now explains both the next use threshold and the kind of small effect gained, while mastery passives show their own 5-level progress and light effect hint. Tactical actions also clarify that mastery stays balanced: mostly reliability, precision, breath, small rhythm or control rather than early overpowered scaling. Ally order menus now remind the player that low-rank recruits understand clear orders better than vague group intent.   
+
+---   
+
+## V3.49.66 — Recruited ally combat maturity   
+
+- V3.49.66 adds a combat maturity layer to recruited allies. Low-rank recruits now read the field less often, choose simpler targets, use advanced techniques more rarely and follow clear orders better than vague instinct. Higher rank, level and equipment gradually improve reactions, tactical comments, targeting and technique reliability so ally growth is more visible.   
+
+---   
+
+## V3.49.65 — Living enemy and ally reads   
+
+- V3.49.65 adds more contextual combat reading without changing the menu structure. Enemy behavior lines now react more clearly to archetype, visible statuses and target danger, while recruited allies can comment on the first enemy profile, player danger, group pressure and their own role or race. **World / city** also gains short ambience and rumor lines based on time of day, health and quest context.   
+
+---   
+
+## V3.49.62 — Clear base menu routing after combat   
+
+- V3.49.62 clarifies the menu flow after combat. **Continue** now means returning to the **Base menu**. **World / city** remains a normal base-menu activity for explorable places, shops, guild, NPCs and services, while the quick menu remains a constant character/session/save hub.   
+
+---   
+
+## V3.49.61 — Quick menu correction and explorable city routing   
+
+- V3.49.61 corrects the menu refactor: **Character** stays in the quick menu and groups inventory, titles, active/passive skills, accepted quests, statistics, quick equipment, team and exchange. **World / city** is no longer part of the quick menu because it represents explorable places; it stays available from the activity selection. Post-combat now sends the player to **Continue** for city visits, or to the quick menu for character/options/save actions.   
+
+---   
+
+## V3.49.59 — Skill loadout menu and active/passive audit   
+
+- V3.49.59 adds the out-of-combat skill loadout menu in the statistics hub. Active skills can be equipped or unequipped, passive skills can be enabled or disabled, and combat-opened statistics stay consult-only to avoid changing a build during a turn. The pass also audits recent tactical actions so active identifiers are no longer treated as passive effects.   
+
+---   
+
+## V3.49.58 — Skill loadout and progressive mastery   
+
+- V3.49.58 adds the base distinction between known, equipped and enabled skills. A character can know more skills, but only 10 active skills can be equipped and only 10 passives can be enabled at the same time. Active skills remain chosen actions, while passives remain automatic or semi-automatic effects that may also work outside combat depending on their nature.   
+
+- Active skills now gain up to 10 mastery tiers, with spaced thresholds so they do not become too strong too early in a progression designed to reach level 255. Repeated-practice passives must first pass three visible successful trials before becoming real passives.   
+
+---   
+
+## V3.49.57 — Active/passive mastery split   
+
+- V3.49.57 clarifies the difference between selectable combat techniques and passive mastery. The affinity techniques remain active choices in the tactical menu, while repeated real uses now unlock separately named mastery passives such as **Elemental Mastery**, **Circular Guard**, **Binding Trait**, **Revigorating Voice**, **Channeled Instinct**, and **Blade Rhythm**. Legacy save identifiers remain recognized, but player-facing names no longer make it look as if **Blade Dance** or the other techniques became automatic passives.   
+
+---   
+
+## V3.49.56 — Varied affinity techniques   
+
+- V3.49.56 adds six more affinity techniques so combat does not revolve only around breaks/debuffs: **Elemental Blade**, **Protective Circle**, **Binding Shot**, **Inspiring Chant**, **Beast Instinct** and **Blade Dance**. Elemental, protector, skirmisher, bard/leader, wild and duelist profiles each gain a dedicated option with passive progression after real uses.   
+
+---   
+
+## V3.49.55 — Wider class-affinity techniques   
+
+- V3.49.55 adds five more class-affinity techniques: **Mastered Rage**, **Battle Order**, **Breath Totem**, **Workshop Bomb** and **Steel Prayer**. The pass widens specialized class gameplay without making every action universal: frontline, command, nature, workshop and sacred profiles each gain a dedicated option with passive progression after real uses.   
+
+---   
+
+## V3.49.53 — Class-affinity techniques   
+
+- V3.49.53 adds a first layer of **class-affinity tactical techniques**: **Shadow step** is no longer universal, and sneaky, support, arcane, rampart and skirmisher profiles each gain a dedicated technique with progression after real uses.   
+
+---   
+
+## V3.49.50 — Reach, bulwarks and anchors   
+
+- V3.49.50 adds three tactical actions: **Break reach**, **Pierce bulwark** and **Break occult anchor**. It also adds **Careful reach**, **Necrotic anchor** and **Life drain** profiles, with distance reactions, grave-cold pressure, short recovery and counterplay through broken spacing or broken anchors.   
+
+---   
+
+## V3.49.49 — Status chains, marked prey and enemy profiles   
+
+- V3.49.49 adds three tactical actions: **Force a status chain**, **Mark prey** and **Controlled retreat**. It also adds the **Field Healer**, **Shield Bearer**, **Wounded Berserker** and **Curse Bearer** profiles, with their own observation lines, weaknesses, signature attacks and mechanical reactions.   
+
+---   
+
+## V3.49.38 — Size, material and physical durability   
+
+- V3.49.38 adds a real body durability read for creatures: small fragile bodies, small protected bodies, large organic masses, large hard masses, poor material bodies, slimes, specters and fairies no longer react the same way to physical damage. Observation and bestiary entries expose that read, and the damage report shows an immersive line when the body changes the impact. Recruited ally techniques also gain gestures tied more closely to their profile.   
+
+---   
+
+## V3.49.36 — Creature aiming and more immersive combat text / Enemy variants and fairy affinity   
+
+- V3.49.36 adds an aiming read to enemy profiles: small creatures such as rats, fairies, bats, insects and sneaky profiles are harder to frame, while brutes, constructs, dragons, rooted plants and guardians sometimes leave easier windows to hit. Observation and bestiary entries now expose this aiming read. Several combat text lines were also reworded to stay in the game world instead of sounding like patch notes.   
+
+- V3.49.36 expands behavior profiles with more precise variants: bat, rat/pest, massive charger, spider, kobold, archer, alchemist, fairy, specter, construct, dragon and sacred oath. Profiles now have a signature attack, cleaner reactions and a counterplay line. Fairies also gain a real rule: 50% magical resistance, but 50% physical weakness. Offensive scrolls count as magical damage so this weakness/resistance is actually visible.   
+
+---   
+
+## V3.49.34 — Monster profiles and signature attacks   
+
+- V3.49.34 adds a first central behavior profile layer for enemies. Slimes, thieves, goblins, brutes, predators, guardians, plants, insectoids, supports and unstable entities gain more specific attack descriptions, strengths, weaknesses and reactions. Active observation and the bestiary now display those profiles to help the player understand why one enemy acts differently from another.   
+
+---   
+
+## V3.49.33 — Enemy formations and formation break   
+
+- V3.49.33 adds a new combat layer around enemy formation turns. Some coordinated waves can now spend a turn on coverage, short precision, light warding or defensive posture instead of always making a basic attack. The player gets the answer **Break formation**, a tactical action that perturbs several enemies, can remove defensive postures, and can unlock **Formation breaker** after repeated real use.   
+
+---   
+
+## V3.49.31 — Guard break and support posture   
+
+- V3.49.31 added two more tactical actions: **Guard Break**, a short control action with weakening/vulnerability, and **Hold the line / cover**, a support posture with short provocation, elemental guard and precision. These actions started passive progress toward **Guard Breaker** and **Support Rhythm**.   
+
+---   
+
+## V3.49.30 — Delayed Hero Villager rumor and enemy pressure   
+
+- V3.49.30 fixes the early Hero Villager rumor: the guild no longer mentions him immediately after registration on day 0. The rumor and the rare road encounter now require real progression first: enough days, level, contracts, story progress, tactical actions or observation. Enemies also gain a small non-basic pressure system: intelligent profiles can feint, wounded or opportunistic creatures can exploit visible openings, and bestial enemies can sometimes create vulnerability instead of always using a plain attack.   
+
+---   
+
+## V3.49.29 — Weapon preparation, rogue reading and linked chests   
+
+- V3.49.29 adds the **Coat / quick-fuse the weapon** tactical action, consuming a component to apply a temporary effect on a target: poison, shock, frost, vulnerability, precision or power depending on the material. Daggers receive a special synergy close to the poisoned dagger idea. Active observation can also teach **Lock and Fault Reading** to discreet profiles, then that reading actually helps with suspicious exploration chests.   
+
+---   
+
+## V3.49.28 — Tactical openings and combat crafting   
+
+- V3.49.28 expands the **Tactical Actions** menu with **Exploit an opening** and **Improvised artisan trap**. Wounds and statuses can now create useful tactical reactions, and some small materials can be consumed in combat to disrupt the enemy line. Tactical actions also progress passive skills such as **Terrain Reading** and **Combat Improviser**.   
+
+---   
+
+## V3.49.27 — Feedback audit, Dinotofu companion and status combos   
+
+- V3.49.27 adds a first **Dinotofu Companion** available from the activity menu and the out-of-combat menu. It gives short advice based on HP, quests, lanterns, skills and the local beta log. Weapon techniques also benefit from status reactions such as burning + frost, poison + bleeding, shock + vulnerability, or weakening + vulnerability. This pass also fixes version-file consistency after V3.49.26.   
+
+---   
+
+## V3.49.26 — Tactical actions, guild board and quick categories   
+
+- V3.49.26 adds the **Tactical Actions** menu in wave combat: throw a lantern, throw a lantern on the ground, push back, use dust or actively observe. The guild board now uses a separate offer label instead of active-quest wording, displays rank and clarifies same-location offers. The **Boutiques et comptoirs** menu also gains several useful quick categories.   
+
+---   
+
+## V3.49.25 — More tactical ally directives / Combat variety and beta log access / Recruit personal quests and richer ally contributions   
+
+- V3.49.25 adds more useful combat directives for recruits: force a ready technique on one recruit, request a coordinated group breakthrough, or spread targets for 1 turn against multiple enemies. These directives do not consume the player turn, but they expire after the ally turn, except focus priority which remains until the target dies or disappears.   
+
+- V3.49.25 adds Rupture de ligne, Suture de fortune and Signal de focus, slightly stabilizes normal attacks with very wide damage ranges, and adds a Beta log entry in the post-combat menu to find `logs/dinotofu_session_latest.txt` quickly.   
+
+- V3.49.25 adds a first personal-quest loop for recruits. A recruit can now ask for a profile-flavored personal issue to be solved, progress can be recorded across attempts, and completion improves loyalty slightly while adding clan reputation. Ally combat contribution also becomes more readable: support actions and finish blows are tracked, and guard/rogue-style recruits gain more distinct active techniques.   
+
+---   
+
+## V3.49.19 — Blocking infirmary debts   
+
+- V3.49.19 makes infirmary debts actually restrictive: as long as any debt remains, paid healing is blocked. If total debt exceeds 100 gold, recovering/reviving a recruit who is ready to leave is also blocked until the debt is reduced.   
+
+---   
+
+## V3.49.17 — Full infirmary service and less overpowered inn healing   
+
+- V3.49.17 adds a real infirmary service: heal yourself, heal a team member, or manage admission/recovery for KO recruits. Paid care restores up to 90% HP. Inn healing is rebalanced: common/simple beds cap at 50% HP, while the safer expensive room can reach 90% without giving a free full heal.   
+
+---   
+
+## V3.49.16 — Persistent recruits and infirmary evacuation   
+
+- V3.49.16 keeps improving combat feedback: recruited allies now have persistent saved HP instead of temporary combat HP. They can start below full health, keep their HP/potions between fights, and if one falls to 0 HP they must be evacuated to the infirmary rather than disappearing there automatically. If the player also falls, several days can pass depending on severity, and KO recruits are transferred to treatment too.   
+
+---   
+
+## V3.49.11 — Recruited allies in PvE combat   
+
+- Equipped recruits now start acting in standard PvE combat with simple support, damage, contextual healing and reward sharing. The player remains first and keeps the biggest share; manual team order stays above the automatic fallback.   
+
+---   
+
+## V3.49.02 — Official brand assets confirmation and early GUI backdrops (recovered)   
+
+- Confirmed official assets in `assets/branding/` and organized clean source logos under `assets/logo/`.   
+- Initial layout for GUI visual backdrops (`biomes`, `cities`, `interiors`) with a manifest (later trimmed from Git to keep archive sizes light).   
+
+---   
+
+## V3.49.00 — GUI welcome, quick menu and shortcut repair (recovered from PATCHNOTE_DINOTOFU.md)   
+
+- Added a GUI welcome screen with a **Play** button so the official banner can be seen before the interface.   
+- Removed the parasite **Overview** guide panel.   
+- Fixed breadcrumb readability and starts the in-game path from **Activity** after character creation/load.   
+- Restored the out-of-combat quick menu button whenever the current screen exposes it.   
+- Added **Save and return to menu** to the out-of-combat menu: returns to activity selection without recreating the character.   
+- Installer/launcher repair existing shortcuts, including shortcuts moved into folders on the desktop, and reapply the right icons; default desktop shortcuts are recreated only when no matching shortcut exists.   
+
+---   
+
+## V3.48.00 — Locked branding and checked shortcuts (recovered from PATCHNOTE_DINOTOFU.md)   
+
+- Confirms official assets in `assets/branding/` from the validated pack: game logo, site logo, banner, intro/menu cover, graphical launcher icon and terminal launcher icon.   
+- Regenerates `.ico` variants for Windows shortcuts and PNG 512 variants for Linux/site usage.   
+- Adds `scripts/validate_branding_assets.sh` to check all branding files, paths, GUI references and installer shortcut references.   
+- Synchronizes the example release manifest with the current version.   
+- Images remain a visual supplement and never replace written gameplay information.   
+
+---   
+
+## V3.47.00 — Official visual identity and launcher icons (recovered from PATCHNOTE_DINOTOFU.md)   
+
+- Adds `assets/branding/` with the Dinotofu logo, site logo, banner, intro/menu cover, graphical launcher icon and terminal launcher icon.   
+- Adds `.ico` variants for Windows shortcuts and 512 PNG variants for Linux/site shortcuts.   
+- Windows shortcuts and Linux `.desktop` launchers created by installers now use their dedicated icons (graphical vs terminal).   
+- Keeps V3.46 safe mode: no cluttered side panels or forced pixel-art placeholders everywhere.   
+
+---   
+
+## V3.44.00 — Gameplay priority before visuals and elite readability (recovered)   
+
+- Paused bulk pixel-art integration so playable gameplay fixes take priority.   
+- Kept elite encounters rare and readable: text always displays encounter type, level, zone and warnings.   
+
+---   
+
+## V3.43.00 — Image policy, accessibility and bug fixes (recovered from PATCHNOTE_DINOTOFU.md)   
+
+- Confirmed visual accessibility policy: terminal always keeps images disabled, GUI allows disabling them, and all written costs, conditions, dangers, distances, rewards, stocks and consequences stay visible.   
+- Stability fixes following V3.42.00.   
+
+---   
+
+## V3.42.00 — Image settings policy, terminal lock and backup point (recovered from PATCHNOTE_DINOTOFU.md)   
+
+- Added a saved graphical image preference on the player profile.   
+- Terminal mode forcibly keeps images disabled and cannot enable them.   
+- Settings menu explains that images are supplementary only (`supplementary_only_no_hidden_information` in GUI JSON exports).   
+- Milestone commit (`10eba32`) also grouping major content and system additions developed between V3.08 and V3.41.   
+
+---   
+
+## V3.41.00 — Bridge toward pixel art (recovered from INTERFACE_GRAPHIQUE_GUIDE.md)   
+
+- Added visual planning structure on city, map, vault and micro-quest screens (City -> Gate -> Travel -> Biome -> Location flow) without injecting placeholder art before the visual bible.   
+
+---   
+
+## V3.34.00 — Night routes, schematic map and delegated missions (recovered)   
+
+- Defined night-closed intercity roads and guarded night convoys (escort identity and explicit cost).   
+- Schematic exploration map preparing future pixel-art maps (cities, routes, biomes, greyed/foggy unknown places) and foundation for delegated missions.   
+
+---   
+
+## V3.32.00 — Pixel-art visual bible draft (recovered)   
+
+- Created `PIXEL_ART_BIBLE_DINOTOFU.md` as a visual contract before generating cities, buildings, biomes, roads, events, bosses and portraits.   
+
+---   
+
+## V3.31.00 — note — city hubs and canonical journal   
+
+- V3.31.00 turns the current city into a more structured hub: local buildings, contacts, lock states and future pixel-art hints now come from world rules instead of one fixed text list. City destinations expose structured GUI metadata for access, distance, travel time and future route costs. A saved canonical journal now records key world events such as places visited, routes taken and vault movements so later Top 3 screens can rely on engine data rather than parsed interface text.   
+
+---   
 
 ## V3.30.00 — note — routes and equipment weight   
 
@@ -2074,160 +2454,405 @@ Detailed English version history for Dinotofu. The matching French history is st
 
 - Weapons and armor now have light, medium, or heavy weight classes. Bonuses and tradeoffs are applied to combat, damage, and escape, with intentionally moderate penalties.   
 
-## V3.31.00 — note — city hubs and canonical journal   
+---   
 
-- V3.31.00 turns the current city into a more structured hub: local buildings, contacts, lock states and future pixel-art hints now come from world rules instead of one fixed text list. City destinations expose structured GUI metadata for access, distance, travel time and future route costs. A saved canonical journal now records key world events such as places visited, routes taken and vault movements so later Top 3 screens can rely on engine data rather than parsed interface text.   
+## V3.29.00 — Three permanent registers, independent vaults and map prep (recovered)   
 
-## V3.49.86 — Loadout-aware tactical mastery   
+- Separated permanent top-of-inventory items into three unlosable registers: **Bestiary** (creatures/bosses/NPCs), **Encyclopedia** (systems/items/materials/races/classes/craft) and **Discovery Journal** (lore/legends/deities/rumors).   
+- City vaults saved independently per city (Valebrume, Rocheveille, Port-Lanterne, Lys-de-Givre), with read-only remote inspection.   
+- Established rules for future configurable looting and visual city/exploration maps.   
 
-- V3.49.86 ties active mastery more directly to class/loadout coherence. A coherent weapon or armor can lightly support linked tactical actions, while a class malus can make the gesture less clean even with mastery. Class audit now shows survival, crit identity and expected equipment, and observation-style passives reduce surprise against enemy signature skills.   
+---   
 
-## V3.49.36 — Creature aiming and more immersive combat text   
+## V3.28.00 — Separate registers, city vaults and exceptional lethal survival (recovered)   
 
-- V3.49.36 adds an aiming read to enemy profiles: small creatures such as rats, fairies, bats, insects and sneaky profiles are harder to frame, while brutes, constructs, dragons, rooted plants and guardians sometimes leave easier windows to hit. Observation and bestiary entries now expose this aiming read. Several combat text lines were also reworded to stay in the game world instead of sounding like patch notes.   
+- Added source reliability levels (**Rumor**, **Observed**, **Confirmed**, **Expert**) and full recipe hiding until all components are known.   
+- Added independent per-city municipal vaults protected from lethal-survival destruction.   
+- Added **exceptional lethal survival** via blessing (one-time survival at 1 HP, loss of carried inventory/equipment/money, and permanent **Forbidden Survival Mark** reducing healing to 95%).   
+- Added customizable GUI workspace profiles/presets and fair combat readability.   
 
-## V3.49.36 — Enemy variants and fairy affinity   
+---   
 
-- V3.49.36 expands behavior profiles with more precise variants: bat, rat/pest, massive charger, spider, kobold, archer, alchemist, fairy, specter, construct, dragon and sacred oath. Profiles now have a signature attack, cleaner reactions and a counterplay line. Fairies also gain a real rule: 50% magical resistance, but 50% physical weakness. Offensive scrolls count as magical damage so this weakness/resistance is actually visible.   
+## V3.27.00 — Inventory protections (Favorite/Locked/Tracked) and shop/combat UX (recovered)   
 
-## V3.49.34 — Monster profiles and signature attacks   
+- Added **Favorite**, **Locked** and **Tracked** item states to protect against accidental sales/deletions and highlight tracked items.   
+- GUI improvements: two-pane inventory/shop layout, cart totals, observed price history, quick consumables bar and filterable combat log.   
 
-- V3.49.34 adds a first central behavior profile layer for enemies. Slimes, thieves, goblins, brutes, predators, guardians, plants, insectoids, supports and unstable entities gain more specific attack descriptions, strengths, weaknesses and reactions. Active observation and the bestiary now display those profiles to help the player understand why one enemy acts differently from another.   
+---   
 
-## V3.49.33 — Enemy formations and formation break   
+## V3.26.00 — Graphical quantity selector (recovered)   
 
-- V3.49.33 adds a new combat layer around enemy formation turns. Some coordinated waves can now spend a turn on coverage, short precision, light warding or defensive posture instead of always making a basic attack. The player gets the answer **Break formation**, a tactical action that perturbs several enemies, can remove defensive postures, and can unlock **Formation breaker** after repeated real use.   
+- Interactive quantity selector (`<<`, `<`, editable value, `>`, `>>`, `MAX`) honoring engine min/max bounds while keeping terminal text input untouched.   
 
-## V3.49.31 — Guard break and support posture   
+---   
 
-- V3.49.31 added two more tactical actions: **Guard Break**, a short control action with weakening/vulnerability, and **Hold the line / cover**, a support posture with short provocation, elemental guard and precision. These actions started passive progress toward **Guard Breaker** and **Support Rhythm**.   
+## V3.25.00 — Full scrollable GUI lists and four-split gelatinous mini-boss (recovered)   
 
-## V3.49.30 — Delayed Hero Villager rumor and enemy pressure   
+- Added the **Four-Split Giant Slime** mini-boss and its slime descendants / Slime Souls into the standard enemy queue.   
+- Exposed full scrollable lists in GUI mode while keeping 98/99 pagination in terminal mode.   
 
-- V3.49.30 fixes the early Hero Villager rumor: the guild no longer mentions him immediately after registration on day 0. The rumor and the rare road encounter now require real progression first: enough days, level, contracts, story progress, tactical actions or observation. Enemies also gain a small non-basic pressure system: intelligent profiles can feint, wounded or opportunistic creatures can exploit visible openings, and bestial enemies can sometimes create vulnerability instead of always using a plain attack.   
+---   
 
-## V3.49.29 — Weapon preparation, rogue reading and linked chests   
+## V3.24.00 — Equipment comparison, shared initiative and Lucky Potion (recovered)   
 
-- V3.49.29 adds the **Coat / quick-fuse the weapon** tactical action, consuming a component to apply a temporary effect on a target: poison, shock, frost, vulnerability, precision or power depending on the material. Daggers receive a special synergy close to the poisoned dagger idea. Active observation can also teach **Lock and Fault Reading** to discreet profiles, then that reading actually helps with suspicious exploration chests.   
+- Added shared group combat initiative order (players, enemies, summons), slime-split combat logs and temporary **Lucky Potion** buffs.   
+- Added inventory summary, equipment delta readability and defeated/known/hidden registry distinctions.   
 
-## V3.49.28 — Tactical openings and combat crafting   
+---   
 
-- V3.49.28 expands the **Tactical Actions** menu with **Exploit an opening** and **Improvised artisan trap**. Wounds and statuses can now create useful tactical reactions, and some small materials can be consumed in combat to disrupt the enemy line. Tactical actions also progress passive skills such as **Terrain Reading** and **Combat Improviser**.   
+## V3.23.00 — Daily guild challenges and legendary merchants (recovered)   
 
-## V3.49.27 — Feedback audit, Dinotofu companion and status combos   
+- Added the guild **Challenges** tab: 3 daily offers with combat-verified constraints, **Challenge Marks** and challenge titles.   
+- Added temporary legendary merchants **Hero Villager** and **Bob & Maurice** (including the safe temporary-sub-inventory crate trial).   
 
-- V3.49.27 adds a first **Dinotofu Companion** available from the activity menu and the out-of-combat menu. It gives short advice based on HP, quests, lanterns, skills and the local beta log. Weapon techniques also benefit from status reactions such as burning + frost, poison + bleeding, shock + vulnerability, or weakening + vulnerability. This pass also fixes version-file consistency after V3.49.26.   
+---   
 
-## V3.49.26 — Tactical actions, guild board and quick categories   
+## V3.22.00 — Trade, three-day clearances and Prunigil services (recovered)   
 
-- V3.49.26 adds the **Tactical Actions** menu in wave combat: throw a lantern, throw a lantern on the ground, push back, use dust or actively observe. The guild board now uses a separate offer label instead of active-quest wording, displays rank and clarifies same-location offers. The **Boutiques et comptoirs** menu also gains several useful quick categories.   
+- Three-day shop clearance offers, recommended temporary vendors with distinct identities and **Prunigil** document services (success, partial success or full error based on confidentiality/accounting choices).   
 
-## V3.49.25 — More tactical ally directives   
+---   
 
-- V3.49.25 adds more useful combat directives for recruits: force a ready technique on one recruit, request a coordinated group breakthrough, or spread targets for 1 turn against multiple enemies. These directives do not consume the player turn, but they expire after the ally turn, except focus priority which remains until the target dies or disappears.   
+## V3.21.00 — Inventory sorting, registry progress and chapter 4 prep (recovered)   
 
-## V3.49.25 — Combat variety and beta log access   
+- Grouped worn equipment and key items at the top of inventory, summarized damaged slots and added non-deductive registry progression.   
+- Initial chapter 3 consequence carry-over and internal exploration cooldowns.   
 
-- V3.49.25 adds Rupture de ligne, Suture de fortune and Signal de focus, slightly stabilizes normal attacks with very wide damage ranges, and adds a Beta log entry in the post-combat menu to find `logs/dinotofu_session_latest.txt` quickly.   
+---   
 
-## V3.49.25 — Recruit personal quests and richer ally contributions   
+## V3.20.00 — Quest next-action guidance and exploration variety (recovered)   
 
-- V3.49.25 adds a first personal-quest loop for recruits. A recruit can now ask for a profile-flavored personal issue to be solved, progress can be recorded across attempts, and completion improves loyalty slightly while adding clan reputation. Ally combat contribution also becomes more readable: support actions and finish blows are tracked, and guard/rogue-style recruits gain more distinct active techniques.   
+- Quest inspection now shows an engine-provided **Next action** (turn-in contact, visible sub-objective, advised location) without spoiling hidden steps.   
+- Saved memory of recent exploration trials and event families to reduce short-term repetition.   
 
-## V3.49.19 — Blocking infirmary debts   
+---   
 
-- V3.49.19 makes infirmary debts actually restrictive: as long as any debt remains, paid healing is blocked. If total debt exceeds 100 gold, recovering/reviving a recruit who is ready to leave is also blocked until the debt is reduced.   
+## V3.07.08 — More coherent beast loot (recovered from 46b6751:PATCHNOTE_DINOTOFU.md)   
 
-## V3.49.17 — Full infirmary service and less overpowered inn healing   
+- Fixed beast loot so **Wolf Fangs** drop only from wolf/pack creatures, while adding family-coherent materials (**Predator Fang**, **Boar Tusk**, **Rodent Tooth**).   
+- Dogs, foxes, jackals, bears and other non-lupine beasts no longer default to wolf fangs; monster-material shops may occasionally stock these components.   
 
-- V3.49.17 adds a real infirmary service: heal yourself, heal a team member, or manage admission/recovery for KO recruits. Paid care restores up to 90% HP. Inn healing is rebalanced: common/simple beds cap at 50% HP, while the safer expensive room can reach 90% without giving a free full heal.   
+---   
 
-## V3.49.16 — Persistent recruits and infirmary evacuation   
+## V3.07.07 — Terminal playtest feedback: readability, pacing and balance (recovered)   
 
-- V3.49.16 keeps improving combat feedback: recruited allies now have persistent saved HP instead of temporary combat HP. They can start below full health, keep their HP/potions between fights, and if one falls to 0 HP they must be evacuated to the infirmary rather than disappearing there automatically. If the player also falls, several days can pass depending on severity, and KO recruits are transferred to treatment too.   
+- Better-paced terminal combat turns separated by clear validations; dark normal theme and subtle dark-red combat theme.   
+- Clearer **Completed / ready to turn in** quest section, compact Useful Info menu, `[read]` tags on already-read documents and improved bestiary manual triggers.   
+- Tamed early-game elite/evolved spikes while strengthening elites, evolved creatures and early bosses when they genuinely appear.   
 
-## V3.49.11 — Recruited allies in PvE combat   
+---   
 
-- Equipped recruits now start acting in standard PvE combat with simple support, damage, contextual healing and reward sharing. The player remains first and keeps the biggest share; manual team order stays above the automatic fallback.   
+## V3.07.06 — Clearer menus and grouped categories (recovered)   
 
-## V3.49.70 — FireFlight group mortal mark   
+- Grouped main menu into clear categories (Story, Field, City, Management, Help) with explicit exploration-quest reminder.   
+- Reorganized Story menu with **Continue** at the top and grouped character creation races by category (including Semi-humans).   
 
-- V3.49.70 changes FireFlight's mortal mark from a single-target panic test into a group-wide mark over all opponents facing him. For 2 boss turns, any marked opponent who falls is treated as a real permanent death, with RP pressure lines making it clear that FireFlight is playing with the whole group rather than only one target.   
+---   
 
-## V3.49.69 — FireFlight mortal mark and recruit hesitation   
+## V3.07.05 — Clearer installer when GitHub is unreachable (recovered)   
 
-- V3.49.69 turns FireFlight's panic window into a targeted **mortal mark** placed on the player. For 2 boss turns, falling under this mark is treated as permanent death rather than a normal non-lethal defeat. The pass also adds a small low-rank recruit hesitation rule: inexperienced allies may back out of an advanced technique without a clear order and fall back to a simpler action.   
+- Improved Windows installer/launcher error handling when `github.com` cannot be resolved, with actionable network/DNS hints and local `Dinotofu-Windows-vX.YY.ZZ.zip` fallback support.   
 
-## V3.49.68 — Variable mastery caps and FireFlight mortal window   
+---   
 
-- V3.49.68 stops treating 10 active levels and 5 passive levels as mandatory caps for every skill. They are now absolute maximums only, while simpler skills can end earlier and display their local cap. FireFlight also gains a rare 2-turn mortal-rules window for extra panic without changing the saved difficulty.   
+## V3.07.04 — Automated GitHub Releases on push (recovered)   
 
-## V3.49.67 — Active/passive progression readability   
+- Fixed GitHub Actions workflow to build Linux and Windows playable archives on version updates and regenerate incomplete releases while keeping source ZIPs free of binaries.   
 
-- V3.49.67 improves skill progression feedback. Active tactical mastery now explains both the next use threshold and the kind of small effect gained, while mastery passives show their own 5-level progress and light effect hint. Tactical actions also clarify that mastery stays balanced: mostly reliability, precision, breath, small rhythm or control rather than early overpowered scaling. Ally order menus now remind the player that low-rank recruits understand clear orders better than vague group intent.   
+---   
 
-## V3.49.66 — Recruited ally combat maturity   
+## V3.07.03 — Launcher auto-repair when executable is missing (recovered)   
 
-- V3.49.66 adds a combat maturity layer to recruited allies. Low-rank recruits now read the field less often, choose simpler targets, use advanced techniques more rarely and follow clear orders better than vague instinct. Higher rank, level and equipment gradually improve reactions, tactical comments, targeting and technique reliability so ally growth is more visible.   
+- Windows and Linux launchers now trigger repair from GitHub Release if `version.txt` matches but the game executable is missing, avoiding broken hybrid installs.   
 
-## V3.49.65 — Living enemy and ally reads   
+---   
 
-- V3.49.65 adds more contextual combat reading without changing the menu structure. Enemy behavior lines now react more clearly to archetype, visible statuses and target danger, while recruited allies can comment on the first enemy profile, player danger, group pressure and their own role or race. **World / city** also gains short ambience and rumor lines based on time of day, health and quest context.   
+## V3.07.02 — Clean documentation and dedicated patchnote file (recovered)   
 
-## V3.49.62 — Clear base menu routing after combat   
+- Cleaned version histories out of READMEs/guides into a single dedicated patchnote file while restoring GitHub installation instructions and the developer note. Preserved **V3.00.00** recreation baseline.   
 
-- V3.49.62 clarifies the menu flow after combat. **Continue** now means returning to the **Base menu**. **World / city** remains a normal base-menu activity for explorable places, shops, guild, NPCs and services, while the quick menu remains a constant character/session/save hub.   
+---   
 
-## V3.49.61 — Quick menu correction and explorable city routing   
+## V3.07.01 — Pre-publish stability and lore cleanup (recovered)   
 
-- V3.49.61 corrects the menu refactor: **Character** stays in the quick menu and groups inventory, titles, active/passive skills, accepted quests, statistics, quick equipment, team and exchange. **World / city** is no longer part of the quick menu because it represents explorable places; it stays available from the activity selection. Post-combat now sends the player to **Continue** for city visits, or to the quick menu for character/options/save actions.   
+- Replaced overly meta Chapter 2 wording (such as "boss lead") with in-world lore terms (threat lead, ledger, evidence, rumors) and documented completion of the Chapter 2 guarded-road loop.   
 
-## V3.49.59 — Skill loadout menu and active/passive audit   
+---   
 
-- V3.49.59 adds the out-of-combat skill loadout menu in the statistics hub. Active skills can be equipped or unequipped, passive skills can be enabled or disabled, and combat-opened statistics stay consult-only to avoid changing a build during a turn. The pass also audits recent tactical actions so active identifiers are no longer treated as passive effects.   
+## V3.07.00 — Boundary lock and guarded short road (recovered)   
 
-## V3.49.58 — Skill loadout and progressive mastery   
+- Turned the black boundary threat into a playable crisis with quests **The Boundary Lock**, **Scars of the Lock** and **A Road to Keep Open**.   
+- Advanced Chapter 2 to the **guarded short road** state with city/NPC reactions and refined Trexof's dialogue tone to stay natural and lore-consistent.   
 
-- V3.49.58 adds the base distinction between known, equipped and enabled skills. A character can know more skills, but only 10 active skills can be equipped and only 10 passives can be enabled at the same time. Active skills remain chosen actions, while passives remain automatic or semi-automatic effects that may also work outside combat depending on their nature.   
+---   
 
-- Active skills now gain up to 10 mastery tiers, with spaced thresholds so they do not become too strong too early in a progression designed to reach level 255. Repeated-practice passives must first pass three visible successful trials before becoming real passives.   
+## V3.06.00 — Useful waiting and threat lead (recovered)   
 
-## V3.49.57 — Active/passive mastery split   
+- Added **Holding Out During Repairs** encouraging patrols, services or city activities during repair phases; promoted **Eda** to a notable NPC and added **The Thing Guarding the Boundary** without spoiling its true name early.   
 
-- V3.49.57 clarifies the difference between selectable combat techniques and passive mastery. The affinity techniques remain active choices in the tactical menu, while repeated real uses now unlock separately named mastery passives such as **Elemental Mastery**, **Circular Guard**, **Binding Trait**, **Revigorating Voice**, **Channeled Instinct**, and **Blade Rhythm**. Legacy save identifiers remain recognized, but player-facing names no longer make it look as if **Blade Dance** or the other techniques became automatic passives.   
+---   
 
-## V3.49.56 — Varied affinity techniques   
+## V3.05.00 — Rewritten road and counter-ledger (recovered)   
 
-- V3.49.56 adds six more affinity techniques so combat does not revolve only around breaks/debuffs: **Elemental Blade**, **Protective Circle**, **Binding Shot**, **Inspiring Chant**, **Beast Instinct** and **Blade Dance**. Elemental, protector, skirmisher, bard/leader, wild and duelist profiles each gain a dedicated option with passive progression after real uses.   
+- Added **The Rewriting Map**, **The Short-Road Counter-Ledger**, **The Black Knot at Relay's End** and **Eda**, accountant of the short roads, tracking returning stock and preparing the black boundary crisis.   
 
-## V3.49.55 — Wider class-affinity techniques   
+---   
 
-- V3.49.55 adds five more class-affinity techniques: **Mastered Rage**, **Battle Order**, **Breath Totem**, **Workshop Bomb** and **Steel Prayer**. The pass widens specialized class gameplay without making every action universal: frontline, command, nature, workshop and sacred profiles each gain a dedicated option with passive progression after real uses.   
+## V3.04.00 — Satchel, counters and cold ink (recovered)   
 
-## V3.49.53 — Class-affinity techniques   
+- Added **The Talking Satchel**, **The Counters Open One Eye** and **Cold Ink of the Road**, linking Nell's road intel to scripted Trade Road events and visible shop/counter effects.   
 
-- V3.49.53 adds a first layer of **class-affinity tactical techniques**: **Shadow step** is no longer universal, and sneaky, support, arcane, rampart and skirmisher profiles each gain a dedicated technique with progression after real uses.   
+---   
 
-## V3.49.50 — Reach, bulwarks and anchors   
+## V3.03.00 — Nell and first road rescue (recovered)   
 
-- V3.49.50 adds three tactical actions: **Break reach**, **Pierce bulwark** and **Break occult anchor**. It also adds **Careful reach**, **Necrotic anchor** and **Life drain** profiles, with distance reactions, grave-cold pressure, short recovery and counterplay through broken spacing or broken anchors.   
+- Added the three-knock northern signal, main quest **The Voice Behind the Crates**, and **Nell the courier** as the first rescued road survivor and notable NPC.   
 
-## V3.49.49 — Status chains, marked prey and enemy profiles   
+---   
 
-- V3.49.49 adds three tactical actions: **Force a status chain**, **Mark prey** and **Controlled retreat**. It also adds the **Field Healer**, **Shield Bearer**, **Wounded Berserker** and **Curse Bearer** profiles, with their own observation lines, weaknesses, signature attacks and mechanical reactions.   
+## V3.02.00 — Stronger special-character story reactions (recovered)   
 
-## V3.49.38 — Size, material and physical durability   
+- Added bespoke mist, prologue-creature, recovery-kit and Chapter 2 identity nuances, plus main quest **The Relay Must Answer**.   
 
-- V3.49.38 adds a real body durability read for creatures: small fragile bodies, small protected bodies, large organic masses, large hard masses, poor material bodies, slimes, specters and fairies no longer react the same way to physical damage. Observation and bestiary entries expose that read, and the damage report shows an immersive line when the body changes the impact. Recruited ally techniques also gain gestures tied more closely to their profile.   
+---   
 
-## V3.49.74 — Wider mastery effects and sortie preparation   
+## V3.01.00 — Special characters integrated into Story mode (recovered)   
 
-- V3.49.74 continues the six active work tracks at once: several older affinity techniques now receive real mastery scaling, tactical passives remain supporting effects instead of automatic actions, enemy pressure gains more contextual intent lines, recruited allies scale their technique frequency more clearly with maturity, and World / city gains a sortie preparation reader for care, tools, observation, chests, combat crafting and mercenary options.   
+- Story mode detection and custom intro/prologue/amnesia/arrival reactions (including Mira's reactions) for Hazak, Mattzelda, Aoi, Kanadé, Fail, Trexof, Skuro, Sanctus, Hestia, Louis and Henrique, plus clean fallback.   
 
-## V3.49.73 — Enabled mastery passives and clearer city signals   
+---   
 
-- V3.49.73 connects enabled mastery passives to more real tactical effects: an unlocked and enabled passive can now lightly support power, secondary chance, duration or rhythm without ever triggering the active action by itself. World / city also shows clearer local signals such as current city, guild registration and travel time.   
+## V3.00.00 — Publishable Story mode foundation (recovered from 46b6751:PATCHNOTE_DINOTOFU.md)   
 
-## V3.49.81 — Readable synergies and mastery impact   
+- First major story milestone: structured loop with prologue, playable Chapter 1 and launched Chapter 2 around the silent relay and fireless watchers.   
+- Linked city states for shops, smithy, herbalist and roads; set **V3.00.00** as the important character recreation baseline.   
 
-- V3.49.81 adds a global build read to the Character menu and run preparation: weapon, armor, class bonus/malus and overall coherence. Active/passive mastery labels describe impact more clearly, recruited ally techniques scale more with maturity and orders, and enemy signature skills become slightly more present when an enemy is trained, elite or facing an already-open player.   
+---   
+
+## V2.04.08 — Potion stacking and display/mission patch (recovered from Git history)   
+
+- Stacked matching potions in inventory, potion menus and support-heal menus (e.g. `Healing Potion (*3)`).   
+- Display and mission fixes (commit `f25ec89`).   
+
+---   
+
+## V2.04.07 — Guild service contracts and terminal quest directions (recovered)   
+
+- Fixed guild service contracts, added playable quest directions in terminal menus and marked likely quest objectives from activity/mode screens.   
+
+---   
+
+## V2.04.06 — Shared pagination and separated dialogue snapshots (recovered)   
+
+- Improved shared paginated navigation, long potion/shop/bestiary lists and dialogue snapshots separated from combat actions (commit `57f1575`).   
+
+---   
+
+## V2.04.05 — Structured reward screens and progression roadmap (recovered)   
+
+- Improved structured reward screens, pagination navigation metadata and visible skill/progression roadmap.   
+
+---   
+
+## V2.01.34 — Version metadata and AI PvP / escape / transition GUI snapshots (recovered)   
+
+- Rectified version metadata and improved GUI snapshots for AI PvP opponent routes, escape/role combat results, large-list notices and difficulty/session transitions.   
+
+---   
+
+## V2.01.20 — Legend register, options and dialogue expansion (reconstructed from commit `3d6b22e`)   
+
+- Added `LegendTriggerSystem` and restructured the legend register and parts of the lore bestiary (important save baseline set to **V2.01.03**).   
+- Added new dialogues, gameplay options and version compatibility metadata.   
+
+---   
+
+## V2.00.16 — Graphical adjustments and dialogue additions (reconstructed from commit `2189276`)   
+
+- Graphical refinements on the experimental UI and additional dialogues.   
+
+---   
+
+## V2.00.01 to V2.00.12 — V2 stabilization pass (reconstructed from May 28, 2026 commits)   
+
+- Series of fixes for Windows/Linux installers and launchers, experimental GUI startup, terminal/GUI rendering and version alignment (`4e30c49` to `9254847`).   
+
+---   
+
+## V2.00.00 — V2 milestone and first experimental graphical interface (reconstructed from commit `27eb2b2`)   
+
+- Major **V2.0.0** milestone: added `GuiDebugExporter`, `GuiSchemaVersion`, `INTERFACE_GRAPHIQUE_GUIDE.md` and the initial HTML/JS experimental GUI with local Python server.   
+- Added dedicated terminal launchers (`Lancer-Dinotofu-Terminal.sh` / `.cmd`) so terminal play stays rock-solid alongside GUI experiments.   
+- Recommended recreation threshold for older V1 characters set at **V1.32.03**.   
+
+---   
+
+## V1.35.20   
+
+- Windows installer/launcher pass: ASCII-only Windows scripts to avoid broken console accents.   
+- Default installation folder is now `Downloads/ProjetDinotofu`; the player can choose another parent folder, but the final folder is always `ProjetDinotofu`.   
+- Windows launcher does not use WSL; Windows releases must include `Dinotofu.exe`.   
+- Linux installer/launcher now follows the same `ProjetDinotofu` installation rule.   
+
+---   
+
+## V1.35.17   
+
+- Added a GUI-ready combat state snapshot model for duels, groups, summons, HP, statuses and targetability.   
+- Reworked more PvP/PvE AI, exploration and special dialogue screens through shared MenuScreen/MessageScreen models.   
+- Boss ultimate start/damage feedback now goes through shared message screens.   
+
+---   
+
+## V1.35.16   
+
+- Continued GUI preparation on combat outcome screens: PvE encounter choice, escape, victory, defeat and revive screens now use shared screen helpers.   
+- Reward and partial-reward displays are now rendered through shared interface data instead of hard-coded terminal frames.   
+- Non-lethal death penalties, lethal corruption and survival anomaly messages are now centralized in reusable screens.   
+- Several boss result and coop reward headers now use shared message screens, keeping the terminal playable while preparing a graphical renderer.   
+
+---   
+
+## V1.35.15   
+
+- Continued GUI preparation on boss flows: solo/coop appearance choice, manual selection, power analysis and confirmation now use more shared `MenuScreen` data.   
+- Boss selection now exposes structured options with `screenId` / `actionId` values instead of relying on raw console lists.   
+- Coop boss support healing now uses shared screens for action, target and potion selection.   
+- `BossCatalog` exposes registry names and hints without forcing terminal output, preparing the future graphical renderer.   
+
+---   
+
+## V1.35.14   
+
+- Added a reusable `MessageScreen` helper for information screens, text input screens and keyword-confirmation screens.   
+- Local account import, creation, login, export and deletion flows now use more structured shared interface screens.   
+- Character name input, version warnings, legacy adaptation decisions, ownership refusal, transfer, export, clone and deletion flows now use more structured shared screens.   
+- Dangerous SUPPRIMER / TRANSFERER confirmations are now closer to the shared interface model, preparing the future graphical renderer.   
+
+---   
+
+## V1.35.13   
+
+- Character creation race and class choices now use structured MenuScreen screens instead of raw terminal-only lists.   
+- Class catalog exposes ClassOptionInfo so GUI preparation can read class names, roles and starting numbers without scraping console output.   
+- Exchange item selection now uses paginated structured menus for weapons, armors, consumables and materials.   
+- Equipped weapon/armor transfer is blocked directly through disabled menu choices.   
+
+---   
+
+## V1.35.12   
+
+- Continued GUI preparation by centralizing difficulty selection, session selection, activity selection, selected activity confirmation and activity information through shared `MenuScreen` data.   
+- Coop secondary-account and secondary-character selection now use paginated `MenuScreen` screens instead of raw terminal lists.   
+- Craft screens now use shared menu data, local page choices, 98/99 navigation, detailed recipe screens and confirmation screens.   
+- Exchange/donation account, character and action screens now expose `screenId` / `actionId` values for the future graphical renderer.   
+- `MenuScreen` can now export a `GuiMenuSnapshot`, and `TerminalInterface` can ask for one of the real enabled options of a screen.   
+
+---   
+
+## V1.35.11   
+
+- Continued GUI preparation on paginated inventory category screens: weapons, armors, consumables and materials now use shared `MenuScreen` data for their page rendering.   
+- Added pagination helpers that can populate `MenuScreen` navigation options directly, reducing terminal-only pagination code.   
+- Inventory page entries now expose stable action ids such as `inventory.weapon.select`, `inventory.armor.select`, `inventory.consumable.select` and `inventory.material.select`.   
+- Removed one obsolete terminal-only repair-kit display helper after moving consumable page rendering closer to the shared interface model.   
+
+---   
+
+## V1.35.10   
+
+- Added `GuiMenuSnapshot` / `GuiMenuActionSnapshot` so the future graphical interface can read clean menu data without parsing terminal output.   
+- Added `TerminalInterface::askMenuChoice` to centralize migrated menu rendering and input handling.   
+- Saved account and character menus now use `MenuScreen` more directly with stable `screenId` / `actionId` values.   
+- Several exploration event choices now pass through a shared screen helper, with one overly meta wave message replaced by an in-world line.   
+
+---   
+
+## V1.35.09   
+
+- Continued GUI preparation by migrating shop hub, shop stock, shop item inspection, bestiary hub, bestiary entry lists/details, quest hub, guild, locations, notable NPC and exploration selection screens to shared `MenuScreen` data.   
+- Shop, bestiary, quest and exploration screens now expose more stable `screenId` / `actionId` values for the future graphical interface.   
+- Terminal rendering remains unchanged in behavior, but more displayed menus now pass through `TerminalInterface`.   
+
+---   
+
+## V1.35.08   
+
+- Continued GUI preparation by moving equipment, inventory selection, potion, combat role and statistics hub screens to shared `MenuScreen` data.   
+- More menus now expose stable `screenId` and `actionId` values, so the future graphical interface can consume the same actions as the terminal.   
+- Terminal rendering remains active through `TerminalInterface`, keeping the game playable during the transition.   
+
+---   
+
+## V1.35.07   
+
+- Added display-neutral `MenuScreen` / `MenuOption` models to centralize menu data before rendering.   
+- Terminal menus can now render shared screen models through `TerminalInterface`, preparing the future graphical interface.   
+- Combat turn, target choice, group target choice and post-combat menus were migrated to the shared screen model.   
+
+---   
+
+## V1.35.06   
+
+- Project version aligned to V1.35.06 after the interface-preparation branch became more than simple patch work.   
+- Priority list updated: graphical interface preparation is now the visible direction; balancing continues as normal background work, not as a repeated task.   
+- Empty reserve JSON files are now valid empty arrays, special-character dialogues include Trexof, cheat-code archives are synchronized, and console/input safety is improved.   
+
+---   
+
+## V1.32.41   
+
+- Shop item lists now use paginated terminal views.   
+- Source packaging checks remain focused on game files and generated/private artifacts.   
+
+---   
+
+## V1.32.40   
+
+- Inventory weapon, armor, consumable and material lists now use the shared terminal pagination helper instead of dumping very long lists.   
+- The quest journal now opens on active quests by default, keeps completed quests in a separate view, and supports page navigation.   
+- A few meta-style player-facing messages were replaced with more immersive text.   
+
+---   
+
+## V1.32.35 — Automated GitHub tags/releases and Linux installer pack (recovered)   
+
+- Automated GitHub tags/releases from the code version.   
+- Added a Linux installer/launcher pack alongside the Windows pack so releases provide Windows game, Linux game, installers and clean source archive.   
+
+---   
+
+## V1.32.33 — Initial GitHub release infrastructure   
+
+- Added initial GitHub publication infrastructure: packaging scripts, GitHub Actions workflow, installation guide and PowerShell installer/launcher base.   
+- Added scripts to create a clean source archive without executables and a compiled Linux release.   
+- Prepared a Windows launcher capable of checking GitHub Releases, downloading updates with progress and launching the game once prebuilt Windows releases are available.   
+
+---   
+
+## V1.32.32 — Bestiary tracking journal and knowledge tiers (recovered)   
+
+- Enriched bestiary with tracking journal, knowledge-tier registry and new field sheets.   
+- Entries can be browsed by knowledge progress: unknown, confirmed existence, useful intel or full sheets.   
+
+---   
+
+## V1.32.31   
+
+- Expanded the bestiary with zone/habitat entries, many more hostile creature sheets, knowledge progression hints, a bestiary summary screen, and richer tactical notes for constructs, dragons, anomalies and biomes.   
+
+---   
+
+## V1.32.03 — Engine versioning and monster/stat balancing (reconstructed from commit `77897fd`)   
+
+- Created `include/core/VersionInfo.hpp` and `src/core/VersionInfo.cpp` for official game versioning and save compatibility checks.   
+- Added monsters, bug fixes and sharper stat differentiation.   
+
+---   
+
+## Pre-V1.32 (Jan 27, 2025 → May 21, 2026) — C++ foundations and early architecture (reconstructed from Git)   
+
+- **Jan – Nov 2025 (`3707c15` → `1ebbda5`)**: initial C++ prototype (`ProjetDinotofu.cpp`, `Entite`, `Personnage`, `Action`), early `include/` + `src/` refactors, monsters/bosses/weapons/consumables and first working `Makefile`.   
+- **May 7 – 13, 2026 (`5be1891` → `1bdbcf1`)**: full folder reorganization + `assets/config/*.json`, inventory, armors, durability, consumables, turn/wave/boss combat, escape, observation and targeting systems.   
+- **May 18, 2026 (`3bf980a` → `8aa8de7`)**: massive refactor and full codebase migration to English (`e2eaa91`), AI/wave improvements, escape finalization, difficulty modes and README translation.   
+- **May 19 – 21, 2026 (`4bb3d5e` → `ef6df73`)**: cheats and special characters (`cheat_codes.json`, `special_characters.json`), JSON account/character saves, shops, races/dialogues, defensive postures (`DefensePostureSystem`) and shared `MenuFrame` screens.   

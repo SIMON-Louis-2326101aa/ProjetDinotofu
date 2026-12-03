@@ -312,7 +312,6 @@
 
 ---   
 
-
 ## V3.51.79 — Rangs de quêtes cohérents, XP autonome proportionnelle et caisse du QG   
 
 - Nouvelle politique centrale `GuildQuestAccessPolicy` : en **solo**, le joueur ne peut accepter que des quêtes jusqu’à son propre rang de guilde ; avec un **vrai groupe actif**, il peut tenter au maximum **un rang au-dessus**. Les restrictions de fiabilité orange/rouge peuvent toujours abaisser ce plafond.   
@@ -438,6 +437,8 @@
 - Build C++23 pré/post-bump : **OK**. Suite complète : **86 / 86 tests C++ PASS** via runner isolé avec stdin fermé ; contrôles statiques du projet : **PASS**.   
 - Bump `3.51.71 -> 3.51.72` : **OK**. Schéma de sauvegarde **26**, checkpoint **V3.51.15** et catalogue titres **V3.51.51** inchangés.   
 
+---   
+
 ## V3.51.71 — Anatomie étendue et failles de monstres réellement différenciées   
 
 - `MonsterAnatomySystem` ne se limite plus au squelette suicidaire, au squelette ordinaire et au slime : l’action tactique **« Viser une faille de corps »** reconnaît maintenant plusieurs grandes familles du bestiaire à partir de leur race et de leur anatomie crédible.   
@@ -452,6 +453,8 @@
 
 - Build C++23 post-bump : **OK**, `Dinotofu V3.51.71` confirmé. Les **85 tests C++** référencés par `test_project.sh` ont été compilés/exécutés avec succès via un runner isolé afin de contourner un problème de job-control propre au conteneur ; les contrôles statiques du même script passent également intégralement.   
 - Bump `3.51.70 -> 3.51.71` : **OK**. Schéma de sauvegarde **26**, checkpoint **V3.51.15** et catalogue titres **V3.51.51** inchangés.   
+
+---   
 
 ## V3.51.70 — Hestia combattante, artefact réellement équipé et anatomie tactique   
 
@@ -471,6 +474,8 @@
 - Build C++23 pré-bump : **OK**. Suite complète pré-bump : **TOUS LES TESTS DINOTOFU PASSENT (`TEST_EXIT=0`)**.   
 - Bump `3.51.69 -> 3.51.70` : **OK**, schéma 26, checkpoint V3.51.15 et catalogue titres V3.51.51 conservés. Rebuild post-bump : **OK**, `Dinotofu V3.51.70` confirmé. Suite complète post-bump : **TOUS LES TESTS DINOTOFU PASSENT (`POST_BUMP_TEST_EXIT=0`)**.   
 
+---   
+
 ## V3.51.69 — Disparition d'Hestia jouable, maison active et sacrifice réel   
 
 - La rencontre d'Hestia n'apparaît plus tôt dans la partie : `HestiaMissingPersonQuestSystem` exige désormais **20 quêtes réellement validées** après le début de l'histoire avant que Diane ressorte un ancien dossier. Le journal présente seulement **« Une personne disparue »** ; aucun nom divin, pouvoir de lumière ou destin exceptionnel n'est révélé.   
@@ -484,6 +489,8 @@
 
 - Build C++23 pré-bump : **OK**. Suite complète pré-bump : **TOUS LES TESTS DINOTOFU PASSENT (`TEST_EXIT=0`)**.   
 - Bump `3.51.68 -> 3.51.69` : **OK**, schéma 26 et checkpoint V3.51.15 conservés. Rebuild post-bump : **OK**, `Dinotofu V3.51.69` confirmé. Suite complète post-bump : **TOUS LES TESTS DINOTOFU PASSENT (`POST_BUMP_TEST_EXIT=0`)**.   
+
+---   
 
 ## V3.51.68 — Hestia persistante, logement, artefact d'âmes, Arone et doctrine Reaper   
 
@@ -509,6 +516,8 @@
 - Validation finale post-bump : rebuild C++23 OK, `Dinotofu V3.51.68` confirmé, suite complète `POST_BUMP_TEST_EXIT=0`.   
 - Nettoyage final : suppression des anciens bonus Hestia par nom (esquive gratuite et ancien dôme de résurrection), afin que sa puissance dépende réellement de sa réadaptation et de ses éveils.   
 
+---   
+
 ## V3.51.67 — Primes ciblées jouables, conscience de traque et interception crédible   
 
 - Nouvelle distinction explicite entre **être recherché** et **savoir qu'on est activement traqué**. `BountyHuntAwarenessSystem` classe désormais une cible en `Unaware`, `Suspicious` ou `ConfirmedHunt` à partir de ce qu'elle peut réellement observer : bruit de l'enquête, exposition des informateurs, filature repérée, avertissement direct et poursuites déjà ratées.   
@@ -528,6 +537,8 @@
 - Bump `3.51.66 -> 3.51.67` avec `--no-commit` : **OK**. Rebuild C++23 post-bump : **OK**. Suite complète post-bump : **TOUS LES TESTS DINOTOFU PASSENT (`POST_BUMP_TEST_EXIT=0`)**.   
 - Schéma de sauvegarde **26**, checkpoint **V3.51.15** et catalogue titres **V3.51.51** inchangés. Finance prêts/dettes/découvert/recouvrement et histoire restent en pause.   
 
+---   
+
 ## V3.51.66 — Cibles autonomes, aspirations des recrues, relais criminels faillibles et folklore élargi   
 
 - Nouveau `BountyTargetBehaviorSystem` : une cible de prime choisit maintenant ses contre-mesures depuis ses **propres** informations et moyens — temps de préparation, ressources, mobilité, connaissance du terrain, soutien local, blessures, tempérament et précédentes tentatives de fuite. Elle n'accède jamais au build ni au plan du chasseur.   
@@ -542,6 +553,8 @@
 - Build C++23 pré-bump : **OK**. Suite complète pré-bump : **TOUS LES TESTS DINOTOFU PASSENT (`TEST_EXIT=0`)**.   
 - Bump `3.51.65 -> 3.51.66` avec `--no-commit` : **OK**. Rebuild C++23 post-bump : **OK**. Suite complète post-bump : **TOUS LES TESTS DINOTOFU PASSENT (`POST_BUMP_TEST_EXIT=0`)**.   
 - Schéma de sauvegarde **26**, checkpoint **V3.51.15** et catalogue titres **V3.51.51** inchangés. Finance prêts/dettes/découvert/recouvrement et histoire restent en pause.   
+
+---   
 
 ## V3.51.65 — Contre-pistage, réseau criminel inter-ville, récupération des recrues et folklore du monde   
 
@@ -561,6 +574,8 @@
 - Bump `3.51.64 -> 3.51.65` avec `--no-commit` : **OK**. Rebuild C++23 post-bump : **OK**.   
 - Schéma de sauvegarde **26**, checkpoint **V3.51.15**, catalogue titres **V3.51.51** inchangés. Finance prêts/dettes/découvert/recouvrement et histoire restent en pause.   
 
+---   
+
 ## V3.51.64 — Traque de prime, anti-fuite crédible, refus d’ordres suicidaires et réseau criminel réactif   
 
 - Nouvelle fondation générique `BountyPursuitSystem` pour les chasseurs de primes : compétence de pistage, contrôle des routes, discrétion, coordination, mobilité de la cible, connaissance du terrain, sorties préparées et tentatives de fuite déjà observées produisent un vrai plan de poursuite.   
@@ -578,6 +593,8 @@
 - La validation complète de cette passe revalide également les fondations introduites en V3.51.63 qui n’avaient pas pu terminer leur rebuild global dans l’environnement précédent.   
 - Schéma de sauvegarde **26**, checkpoint **V3.51.15**, catalogue titres **V3.51.51** inchangés. Finance prêts/dettes/découvert/recouvrement et histoire restent en pause.   
 
+---   
+
 ## V3.51.63 — Doctrine Reaper, légendes séparées des faits et blessures persistantes légères   
 
 - REAPERS-13 reste une **grosse faction/clan importante mais optionnelle** : aucun recentrage du scénario principal, aucun recrutement automatique, aucun grade gratuit.   
@@ -591,6 +608,8 @@
 - Nouveau `ReaperDoctrineSystemTest`; `RecruitedAllyConditionSystemTest` couvre aussi la récupération plus lente du stress de blessure.   
 - Validation technique limitée dans cet environnement : les gros rebuilds C++23 n'ont pas terminé dans les fenêtres d'exécution disponibles malgré l'absence d'erreur C++ affichée avant timeout. Les nouvelles unités ont été ajoutées au runner de tests, mais la suite complète n'est donc **pas prétendue passée** sur cette passe.   
 - Schéma de sauvegarde **26**, checkpoint **V3.51.15**, catalogue titres **V3.51.51** inchangés. Finance prêts/dettes/découvert/recouvrement et histoire restent en pause.   
+
+---   
 
 ## V3.51.62 — Pistes vivantes, cycle criminel, rumeurs du monde et état léger des recrues   
 
@@ -630,7 +649,6 @@
 
 ---   
 
-
 ## V3.51.60 — Passe large : butin post-KO exact, initiative alliée, pression criminelle et première présence REAPERS-13   
 
 - Les vagues ordinaires terminées pendant le KO du joueur ne choisissent plus d’abord des « lots de monstres » abstraits. Pour chaque ennemi vaincu, le moteur génère désormais dans une zone temporaire le **butin exact** qu’il aurait produit : matériaux, monnaie physique, arme exacte et armure exacte lorsque les jets correspondants réussissent.   
@@ -647,7 +665,6 @@
 - Build C++23 et suite complète **avant puis après bump : OK / tous les tests Dinotofu passent (`TEST_EXIT=0`, puis `POST_BUMP_TEST_EXIT=0`)**. Schéma **26**, checkpoint **V3.51.15** et catalogue titres **V3.51.51** restent inchangés. Finance prêts/dettes/découvert/recouvrement et histoire restent en pause.   
 
 ---   
-
 
 ## V3.51.59 — Passe large : objets prioritaires, récupération post-KO, réseau criminel interactif et rotation boss   
 
@@ -1217,7 +1234,6 @@
 
 ---   
 
-
 ## V3.51.24 — Échanges transactionnels et fin d’audit des transferts d’équipement   
 
 - Les échanges volontaires entre deux personnages passent désormais par `ExchangeTransferSystem` pour l’argent, les armes, les armures, les consommables et les matériaux. Chaque transfert retire d’abord la ressource au donneur avant de l’ajouter au receveur, afin d’éviter les duplications en cas d’échec inattendu.   
@@ -1252,6 +1268,8 @@
 ---   
 
 Historique détaillé des versions de Dinotofu en français. Le journal anglais équivalent se trouve dans `CHANGELOG.md`.   
+
+---   
 
 ## V3.51.21 — Historique des destructions d’équipement chez l’enchanteur   
 
@@ -1307,6 +1325,8 @@ Historique détaillé des versions de Dinotofu en français. Le journal anglais 
 ---   
 
 Historique détaillé des versions de Dinotofu en français. Le journal anglais équivalent se trouve dans `CHANGELOG.md`.   
+
+---   
 
 ## V3.51.17 — Épingles d’inventaire, munitions favorites et historique canonique   
 
@@ -1794,7 +1814,6 @@ Historique détaillé des versions de Dinotofu en français. Le journal anglais 
 
 ---   
 
-
 ## V3.50.18 — Nettoyage RP, progression des compétences et densité des élites   
 
 - Nettoyage des textes affichés au joueur qui ressemblaient à des notes de mise à jour ou à des commentaires de développement : mentions de `Future IG`, assets futurs, priorités de développement, « méta-lore », fonctionnalités annoncées comme futures et comparaisons inutiles avec un ancien comportement ont été retirées ou reformulées dans le ton du monde. Les vrais messages de progression (déblocage, quête qui progresse, état qui change) restent affichés. Les messages techniques indispensables de migration de sauvegarde restent également explicites.   
@@ -1865,9 +1884,13 @@ Historique détaillé des versions de Dinotofu en français. Le journal anglais 
 
 ---   
 
-## V3.50.12 — Notes de mise à jour   
+## V3.50.12 — Checkpoint obligatoire V3.50.12, migration legacy et déclencheur de release   
 
-- Synchronisation de version. Remplacer par les notes détaillées avant publication.   
+- Passage du checkpoint important de sauvegarde à **V3.50.12** (schéma conservé à **23**).   
+- Les très anciennes sauvegardes sans métadonnée de version reconnue sont désormais traitées comme antérieures au jalon afin qu'elles ne puissent plus contourner silencieusement le backup pré-mise-à-jour et le rituel de transition.   
+- `SaveManager` renseigne désormais `createdForVersion` à partir de `gameVersion` lorsqu'il est absent, et centralise l'écriture du schéma via `SaveSchemaVersion::Current`.   
+- Ajout de `tests/LegacySaveMigrationTest.cpp` et extension de `ImportantSaveCheckpointTest` pour protéger la migration forcée des sauvegardes anciennes.   
+- Ajout de `scripts/trigger_release.sh` et améliorations des launchers/workflows GitHub (`DinotofuLauncher.sh`, `release-dinotofu.yml`).   
 
 ---   
 
@@ -1885,6 +1908,7 @@ Historique détaillé des versions de Dinotofu en français. Le journal anglais 
 ---   
 
 ## V3.50.10 — Stabilisation des merges, réparation de l’updater legacy et migration forcée des anciennes sauvegardes   
+
 - Audit fichier par fichier de la V3.50.09 mergée par l’utilisateur face à la V3.50.09 livrée précédemment. Les systèmes de gameplay/contenu n’ont pas été écrasés : le merge ajoute 3 fichiers et modifie 14 fichiers, presque uniquement autour de la CI, du Makefile, du packaging, des installateurs/launchers et de `main.cpp`. Les bons ajouts (`.gitattributes`, CI multi-plateforme, détection de bureaux localisés, repo par défaut, support runtime `data/assets`) sont conservés.   
 - Correction d’une régression importante expliquant pourquoi certaines anciennes installations ne trouvaient plus les mises à jour : leurs configs contiennent encore littéralement `TON_COMPTE/TON_REPO`. Les launchers/installateurs Linux et Windows reconnaissent maintenant ce placeholder — ainsi que les valeurs de repo invalides — comme une ancienne configuration et basculent automatiquement vers `SIMON-Louis-2326101aa/ProjetDinotofu`.   
 - Le launcher Linux compare désormais réellement les versions au lieu de mettre à jour dès qu’elles sont simplement différentes ; un build local plus récent que la release ne sera donc plus rétrogradé accidentellement. Windows utilisait déjà une comparaison sémantique et conserve ce comportement.   
@@ -1896,7 +1920,10 @@ Historique détaillé des versions de Dinotofu en français. Le journal anglais 
 - Conservation des améliorations utiles du merge : Makefile plus pratique, `.gitattributes`, CI Linux/Windows, meilleure détection des bureaux, repo GitHub explicite, échec clair si un asset de release manque, et support dans `main.cpp`/launchers des layouts historique `assets/` et futur `data/assets`.   
 - Aucun avancement de l’histoire principale : le verrou reste immédiatement après l’introduction du chapitre 3. Cette version stabilise merges, mises à jour et migrations.   
 
+---   
+
 ## V3.50.09 — Point de sauvegarde obligatoire et gros découpage de l'exploration   
+
 - **V3.50.09 devient un nouveau point de sauvegarde important.** `VersionInfo::importantSaveUpdateVersion()` pointe désormais vers 3.50.09. Un personnage dont `lastAdaptedVersion` est antérieur à ce jalon ne peut plus reprendre silencieusement une partie normale : le menu des personnages l'identifie explicitement comme nécessitant une mise à jour importante et impose le rituel d'adaptation lourde déjà connu.   
 - Avant toute adaptation, `SaveManager::createImportantUpdateBackup()` crée un checkpoint dédié dans `assets/saves/update_backups/V3.50.09/<compte>/`, avec la sauvegarde du personnage, celle du compte et un petit manifeste. Les copies `__before_V3.50.09` sont volontairement **non écrasables**, y compris après de nouveaux essais ou la rotation normale des `.bak`. Si cette copie de sécurité ne peut pas être créée, Dinotofu refuse l'adaptation/recréation au lieu de risquer une migration destructive.   
 - Une adaptation lourde réussie marque le personnage comme adapté à la version courante : le rituel n'est donc demandé qu'une fois pour ce jalon. Les anciennes règles de compatibilité/recréation des sauvegardes antérieures à V3.00.00 restent séparées. Le schéma de sauvegarde reste **23**, car le checkpoint protège/migre l'état existant sans ajouter de nouveau champ sérialisé.   
@@ -1906,7 +1933,10 @@ Historique détaillé des versions de Dinotofu en français. Le journal anglais 
 - Les tests structurels exigent maintenant les nouveaux modules d'exploration et imposent une limite `< 7 000` lignes à `QuestMenu.cpp`, afin d'empêcher le moteur extrait de revenir discrètement dans le monolithe. Les contrôles des contenus vivants, événements ambiants, traces multilingues et interactions non-combat ciblent désormais le module d'exploration qui porte réellement ces responsabilités.   
 - La compilation/édition de liens C++17 complète et toute la suite `make test` passent avec `-Wall -Wextra`. La progression principale reste verrouillée juste après l'introduction du chapitre 3 : cette passe sécurise les sauvegardes et l'architecture sans avancer l'histoire.   
 
+---   
+
 ## V3.50.08 — Séparation histoire/runtime, supports tactiques et choix de biomes enrichis   
+
 - Poursuite de la modularisation sans `.inc`, uniquement avec de vraies frontières `.cpp/.hpp`. Le runtime histoire **déjà existant** quitte `Game.cpp` pour `GameStory.cpp` ; aucune nouvelle scène de l'histoire principale n'est ajoutée et le verrou après l'introduction du chapitre 3 reste inchangé. `Game.cpp` passe d'environ 6 225 à **3 250 lignes**.   
 - `QuestMenu.cpp` descend encore d'environ 14 100 à **12 334 lignes**. La synchronisation/navigation de l'histoire principale vit maintenant dans `QuestStoryMenu.cpp`, les helpers propres à l'histoire dans `QuestStorySupport.cpp/.hpp`, et la présentation partagée type/progression des quêtes dans `QuestPresentationSupport.cpp/.hpp`. Le découpage a révélé des dépendances cachées entre fichiers, qui ont été centralisées au lieu d'être dupliquées.   
 - `PlayerWaveTacticalActionMenu.cpp` passe d'environ 4 410 à **2 901 lignes**. Soixante-quatorze helpers d'affinité, ciblage, maîtrise tactique, synergies d'équipement, formations, enduits, lanternes, pièges et sélection états/parties du corps vivent désormais dans `PlayerWaveTacticalSupport.cpp/.hpp`. Le module d'action garde ainsi surtout l'exécution des techniques.   
@@ -1916,7 +1946,10 @@ Historique détaillé des versions de Dinotofu en français. Le journal anglais 
 - Construction C++17 complète/édition de liens et suite `make test` intégrale réussies avec `-Wall -Wextra` avant le changement de version. Le schéma de sauvegarde reste **23**, cette passe n'ajoutant aucun nouveau champ persistant.   
 - La progression principale reste bloquée immédiatement après l'introduction du chapitre 3. La priorité demeure le monde vivant, le contenu utile, la variété de combat, la stabilité et la réduction progressive des fichiers surdimensionnés.   
 
+---   
+
 ## V3.50.07 — Tour joueur modularisé, interactions de biome et tactiques ennemies enrichies   
+
 - Passe structurelle majeure sur le combat : `PlayerWaveCombatTurn.cpp` passe d'environ 4 769 à **394 lignes**. Les milliers de lignes d'actions tactiques du joueur vivent maintenant dans le vrai module `PlayerWaveTacticalActionMenu.cpp/.hpp` (~4 410 lignes), tandis que le fichier de tour principal redevient un orchestrateur lisible. Aucun `.inc` n'est introduit et les tests d'invariants imposent désormais cette séparation.   
 - Nouveau `BiomeNonCombatInteractionSystem` réellement branché à l'exploration. Plusieurs biomes peuvent proposer un petit choix local contextuel — borne routière contradictoire, collet oublié, passerelle de marais, tombe entretenue, registre noyé, corde près d'un nid de drake, dette disputée, cloche de serment — avec conséquence d'exploration, trace historique et parfois progression de quête. Une même interaction ne peut pas être farmée en rouvrant le menu le même jour.   
 - Les grosses techniques ennemies préparées sont maintenant différenciées par familles observables : charge lourde, tir lourd, entrave massive, cri de meute, rituel et frappe engagée. Chaque famille possède son seuil d'interruption par dégâts, son effet et son télégraphe propres ; choc, givre et entrave restent aussi de vraies interruptions.   
@@ -1928,7 +1961,10 @@ Historique détaillé des versions de Dinotofu en français. Le journal anglais 
 - Le schéma de sauvegarde reste **23** : ces ajouts réutilisent les mémoires PNJ persistantes existantes, tandis que les interactions journalières sont enregistrées via l'historique canonique et les préparations restent un état transitoire de combat.   
 - Aucun avancement de la progression principale après l'introduction du chapitre 3. La priorité reste monde vivant, variété, conséquences, systèmes et réduction progressive des fichiers surdimensionnés.   
 
+---   
+
 ## V3.50.06 — Connaissances inter-villes, menaces interruptibles et modularisation approfondie   
+
 - Poursuite du chantier structurel sans aucun `.inc`, uniquement avec de vraies frontières `.cpp/.hpp`. La création de personnage, le choix difficulté/règle de mort, race/classe/apparence et la configuration du groupe local quittent `Game.cpp` pour `GameSetup.cpp` ; `Game.cpp` passe d'environ 7 642 à 6 225 lignes.   
 - `QuestMenu.cpp` redescend d'environ 14 989 à 14 017 lignes. La navigation des lieux et des PNJ notables vit maintenant dans `QuestLocationNpcMenu.cpp`, tandis que les états de demandes, règles « prête à rendre », livraisons matérielles et clients recommandés partagés vivent dans `QuestClientNavigationSupport.cpp`. Des invariants de test protègent désormais ces nouvelles limites de taille.   
 - Les connaissances PNJ peuvent maintenant voyager entre de vraies villes sans téléportation. La propagation inter-ville utilise les distances de `CityTravelRules` et un transporteur/délai propre au réseau : messager de garde, courrier de guilde, caravane marchande, pèlerin itinérant, voyageur de relais, copie d'archive, convoi artisan, etc. Une information fraîche ne peut donc pas apparaître ailleurs avant que suffisamment de jours du monde aient réellement passé.   
@@ -1939,7 +1975,10 @@ Historique détaillé des versions de Dinotofu en français. Le journal anglais 
 - Build/link C++17 complet validé avec `-Wall -Wextra`, et toute la suite `make test` passe. Le schéma de sauvegarde reste 23 : la propagation inter-ville réutilise les métadonnées de faits PNJ déjà persistées et les préparations de combat restent un état transitoire de combat.   
 - La progression principale reste verrouillée juste après l'introduction du chapitre 3. La priorité reste la vie du monde, les systèmes, le contenu, la stabilité et la poursuite du découpage des fichiers surdimensionnés.   
 
+---   
+
 ## V3.50.05 — Réseaux d’information, tactiques de groupe et nouvelle modularisation   
+
 - Nouveau passage structurel sans `.inc` : le bloc ville/voyage/auberge/coffre municipal/découvertes de route est extrait de `QuestMenu.cpp` dans `QuestWorldMenuSupport.cpp`, avec `QuestDeadlineSupport.cpp` pour centraliser l’expiration des délais. `QuestMenu.cpp` descend d’environ 16 457 à 14 989 lignes.   
 - `ShopMenu.cpp` descend d’environ 6 123 à 4 075 lignes. Les services urbains, abonnements, événements locaux, logement, transport et travaux de ville vivent désormais dans `ShopCityServiceMenu.cpp`, en réutilisant `ShopServiceSupport` plutôt que de dupliquer paiement et affichage.   
 - Les profils PNJ possèdent maintenant un réseau d’information structuré : garde, commerce, guilde, savants, contacts, auberges, artisans, temple ou voisinage. Les relais tiennent compte du métier, du réseau de la source et du destinataire, du niveau de preuve et de la fraîcheur réelle du fait.   
@@ -1951,8 +1990,10 @@ Historique détaillé des versions de Dinotofu en français. Le journal anglais 
 - Compilation complète C++17 et édition de liens validées avec `-Wall -Wextra`; `make test` repasse intégralement après adaptation des tests aux délais réels de transmission.   
 - Aucun avancement de la progression principale après l’introduction du chapitre 3. La priorité reste systèmes vivants, contenu libre, cohérence, stabilité et séparation des gros fichiers.   
 
+---   
 
 ## V3.50.04 — Modularisation majeure, rumeurs contradictoires et monde vivant   
+
 - Passe structurelle majeure sans aucun `.inc` : les gros fichiers ont été découpés uniquement en vrais modules `.cpp/.hpp` avec responsabilités identifiables et compilation séparée.   
 - `Player.cpp` passe d’environ 8 394 à 4 507 lignes. Les compétences, cheats, suivi de challenges, coffres/stockage municipal, cycle de vie de l’équipement et résolution d’attaque sont maintenant dans `PlayerSkills.cpp`, `PlayerCheats.cpp`, `PlayerChallengeTracking.cpp`, `PlayerCityStorage.cpp`, `PlayerEquipmentLifecycle.cpp` et `PlayerCombatAttack.cpp`.   
 - `MonsterPveMode.cpp` passe d’environ 4 917 à 3 608 lignes. Le mode coop PvE vit désormais dans `MonsterPveCoopMode.cpp` et le support bestiaire/journal/dialogues de vague dans `PveWaveNarrativeSupport.cpp`.   
@@ -1965,7 +2006,10 @@ Historique détaillé des versions de Dinotofu en français. Le journal anglais 
 - Nettoyage des reliquats après extraction : helpers devenus inutiles supprimés, tests d’invariants mis à jour pour viser les nouveaux modules, compilation complète et édition de liens validées avec `-Wall -Wextra`.   
 - Aucun avancement de la progression principale après l’introduction du chapitre 3. La priorité reste la vie du monde, les systèmes, le contenu libre, la stabilité et la modularisation.   
 
+---   
+
 ## V3.50.03 — Rumeurs locales, micro-événements et mémoire des objets   
+
 - Ajout d’une circulation locale sourcée des informations entre PNJ. Un PNJ ne transmet que des faits qu’il connaît réellement, dans la même ville, avec perte de confiance à chaque relais et conservation de l’identité de la source précédente. Les métiers privilégient des sujets cohérents : gardes pour menaces/attaques/rivaux, érudits pour écrits/créatures inhabituelles, guildes pour quêtes et dangers, etc.   
 - Les transmissions ne créent pas d’omniscience : une information ne se téléporte pas entre villes et une rumeur relayée devient explicitement une `rumeur_locale`. La répétition depuis la même source est bloquée afin d’éviter qu’un PNJ fabrique artificiellement de la certitude en rouvrant un menu.   
 - Les PNJ capables d’initiative peuvent désormais engager occasionnellement eux-mêmes la conversation. Leurs introductions dépendent de leur métier, profil et souvenirs réellement possédés ; un PNJ distingue ainsi ce qu’il croit savoir d’un état global invisible du monde.   
@@ -1977,7 +2021,10 @@ Historique détaillé des versions de Dinotofu en français. Le journal anglais 
 - Le contrôle final de portabilité couvre maintenant tous les scripts shell du projet ; un ancien CRLF restant dans `tools/linux/DinotofuLauncher.sh` a été normalisé en LF afin d’éviter une erreur de syntaxe sous Linux.   
 - Aucun avancement de la progression principale après l’introduction du chapitre 3. La priorité reste les systèmes, la cohérence, la vie du monde, la variété et le contenu libre.   
 
+---   
+
 ## V3.50.02 — Mémoire PNJ, morale de groupe et réparation locale   
+
 - Ajout d'une vraie mémoire factuelle persistante pour les PNJ. Un PNJ nommé peut retenir un fait avec source, sujet, lieu, premier/dernier jour de renforcement, confiance, niveau de preuve et nombre de fois entendu. Cette mémoire est sauvegardée avec le schéma 22 ; les anciennes sauvegardes ne reçoivent aucune mémoire inventée.   
 - Les connaissances des PNJ restent volontairement non omniscientes. Témoignage du joueur, observation directe, preuve, registre et rumeur sont distingués ; entendre plusieurs fois exactement la même source ne fabrique pas magiquement une certitude.   
 - Ajout du vieillissement de la mémoire : les preuves et interactions vécues résistent beaucoup mieux au temps, alors qu'un témoignage non confirmé ou une rumeur perd progressivement de la fiabilité effective. La source d'origine reste conservée.   
@@ -1992,13 +2039,18 @@ Historique détaillé des versions de Dinotofu en français. Le journal anglais 
 - Extension des tests round-trip avec mémoire PNJ, progression linguistique, cycle complet d'un rival, maîtrise de duo et mémoire d'un exemplaire précis d'équipement. Ajout de tests dédiés aux duos, à la reddition/profils de groupe ennemis et à la réparation de réputation.   
 - Poursuite de la modularisation uniquement avec de vrais `.cpp/.hpp` ; aucun `.inc`. La progression principale reste bloquée juste après l'introduction du chapitre 3.   
 
+---   
+
 ## V3.50.01   
+
 - Ajout de traces d'exploration multilingues persistantes dans plusieurs biomes avancés. Les écrits utilisent réellement la maîtrise des langues du joueur : incompréhensible, fragments, ou traduction complète.   
 - Ajout d'une base structurée de PNJ vivants : métier, tempérament, langue native, capacité à initier une conversation, mémoire locale et réactions basées uniquement sur des faits connus.   
 - Intégration des traces linguistiques dans l'observation prudente en exploration et dans l'historique du monde, sans omniscience.   
 - Extension du round-trip de sauvegarde avec un rival complet (fuite, blessures, marque visible, retour) et la maîtrise persistante d'un duo allié.   
 - Ajout de tests C++ légers pour le contenu vivant et les traces linguistiques.   
 - La progression de l'histoire reste bloquée après l'introduction du chapitre 3.   
+
+---   
 
 ## V3.50.00 — Langues, rencontres vivantes et identité de l’exploration   
 
@@ -2130,11 +2182,344 @@ Historique détaillé des versions de Dinotofu en français. Le journal anglais 
 
 ---   
 
-
 ## V3.49.89 — Rivaux et destin instable   
 
 - La V3.49.89 ajoute les serments des Rivaux et du Destin instable. Les fuites, paniques et compétences signatures peuvent laisser des traces plus nettes de rival potentiel, tandis que le destin instable crée de petites oscillations seulement lorsqu'une trace existe déjà : mémoire, rupture, rival ou objet marqué.   
 
+---   
+
+## V3.49.88 — Serments Forge liée / Liens et traces logiques (récupéré de l'historique)   
+
+- Ajout des serments **Forge liée** (lien arme/classe préparant les objets avec mémoire) et **Liens** (préparation des techniques combinées alliées via ordres, recrues et pression commune).   
+- Règle d'absence d'omniscience posée pour les traces : chaque trace requiert un porteur logique (témoin, rumeur, registre, arme, armure, recrue, boss, ville ou tombe).   
+- Les rivaux ennemis ne naissent que d'une fuite vue, d'une survie réelle ou d'une rumeur crédible.   
+
+---   
+
+## V3.49.87 — Traces longues, conséquences et serments Témoin / Cicatrices / Héritage (récupéré)   
+
+- Ajout des serments **Témoin**, **Cicatrices** et **Héritage**.   
+- Le Serment du Témoin s'appuie sur une source logique (témoin, trace, rumeur, registre, bestiaire ou observation réelle).   
+- Le Serment des Cicatrices prépare des effets sous pression sans encourager le farming de blessures ; le Serment de l'Héritage prépare les traces Mortel/Létal (tombe, arme transmise, lettre, rumeur, trace de boss).   
+- La rupture de serment coûte un rite ou de l'or et laisse une trace persistante.   
+
+---   
+
+## V3.49.86 — Maîtrise tactique liée au build   
+
+- La V3.49.86 relie davantage les maîtrises actives à la cohérence de l’équipement. Une arme ou armure cohérente avec la classe soutient légèrement les gestes liés, tandis qu’un [malus de classe] peut rendre une action moins propre malgré la maîtrise. L’audit de classe affiche aussi survie, critique et équipement attendu, et les passifs d’observation réduisent un peu les mauvaises surprises face aux compétences signatures ennemies.   
+
+---   
+
+## V3.49.85 — Premiers serments d'église (récupéré de l'historique)   
+
+- Introduction des serments d'église : **Flamme gardée**, **Ombres franches**, **Pèlerin**, **Mémoire** et **Silence**.   
+- Posé la règle anti-empilement gratuit : chaque serment porte une contrainte et une rupture encadrée à l'église (prix, témoin, réparation, confession ou trace).   
+
+---   
+
+## V3.49.83 — Socle validé mémoire du monde, cicatrices, rivalités et boss adaptatifs (récupéré)   
+
+- Consolidation des règles directrices pour la mémoire du monde (aucune omniscience), les cicatrices/traumatismes, les rivalités ennemies durables, le destin instable et les boss partiellement adaptatifs.   
+
+---   
+
+## V3.49.81 — Synergies lisibles et impact de maîtrise   
+
+- La V3.49.81 ajoute une lecture globale du build dans le menu Personnage et la préparation de sortie : arme, armure, bonus/malus de classe et cohérence générale. Les maîtrises actives/passives utilisent des libellés plus clairs sur l’impact réel, les techniques de recrues profitent davantage de la maturité et des ordres, et les compétences signatures ennemies deviennent un peu plus présentes quand l’ennemi est entraîné, élite ou face à un joueur déjà ouvert.   
+
+---   
+
+## V3.49.74 — Maîtrises élargies et préparation de sortie   
+
+- La V3.49.74 continue les six chantiers actifs en même temps : plusieurs anciennes techniques d’affinité reçoivent de vrais effets de maîtrise, les passifs tactiques restent des soutiens et non des actions automatiques, la pression ennemie gagne des intentions contextuelles, les recrues utilisent davantage leurs techniques selon leur maturité, et Monde / ville gagne une lecture de préparation de sortie pour soin, outils, observation, coffres, artisanat combat et renforts mercenaires.   
+
+---   
+
+## V3.49.73 — Passifs de maîtrise actifs et ville plus lisible   
+
+- La V3.49.73 branche davantage les passifs de maîtrise dans les effets réels des actions tactiques : un passif débloqué et activé peut maintenant soutenir légèrement la puissance, la chance secondaire, la durée ou le rythme, sans jamais lancer l’actif à la place du joueur. Monde / ville affiche aussi plus de repères locaux : ville actuelle, inscription de guilde et temps de voyage.   
+
+---   
+
+## V3.49.70 — Marque mortelle collective de FireFlight   
+
+- La V3.49.70 transforme la marque mortelle de FireFlight : elle ne vise plus une seule cible, mais tout le camp adverse en même temps. Pendant 2 tours de boss, chaque adversaire marqué qui tombe subit une vraie mort définitive, avec des lignes RP indiquant que FireFlight joue avec la panique du groupe entier.   
+
+---   
+
+## V3.49.69 — Marque mortelle FireFlight et hésitation des recrues   
+
+- La V3.49.69 transforme la fenêtre de panique de FireFlight en vraie **marque mortelle** ciblée sur le joueur. Pendant 2 tours de boss, tomber sous cette marque est traité comme une mort définitive et non comme une défaite non létale classique. La passe ajoute aussi une petite règle d’hésitation pour les recrues bas rang : sans ordre clair, elles peuvent renoncer à une technique trop avancée et revenir à une action plus simple.   
+
+---   
+
+## V3.49.68 — Paliers variables et FireFlight mortel   
+
+- La V3.49.68 corrige l’idée de plafond fixe : 10 niveaux actifs et 5 niveaux passifs restent seulement les maximums absolus. Les compétences simples peuvent avoir moins de paliers, et l’affichage montre maintenant le plafond local. FireFlight gagne aussi une fenêtre rare de 2 tours où les règles de mortel peuvent s’imposer temporairement, pour ajouter panique et stress sans changer la difficulté sauvegardée.   
+
+---   
+
+## V3.49.67 — Progression actifs/passifs plus lisible   
+
+- La V3.49.67 améliore les retours de progression des compétences. La maîtrise active affiche maintenant le prochain palier d’usage et le type de petit effet gagné, tandis que les passifs de maîtrise montrent leur progression en 5 niveaux et leur effet léger. Le menu des actions tactiques rappelle aussi que les paliers restent équilibrés : surtout fiabilité, précision, souffle, rythme ou contrôle léger, pas de montée cheat trop tôt. Les menus de consignes alliées rappellent aussi qu’une recrue faible rang comprend mieux un ordre clair qu’une intention de groupe trop vague.   
+
+---   
+
+## V3.49.66 — Maturité de combat des recrues   
+
+- La V3.49.66 ajoute une couche de maturité de combat aux recrues. Une recrue faible rang lit moins souvent le terrain, choisit des cibles plus simples, utilise rarement ses techniques avancées et profite davantage d’un ordre clair que de son instinct. Le rang, le niveau et l’équipement améliorent progressivement les réactions, commentaires tactiques, choix de cible et fiabilité des techniques pour mieux sentir son évolution.   
+
+---   
+
+## V3.49.65 — Lectures vivantes ennemies et alliées   
+
+- La V3.49.65 ajoute des lectures de combat plus contextuelles sans changer la structure des menus. Les lignes ennemies réagissent mieux à l’archétype, aux états visibles et au danger côté cible, tandis que les recrues peuvent commenter le premier profil ennemi, le danger sur le joueur, la pression de groupe et leur propre rôle ou race. **Monde / ville** gagne aussi de courtes lignes d’ambiance et de rumeur selon le moment, l’état du joueur et le contexte de quête.   
+
+---   
+
+## V3.49.62 — Routage clair vers le menu de base   
+
+- La V3.49.62 clarifie le flux après combat. **Continuer** signifie maintenant revenir au **Menu de base**. **Monde / ville** reste une activité normale du menu de base pour les lieux explorables, boutiques, guilde, PNJ et services, tandis que le menu rapide reste un hub constant pour personnage/session/sauvegarde.   
+
+---   
+
+## V3.49.61 — Refonte du menu rapide et rangement personnage/monde   
+
+- La V3.49.61 range les accès hors combat autour d’un menu rapide plus lisible. **Personnage** regroupe inventaire, titres, compétences actifs/passifs, quêtes acceptées, statistiques, équipement rapide, équipe et échange. Correction V3.49.61 : **Monde / ville** redevient une activité de lieux explorables accessible depuis les activités, pas depuis le menu rapide. L’après-combat renvoie vers le menu rapide pour le personnage/options/sauvegarde, ou vers Continuer pour retourner aux activités et visiter la ville.   
+
+---   
+
+## V3.49.59 — Menu de charge et audit actifs/passifs   
+
+- La V3.49.59 ajoute le menu hors combat de gestion des compétences dans le hub statistiques. Les actifs peuvent être équipés ou déséquipés, les passifs peuvent être activés ou désactivés, et les statistiques ouvertes pendant un combat restent seulement consultatives pour éviter de changer de build au milieu d’un tour. La passe vérifie aussi les techniques tactiques récentes pour que les identifiants d’actifs ne soient plus traités comme des effets passifs.   
+
+---   
+
+## V3.49.58 — Charge de compétences et maîtrise progressive   
+
+- La V3.49.58 ajoute une vraie base pour différencier les compétences connues, équipées et activées. Un personnage peut connaître plus de compétences, mais seules 10 compétences actives peuvent être équipées et seuls 10 passifs peuvent être activés en même temps. Les actifs restent des actions choisies, tandis que les passifs restent des effets automatiques ou semi-automatiques pouvant aussi servir hors combat selon leur nature.   
+
+- Les actifs gagnent maintenant une maîtrise sur 10 paliers maximum, avec des seuils espacés pour ne pas devenir trop forts trop tôt dans une progression prévue jusqu'au niveau 255. Les passifs issus d'une pratique répétée doivent d'abord passer par trois essais réussis visibles avant de se débloquer réellement.   
+
+---   
+
+## V3.49.57 — Séparation actif / maîtrise passive   
+
+- La V3.49.57 clarifie la différence entre technique de combat sélectionnable et maîtrise passive. Les techniques d'affinité restent des actions actives du menu tactique, tandis que les vrais usages répétés débloquent désormais des maîtrises passives avec un nom séparé : **Maîtrise élémentaire**, **Garde circulaire**, **Trait entravant**, **Voix revigorante**, **Instinct canalisé** et **Rythme de lame**. Les anciens identifiants de sauvegarde restent reconnus, mais l'affichage ne donne plus l'impression que **Danse de lame** ou les autres techniques deviennent automatiques.   
+
+---   
+
+## V3.49.56 — Techniques variées d'affinité   
+
+- La V3.49.56 ajoute six techniques d’affinité supplémentaires pour éviter que les combats ne tournent seulement autour des ruptures/débuffs : **Lame élémentaire**, **Cercle protecteur**, **Flèche entravante**, **Chant revigorant**, **Instinct de bête** et **Danse de lame**. Les profils élémentaires, protecteurs, pisteurs, bardes/chefs, sauvages et duellistes gagnent chacun une option dédiée avec passif après vrais usages.   
+
+---   
+
+## V3.49.55 — Affinités de classe élargies   
+
+- La V3.49.55 ajoute cinq techniques d’affinité supplémentaires : **Rage maîtrisée**, **Ordre de bataille**, **Totem de souffle**, **Bombe d’atelier** et **Prière d’acier**. Cette passe élargit les classes spécialisées sans rendre toutes les actions universelles : front, commandement, nature, atelier et sacré gagnent chacun une option avec passif après vrais usages.   
+
+---   
+
+## V3.49.53 — Techniques d’affinité de classe   
+
+- La V3.49.53 ajoute une première couche de **techniques d’affinité de classe** : **Pas de l’ombre** n’est plus universel, et les profils sournois, soutien, arcanique, rempart et pisteur gagnent chacun une technique dédiée avec progression après vrais usages.   
+
+---   
+
+## V3.49.50 — Allonge, remparts et ancrages   
+
+- La V3.49.50 ajoute trois actions tactiques : **Rompre l’allonge**, **Percer le rempart** et **Rompre l’ancrage occulte**. Elle ajoute aussi les profils **Allonge prudente**, **Ancre nécrotique** et **Drain de vie**, avec réactions de distance, froid de tombe, récupération courte et contre-jeu par rupture d’espace ou d’ancrage.   
+
+---   
+
+## V3.49.49 — Chaînes d’états, proies marquées et profils ennemis   
+
+- La V3.49.49 ajoute trois actions tactiques : **Forcer une chaîne d’états**, **Marquer une proie** et **Retrait contrôlé**. Elle ajoute aussi les profils **Soigneur de fortune**, **Porte-bouclier**, **Berserker blessé** et **Porte-malédiction**, avec observations, faiblesses, attaques signatures et réactions mécaniques propres.   
+
+---   
+
+## V3.49.38 — Taille, matière et résistance physique   
+
+- La V3.49.38 ajoute une vraie lecture de résistance liée au corps des créatures : petit fragile, petit protégé, grande masse organique, grande masse dure, matière mauvaise, slime, spectre ou fée ne se comportent plus pareil face aux dégâts physiques. L'observation et le bestiaire affichent cette lecture, et le rapport de dégâts montre une phrase immersive quand le corps modifie l'impact. Les techniques de recrues gagnent aussi des gestes plus liés à leur profil.   
+
+---   
+
+## V3.49.36 — Visée des créatures et textes plus immersifs / Variantes ennemies et affinité féerique   
+
+- La V3.49.36 ajoute une lecture de visée aux profils ennemis : les petites créatures comme rats, fées, chauves-souris, insectes et profils sournois sont plus difficiles à cadrer, tandis que les brutes, constructions, dragons, plantes enracinées et gardiens ouvrent parfois des fenêtres plus faciles à toucher. L'observation et le bestiaire indiquent maintenant cette lecture de visée. Plusieurs textes en combat ont aussi été reformulés pour rester dans l'univers du jeu au lieu de parler comme une note de mise à jour.   
+
+- La V3.49.36 étend les profils comportementaux avec des variantes plus précises : chauve-souris, rat/nuisible, chargeur massif, araignée, kobold, archer, alchimiste, fée, spectre, construction, dragon et serment sacré. Les profils ont maintenant une attaque signature, des réactions plus propres et une ligne de contre-jeu. Les fées gagnent aussi une vraie règle : 50% de résistance magique, mais 50% de faiblesse physique. Les parchemins offensifs comptent comme dégâts magiques pour que cette faiblesse/résistance soit réellement visible.   
+
+---   
+
+## V3.49.34 — Profils de monstres et attaques signature   
+
+- La V3.49.34 ajoute une première couche centrale de profils comportementaux pour les ennemis. Les slimes, voleurs, gobelins, brutes, prédateurs, gardiens, plantes, insectoïdes, supports et entités instables gagnent des descriptions d'attaque, forces, failles et réactions plus propres. L'observation active et le bestiaire affichent maintenant ces profils pour aider le joueur à comprendre pourquoi un ennemi agit différemment d'un autre.   
+
+---   
+
+## V3.49.33 — Formations ennemies et rupture de formation   
+
+- La V3.49.33 ajoute une couche de combat autour des tours de formation ennemie. Certaines vagues coordonnées peuvent maintenant utiliser couverture, précision courte, petite garde ou posture défensive au lieu d'attaquer basiquement. Le joueur reçoit la réponse **Casser la formation**, une action tactique qui perturbe plusieurs ennemis, peut retirer des postures défensives, et peut débloquer **Briseur de formation** après plusieurs vrais usages.   
+
+---   
+
+## V3.49.31 — Brise-garde et posture de soutien   
+
+- La V3.49.31 avait ajouté deux actions tactiques : **Brise-garde**, une action de contrôle courte avec affaiblissement/vulnérabilité, et **Tenir la ligne / couvrir**, une posture de soutien avec provocation courte, garde élémentaire et précision. Ces actions commençaient la progression passive vers **Casseur de garde** et **Rythme de soutien**.   
+
+---   
+
+## V3.49.30 — Rumeur Hero Villager retardée et pression ennemie   
+
+- La V3.49.30 corrige la rumeur Hero Villager trop précoce : la guilde ne parle plus de lui directement après l'inscription au jour 0. La rumeur et la rencontre rare sur route demandent maintenant une vraie progression : jours passés, niveau, contrats, histoire, actions tactiques ou observation. Les ennemis gagnent aussi une petite pression non basique : profils intelligents capables de feinte, créatures opportunistes qui exploitent les ouvertures visibles, et pression bestiale pouvant créer une vulnérabilité au lieu de toujours faire une attaque simple.   
+
+---   
+
+## V3.49.29 — Préparation d'arme, lecture voleur et coffres reliés   
+
+- La V3.49.29 ajoute l'action tactique **Enduire / fusionner vite l'arme**, qui consomme un composant pour appliquer un effet temporaire sur une cible : poison, choc, givre, vulnérabilité, précision ou puissance selon le matériau. Les dagues gagnent une synergie spéciale proche de l'idée de dague empoisonnée. L'observation active peut aussi apprendre **Lecture des serrures et failles** aux profils discrets, puis cette lecture aide réellement sur les coffres suspects d'exploration.   
+
+---   
+
+## V3.49.28 — Ouvertures tactiques et artisanat de combat   
+
+- La V3.49.28 enrichit le menu **Actions tactiques** avec **Exploiter une ouverture** et **Piège improvisé d'artisan**. Les blessures et statuts peuvent maintenant créer des réactions tactiques utiles, et certains petits matériaux deviennent consommables en combat pour gêner la ligne ennemie. Les actions tactiques font aussi progresser des passifs comme **Lecture du terrain** et **Improvisateur de combat**.   
+
+---   
+
+## V3.49.27 — Audit retours, compagnon Dinotofu et combos de statuts   
+
+- La V3.49.27 ajoute un premier **Compagnon Dinotofu** accessible depuis les activités et le menu hors combat. Il donne des conseils courts selon les PV, les quêtes, les lanternes, les compétences et le journal beta local. Les techniques d'arme profitent aussi de réactions de statuts, par exemple brûlure + givre, poison + saignement, choc + vulnérabilité, ou affaiblissement + vulnérabilité. Cette passe corrige aussi la cohérence des fichiers de version après la V3.49.26.   
+
+---   
+
+## V3.49.26 — Actions tactiques, panneau de guilde et catégories rapides   
+
+- La V3.49.26 ajoute le menu **Actions tactiques** en combat de vague : lancer une lanterne, jeter une lanterne au sol, repousser, utiliser la poussière ou observer activement. Le panneau de guilde utilise un libellé d'offre séparé du journal actif, affiche le rang et clarifie le cas même lieu. Le menu **Boutiques et comptoirs** gagne aussi plusieurs catégories rapides utiles.   
+
+---   
+
+## V3.49.25 — Consignes alliées plus tactiques / Variété combat et journal bêta / Quêtes personnelles de recrues et contributions alliées plus riches   
+
+- La V3.49.25 ajoute des consignes de combat plus utiles pour les recrues : forcer une technique prête sur une recrue précise, demander une percée coordonnée de groupe, ou répartir les cibles pendant 1 tour contre plusieurs ennemis. Ces consignes ne consomment pas le tour du joueur, mais elles expirent après le tour allié, sauf la priorité de cible qui reste jusqu’à mort/disparition de la cible.   
+
+- La V3.49.25 ajoute Rupture de ligne, Suture de fortune et Signal de focus, stabilise légèrement les attaques normales avec une énorme plage de dégâts, et ajoute un accès Journal bêta dans l’après-combat pour retrouver facilement `logs/dinotofu_session_latest.txt`.   
+
+- La V3.49.25 ajoute une première boucle de quêtes personnelles pour les recrues. Une recrue peut maintenant avoir un problème personnel lié à son profil, la progression peut se faire sur plusieurs tentatives, et la réussite améliore légèrement la loyauté tout en ajoutant de la réputation de clan. Les contributions alliées deviennent aussi plus lisibles : actions de soutien et coups de finition sont suivis, avec des techniques plus distinctes pour gardiens/roublards.   
+
+---   
+
+## V3.49.19 — Dettes d’infirmerie bloquantes   
+
+- La V3.49.19 rend les dettes d’infirmerie réellement contraignantes : tant qu’une dette existe, les soins payants sont bloqués. Si la dette totale dépasse 100 or, la récupération/réanimation d’une recrue prête à sortir est aussi bloquée jusqu’au remboursement partiel.   
+
+---   
+
+## V3.49.17 — Infirmerie complète et auberge moins cheatée   
+
+- La V3.49.17 ajoute un vrai service d’infirmerie : se soigner, soigner un membre d’équipe, ou gérer l’entrée/sortie des recrues KO. Les soins payants montent jusqu’à 90% PV maximum. L’auberge est rééquilibrée : les lits communs/simples plafonnent à 50% PV, tandis que la chambre sûre plus chère peut monter jusqu’à 90% sans full heal gratuit.   
+
+---   
+
+## V3.49.16 — Recrues persistantes et évacuation infirmerie   
+
+- La V3.49.16 continue d’améliorer les combats : les recrues ont maintenant de vrais PV persistants sauvegardés, plus des PV temporaires de combat. Elles peuvent commencer entre 70% et 100% de PV, garder leurs PV/potions entre les combats, et si une recrue tombe à 0 PV elle doit être amenée à l’infirmerie au lieu d’y être envoyée automatiquement. Si le joueur tombe aussi, plusieurs jours peuvent passer selon la gravité, et les recrues KO suivent le transfert vers les soins.   
+
+---   
+
+## V3.49.11 — Recrues en combat PvE   
+
+- Les recrues équipées commencent à agir dans les vrais combats PvE standard : soutien, dégâts simples, soin contextuel et partage de récompenses. Le joueur reste premier et conserve toujours la plus grosse part ; l’ordre manuel d’équipe reste prioritaire sur le tri automatique.   
+
+---   
+
+## V3.49.02 — Confirmation des assets de marque et premiers décors IG (récupéré)   
+
+- Confirmation des assets officiels dans `assets/branding/` et rangement des sources propres dans `assets/logo/`.   
+- Première organisation des décors visuels IG (`biomes`, `cities`, `interiors`) avec manifeste dédié (ultérieurement allégés du dépôt Git pour limiter le poids des archives).   
+
+---   
+
+## V3.49.00 — Accueil IG, menu rapide et raccourcis réparés (récupéré de PATCHNOTE_DINOTOFU_FR.md)   
+
+- Ajout d’un écran d’accueil IG avec bouton **Jouer** pour laisser voir la bannière avant l’interface.   
+- Suppression du panneau parasite **Vue d’ensemble**.   
+- Correction du fil de page : texte blanc lisible et départ propre depuis **Activité** après la création/chargement.   
+- Le menu rapide hors combat réaffiche le vrai bouton **Menu hors combat** quand l’écran le déclare.   
+- Ajout de **Sauvegarder et retourner au menu** dans le menu hors combat : retour au choix d’activité sans recréer le personnage.   
+- Installateur/launcher : réparation des raccourcis existants, même déplacés dans un dossier du Bureau, avec remise des bonnes icônes ; recréation à la racine du Bureau uniquement si aucun raccourci correspondant n’est trouvé.   
+
+---   
+
+## V3.48.00 — Branding verrouillé et raccourcis vérifiés (récupéré de PATCHNOTE_DINOTOFU_FR.md)   
+
+- Confirmation des assets officiels dans `assets/branding/` depuis le pack validé : logo, logo site, bannière, couverture/menu, icône launcher graphique et icône launcher terminal.   
+- Régénération des variantes `.ico` pour les raccourcis Windows et des PNG 512 pour Linux/site.   
+- Ajout d’un contrôle dédié `scripts/validate_branding_assets.sh` pour vérifier tous les chemins, fichiers et références installateur/IG.   
+- Synchronisation du manifeste de release exemple avec la version courante.   
+- Les images restent un supplément visuel et ne remplacent jamais les informations textuelles du jeu.   
+
+---   
+
+## V3.47.00 — Identité visuelle officielle et icônes de launchers (récupéré de PATCHNOTE_DINOTOFU_FR.md)   
+
+- Ajout du dossier `assets/branding/` avec logo Dinotofu, logo site, bannière, couverture d’intro/menu, icône launcher graphique et icône launcher terminal.   
+- Ajout des variantes `.ico` pour les raccourcis Windows et des PNG 512 pour les raccourcis Linux/site.   
+- Les raccourcis Windows et Linux `.desktop` créés par les installateurs utilisent chacun leur icône dédiée (graphique vs terminal).   
+- Mode sûr V3.46 conservé : pas de panneaux parasites ni de placeholders pixel-art imposés partout.   
+
+---   
+
+## V3.44.00 — Priorité gameplay avant visuel et lisibilité des élites (récupéré)   
+
+- Pause volontaire sur l'intégration massive de pixel-arts afin de prioriser les corrections et mécaniques jouables.   
+- Rencontres élites gardées rares et lisibles : le texte conserve toujours le type de rencontre, le niveau, la zone et les avertissements utiles.   
+
+---   
+
+## V3.43.00 — Politique images, accessibilité et correctifs (récupéré de PATCHNOTE_DINOTOFU_FR.md)   
+
+- Confirmation de la politique d'accessibilité visuelle : terminal toujours sans images, option de désactivation côté IG, et maintien intégral de toutes les données chiffrées/textuelles (coûts, conditions, dangers, distances, récompenses, stocks et conséquences).   
+- Correctifs de stabilité suite au passage en V3.42.00.   
+
+---   
+
+## V3.42.00 — Paramètres d’images, verrou terminal et point de sauvegarde (récupéré de PATCHNOTE_DINOTOFU_FR.md)   
+
+- Ajout d’un réglage sauvegardé pour les images IG sur le profil joueur.   
+- Le terminal force les images sur désactivées et ne peut pas les activer.   
+- Le menu Paramètres rappelle que les images sont uniquement supplémentaires (`supplementary_only_no_hidden_information` dans les exports JSON IG).   
+- Jalon regroupant également les nombreuses avancées de contenu et de systèmes entre V3.08 et V3.41 (commit `10eba32`).   
+
+---   
+
+## V3.41.00 — Pont vers les pixel-arts (récupéré de INTERFACE_GRAPHIQUE_GUIDE.md)   
+
+- Préparation visuelle sur les écrans de ville, carte, coffre et micro-quêtes : flux structuré Ville -> Porte -> Trajet -> Biome -> Lieu sans injecter de fausses images avant la bible visuelle.   
+
+---   
+
+## V3.34.00 — Routes de nuit, carte schématique et missions déléguées (récupéré)   
+
+- Modélisation des routes nocturnes fermées entre villes et des convois gardés de nuit (escorte, coût affiché).   
+- Carte schématique préparant la future carte d'exploration (villes, routes, biomes, lieux inconnus grisés/enfumés) et bases pour le comptoir de missions déléguées.   
+
+---   
+
+## V3.32.00 — Brouillon de la bible visuelle pixel-art (récupéré)   
+
+- Création de `PIXEL_ART_BIBLE_DINOTOFU.md` comme contrat visuel préalable avant production des villes, bâtiments, biomes, routes, événements, boss et portraits.   
+
+---   
+
+## V3.31.00 — hubs de ville et journal canonique   
+
+- La V3.31.00 rend la ville actuelle plus structurée : bâtiments locaux, contacts, verrous et indices pixel-art viennent maintenant des règles du monde plutôt que d'une liste fixe. Les destinations de ville fournissent des métadonnées IG structurées pour l'accès, la distance, le temps de trajet et le coût futur. Un journal canonique sauvegardé enregistre les événements importants comme les lieux visités, routes prises et mouvements de coffre, afin que les futurs Top 3 utilisent des données moteur au lieu de texte deviné.   
+
+---   
 
 ## V3.30.00 — routes et poids d’équipement   
 
@@ -2146,162 +2531,482 @@ Historique détaillé des versions de Dinotofu en français. Le journal anglais 
 
 - Les armes et armures ont maintenant un poids léger, moyen ou lourd. Les bonus et contreparties sont appliqués au combat, aux dégâts et à la fuite, avec des malus volontairement modérés.   
 
-## V3.31.00 — hubs de ville et journal canonique   
+---   
 
-- La V3.31.00 rend la ville actuelle plus structurée : bâtiments locaux, contacts, verrous et indices pixel-art viennent maintenant des règles du monde plutôt que d'une liste fixe. Les destinations de ville fournissent des métadonnées IG structurées pour l'accès, la distance, le temps de trajet et le coût futur. Un journal canonique sauvegardé enregistre les événements importants comme les lieux visités, routes prises et mouvements de coffre, afin que les futurs Top 3 utilisent des données moteur au lieu de texte deviné.   
+## V3.29.00 — Registres en trois objets, coffres indépendants et préparation cartes (récupéré)   
 
-## V3.49.86 — Maîtrise tactique liée au build   
-
-- La V3.49.86 relie davantage les maîtrises actives à la cohérence de l’équipement. Une arme ou armure cohérente avec la classe soutient légèrement les gestes liés, tandis qu’un [malus de classe] peut rendre une action moins propre malgré la maîtrise. L’audit de classe affiche aussi survie, critique et équipement attendu, et les passifs d’observation réduisent un peu les mauvaises surprises face aux compétences signatures ennemies.   
-
-## V3.49.36 — Visée des créatures et textes plus immersifs   
-
-- La V3.49.36 ajoute une lecture de visée aux profils ennemis : les petites créatures comme rats, fées, chauves-souris, insectes et profils sournois sont plus difficiles à cadrer, tandis que les brutes, constructions, dragons, plantes enracinées et gardiens ouvrent parfois des fenêtres plus faciles à toucher. L'observation et le bestiaire indiquent maintenant cette lecture de visée. Plusieurs textes en combat ont aussi été reformulés pour rester dans l'univers du jeu au lieu de parler comme une note de mise à jour.   
-
-## V3.49.36 — Variantes ennemies et affinité féerique   
-
-- La V3.49.36 étend les profils comportementaux avec des variantes plus précises : chauve-souris, rat/nuisible, chargeur massif, araignée, kobold, archer, alchimiste, fée, spectre, construction, dragon et serment sacré. Les profils ont maintenant une attaque signature, des réactions plus propres et une ligne de contre-jeu. Les fées gagnent aussi une vraie règle : 50% de résistance magique, mais 50% de faiblesse physique. Les parchemins offensifs comptent comme dégâts magiques pour que cette faiblesse/résistance soit réellement visible.   
-
-## V3.49.34 — Profils de monstres et attaques signature   
-
-- La V3.49.34 ajoute une première couche centrale de profils comportementaux pour les ennemis. Les slimes, voleurs, gobelins, brutes, prédateurs, gardiens, plantes, insectoïdes, supports et entités instables gagnent des descriptions d'attaque, forces, failles et réactions plus propres. L'observation active et le bestiaire affichent maintenant ces profils pour aider le joueur à comprendre pourquoi un ennemi agit différemment d'un autre.   
-
-## V3.49.33 — Formations ennemies et rupture de formation   
-
-- La V3.49.33 ajoute une couche de combat autour des tours de formation ennemie. Certaines vagues coordonnées peuvent maintenant utiliser couverture, précision courte, petite garde ou posture défensive au lieu d'attaquer basiquement. Le joueur reçoit la réponse **Casser la formation**, une action tactique qui perturbe plusieurs ennemis, peut retirer des postures défensives, et peut débloquer **Briseur de formation** après plusieurs vrais usages.   
-
-## V3.49.31 — Brise-garde et posture de soutien   
-
-- La V3.49.31 avait ajouté deux actions tactiques : **Brise-garde**, une action de contrôle courte avec affaiblissement/vulnérabilité, et **Tenir la ligne / couvrir**, une posture de soutien avec provocation courte, garde élémentaire et précision. Ces actions commençaient la progression passive vers **Casseur de garde** et **Rythme de soutien**.   
-
-## V3.49.30 — Rumeur Hero Villager retardée et pression ennemie   
-
-- La V3.49.30 corrige la rumeur Hero Villager trop précoce : la guilde ne parle plus de lui directement après l'inscription au jour 0. La rumeur et la rencontre rare sur route demandent maintenant une vraie progression : jours passés, niveau, contrats, histoire, actions tactiques ou observation. Les ennemis gagnent aussi une petite pression non basique : profils intelligents capables de feinte, créatures opportunistes qui exploitent les ouvertures visibles, et pression bestiale pouvant créer une vulnérabilité au lieu de toujours faire une attaque simple.   
-
-## V3.49.29 — Préparation d'arme, lecture voleur et coffres reliés   
-
-- La V3.49.29 ajoute l'action tactique **Enduire / fusionner vite l'arme**, qui consomme un composant pour appliquer un effet temporaire sur une cible : poison, choc, givre, vulnérabilité, précision ou puissance selon le matériau. Les dagues gagnent une synergie spéciale proche de l'idée de dague empoisonnée. L'observation active peut aussi apprendre **Lecture des serrures et failles** aux profils discrets, puis cette lecture aide réellement sur les coffres suspects d'exploration.   
-
-## V3.49.28 — Ouvertures tactiques et artisanat de combat   
-
-- La V3.49.28 enrichit le menu **Actions tactiques** avec **Exploiter une ouverture** et **Piège improvisé d'artisan**. Les blessures et statuts peuvent maintenant créer des réactions tactiques utiles, et certains petits matériaux deviennent consommables en combat pour gêner la ligne ennemie. Les actions tactiques font aussi progresser des passifs comme **Lecture du terrain** et **Improvisateur de combat**.   
-
-## V3.49.27 — Audit retours, compagnon Dinotofu et combos de statuts   
-
-- La V3.49.27 ajoute un premier **Compagnon Dinotofu** accessible depuis les activités et le menu hors combat. Il donne des conseils courts selon les PV, les quêtes, les lanternes, les compétences et le journal beta local. Les techniques d'arme profitent aussi de réactions de statuts, par exemple brûlure + givre, poison + saignement, choc + vulnérabilité, ou affaiblissement + vulnérabilité. Cette passe corrige aussi la cohérence des fichiers de version après la V3.49.26.   
-
-## V3.49.26 — Actions tactiques, panneau de guilde et catégories rapides   
-
-- La V3.49.26 ajoute le menu **Actions tactiques** en combat de vague : lancer une lanterne, jeter une lanterne au sol, repousser, utiliser la poussière ou observer activement. Le panneau de guilde utilise un libellé d'offre séparé du journal actif, affiche le rang et clarifie le cas même lieu. Le menu **Boutiques et comptoirs** gagne aussi plusieurs catégories rapides utiles.   
-
-## V3.49.25 — Consignes alliées plus tactiques   
-
-- La V3.49.25 ajoute des consignes de combat plus utiles pour les recrues : forcer une technique prête sur une recrue précise, demander une percée coordonnée de groupe, ou répartir les cibles pendant 1 tour contre plusieurs ennemis. Ces consignes ne consomment pas le tour du joueur, mais elles expirent après le tour allié, sauf la priorité de cible qui reste jusqu’à mort/disparition de la cible.   
-
-## V3.49.25 — Variété combat et journal bêta   
-
-- La V3.49.25 ajoute Rupture de ligne, Suture de fortune et Signal de focus, stabilise légèrement les attaques normales avec une énorme plage de dégâts, et ajoute un accès Journal bêta dans l’après-combat pour retrouver facilement `logs/dinotofu_session_latest.txt`.   
-
-## V3.49.25 — Quêtes personnelles de recrues et contributions alliées plus riches   
-
-- La V3.49.25 ajoute une première boucle de quêtes personnelles pour les recrues. Une recrue peut maintenant avoir un problème personnel lié à son profil, la progression peut se faire sur plusieurs tentatives, et la réussite améliore légèrement la loyauté tout en ajoutant de la réputation de clan. Les contributions alliées deviennent aussi plus lisibles : actions de soutien et coups de finition sont suivis, avec des techniques plus distinctes pour gardiens/roublards.   
-
-## V3.49.19 — Dettes d’infirmerie bloquantes   
-
-- La V3.49.19 rend les dettes d’infirmerie réellement contraignantes : tant qu’une dette existe, les soins payants sont bloqués. Si la dette totale dépasse 100 or, la récupération/réanimation d’une recrue prête à sortir est aussi bloquée jusqu’au remboursement partiel.   
-
-## V3.49.17 — Infirmerie complète et auberge moins cheatée   
-
-- La V3.49.17 ajoute un vrai service d’infirmerie : se soigner, soigner un membre d’équipe, ou gérer l’entrée/sortie des recrues KO. Les soins payants montent jusqu’à 90% PV maximum. L’auberge est rééquilibrée : les lits communs/simples plafonnent à 50% PV, tandis que la chambre sûre plus chère peut monter jusqu’à 90% sans full heal gratuit.   
-
-## V3.49.16 — Recrues persistantes et évacuation infirmerie   
-
-- La V3.49.16 continue d’améliorer les combats : les recrues ont maintenant de vrais PV persistants sauvegardés, plus des PV temporaires de combat. Elles peuvent commencer entre 70% et 100% de PV, garder leurs PV/potions entre les combats, et si une recrue tombe à 0 PV elle doit être amenée à l’infirmerie au lieu d’y être envoyée automatiquement. Si le joueur tombe aussi, plusieurs jours peuvent passer selon la gravité, et les recrues KO suivent le transfert vers les soins.   
-
-## V3.49.11 — Recrues en combat PvE   
-
-- Les recrues équipées commencent à agir dans les vrais combats PvE standard : soutien, dégâts simples, soin contextuel et partage de récompenses. Le joueur reste premier et conserve toujours la plus grosse part ; l’ordre manuel d’équipe reste prioritaire sur le tri automatique.   
-
-## V3.49.70 — Marque mortelle collective de FireFlight   
-
-- La V3.49.70 transforme la marque mortelle de FireFlight : elle ne vise plus une seule cible, mais tout le camp adverse en même temps. Pendant 2 tours de boss, chaque adversaire marqué qui tombe subit une vraie mort définitive, avec des lignes RP indiquant que FireFlight joue avec la panique du groupe entier.   
-
-## V3.49.69 — Marque mortelle FireFlight et hésitation des recrues   
-
-- La V3.49.69 transforme la fenêtre de panique de FireFlight en vraie **marque mortelle** ciblée sur le joueur. Pendant 2 tours de boss, tomber sous cette marque est traité comme une mort définitive et non comme une défaite non létale classique. La passe ajoute aussi une petite règle d’hésitation pour les recrues bas rang : sans ordre clair, elles peuvent renoncer à une technique trop avancée et revenir à une action plus simple.   
-
-## V3.49.68 — Paliers variables et FireFlight mortel   
-
-- La V3.49.68 corrige l’idée de plafond fixe : 10 niveaux actifs et 5 niveaux passifs restent seulement les maximums absolus. Les compétences simples peuvent avoir moins de paliers, et l’affichage montre maintenant le plafond local. FireFlight gagne aussi une fenêtre rare de 2 tours où les règles de mortel peuvent s’imposer temporairement, pour ajouter panique et stress sans changer la difficulté sauvegardée.   
-
-## V3.49.67 — Progression actifs/passifs plus lisible   
-
-- La V3.49.67 améliore les retours de progression des compétences. La maîtrise active affiche maintenant le prochain palier d’usage et le type de petit effet gagné, tandis que les passifs de maîtrise montrent leur progression en 5 niveaux et leur effet léger. Le menu des actions tactiques rappelle aussi que les paliers restent équilibrés : surtout fiabilité, précision, souffle, rythme ou contrôle léger, pas de montée cheat trop tôt. Les menus de consignes alliées rappellent aussi qu’une recrue faible rang comprend mieux un ordre clair qu’une intention de groupe trop vague.   
-
-## V3.49.66 — Maturité de combat des recrues   
-
-- La V3.49.66 ajoute une couche de maturité de combat aux recrues. Une recrue faible rang lit moins souvent le terrain, choisit des cibles plus simples, utilise rarement ses techniques avancées et profite davantage d’un ordre clair que de son instinct. Le rang, le niveau et l’équipement améliorent progressivement les réactions, commentaires tactiques, choix de cible et fiabilité des techniques pour mieux sentir son évolution.   
-
-## V3.49.65 — Lectures vivantes ennemies et alliées   
-
-- La V3.49.65 ajoute des lectures de combat plus contextuelles sans changer la structure des menus. Les lignes ennemies réagissent mieux à l’archétype, aux états visibles et au danger côté cible, tandis que les recrues peuvent commenter le premier profil ennemi, le danger sur le joueur, la pression de groupe et leur propre rôle ou race. **Monde / ville** gagne aussi de courtes lignes d’ambiance et de rumeur selon le moment, l’état du joueur et le contexte de quête.   
-
-## V3.49.62 — Routage clair vers le menu de base   
-
-- La V3.49.62 clarifie le flux après combat. **Continuer** signifie maintenant revenir au **Menu de base**. **Monde / ville** reste une activité normale du menu de base pour les lieux explorables, boutiques, guilde, PNJ et services, tandis que le menu rapide reste un hub constant pour personnage/session/sauvegarde.   
-
-## V3.49.61 — Refonte du menu rapide et rangement personnage/monde   
-
-- La V3.49.61 range les accès hors combat autour d’un menu rapide plus lisible. **Personnage** regroupe inventaire, titres, compétences actifs/passifs, quêtes acceptées, statistiques, équipement rapide, équipe et échange. Correction V3.49.61 : **Monde / ville** redevient une activité de lieux explorables accessible depuis les activités, pas depuis le menu rapide. L’après-combat renvoie vers le menu rapide pour le personnage/options/sauvegarde, ou vers Continuer pour retourner aux activités et visiter la ville.   
-
-## V3.49.59 — Menu de charge et audit actifs/passifs   
-
-- La V3.49.59 ajoute le menu hors combat de gestion des compétences dans le hub statistiques. Les actifs peuvent être équipés ou déséquipés, les passifs peuvent être activés ou désactivés, et les statistiques ouvertes pendant un combat restent seulement consultatives pour éviter de changer de build au milieu d’un tour. La passe vérifie aussi les techniques tactiques récentes pour que les identifiants d’actifs ne soient plus traités comme des effets passifs.   
-
-## V3.49.58 — Charge de compétences et maîtrise progressive   
-
-- La V3.49.58 ajoute une vraie base pour différencier les compétences connues, équipées et activées. Un personnage peut connaître plus de compétences, mais seules 10 compétences actives peuvent être équipées et seuls 10 passifs peuvent être activés en même temps. Les actifs restent des actions choisies, tandis que les passifs restent des effets automatiques ou semi-automatiques pouvant aussi servir hors combat selon leur nature.   
-
-- Les actifs gagnent maintenant une maîtrise sur 10 paliers maximum, avec des seuils espacés pour ne pas devenir trop forts trop tôt dans une progression prévue jusqu'au niveau 255. Les passifs issus d'une pratique répétée doivent d'abord passer par trois essais réussis visibles avant de se débloquer réellement.   
-
-## V3.49.57 — Séparation actif / maîtrise passive   
-
-- La V3.49.57 clarifie la différence entre technique de combat sélectionnable et maîtrise passive. Les techniques d'affinité restent des actions actives du menu tactique, tandis que les vrais usages répétés débloquent désormais des maîtrises passives avec un nom séparé : **Maîtrise élémentaire**, **Garde circulaire**, **Trait entravant**, **Voix revigorante**, **Instinct canalisé** et **Rythme de lame**. Les anciens identifiants de sauvegarde restent reconnus, mais l'affichage ne donne plus l'impression que **Danse de lame** ou les autres techniques deviennent automatiques.   
-
-## V3.49.56 — Techniques variées d'affinité   
-
-- La V3.49.56 ajoute six techniques d’affinité supplémentaires pour éviter que les combats ne tournent seulement autour des ruptures/débuffs : **Lame élémentaire**, **Cercle protecteur**, **Flèche entravante**, **Chant revigorant**, **Instinct de bête** et **Danse de lame**. Les profils élémentaires, protecteurs, pisteurs, bardes/chefs, sauvages et duellistes gagnent chacun une option dédiée avec passif après vrais usages.   
-
-## V3.49.55 — Affinités de classe élargies   
-
-- La V3.49.55 ajoute cinq techniques d’affinité supplémentaires : **Rage maîtrisée**, **Ordre de bataille**, **Totem de souffle**, **Bombe d’atelier** et **Prière d’acier**. Cette passe élargit les classes spécialisées sans rendre toutes les actions universelles : front, commandement, nature, atelier et sacré gagnent chacun une option avec passif après vrais usages.   
-
-## V3.49.53 — Techniques d’affinité de classe   
-
-- La V3.49.53 ajoute une première couche de **techniques d’affinité de classe** : **Pas de l’ombre** n’est plus universel, et les profils sournois, soutien, arcanique, rempart et pisteur gagnent chacun une technique dédiée avec progression après vrais usages.   
-
-## V3.49.50 — Allonge, remparts et ancrages   
-
-- La V3.49.50 ajoute trois actions tactiques : **Rompre l’allonge**, **Percer le rempart** et **Rompre l’ancrage occulte**. Elle ajoute aussi les profils **Allonge prudente**, **Ancre nécrotique** et **Drain de vie**, avec réactions de distance, froid de tombe, récupération courte et contre-jeu par rupture d’espace ou d’ancrage.   
-
-## V3.49.49 — Chaînes d’états, proies marquées et profils ennemis   
-
-- La V3.49.49 ajoute trois actions tactiques : **Forcer une chaîne d’états**, **Marquer une proie** et **Retrait contrôlé**. Elle ajoute aussi les profils **Soigneur de fortune**, **Porte-bouclier**, **Berserker blessé** et **Porte-malédiction**, avec observations, faiblesses, attaques signatures et réactions mécaniques propres.   
-
-## V3.49.38 — Taille, matière et résistance physique   
-
-- La V3.49.38 ajoute une vraie lecture de résistance liée au corps des créatures : petit fragile, petit protégé, grande masse organique, grande masse dure, matière mauvaise, slime, spectre ou fée ne se comportent plus pareil face aux dégâts physiques. L'observation et le bestiaire affichent cette lecture, et le rapport de dégâts montre une phrase immersive quand le corps modifie l'impact. Les techniques de recrues gagnent aussi des gestes plus liés à leur profil.   
-
-## V3.49.74 — Maîtrises élargies et préparation de sortie   
-
-- La V3.49.74 continue les six chantiers actifs en même temps : plusieurs anciennes techniques d’affinité reçoivent de vrais effets de maîtrise, les passifs tactiques restent des soutiens et non des actions automatiques, la pression ennemie gagne des intentions contextuelles, les recrues utilisent davantage leurs techniques selon leur maturité, et Monde / ville gagne une lecture de préparation de sortie pour soin, outils, observation, coffres, artisanat combat et renforts mercenaires.   
-
-## V3.49.73 — Passifs de maîtrise actifs et ville plus lisible   
-
-- La V3.49.73 branche davantage les passifs de maîtrise dans les effets réels des actions tactiques : un passif débloqué et activé peut maintenant soutenir légèrement la puissance, la chance secondaire, la durée ou le rythme, sans jamais lancer l’actif à la place du joueur. Monde / ville affiche aussi plus de repères locaux : ville actuelle, inscription de guilde et temps de voyage.   
-
-## V3.49.81 — Synergies lisibles et impact de maîtrise   
-
-- La V3.49.81 ajoute une lecture globale du build dans le menu Personnage et la préparation de sortie : arme, armure, bonus/malus de classe et cohérence générale. Les maîtrises actives/passives utilisent des libellés plus clairs sur l’impact réel, les techniques de recrues profitent davantage de la maturité et des ordres, et les compétences signatures ennemies deviennent un peu plus présentes quand l’ennemi est entraîné, élite ou face à un joueur déjà ouvert.   
+- Séparation permanente au sommet de l'inventaire en trois registres impossibles à perdre : **Bestiaire** (êtres/monstres/boss/PNJ), **Encyclopédie** (systèmes/objets/matériaux/races/classes/craft) et **Carnet de découvertes** (lore/légendes/divinités/rumeurs).   
+- Coffres municipaux sauvegardés séparément par ville (Valebrume, Rocheveille, Port-Lanterne, Lys-de-Givre), consultation distante en lecture seule uniquement.   
+- Règles de conception posées pour le futur ramassage configurable et les futures cartes visuelles.   
 
 ---   
+
+## V3.28.00 — Registres séparés, coffres municipaux et survie létale exceptionnelle (récupéré)   
+
+- Introduction des niveaux de fiabilité des sources (**Rumeur**, **Observé**, **Confirmé**, **Expert**) et du masquage complet des recettes tant que leurs composants ne sont pas connus.   
+- Mise en place des coffres municipaux indépendants par ville et protégés contre la destruction en survie létale.   
+- Règle de **survie létale exceptionnelle** via bénédiction (sauvetage unique à 1 PV, perte de l'inventaire transporté et pose de la **Marque de survie interdite** permanente à 95 % des soins).   
+- Préparation des profils/présets d'atelier IG et de la lisibilité combat sans avantage illégal.   
+
+---   
+
+## V3.27.00 — Protections d'inventaire (Favori/Verrouillé/Suivi) et confort commerce/combat (récupéré)   
+
+- Introduction des marqueurs **Favori**, **Verrouillé** et **Suivi** pour sécuriser les ventes/suppressions et suivre les articles importants.   
+- Améliorations d'atelier IG : inventaires/boutiques en deux panneaux, panier estimé, historique des prix observés, barre rapide consommables et journal de combat filtrable.   
+
+---   
+
+## V3.26.00 — Sélecteur graphique de quantité (récupéré)   
+
+- Sélecteur de quantité interactif (`<<`, `<`, valeur éditable, `>`, `>>`, `MAX`) respectant les bornes min/max du moteur sans modifier la saisie textuelle du terminal.   
+
+---   
+
+## V3.25.00 — Listes déroulantes complètes IG et mini-boss gélatineux (récupéré)   
+
+- Ajout du **Géant slime des quatre divisions** et de ses descendants / Âmes de slime dans la file ennemie normale.   
+- Exposition complète des listes longues en mode IG (défilement direct) tout en conservant la pagination 98/99 en terminal.   
+
+---   
+
+## V3.24.00 — Comparaison d'équipement, initiative collective et Lucky Potion (récupéré)   
+
+- Initiative collective commune en combat de groupe (joueurs, ennemis, invocations), suivi des séparations de slimes et statuts temporaires de la **Lucky Potion**.   
+- Synthèse d'inventaire, lecture visuelle des écarts d'équipement et distinction vaincu/connu/masqué dans le registre.   
+
+---   
+
+## V3.23.00 — Défis quotidiens de guilde et marchands légendaires (récupéré)   
+
+- Ajout de l'onglet **Défis** à la guilde : 3 offres quotidiennes avec contraintes vérifiées réellement en combat, **Marques de défi** et titres dédiés.   
+- Ajout des marchands légendaires temporaires **Hero Villager** et **Bob et Maurice** (avec épreuve amicale des caisses sur sous-inventaire temporaire protégé).   
+
+---   
+
+## V3.22.00 — Commerce, déstockages de 3 jours et services de Prunigil (récupéré)   
+
+- Offres de déstockage de trois jours en boutique, vendeurs temporaires recommandés avec leur identité propre et services documentaires de **Prunigil** (réussite, réussite partielle ou erreur selon confidentialité/comptabilité).   
+
+---   
+
+## V3.21.00 — Tri d'inventaire, registre de progression et base chapitre 4 (récupéré)   
+
+- Regroupement d'inventaire (équipement porté et objets importants en tête), résumé des emplacements endommagés et lecture de progression du registre sans déduction cachée.   
+- Préparation initiale des conséquences du chapitre 3 et cooldowns d'exploration internes.   
+
+---   
+
+## V3.20.00 — Prochaine action de quête et variété d'exploration (récupéré)   
+
+- L'inspection d'une quête affiche désormais la **Prochaine action** produite par le moteur (contact, sous-objectif visible, lieu conseillé) sans spoiler les étapes masquées.   
+- Mémorisation sauvegardée des épreuves et familles d'événements récents pour réduire les répétitions rapprochées en exploration.   
+
+---   
+
+## V3.07.08 — Loot de bêtes plus cohérent   
+
+- Correction du loot des bêtes sans supprimer la logique des crocs : les loups et créatures explicitement lupines peuvent toujours donner des **Crocs de loup**.   
+- Ajout de matériaux plus cohérents selon la famille de bête : **Croc de prédateur**, **Défense de sanglier** et **Dent de rongeur**.   
+- Les chiens, renards, chacals, ours ou autres bêtes carnassières non lupines ne donnent plus des crocs de loup par défaut.   
+- Les rats et rongeurs donnent plutôt des dents de rongeur ; les sangliers donnent plutôt des défenses.   
+- Les boutiques de matériaux de monstres peuvent afficher ponctuellement ces nouveaux composants.   
+- Le patchnote reste inclus dans le ZIP source et ne doit pas être envoyé séparément à chaque passe.   
+
+---   
+
+## V3.07.07 — Retour de test terminal : lisibilité, rythme et équilibrage   
+
+- Combat terminal mieux découpé : tour joueur, résolution, invocations alliées, ennemis vivants et état après riposte sont séparés par des validations.   
+- Thème terminal normal forcé en fond noir / texte blanc au lancement ; le combat garde un fond très sombre légèrement rougeâtre.   
+- Menu Quêtes clarifié avec une section visible **Quêtes à rendre / terminées**.   
+- Infos utiles transformées en vrai menu court : où aller, journées/temps, argent/économie, combat/exploration, quêtes, ville/PNJ/lieux.   
+- Documents et renseignements lus affichent maintenant **[lu]** dans l'inventaire quand leur information est déjà connue.   
+- Les documents de bestiaire déclenchent mieux les entrées correspondantes, y compris les manuels de récolte propre et de dissection de monstre.   
+- Loot de bêtes corrigé : les **Crocs de loup** tombent seulement sur des créatures de type loup/meute ; les autres bêtes donnent plutôt de la peau de bête.   
+- Apparitions d'élites/évolués calmées en tout début de partie, pour éviter les pics absurdes type niveau 10 dès le niveau 1.   
+- Élites, évolués et premiers boss renforcés pour mieux correspondre à leur statut quand ils apparaissent vraiment.   
+
+---   
+
+## V3.07.06 — Menus plus lisibles et catégories claires   
+
+- Regroupement du menu principal par grandes catégories : Histoire, Terrain, Ville, Gestion et Aide.   
+- Combat et Exploration sont de nouveau visibles dans une catégorie claire : **Terrain : Combats / Exploration**.   
+- Ajout d’un rappel explicite : les quêtes d’exploration passent par **Exploration**, pas forcément par les lieux visitables.   
+- Réorganisation du menu Histoire : **Continuer** est maintenant l’option principale en haut de page, avec les informations longues regroupées dans des sous-menus.   
+- Réorganisation du choix de race : la création commence par une catégorie, puis affiche seulement les races de cette catégorie.   
+- Les semi-humains et leurs sous-types sont rangés ensemble dans la catégorie **Semi-humains**.   
+- Le catalogue des races affiche aussi des groupes courts au lieu d’une très longue page détaillée.   
+- Objectif : réduire les pages trop chargées et éviter que les choix importants soient noyés dans le texte.   
+
+---   
+
+## V3.07.05 — Installateur plus clair si GitHub est inaccessible   
+
+- Correction de l’installateur Windows : si `github.com` ne peut pas être résolu, le script ne doit plus finir sur une exception PowerShell incompréhensible.   
+- Ajout d’un message clair demandant de vérifier la connexion Internet, le DNS, le proxy ou le pare-feu, puis de relancer l’installateur.   
+- Ajout d’un conseil explicite : tester l’ouverture de `https://github.com` dans le navigateur.   
+- Ajout d’un secours pratique : si GitHub est bloqué mais que le joueur possède déjà un ZIP `Dinotofu-Windows-vX.YY.ZZ.zip`, il peut le placer à côté de l’installateur pour l’utiliser localement.   
+- Amélioration du launcher Windows : si la vérification GitHub échoue et qu’aucun exécutable local n’est présent, il explique que la réparation ne pourra pas se faire tant que GitHub reste inaccessible.   
+- Le patchnote complet reste inclus dans le ZIP source et dans les futures releases jouables.   
+
+---   
+
+## V3.07.04 — Releases GitHub générées au push   
+
+- Correction du workflow GitHub Actions pour correspondre au vrai fonctionnement du projet : pousser le source doit permettre de générer les releases jouables automatiquement.   
+- Le workflow lit la version du projet, crée le tag si nécessaire, compile Linux et Windows, puis publie les ZIP jouables dans la release GitHub.   
+- Si une release existe déjà mais qu’il manque les ZIP jouables Windows/Linux, elle est considérée comme incomplète et les assets sont régénérés.   
+- Les assets attendus sont vérifiés explicitement : `Dinotofu-Windows-v*.zip`, `DinotofuInstaller-Windows-v*.zip`, `Dinotofu-Linux-v*.zip` et `DinotofuInstaller-Linux-v*.zip`.   
+- Objectif : que le ZIP source reste propre, sans exécutable, pendant que GitHub Actions fabrique les versions Windows/Linux destinées aux joueurs.   
+
+---   
+
+## V3.07.03 — Réparation des launchers si l’exécutable manque   
+
+- Correction du launcher Windows : si `version.txt` annonce la bonne version mais qu’aucun `Dinotofu.exe` ou `DinotofuGUI.exe` n’est présent, le launcher force une réparation depuis la release GitHub.   
+- Correction équivalente côté Linux : si la version locale est à jour mais que l’exécutable manque, le launcher relance l’installation/réparation.   
+- Ajout d’un message plus clair si la release GitHub ne contient pas l’asset Windows attendu : `Dinotofu-Windows-v*.zip`.   
+- Objectif : éviter les installations hybrides où le dossier annonce une version récente sans contenir de jeu lançable.   
+
+---   
+
+## V3.07.02 — Documentation propre et patchnote séparé   
+
+- Nettoyage des README, guides `.md` et fichiers `.txt` pour retirer les historiques de versions hors patchnote.   
+- Restauration de la section **Installer depuis une release GitHub**.   
+- Restauration de la **Note spéciale du développeur** en fin de README.   
+- Création/organisation de `PATCHNOTE_DINOTOFU.md` comme seul endroit autorisé pour les notes de version.   
+- Conservation de la base importante de recréation : **V3.00.00**.   
+
+---   
+
+## V3.07.01 — Patch publication Git   
+
+- Patch de stabilité et de cohérence avant publication.   
+- Nettoyage de formulations trop méta dans le chapitre 2.   
+- Remplacement de termes visibles comme “piste boss” par des formulations plus lore : piste de menace, registre, preuves, rumeurs, menace non nommée.   
+- Ajout d’un état clair : la boucle actuelle du chapitre 2 est complète jusqu’à la route courte sous garde.   
+- Préparation d’un fichier séparé pour écrire les chapitres 1 à 5 avant de coder la suite.   
+
+---   
+
+## V3.07.00 — Verrou de borne et route gardée   
+
+- Transformation de la menace de la borne noire en vraie crise jouable.   
+- Ajout de **Le verrou de la borne**.   
+- Ajout de **Les cicatrices du verrou**.   
+- Ajout de **Une route à garder ouverte**.   
+- Le chapitre 2 avance jusqu’à l’état **route courte sous garde**.   
+- Ajout de nouvelles réactions ville/PNJ autour des cicatrices, retours surveillés et route gardée.   
+- Correction du ton de Trexof : retrait des formulations trop méta/testeur au profit d’un ton naturel et lore.   
+
+---   
+
+## V3.06.00 — Attente utile et piste de menace   
+
+- Ajout de **Tenir pendant les travaux**.   
+- Ajout d’une logique d’attente/réparations pour pousser le joueur à faire des activités utiles.   
+- Ajout de progressions via patrouille, service, quête secondaire ou activité de ville.   
+- Eda devient un vrai PNJ notable.   
+- Ajout de **La chose qui garde la borne**.   
+- La menace de la borne est annoncée sans révéler son vrai nom trop tôt.   
+
+---   
+
+## V3.05.00 — Route réécrite et contre-registre   
+
+- Ajout de **La carte qui se réécrit**.   
+- Ajout de **Le contre-registre des routes courtes**.   
+- Ajout de **Le nœud noir au bout du relais**.   
+- Ajout d’Eda, comptable des routes courtes.   
+- Preuve que la route est réécrite après le passage des vivants.   
+- Mise en place du contre-registre pour suivre les stocks réellement revenus.   
+- Préparation de la borne noire comme prochaine crise.   
+
+---   
+
+## V3.04.00 — Sacoche, comptoirs et encre froide   
+
+- Ajout de **La sacoche qui parle**.   
+- Ajout de **Les comptoirs rouvrent un œil**.   
+- Ajout de **L’encre froide de la route**.   
+- Ajout de conséquences de ville liées à Nell, sa sacoche et les informations de route.   
+- Ajout d’éléments scénarisés sur la Route commerciale : halte rayée, boucle du pont court, trace d’encre froide.   
+- Début d’effets plus visibles sur boutiques, stocks et comptoirs selon progression.   
+
+---   
+
+## V3.03.00 — Nell et premier sauvetage de route   
+
+- Ajout du signal des trois coups venus du nord.   
+- Ajout de la quête principale **La voix derrière les caisses**.   
+- Ajout de Nell la messagère comme première survivante de route.   
+- Ajout de Nell dans les PNJ notables.   
+- La route commence à ramener une personne vivante, pas seulement une preuve.   
+
+---   
+
+## V3.02.00 — Réactions spéciales renforcées   
+
+- Ajout de réactions personnalisées supplémentaires dans la brume.   
+- Ajout de réactions spécifiques face à la créature du prologue.   
+- Ajout de réactions au kit récupéré.   
+- Ajout de nuances d’identité dans le chapitre 2.   
+- Ajout de la quête principale **Le relais doit répondre**.   
+- Création d’un rapport séparé des personnalisations d’histoire.   
+
+---   
+
+## V3.01.00 — Personnages spéciaux dans l’histoire   
+
+- Détection des personnages spéciaux jouables dans le mode histoire.   
+- Personnalisation de l’intro, du prologue, de la perte de mémoire et de l’arrivée en ville.   
+- Ajout de réactions de Mira selon l’identité spéciale.   
+- Couverture explicite des personnages spéciaux principaux : Hazak, Mattzelda, Aoi, Kanadé, Fail, Trexof, Skuro, Sanctus, Hestia, Louis, Henrique.   
+- Fallback propre pour futurs personnages spéciaux.   
+
+---   
+
+## V3.00.00 — Socle histoire publiable   
+
+- Passage au premier vrai jalon histoire.   
+- Ajout d’une boucle histoire structurée avec prologue, chapitre 1 jouable et chapitre 2 lancé.   
+- Ajout du relais silencieux comme objectif majeur.   
+- Ajout des guetteurs sans feu comme première menace imposée du chapitre 2.   
+- Ajout d’états de ville liés aux boutiques, à la forge, à l’herboristerie et aux routes.   
+- Définition de **V3.00.00** comme base importante / recréation conseillée.   
+
+---   
+
+## V2.04.08 — Empilement des potions et patch affichage/mission (récupéré de l'historique Git)   
+
+- Affichage des potions en piles dans l’inventaire, les menus de potions et les soins de soutien (ex. `Potion de soin (*3)`).   
+- Correctifs d'affichage et de missions (commit `f25ec89`).   
+
+---   
+
+## V2.04.07 — Services de guilde et directions de quête en terminal (récupéré)   
+
+- Correction des contrats de service de guilde, ajout de directions jouables aux quêtes dans les menus terminal et marquage des objectifs probables depuis les écrans d'activités/modes.   
+
+---   
+
+## V2.04.06 — Navigation paginée commune et snapshots de dialogues (récupéré)   
+
+- Amélioration de la navigation paginée partagée, des longues listes potions/boutique/bestiaire et séparation des snapshots de dialogues vis-à-vis des actions de combat (commit `57f1575`).   
+
+---   
+
+## V2.04.05 — Écrans de récompense structurés et feuille de progression (récupéré)   
+
+- Amélioration des écrans de récompense structurés, des métadonnées de navigation paginée et des pistes visibles de compétences/progression.   
+
+---   
+
+## V2.01.34 — Rectification métadonnées et snapshots PvP IA / fuite / transitions (récupéré)   
+
+- Rectification des métadonnées de version et amélioration des snapshots IG pour les routes PvP IA, les résultats de fuite/rôle, les notices de listes chargées et les transitions difficulté/session.   
+
+---   
+
+## V2.01.20 — Registre des légendes, options et dialogues enrichis (reconstitué depuis commit `3d6b22e`)   
+
+- Ajout de `LegendTriggerSystem` et restructuration du registre des légendes et d'une partie du bestiaire lore (socle de sauvegarde important fixé à **V2.01.03**).   
+- Enrichissement des dialogues, options de jeu et métadonnées de compatibilité de versions.   
+
+---   
+
+## V2.00.16 — Modifications graphiques et ajouts de dialogues (reconstitué depuis commit `2189276`)   
+
+- Ajustements de l'interface graphique expérimentale et ajout de dialogues supplémentaires.   
+
+---   
+
+## V2.00.01 à V2.00.12 — Passe de stabilisation V2 (reconstitué depuis les commits du 28 mai 2026)   
+
+- Série de correctifs sur les launchers et installateurs Windows/Linux, l'ouverture de l'interface graphique, l'affichage terminal/IG et la remise à niveau des versions (`4e30c49` à `9254847`).   
+
+---   
+
+## V2.00.00 — Passage en V2 et première interface graphique expérimentale (reconstitué depuis commit `27eb2b2`)   
+
+- Passage au palier **V2.0.0** : ajout de `GuiDebugExporter`, `GuiSchemaVersion`, `INTERFACE_GRAPHIQUE_GUIDE.md` et première interface graphique expérimentale HTML/JS avec serveur local Python.   
+- Ajout des scripts de lancement dédiés au mode terminal (`Lancer-Dinotofu-Terminal.sh` / `.cmd`) afin de toujours garder le terminal jouable en parallèle.   
+- Dernière version de personnage V1 recommandée avant recréation fixée à **V1.32.03**.   
+
+---   
+
+## V1.35.20   
+
+- Passe installer/launcher Windows : scripts Windows en ASCII pour eviter les accents casses dans PowerShell/CMD.   
+- Dossier d'installation par defaut : `Downloads/ProjetDinotofu` ; le joueur peut choisir un autre dossier parent, mais le dossier final reste toujours `ProjetDinotofu`.   
+- Le launcher Windows n'utilise pas WSL ; la release Windows doit contenir `Dinotofu.exe`.   
+- L'installer/launcher Linux suit maintenant la meme regle `ProjetDinotofu`.   
+
+---   
+
+## V1.35.17   
+
+- Ajout d'un modèle d'état de combat prêt pour l'IG : duels, groupes, invocations, PV, statuts et ciblage.   
+- Reprise de plusieurs écrans JcJ/PvP IA, exploration et dialogues spéciaux via MenuScreen/MessageScreen.   
+- Début et impacts d'ultimes de boss centralisés via des écrans de message partagés.   
+
+---   
+
+## V1.35.16   
+
+- Préparation IG poursuivie sur les écrans de résultat de combat : choix de rencontre PvE, fuite, victoire, défaite et réveil passent davantage par des écrans communs.   
+- Les récompenses complètes et partielles sont maintenant rendues via les données d'interface partagées au lieu de cadres terminal écrits en dur.   
+- Les conséquences de mort non létale, la corruption létale et l'anomalie de survie sont centralisées dans des écrans réutilisables.   
+- Plusieurs résultats de boss et entêtes de récompenses coop utilisent maintenant `MessageScreen`, tout en gardant le terminal jouable pendant la préparation de l'IG.   
+
+---   
+
+## V1.35.15   
+
+- Préparation IG poursuivie sur les boss : choix solo/coop, sélection manuelle, analyse de puissance et confirmation passent davantage par `MenuScreen`.   
+- La sélection de boss expose maintenant des options structurées avec `screenId` / `actionId`, au lieu d'une liste console brute.   
+- Les soins de soutien en boss coop utilisent des écrans partagés pour choisir l'action, la cible et la potion.   
+- `BossCatalog` expose les noms et indices de registre sans imposer l'affichage terminal, ce qui prépare mieux le futur renderer graphique.   
+
+---   
+
+## V1.35.14   
+
+- Ajout d'un helper commun `MessageScreen` pour les écrans d'information, de saisie texte et de confirmation par mot-clé.   
+- Les flux de comptes locaux, import, création, connexion, extraction et suppression utilisent davantage des écrans d'interface structurés.   
+- Les flux de personnages, nom, avertissement de version, adaptation d'ancienne sauvegarde, refus de maîtrise, transfert, extraction, clone et suppression utilisent davantage des écrans partagés.   
+- Les confirmations dangereuses SUPPRIMER / TRANSFERER sont rapprochées du modèle commun, ce qui prépare mieux le futur renderer graphique.   
+
+---   
+
+## V1.35.13   
+
+- Création de personnage : les choix de race et de classe passent maintenant par des MenuScreen structurés au lieu de listes terminal brutes.   
+- Catalogue des classes : ajout de ClassOptionInfo pour exposer les noms, rôles et statistiques de départ sans dépendre d'un affichage console.   
+- Échange / don : sélection d'armes, armures, consommables et matériaux via menus paginés structurés.   
+- Les armes/armures équipées sont bloquées directement dans les choix désactivés du menu.   
+
+---   
+
+## V1.35.12   
+
+- Préparation IG poursuivie : choix de difficulté, choix de session, choix d'activité, confirmation d'activité et écran d'information passent maintenant par les données partagées `MenuScreen`.   
+- La sélection des comptes/personnages secondaires en coop utilise maintenant des écrans paginés `MenuScreen` au lieu de longues listes terminal brutes.   
+- Le craft utilise maintenant des écrans partagés avec choix locaux par page, navigation 98/99, fiche détaillée du schéma et confirmation avant fabrication.   
+- Les écrans de compte, personnage et action de l'échange/don exposent des `screenId` / `actionId` pour le futur renderer graphique.   
+- `MenuScreen` peut maintenant exporter un `GuiMenuSnapshot`, et `TerminalInterface` peut demander uniquement une option réellement présente et active.   
+
+---   
+
+## V1.35.11   
+
+- Préparation IG poursuivie sur les listes paginées de l'inventaire : armes, armures, consommables et matériaux utilisent maintenant davantage les données partagées `MenuScreen`.   
+- Ajout de helpers de pagination capables d'ajouter directement les options de navigation dans un `MenuScreen`, pour réduire le code uniquement terminal.   
+- Les entrées d'inventaire exposent des actions stables comme `inventory.weapon.select`, `inventory.armor.select`, `inventory.consumable.select` et `inventory.material.select`.   
+- Suppression d'un ancien helper d'affichage terminal des kits de réparation devenu inutile après la centralisation de la page consommables.   
+
+---   
+
+## V1.35.10   
+
+- Ajout d'un snapshot `GuiMenuSnapshot` / `GuiMenuActionSnapshot` pour donner à la future interface graphique une vue propre des écrans `MenuScreen` sans dépendre du rendu terminal.   
+- Ajout de `TerminalInterface::askMenuChoice`, afin de centraliser le rendu + la saisie sur les menus migrés et d'éviter de dupliquer le prompt partout.   
+- Les menus de comptes et personnages sauvegardés passent maintenant davantage par `MenuScreen` avec des `screenId` / `actionId` stables.   
+- Plusieurs choix d'événements d'exploration passent par un helper d'écran commun, avec nettoyage d'une phrase trop méta pendant les vagues hostiles.   
+
+---   
+
+## V1.35.09   
+
+- Préparation IG poursuivie : boutiques, stock de boutique, inspection d'article, bestiaire, listes/fiches de bestiaire, hub de quêtes, guilde, lieux visitables, PNJ notables et choix d'exploration passent davantage par `MenuScreen`.   
+- Les écrans de boutique, bestiaire, quêtes et exploration exposent plus de `screenId` / `actionId` stables pour la future interface graphique.   
+- Le terminal reste jouable comme avant, mais davantage de menus passent maintenant par `TerminalInterface`.   
+
+---   
+
+## V1.35.08   
+
+- Préparation IG poursuivie : les écrans équipement, sélection d'inventaire, potions, compétences de rôle et statistiques passent par les données partagées `MenuScreen`.   
+- Davantage de menus exposent des `screenId` et `actionId` stables, pour que la future interface graphique consomme les mêmes actions que le terminal.   
+- Le rendu terminal reste actif via `TerminalInterface`, afin que le jeu reste jouable pendant la transition.   
+
+---   
+
+## V1.35.07   
+
+- Ajout des modèles neutres `MenuScreen` / `MenuOption` pour centraliser les données de menus avant affichage.   
+- Les menus terminal peuvent maintenant passer par `TerminalInterface`, ce qui prépare la future interface graphique.   
+- Les menus de tour de combat, choix de cible, choix de cible de groupe et après-combat ont été migrés vers ce modèle partagé.   
+
+---   
+
+## V1.35.06 — Mise à niveau version/interface   
+
+- Version du projet alignée sur V1.35.06 après la branche de préparation interface, devenue plus importante que de simples patchs.   
+- Liste de priorités mise à jour : la préparation de l’interface graphique devient la direction visible ; l’équilibrage continue naturellement en fond, sans être répété comme tâche séparée.   
+- Les JSON de réserve vides sont maintenant des tableaux valides, les dialogues des personnages spéciaux incluent Trexof, les archives de cheats sont synchronisées et la console/entrée est sécurisée.   
+
+---   
+
+## V1.32.41 — Préparation interface / boutiques paginées   
+
+- Les listes d’articles en boutique sont maintenant paginées, comme le bestiaire, l’inventaire et les quêtes.   
+- Les choix d’achat utilisent une sélection locale par page pour éviter les listes trop longues.   
+- Le contrôle de packaging reste propre et ne contient plus d’outils liés à la configuration locale du développeur.   
+
+---   
+
+## V1.32.40 — Préparation interface / longues listes   
+
+- Les listes d'armes, armures, consommables et matériaux de l'inventaire utilisent maintenant la pagination commune au lieu de dérouler toute la réserve d'un coup.   
+- Le journal de quêtes ouvre directement sur les quêtes actives, avec pagination, et garde les quêtes terminées dans une vue séparée.   
+- Les choix page précédente / page suivante sont harmonisés avec le bestiaire pour préparer une future interface graphique plus propre.   
+- Nettoyage de quelques phrases trop méta afin de préserver l'immersion pendant les événements et menus.   
+
+---   
+
+## V1.32.35   
+
+- Automatisation des tags/releases GitHub depuis la version du code.   
+- Ajout d'un pack installer/launcher Linux en plus du pack Windows.   
+- Les releases peuvent maintenant fournir jeu Windows, jeu Linux, installateur Windows, installateur Linux et archive source propre.   
+
+---   
+
+## V1.32.33   
+
+- Ajout d'une première infrastructure de publication GitHub : scripts de packaging, workflow GitHub Actions, guide d'installation et base installer/launcher PowerShell.   
+- Ajout de scripts pour créer une archive source sans exécutable et une release Linux compilée.   
+- Préparation d'un launcher Windows capable de vérifier les releases GitHub, télécharger une mise à jour avec progression et lancer le jeu quand une release Windows précompilée sera disponible.   
+
+---   
+
+## V1.32.32   
+
+- Bestiaire enrichi : carnet de traque, registre par niveau de connaissance et nouvelles fiches de terrain.   
+- Les entrées peuvent être consultées par progression : inconnues, existence confirmée, informations utiles ou fiches complètes.   
+
+---   
+
+## V1.32.31 — Extension du bestiaire et fiches de terrain (récupéré)   
+
+- Extension du bestiaire avec entrées par zone/habitat, nouvelles fiches de créatures hostiles, indices de progression des connaissances, écran de synthèse et notes tactiques (constructions, dragons, anomalies et biomes).   
+
+---   
+
+## V1.32.03 — Introduction du versionnage moteur et équilibrage monstres/stats (reconstitué depuis commit `77897fd`)   
+
+- Création de `include/core/VersionInfo.hpp` et `src/core/VersionInfo.cpp` pour gérer officiellement les versions du jeu et la compatibilité des sauvegardes.   
+- Nouveaux monstres, corrections de bugs et différenciation renforcée des statistiques.   
+
+---   
+
+## Pré-V1.32 (27 janvier 2025 → 21 mai 2026) — Genèse et fondations C++ (reconstitué depuis l'historique Git)   
+
+- **Janvier – Novembre 2025 (`3707c15` → `1ebbda5`)** : premier prototype C++ (`ProjetDinotofu.cpp`, `Entite`, `Personnage`, `Action`), premières refontes d'architecture (`include/` et `src/`), ajout des monstres/boss/armes/consommables et mise en place du premier `Makefile` fonctionnel.   
+- **7 – 13 mai 2026 (`5be1891` → `1bdbcf1`)** : réorganisation complète en dossiers logiques + fichiers `assets/config/*.json`, ajout du système d'inventaire, armures, durabilité, consommables, combats par tours/vagues/boss, système de fuite, d'observation et de ciblage.   
+- **18 mai 2026 (`3bf980a` → `8aa8de7`)** : refactorisation majeure et passage complet du code source en anglais (`e2eaa91`), amélioration de l'IA et des vagues, finalisation de la fuite, ajout des difficultés et traduction du README.   
+- **19 – 21 mai 2026 (`4bb3d5e` → `ef6df73`)** : mise en place des cheats et personnages spéciaux (`cheat_codes.json`, `special_characters.json`), système de sauvegardes comptes/personnages JSON, boutiques, races/dialogues, postures défensives (`DefensePostureSystem`) et cadres communs `MenuFrame`.   
