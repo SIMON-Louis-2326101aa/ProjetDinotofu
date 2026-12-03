@@ -233,7 +233,7 @@ def update_title_catalog(old_catalog: str, new_catalog: str) -> list[Path]:
 def update_sync_files(new_ver: str) -> list[Path]:
     changed: list[Path] = []
     readme_rules = [
-        (ROOT / "READMEFR.md", r'(- Version actuelle : \*\*V)[0-9]+\.[0-9]+\.[0-9]+(\*\*)'),
+        (ROOT / "README_FR.md", r'(- Version actuelle : \*\*V)[0-9]+\.[0-9]+\.[0-9]+(\*\*)'),
         (ROOT / "README.md", r'(- Current version: \*\*V)[0-9]+\.[0-9]+\.[0-9]+(\*\*)'),
     ]
     for readme, pattern_text in readme_rules:
@@ -302,7 +302,7 @@ def update_checkpoint_docs(old_checkpoint: str, new_checkpoint: str) -> list[Pat
             (r'(- Important save checkpoint: \*\*V)[0-9]+\.[0-9]+\.[0-9]+(\*\*)', rf'\g<1>{new_checkpoint}\g<2>'),
             (r'(mandatory V)[0-9]+\.[0-9]+\.[0-9]+( backup \+ transition ritual)', rf'\g<1>{new_checkpoint}\g<2>'),
         ],
-        ROOT / "READMEFR.md": [
+        ROOT / "README_FR.md": [
             (r'(- Point de sauvegarde important : \*\*V)[0-9]+\.[0-9]+\.[0-9]+(\*\*)', rf'\g<1>{new_checkpoint}\g<2>'),
             (r'(du jalon V)[0-9]+\.[0-9]+\.[0-9]+', rf'\g<1>{new_checkpoint}'),
         ],
@@ -351,7 +351,7 @@ def update_checkpoint_docs(old_checkpoint: str, new_checkpoint: str) -> list[Pat
                 rf'\g<1>{new_checkpoint}\g<2>',
             ),
             (
-                r'(grep -Fq \'Point de sauvegarde important : \*\*V)[0-9]+\.[0-9]+\.[0-9]+(\*\*\' READMEFR\.md \|\| fail "README français désynchronisé du checkpoint important")',
+                r'(grep -Fq \'Point de sauvegarde important : \*\*V)[0-9]+\.[0-9]+\.[0-9]+(\*\*\' README_FR\.md \|\| fail "README français désynchronisé du checkpoint important")',
                 rf'\g<1>{new_checkpoint}\g<2>',
             ),
             (

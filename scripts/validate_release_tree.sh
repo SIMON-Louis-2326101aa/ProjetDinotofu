@@ -27,7 +27,7 @@ warn() {
 # Version consistency across code, README and release metadata.
 CURRENT_VERSION="$(bash ./scripts/get_version.sh)"
 [[ "${CURRENT_VERSION}" =~ ^[0-9]+\.[0-9]{2}\.[0-9]{2}$ ]] || fail "Version courante invalide : ${CURRENT_VERSION} (format attendu : x.yy.zz)"
-grep -q "V${CURRENT_VERSION}" READMEFR.md || fail "READMEFR.md ne mentionne pas la version courante V${CURRENT_VERSION}."
+grep -q "V${CURRENT_VERSION}" README_FR.md || fail "README_FR.md ne mentionne pas la version courante V${CURRENT_VERSION}."
 grep -q "V${CURRENT_VERSION}" README.md || fail "README.md ne mentionne pas la version courante V${CURRENT_VERSION}."
 [[ -f "CHANGELOG.md" ]] || fail "CHANGELOG.md est manquant."
 [[ -f "CHANGELOG_FR.md" ]] || fail "CHANGELOG_FR.md est manquant."

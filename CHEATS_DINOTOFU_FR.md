@@ -2,7 +2,7 @@
 
 Les codes sont là pour tester, s'amuser, débloquer une situation ou expérimenter en mode bac à sable. Ils restent entièrement optionnels et n'ont aucun impact si tu ne les utilises pas.   
 
-Voir aussi la version anglaise : [CHEATS_DINOTOFU_EN.md](./CHEATS_DINOTOFU_EN.md).   
+Voir aussi la version anglaise : [CHEATS_DINOTOFU.md](./CHEATS_DINOTOFU.md).   
 
 ---   
 

@@ -240,7 +240,7 @@ grep -q "V${VERSION}" CHANGELOG_FR.md || fail "CHANGELOG_FR sans V${VERSION}"
 pass "CHANGELOG anglais/français remplacent les PATCHNOTE"
 
 ! grep -q "V3.30.00" README.md || fail "historique de versions revenu dans README.md"
-! grep -q "V3.30.00" READMEFR.md || fail "historique de versions revenu dans READMEFR.md"
+! grep -q "V3.30.00" README_FR.md || fail "historique de versions revenu dans README_FR.md"
 pass "README sans historique détaillé"
 
 if find scripts -type f -name '*.sh' -exec grep -Il $'\r' {} + | grep -q .; then
@@ -505,7 +505,7 @@ pass "migration monétaire unique 24 -> 25 et conservation du reliquat PC testé
 wait_bg_test "checkpoint" "point de sauvegarde important V3.57.00 invalide"
 grep -q 'return "3.57.00";' src/core/VersionInfo.cpp || fail "jalon de sauvegarde important V3.57.00 absent"
 grep -Fq 'Important save checkpoint: **V3.57.00**' README.md || fail "README anglais désynchronisé du checkpoint important"
-grep -Fq 'Point de sauvegarde important : **V3.57.00**' READMEFR.md || fail "README français désynchronisé du checkpoint important"
+grep -Fq 'Point de sauvegarde important : **V3.57.00**' README_FR.md || fail "README français désynchronisé du checkpoint important"
 grep -q 'POINT DE SAUVEGARDE IMPORTANT' src/save/menu/CharacterMenu.cpp || fail "rituel de transition obligatoire absent"
 grep -q 'createImportantUpdateBackup' src/save/menu/CharacterMenu.cpp || fail "backup pré-mise-à-jour non branché au chargement"
 pass "point de sauvegarde important, backup non écrasant et rituel de transition testés"

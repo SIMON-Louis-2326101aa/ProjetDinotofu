@@ -58,7 +58,7 @@ The **ProjetDinotofu Launcher** currently starts Terminal mode by default. Graph
 - `assets/branding/`: official logo, banner, intro/menu cover and launcher/shortcut icons;   
 - `assets/logo/`: clean source logos and Qt6 main background artwork;   
 - `docs/`: bilingual FR/EN technical guides (releases/installers, Qt6 GUI, pixel-art visual bible) and roadmap notes;   
-- `CHEATS_DINOTOFU_FR.md` / `CHEATS_DINOTOFU_EN.md`: cheat rules and `SYSTEM CALL` introduction;   
+- `CHEATS_DINOTOFU.md` / `CHEATS_DINOTOFU_FR.md`: cheat rules and `SYSTEM CALL` introduction;   
 - `src/interface/qt/` and `styles/dinotofu.qss`: native Qt6 desktop interface (in development, built with `make gui`);   
 - `tools/windows/` and `tools/linux/`: launchers/installers;   
 - `scripts/`: packaging, versioning, release, and validation scripts;   

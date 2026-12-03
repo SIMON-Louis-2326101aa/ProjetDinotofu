@@ -1,21 +1,21 @@
-# Branding Dinotofu   
+# Dinotofu Branding   
 
-Assets officiels actifs utilisés pour l'identité visuelle du jeu, l'interface graphique Qt6 et les raccourcis Windows/Linux.   
+Active official assets used for the game's visual identity, the Qt6 desktop interface and Windows/Linux launcher shortcuts.   
 
-## Rôle des fichiers   
+## File Roles   
 
-- `dinotofu_logo.png` : logo principal du jeu et référence de marque.   
-- `dinotofu_site_logo.png` : logo prévu pour site/web/présentation et panneaux IG.   
-- `dinotofu_banner.png` : bannière officielle avec personnages du monde.   
-- `dinotofu_intro_cover.png` : couverture/menu d’introduction graphique.   
-- `dinotofu_launcher_graphical.png` / `.ico` : icône launcher/raccourci normal.   
-- `dinotofu_launcher_terminal.png` / `.ico` : icône launcher/raccourci terminal.   
-- `dinotofu.ico` : icône d'application générique (utilisée notamment par la fenêtre Qt6).   
-- Les variantes `_512.png` servent aux raccourcis Linux, au site et aux affichages compacts.   
-- `branding_manifest.json` : manifeste synchronisé avec la version courante du jeu.   
+- `dinotofu_logo.png`: primary game logo and brand reference.   
+- `dinotofu_site_logo.png`: logo for website, presentation and GUI panels.   
+- `dinotofu_banner.png`: official banner featuring characters of the world.   
+- `dinotofu_intro_cover.png`: graphical intro/menu cover art.   
+- `dinotofu_launcher_graphical.png` / `.ico`: default/graphical launcher shortcut icon.   
+- `dinotofu_launcher_terminal.png` / `.ico`: terminal launcher shortcut icon.   
+- `dinotofu.ico`: generic application icon (used notably as the Qt6 window icon).   
+- `_512.png` variants are used for Linux shortcuts, web headers and compact displays.   
+- `branding_manifest.json`: manifest synchronized with the current game version.   
 
-## Règle importante   
+## Important Rule   
 
-Ces images sont actives pour l’identité visuelle, les launchers et l’IG Qt6. Elles restent décoratives : aucune information de gameplay ne doit disparaître parce qu’une image est affichée. Le terminal n'affiche aucune image de gameplay.   
+These images are active for branding, launchers and the Qt6 GUI. They remain strictly decorative: no gameplay information may ever disappear because an image is shown, and Terminal mode never displays gameplay imagery.   
 
-Voir aussi la version anglaise : [README_BRANDING_EN.md](./README_BRANDING_EN.md).   
+See also the French version: [README_BRANDING_FR.md](./README_BRANDING_FR.md).   

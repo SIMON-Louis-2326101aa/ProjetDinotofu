@@ -1,13 +1,13 @@
-# Logos Dinotofu   
+# Dinotofu Logos   
 
-Images sources fournies et renommées proprement pour éviter les noms ambigus.   
+Cleanly renamed source artwork kept in the repository to avoid ambiguous file names.   
 
-- `banniere_app.png` : bannière/fond principal de l’application.   
-- `ecran_jeu.png` : image de fond actuelle de la fenêtre principale Qt6 (`styles/dinotofu.qss`).   
-- `logo_app.png` : logo général Dinotofu.   
-- `logo_ig_version.png` : icône/illustration de la version interface graphique.   
-- `logo_terminal_version.png` : icône/illustration de la version terminal.   
+- `banniere_app.png`: main application banner/backdrop source.   
+- `ecran_jeu.png`: current main window background used by the Qt6 GUI (`styles/dinotofu.qss`).   
+- `logo_app.png`: general Dinotofu logo.   
+- `logo_ig_version.png`: graphical-version icon/illustration.   
+- `logo_terminal_version.png`: terminal-version icon/illustration.   
 
-Les copies normalisées utilisées par les launchers et les raccourcis restent dans `assets/branding/`.   
+Normalized copies used by installers, launchers and shortcuts live in `assets/branding/`.   
 
-Voir aussi la version anglaise : [README_LOGOS_EN.md](./README_LOGOS_EN.md).   
+See also the French version: [README_LOGOS_FR.md](./README_LOGOS_FR.md).   
