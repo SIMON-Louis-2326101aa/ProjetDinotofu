@@ -7,6 +7,7 @@ on:
   pull_request:
     branches:
       - '**'
+  workflow_dispatch: # Conservé de la version 1 pour autoriser les lancements manuels
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -38,10 +39,25 @@ jobs:
       - name: Install build tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential
+          sudo apt-get install -y build-essential ccache lld
+
+      - name: Setup ccache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ccache
+          key: ccache-linux-${{ github.ref }}-${{ github.sha }}
+          restore-keys: |
+            ccache-linux-${{ github.ref }}-
+            ccache-linux-
+
+      - name: Make scripts executable
+        run: chmod +x scripts/*.sh
 
       - name: Build Dinotofu
         run: make -j$(nproc) TARGET_ARCH=x86-64 OPT_LEVEL=-O3
+
+      - name: Run Test Suite
+        run: make test
 
       - name: Test Strip Target
         run: make strip
@@ -61,7 +77,16 @@ jobs:
       - name: Install MinGW cross-compiler
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential mingw-w64
+          sudo apt-get install -y build-essential mingw-w64 ccache
+
+      - name: Setup ccache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ccache
+          key: ccache-windows-${{ github.ref }}-${{ github.sha }}
+          restore-keys: |
+            ccache-windows-${{ github.ref }}-
+            ccache-windows-
 
       - name: Build Dinotofu Windows
         run: |
@@ -80,3 +105,4 @@ jobs:
           test -s output/Dinotofu.exe
           x86_64-w64-mingw32-strip --strip-all output/Dinotofu.exe
           ls -lh output/Dinotofu.exe
+          

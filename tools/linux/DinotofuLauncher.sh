@@ -114,13 +114,236 @@ installed_runnable_exists() {
     return 1
 }
 
+stop_dinotofu_background_processes() {
+    unset DINOTOFU_GUI_INPUT_MODE || true
+    unset DINOTOFU_GUI_INPUT_FILE || true
+    unset DINOTOFU_GUI_INPUT_QUEUE_DIR || true
+    local target_dir="${1:-$INSTALL_DIR}"
+    target_dir="${target_dir%/}"
+    local debug_dir="${target_dir}/gui_debug"
+    if [[ -f "${debug_dir}/server.pid" ]]; then
+        local spid
+        spid="$(cat "${debug_dir}/server.pid" 2>/dev/null || true)"
+        if [[ -n "$spid" && "$spid" =~ ^[0-9]+$ && "$spid" != "$$" && "$spid" != "$PPID" ]]; then
+            kill -TERM "$spid" 2>/dev/null || true
+        fi
+        rm -f "${debug_dir}/server.pid"
+    fi
+    if [[ -f "${debug_dir}/game.pid" ]]; then
+        local gpid
+        gpid="$(cat "${debug_dir}/game.pid" 2>/dev/null || true)"
+        if [[ -n "$gpid" && "$gpid" =~ ^[0-9]+$ && "$gpid" != "$$" && "$gpid" != "$PPID" ]]; then
+            kill -TERM "$gpid" 2>/dev/null || true
+        fi
+        rm -f "${debug_dir}/game.pid"
+    fi
+
+    # Arret des serveurs preview associes au repertoire cible
+    local pids
+    pids="$(pgrep -f "serve_gui_preview.py.*${target_dir}" 2>/dev/null || true)"
+    for pid in $pids; do
+        if [[ "$pid" != "$$" && "$pid" != "$PPID" ]]; then
+            kill -TERM "$pid" 2>/dev/null || true
+        fi
+    done
+
+    # Arret des binaires de jeu Dinotofu / DinotofuGUI (en excluant strictement le launcher et les scripts shell)
+    pids="$(pgrep -f "${target_dir}/(output/)?(Dinotofu|DinotofuGUI)($|[[:space:]])" 2>/dev/null || true)"
+    for pid in $pids; do
+        if [[ "$pid" != "$$" && "$pid" != "$PPID" ]]; then
+            local cmd
+            cmd="$(ps -p "$pid" -o args= 2>/dev/null || true)"
+            if [[ "$cmd" != *DinotofuLauncher* && "$cmd" != *Lancer-Dinotofu* && "$cmd" != *Installer-Dinotofu* && "$cmd" != *bump_version* && "$cmd" != *make* && "$cmd" != *g++* ]]; then
+                kill -TERM "$pid" 2>/dev/null || true
+            fi
+        fi
+    done
+}
+
+extract_archive() {
+    local archive="$1"
+    local dest="$2"
+    mkdir -p "$dest"
+    if [[ "$archive" == *.7z ]]; then
+        if command -v 7z >/dev/null 2>&1; then
+            7z x -y -o"$dest" "$archive" >/dev/null
+        elif command -v bsdtar >/dev/null 2>&1; then
+            bsdtar -xf "$archive" -C "$dest"
+        elif command -v tar >/dev/null 2>&1; then
+            tar -xf "$archive" -C "$dest"
+        else
+            echo "Erreur : outil introuvable pour extraire le fichier .7z (7z, bsdtar ou tar)." >&2
+            return 1
+        fi
+    else
+        if command -v unzip >/dev/null 2>&1; then
+            unzip -q "$archive" -d "$dest"
+        elif command -v 7z >/dev/null 2>&1; then
+            7z x -y -o"$dest" "$archive" >/dev/null
+        elif command -v bsdtar >/dev/null 2>&1; then
+            bsdtar -xf "$archive" -C "$dest"
+        else
+            tar -xf "$archive" -C "$dest"
+        fi
+    fi
+}
+
+apply_launcher_update() {
+    local release_json="$1"
+    local target_dir="$2"
+    local target_version="$3"
+
+    local asset_info
+    mapfile -t asset_info < <(python3 - "$release_json" "$ASSET_PATTERN" <<'PY_ASSET' 2>/dev/null || true
+import fnmatch, json, sys
+with open(sys.argv[1], encoding='utf-8') as f:
+    data = json.load(f)
+pattern = sys.argv[2]
+patterns = [pattern]
+if pattern.endswith('.7z'): patterns.append(pattern[:-3] + '.zip')
+elif pattern.endswith('.zip'): patterns.append(pattern[:-4] + '.7z')
+patterns.extend(['Dinotofu-Linux-v*.7z', 'Dinotofu-Linux-v*.zip', 'Dinotofu-Linux*.7z', 'Dinotofu-Linux*.zip'])
+
+for p in patterns:
+    for asset in data.get('assets', []):
+        if fnmatch.fnmatch(asset.get('name', ''), p):
+            print(asset.get('name', ''))
+            print(asset.get('browser_download_url', ''))
+            sys.exit(0)
+for asset in data.get('assets', []):
+    name = asset.get('name', '')
+    if 'Linux' in name and 'Installer' not in name and (name.endswith('.7z') or name.endswith('.zip')):
+        print(name)
+        print(asset.get('browser_download_url', ''))
+        sys.exit(0)
+sys.exit(1)
+PY_ASSET
+)
+
+    local asset_name="${asset_info[0]:-}"
+    local asset_url="${asset_info[1]:-}"
+
+    if [[ -z "$asset_url" ]]; then
+        echo "Avertissement : aucun fichier de release Linux compatible trouve pour ${ASSET_PATTERN}." >&2
+        return 1
+    fi
+
+    echo "==> Fichier de mise a jour trouve : ${asset_name}"
+    local worker_script
+    worker_script="$(mktemp /tmp/dinotofu_updater.XXXXXX.sh)"
+    cat <<'WORKER_EOF' > "$worker_script"
+#!/usr/bin/env bash
+set -euo pipefail
+
+target_dir="$1"
+asset_name="$2"
+asset_url="$3"
+target_version="$4"
+launch_mode="$5"
+
+update_tmp="$(mktemp -d /tmp/dinotofu_update_pkg.XXXXXX)"
+archive_file="${update_tmp}/${asset_name}"
+extract_dir="${update_tmp}/extract"
+backup_dir="${update_tmp}/save_backup"
+mkdir -p "$extract_dir" "$backup_dir"
+
+extract_archive() {
+    local archive="$1"
+    local dest="$2"
+    mkdir -p "$dest"
+    if [[ "$archive" == *.7z ]]; then
+        if command -v 7z >/dev/null 2>&1; then
+            7z x -y -o"$dest" "$archive" >/dev/null
+        elif command -v bsdtar >/dev/null 2>&1; then
+            bsdtar -xf "$archive" -C "$dest"
+        elif command -v tar >/dev/null 2>&1; then
+            tar -xf "$archive" -C "$dest"
+        else
+            echo "Erreur : outil d'extraction .7z introuvable (7z, bsdtar ou tar)." >&2
+            exit 1
+        fi
+    else
+        if command -v unzip >/dev/null 2>&1; then
+            unzip -q "$archive" -d "$dest"
+        elif command -v 7z >/dev/null 2>&1; then
+            7z x -y -o"$dest" "$archive" >/dev/null
+        elif command -v bsdtar >/dev/null 2>&1; then
+            bsdtar -xf "$archive" -C "$dest"
+        else
+            tar -xf "$archive" -C "$dest"
+        fi
+    fi
+}
+
+if [[ -d "$target_dir" ]]; then
+    echo "==> Sauvegarde des donnees joueur"
+    for p in assets/saves data/assets/saves saves accounts characters exported_accounts import_accounts; do
+        if [[ -e "${target_dir}/${p}" ]]; then
+            mkdir -p "${backup_dir}/$(dirname "$p")"
+            cp -a "${target_dir}/${p}" "${backup_dir}/${p}"
+        fi
+    done
+fi
+
+echo "==> Telechargement de la mise a jour (${target_version})..."
+if ! curl -L --progress-bar -H "User-Agent: DinotofuLauncher" "$asset_url" -o "$archive_file"; then
+    echo "Erreur : echec du telechargement de la mise a jour." >&2
+    rm -rf "$update_tmp"
+    exit 1
+fi
+
+echo "==> Extraction de la mise a jour..."
+extract_archive "$archive_file" "$extract_dir"
+
+source_dir="$extract_dir"
+sub_cand="$(find "$extract_dir" -mindepth 1 -maxdepth 1 -type d | head -n 1)"
+if [[ -n "$sub_cand" && ( -f "${sub_cand}/Dinotofu" || -f "${sub_cand}/output/Dinotofu" || -d "${sub_cand}/assets" || -d "${sub_cand}/data/assets" ) ]]; then
+    source_dir="$sub_cand"
+fi
+
+echo "==> Application de la mise a jour dans ${target_dir}..."
+mkdir -p "$target_dir"
+cp -a "${source_dir}/." "$target_dir/"
+
+if [[ -d "$backup_dir" ]]; then
+    echo "==> Restauration des donnees joueur"
+    cp -a "${backup_dir}/." "$target_dir/" 2>/dev/null || true
+fi
+
+echo "$target_version" > "${target_dir}/version.txt"
+chmod +x "${target_dir}/Dinotofu" "${target_dir}/output/Dinotofu" \
+         "${target_dir}/DinotofuLauncher.sh" "${target_dir}/Lancer-Dinotofu.sh" \
+         "${target_dir}/Lancer-Dinotofu-Terminal.sh" "${target_dir}/Installer-Dinotofu.sh" 2>/dev/null || true
+
+rm -rf "$update_tmp"
+rm -f "$0" 2>/dev/null || true
+
+echo ""
+echo "================================================="
+echo " Mise a jour terminee avec succes !"
+echo "================================================="
+echo ""
+if [[ -t 0 ]]; then
+    read -r -s -n 1 -p "Appuie sur une touche pour lancer Dinotofu..." _ || true
+    echo ""
+fi
+clear 2>/dev/null || tput clear 2>/dev/null || true
+
+exec "${target_dir}/DinotofuLauncher.sh" --no-update "--mode=${launch_mode}"
+WORKER_EOF
+
+    chmod +x "$worker_script"
+    stop_dinotofu_background_processes "$target_dir" 2>/dev/null || true
+    exec "$worker_script" "$target_dir" "$asset_name" "$asset_url" "$target_version" "$LAUNCH_MODE"
+}
+
 run_installer_repair() {
     if [[ -x "${INSTALL_DIR}/Installer-Dinotofu.sh" ]]; then
-        "${INSTALL_DIR}/Installer-Dinotofu.sh" --skip-launch --no-prompt
+        "${INSTALL_DIR}/Installer-Dinotofu.sh" --update --install-dir="${INSTALL_DIR}" --skip-launch --no-prompt
         return 0
     fi
     if [[ -x "${INSTALL_DIR}/DinotofuInstaller.sh" ]]; then
-        "${INSTALL_DIR}/DinotofuInstaller.sh" --skip-launch --no-prompt
+        "${INSTALL_DIR}/DinotofuInstaller.sh" --update --install-dir="${INSTALL_DIR}" --skip-launch --no-prompt
         return 0
     fi
     return 1
@@ -244,12 +467,16 @@ PY
         remote_version="$(normalize_version "$remote_tag")"
         if [[ -n "$remote_version" ]] && version_is_older "$local_version" "$remote_version"; then
             echo "Mise a jour obligatoire disponible : ${local_version} -> ${remote_version}"
-            if run_installer_repair; then
+            if apply_launcher_update "$tmp_json" "$INSTALL_DIR" "$remote_version"; then
+                UPDATE_APPLIED="true"
+            elif run_installer_repair; then
                 UPDATE_APPLIED="true"
             fi
         elif [[ -n "$remote_version" ]] && ! installed_runnable_exists; then
             echo "Installation incomplete : aucun executable local trouve malgre une version a jour. Reparation depuis la release GitHub."
-            if run_installer_repair; then
+            if apply_launcher_update "$tmp_json" "$INSTALL_DIR" "$remote_version"; then
+                UPDATE_APPLIED="true"
+            elif run_installer_repair; then
                 UPDATE_APPLIED="true"
             fi
         fi
@@ -335,101 +562,29 @@ open_url_or_file() {
     fi
 }
 
-stop_dinotofu_background_processes() {
-    unset DINOTOFU_GUI_INPUT_MODE || true
-    unset DINOTOFU_GUI_INPUT_FILE || true
-    unset DINOTOFU_GUI_INPUT_QUEUE_DIR || true
-    local target_dir="${1:-$INSTALL_DIR}"
-    target_dir="${target_dir%/}"
-    local debug_dir="${target_dir}/gui_debug"
-    if [[ -f "${debug_dir}/server.pid" ]]; then
-        local spid
-        spid="$(cat "${debug_dir}/server.pid" 2>/dev/null || true)"
-        if [[ -n "$spid" && "$spid" =~ ^[0-9]+$ && "$spid" != "$$" && "$spid" != "$PPID" ]]; then
-            kill -TERM "$spid" 2>/dev/null || true
-        fi
-        rm -f "${debug_dir}/server.pid"
-    fi
-    if [[ -f "${debug_dir}/game.pid" ]]; then
-        local gpid
-        gpid="$(cat "${debug_dir}/game.pid" 2>/dev/null || true)"
-        if [[ -n "$gpid" && "$gpid" =~ ^[0-9]+$ && "$gpid" != "$$" && "$gpid" != "$PPID" ]]; then
-            kill -TERM "$gpid" 2>/dev/null || true
-        fi
-        rm -f "${debug_dir}/game.pid"
-    fi
-
-    # Arret des serveurs preview associes au repertoire cible
-    local pids
-    pids="$(pgrep -f "serve_gui_preview.py.*${target_dir}" 2>/dev/null || true)"
-    for pid in $pids; do
-        if [[ "$pid" != "$$" && "$pid" != "$PPID" ]]; then
-            kill -TERM "$pid" 2>/dev/null || true
+find_gui_executable() {
+    for candidate in \
+        "${INSTALL_DIR}/output/DinotofuGUI" \
+        "${INSTALL_DIR}/output/DinotofuGui" \
+        "${INSTALL_DIR}/DinotofuGUI" \
+        "${INSTALL_DIR}/DinotofuGui" \
+        "${SCRIPT_DIR}/output/DinotofuGUI" \
+        "${SCRIPT_DIR}/DinotofuGUI"; do
+        if [[ -x "$candidate" ]]; then
+            printf '%s\n' "$candidate"
+            return 0
         fi
     done
 
-    # Arret des binaires de jeu Dinotofu / DinotofuGUI (en excluant strictement le launcher et les scripts shell)
-    pids="$(pgrep -f "${target_dir}/(output/)?(Dinotofu|DinotofuGUI)($|[[:space:]])" 2>/dev/null || true)"
-    for pid in $pids; do
-        if [[ "$pid" != "$$" && "$pid" != "$PPID" ]]; then
-            local cmd
-            cmd="$(ps -p "$pid" -o args= 2>/dev/null || true)"
-            if [[ "$cmd" != *DinotofuLauncher* && "$cmd" != *Lancer-Dinotofu* && "$cmd" != *Installer-Dinotofu* && "$cmd" != *bump_version* && "$cmd" != *make* && "$cmd" != *g++* ]]; then
-                kill -TERM "$pid" 2>/dev/null || true
-            fi
+    if [[ -f "${SCRIPT_DIR}/Makefile" ]] && command -v make >/dev/null 2>&1 && pkg-config --exists Qt6Widgets 2>/dev/null; then
+        echo "==> Binaire Qt6 introuvable. Compilation locale de DinotofuGUI via make gui..." >&2
+        if make -C "${SCRIPT_DIR}" gui >/dev/null 2>&1 && [[ -x "${SCRIPT_DIR}/output/DinotofuGUI" ]]; then
+            printf '%s\n' "${SCRIPT_DIR}/output/DinotofuGUI"
+            return 0
         fi
-    done
-}
-
-start_gui_preview() {
-    local gui_debug_dir="${INSTALL_DIR}/gui_debug"
-    local gui_root="${INSTALL_DIR}"
-    if [[ -d "${INSTALL_DIR}/data/tools/gui" ]]; then
-        gui_root="${INSTALL_DIR}/data"
-    fi
-    local gui_file="${gui_root}/tools/gui/dinotofu_gui_experimental.html"
-    local fallback_gui_file="${gui_root}/tools/gui/dinotofu_gui_preview.html"
-    local server_script="${gui_root}/tools/gui/serve_gui_preview.py"
-    local port="${DINOTOFU_GUI_PREVIEW_PORT:-8787}"
-    if command -v python3 >/dev/null 2>&1; then
-        port="$(find_free_port "$port")"
     fi
 
-    if [[ ! -f "$gui_file" && -f "$fallback_gui_file" ]]; then
-        gui_file="$fallback_gui_file"
-    fi
-
-    if [[ ! -f "$gui_file" ]]; then
-        return 1
-    fi
-
-    mkdir -p "$gui_debug_dir"
-    rm -f "${gui_debug_dir}/switch_to_terminal.request"
-    GUI_PREVIEW_HAS_SERVER="false"
-
-    if command -v python3 >/dev/null 2>&1 && [[ -f "$server_script" ]]; then
-        echo "Ouverture de l interface graphique experimentale : http://127.0.0.1:${port}/tools/gui/dinotofu_gui_experimental.html"
-        local server_out="${gui_debug_dir}/server_stdout.log"
-        local server_err="${gui_debug_dir}/server_stderr.log"
-        rm -f "$server_out" "$server_err"
-        nohup python3 "$server_script" --root "$gui_root" --port "$port" --gui-debug-dir "$gui_debug_dir" >"$server_out" 2>"$server_err" &
-        local server_pid=$!
-        echo "$server_pid" > "${gui_debug_dir}/server.pid"
-        if wait_for_gui_server "$port" 32; then
-            GUI_PREVIEW_HAS_SERVER="true"
-            open_url_or_file "http://127.0.0.1:${port}/tools/gui/dinotofu_gui_experimental.html"
-        else
-            echo "Serveur IG local non joignable sur 127.0.0.1:${port}. Ouverture du fichier HTML local en secours." >&2
-            echo "Logs serveur : ${server_out} / ${server_err}" >&2
-            open_url_or_file "$gui_file"
-        fi
-    else
-        echo "Python3 introuvable : ouverture du fichier HTML local. Le live peut etre limite par le navigateur."
-        open_url_or_file "$gui_file"
-    fi
-
-    export DINOTOFU_GUI_DEBUG_DIR="$gui_debug_dir"
-    return 0
+    return 1
 }
 
 find_terminal_executable() {
@@ -485,45 +640,6 @@ launch_terminal() {
     exit 1
 }
 
-wait_for_gui_placeholder_action() {
-    local debug_dir="${INSTALL_DIR}/gui_debug"
-    local switch_file="${debug_dir}/switch_to_terminal.request"
-    local server_pid_file="${debug_dir}/server.pid"
-
-    while true; do
-        if [[ -f "$switch_file" ]]; then
-            rm -f "$switch_file"
-            return 10
-        fi
-
-        if [[ "$GUI_PREVIEW_HAS_SERVER" != "true" ]]; then
-            return 0
-        fi
-
-        if [[ -f "$server_pid_file" ]]; then
-            local server_pid
-            server_pid="$(cat "$server_pid_file" 2>/dev/null || true)"
-            if [[ -n "$server_pid" && "$server_pid" =~ ^[0-9]+$ ]] && ! kill -0 "$server_pid" 2>/dev/null; then
-                # Le serveur peut se fermer juste après avoir écrit la demande de bascule.
-                sleep 0.15
-                if [[ -f "$switch_file" ]]; then
-                    rm -f "$switch_file"
-                    return 10
-                fi
-                return 0
-            fi
-        fi
-
-        if [[ -t 0 ]]; then
-            if read -r -t 0.5 _; then
-                return 0
-            fi
-        else
-            sleep 0.5
-        fi
-    done
-}
-
 if [[ "$LAUNCH_MODE" == "auto" ]]; then
     if [[ -t 0 ]]; then
         echo ""
@@ -546,56 +662,26 @@ if [[ "$LAUNCH_MODE" == "auto" ]]; then
 fi
 
 if [[ "$LAUNCH_MODE" != "terminal" ]]; then
-    for candidate in \
-        "${INSTALL_DIR}/output/DinotofuGUI" \
-        "${INSTALL_DIR}/output/DinotofuGui" \
-        "${INSTALL_DIR}/DinotofuGUI" \
-        "${INSTALL_DIR}/DinotofuGui"; do
-        if [[ -x "$candidate" ]]; then
-            cd "$INSTALL_DIR"
-            trap 'exit 0' INT TERM
-            "$candidate" "$@" || true
-            exit 0
-        fi
-    done
-
     stop_dinotofu_background_processes "$INSTALL_DIR"
-    if start_gui_preview; then
+    gui_executable=""
+    if gui_executable="$(find_gui_executable)"; then
+        gui_run_dir="$(dirname "$gui_executable")"
+        if [[ "$(basename "$gui_run_dir")" == "output" ]]; then
+            gui_run_dir="$(dirname "$gui_run_dir")"
+        fi
+        cd "$gui_run_dir"
         echo ""
         echo "================================================="
-        echo " Dinotofu - Accueil graphique provisoire"
+        echo " Dinotofu - Interface graphique Qt6 (en dev)"
         echo "================================================="
-        echo "  L interface graphique est encore en production."
+        echo "  L interface graphique Qt6 est encore en production."
         echo "  Aucun moteur de jeu n est lance en arriere-plan."
-        if [[ "$GUI_PREVIEW_HAS_SERVER" == "true" ]]; then
-            echo "  Le bouton de la page peut basculer vers le Terminal."
-        else
-            echo "  Serveur local indisponible : utilise Entree pour passer au Terminal."
-        fi
-        echo ""
-        echo "  Appuie sur Entree ici pour fermer cet accueil sans lancer de partie."
+        echo "  Le bouton dedie permet de basculer vers le Terminal."
         echo "================================================="
-
-        cleanup_gui_placeholder() {
-            trap - INT TERM EXIT
-            stop_dinotofu_background_processes "$INSTALL_DIR"
-            exit 0
-        }
-        trap cleanup_gui_placeholder INT TERM EXIT
-
-        gui_action="stop"
-        if wait_for_gui_placeholder_action; then
-            gui_action="stop"
-        else
-            gui_status=$?
-            if [[ "$gui_status" -eq 10 ]]; then
-                gui_action="terminal"
-            fi
-        fi
-
-        trap - INT TERM EXIT
-        stop_dinotofu_background_processes "$INSTALL_DIR"
-        if [[ "$gui_action" == "terminal" ]]; then
+        trap 'exit 0' INT TERM
+        gui_exit=0
+        DINOTOFU_LAUNCHER_HANDOFF=1 "$gui_executable" "$@" || gui_exit=$?
+        if [[ "$gui_exit" -eq 42 ]]; then
             echo "==> Bascule vers la version terminale..."
             launch_terminal
         fi
@@ -603,7 +689,15 @@ if [[ "$LAUNCH_MODE" != "terminal" ]]; then
     fi
 
     if [[ "$LAUNCH_MODE" == "gui" ]]; then
-        echo "Version graphique introuvable. Bascule vers la version terminale si elle existe." >&2
+        echo ""
+        echo "================================================="
+        echo " Dinotofu - Interface graphique Qt6 indisponible"
+        echo "================================================="
+        echo "  L interface graphique Qt6 est encore en production."
+        echo "  Aucun moteur de jeu n est lance en arriere-plan."
+        echo "  Binaire DinotofuGUI introuvable (compile localement avec : make gui)."
+        echo "  Bascule automatique vers la version terminale..."
+        echo "================================================="
     fi
 fi
 

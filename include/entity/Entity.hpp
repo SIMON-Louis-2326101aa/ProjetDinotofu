@@ -6,6 +6,7 @@
 #ifndef INCLUDE_ENTITY_ENTITY_HPP
 #define INCLUDE_ENTITY_ENTITY_HPP
 
+#include <cstdint>
 #include <string>
 
 #include "core/Random.hpp"
@@ -30,6 +31,7 @@ protected:
     bool healingThreatMarked;
     bool provocationActive;
     int provocationTurns;
+    std::uint64_t provocationPriority;
 
     bool defensePostureActive;
     int defenseReductionPercent;
@@ -127,6 +129,7 @@ public:
     // EN: getProvocationTurns declares or implements a focused behavior used by this module.
     // FR: getProvocationTurns déclare ou implémente un comportement précis utilisé par ce module.
     int getProvocationTurns() const;
+    std::uint64_t getProvocationPriority() const;
 
     // EN: isInDefensePosture declares or implements a focused behavior used by this module.
     // FR: isInDefensePosture déclare ou implémente un comportement précis utilisé par ce module.

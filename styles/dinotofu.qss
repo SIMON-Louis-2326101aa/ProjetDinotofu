@@ -20,7 +20,7 @@ QLabel {
 
 QPushButton {
     background-color: #F4C44C;
-    color: white;
+    color: #101820;
     border: none;
     border-radius: 8px;
 
@@ -41,6 +41,73 @@ QPushButton:hover {
 QPushButton:pressed {
     background-color: #FCCC54;
 }
+
+QPushButton#secondaryButton {
+    background-color: #18283d;
+    color: #FCEC9C;
+    border: 2px solid #043073;
+}
+
+QPushButton#secondaryButton:hover {
+    background-color: #263b55;
+    border: 2px solid #F4C44C;
+}
+
+QPushButton#secondaryButton:pressed {
+    background-color: #101f35;
+}
+
+QPushButton#terminalSwitchButton {
+    background-color: #F4C44C;
+    color: #101820;
+    border: none;
+    border-radius: 8px;
+
+    min-width: 400px;
+    max-width: 440px;
+
+    min-height: 54px;
+    max-height: 54px;
+
+    font-size: 16px;
+    font-weight: bold;
+}
+
+QPushButton#terminalSwitchButton:hover {
+    background-color: #FCDC94;
+}
+
+QPushButton#terminalSwitchButton:pressed {
+    background-color: #FCCC54;
+}
+
+QFrame#inDevCard {
+    background-color: rgba(7, 20, 38, 228);
+    border: 2px solid #043073;
+    border-radius: 16px;
+}
+
+QLabel#inDevTitle {
+    color: #FCEC9C;
+    font-family: "Cinzel Decorative";
+    font-size: 32px;
+    font-weight: bold;
+}
+
+QLabel#inDevMessage {
+    color: #f0e6d2;
+    font-family: sans-serif;
+    font-size: 17px;
+    font-weight: normal;
+}
+
+QLabel#inDevHint {
+    color: #c2c8d6;
+    font-family: sans-serif;
+    font-size: 14px;
+    font-weight: normal;
+}
+
 QDialog {
     background-color: #071426;
     border: 2px solid #043073;
@@ -56,7 +123,16 @@ QLabel#dialogTitle {
 
 QLabel#dialogDescription {
     color: white;
+    font-family: sans-serif;
     font-size: 14px;
+    font-weight: normal;
+}
+
+QLabel#dialogMessage {
+    color: #f0e6d2;
+    font-family: sans-serif;
+    font-size: 14px;
+    font-weight: normal;
 }
 
 QLineEdit#accountNameInput {
@@ -74,8 +150,8 @@ QLineEdit#accountNameInput:focus {
 
 QPushButton#dialogConfirmButton,
 QPushButton#dialogCancelButton {
-    min-width: 80px;
-    max-width: 80px;
+    min-width: 110px;
+    max-width: 140px;
     min-height: 38px;
     max-height: 38px;
 
@@ -109,30 +185,12 @@ QPushButton#dialogCancelButton:hover {
 
 QLabel#accountStat {
     color: #FCEC9C;
-    font-size: 25px;
+    font-family: sans-serif;
+    font-size: 22px;
     font-weight: normal;
 }
 
 QDialog#messageDialog {
     background-color: #101820;
     color: #f0e6d2;
-}
-
-QLabel#dialogTitle {
-    color: #d4af6a;
-    font-size: 18px;
-    font-weight: bold;
-}
-
-QLabel#dialogMessage {
-    color: #f0e6d2;
-    font-size: 13px;
-}
-
-QPushButton#dialogConfirmButton,
-QPushButton#dialogCancelButton {
-    min-width: 100px;
-    min-height: 36px;
-    padding: 6px 12px;
-    font-size: 12px;
 }

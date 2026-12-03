@@ -313,7 +313,7 @@ namespace
         else if (modifier >= 115)
         {
             lines.push_back("Affinité élémentaire : " + target.getName() + " est vulnérable " + elementToText(elementId) + ".");
-            lines.push_back("L'effet mord plus fort.");
+            lines.push_back("L'effet devient plus puissant.");
         }
 
         if (!lines.empty())

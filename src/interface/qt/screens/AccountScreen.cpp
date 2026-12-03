@@ -1,16 +1,13 @@
 #include "AccountScreen.hpp"
 #include "../dialogs/AccountNameDialog.hpp"
+#include "../dialogs/MessageDialog.hpp"
 #include "../screens/AccountActionScreen.hpp"
 
-#include <QVBoxLayout>
-#include <QLabel>
-#include <QPushButton>
-#include <QMessageBox>
-#include <QInputDialog>
-#include <QLayout>
 #include <QFileDialog>
-
-#include <QDebug>
+#include <QLabel>
+#include <QLayout>
+#include <QPushButton>
+#include <QVBoxLayout>
 
 #include "save/SaveManager.hpp"
 
@@ -58,7 +55,7 @@ AccountScreen::AccountScreen(QWidget* parent)
 
         if (!SaveManager::saveAccountSnapshot(name))
         {
-            QMessageBox::warning(
+            MessageDialog::showMessage(
                 this,
                 "Erreur",
                 "Impossible de créer le compte."
@@ -90,7 +87,7 @@ AccountScreen::AccountScreen(QWidget* parent)
                 importedAccountName
             ))
         {
-            QMessageBox::information(
+            MessageDialog::showMessage(
                 this,
                 "Compte importé",
                 QString("Le compte \"%1\" a été importé avec succès.")
@@ -101,7 +98,7 @@ AccountScreen::AccountScreen(QWidget* parent)
         }
         else
         {
-            QMessageBox::warning(
+            MessageDialog::showMessage(
                 this,
                 "Import impossible",
                 "Impossible d'importer ce compte.\n\n"

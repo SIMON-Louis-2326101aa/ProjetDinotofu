@@ -20,7 +20,7 @@ make clean >/dev/null 2>&1 || true
     -xr!output \
     -xr!release_packages \
     -xr!gui_debug \
-    -xr!tools/gui/run_gui_debug.sh \
+    -xr!DinotofuGUI \
     -xr!saves \
     -xr!accounts \
     -xr!characters \

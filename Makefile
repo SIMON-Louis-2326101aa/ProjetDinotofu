@@ -24,7 +24,9 @@
 #   make bump-patch      Increase patch version / Augmenter la version patch
 #   make release-push    Bump patch, commit and push / Publier un patch
 #   make release-check   Verify source tree before sharing / Vérifier le projet avant ZIP
-#   make gui-preview     Build, launch the game and serve the GUI debug preview / Lancer aperçu IG
+#   make pre-push        Full source validation before Git push / Validation complète avant push Git
+#   make gui             Build the Qt6 graphical interface / Compiler l'interface graphique Qt6
+#   make run-gui         Build and launch the Qt6 GUI / Compiler et lancer l'interface Qt6
 #
 #
 # Direct launch after build:
@@ -46,17 +48,50 @@ ifeq ($(filter -j%,$(MAKEFLAGS)),)
   MAKEFLAGS += -j$(NPROCS)
 endif
 
-CXX         ?= g++
-TARGET_ARCH ?= native
-OPT_LEVEL   ?= -O3
-CXX_STD_FLAG ?= $(shell bash ./scripts/detect_cpp23_flag.sh "$(CXX)")
-CXXFLAGS    := $(CXX_STD_FLAG) $(OPT_LEVEL) -march=$(TARGET_ARCH) -pipe -Wall -Wextra -Iinclude -MMD -MP -finput-charset=UTF-8 -fexec-charset=UTF-8
-LDFLAGS     ?=
+# Sélection automatique du compilateur le plus performant (clang++ > g++)
+ifneq ($(filter undefined default,$(origin CXX)),)
+  ifneq ($(shell command -v clang++ 2>/dev/null),)
+    CXX := clang++
+  else
+    CXX := g++
+  endif
+endif
 
-# Qt6
-QT_CXXFLAGS := $(shell pkg-config --cflags Qt6Widgets)
-QT_LIBS     := $(shell pkg-config --libs Qt6Widgets)
-QT_MOC := /usr/lib/qt6/libexec/moc
+AR          ?= ar
+TARGET_ARCH ?= native
+OPT_LEVEL   ?= -Og
+
+# Détection et intégration automatique de ccache
+ifneq ($(shell command -v ccache 2>/dev/null),)
+  ifeq ($(findstring ccache,$(CXX)),)
+    override CXX := ccache $(CXX)
+  endif
+endif
+
+# Sélection automatique du linker le plus rapide (mold > lld > ld)
+ifeq ($(filter -fuse-ld=%,$(LDFLAGS)),)
+  ifneq ($(shell command -v mold 2>/dev/null),)
+    LDFLAGS += -fuse-ld=mold
+  else ifneq ($(shell command -v lld 2>/dev/null),)
+    LDFLAGS += -fuse-ld=lld
+  endif
+endif
+
+# Détection des paquets optionnels recommandés pour l'accélération
+MISSING_SPEED_TOOLS :=
+ifeq ($(shell command -v ccache 2>/dev/null),)
+  MISSING_SPEED_TOOLS += ccache
+endif
+ifeq ($(shell command -v mold 2>/dev/null),)
+  ifeq ($(shell command -v lld 2>/dev/null),)
+    MISSING_SPEED_TOOLS += mold
+  endif
+endif
+
+CXX_STD_FLAG ?= $(shell bash ./scripts/detect_cpp23_flag.sh "$(CXX)")
+COMMON_FLAGS := $(CXX_STD_FLAG) -march=$(TARGET_ARCH) -pipe -Wall -Wextra -Iinclude -MMD -MP -finput-charset=UTF-8 -fexec-charset=UTF-8
+CXXFLAGS      = $(COMMON_FLAGS) $(OPT_LEVEL)
+LDFLAGS      ?=
 
 SRC_DIR  := src
 OBJ_DIR  := build
@@ -64,6 +99,7 @@ BIN_DIR  := output
 
 APP_NAME := Dinotofu
 TARGET   := $(BIN_DIR)/$(APP_NAME)
+STATIC_LIB := $(OBJ_DIR)/libdinotofu.a
 
 
 # =========================================================
@@ -71,88 +107,105 @@ TARGET   := $(BIN_DIR)/$(APP_NAME)
 # SOURCES / FICHIERS OBJETS
 # =========================================================
 
-SRCS := $(shell find $(SRC_DIR) -type f -name "*.cpp")
+ALL_SRCS := $(shell find $(SRC_DIR) -type f -name "*.cpp")
+QT_SRCS  := $(filter $(SRC_DIR)/gui_main.cpp $(SRC_DIR)/interface/qt/%,$(ALL_SRCS))
+SRCS     := $(filter-out $(QT_SRCS),$(ALL_SRCS))
+OBJS     := $(patsubst $(SRC_DIR)/%.cpp,$(OBJ_DIR)/%.o,$(SRCS))
+DEPS     := $(OBJS:.o=.d)
+LIB_OBJS := $(filter-out $(OBJ_DIR)/main.o,$(OBJS))
 
 # =========================================================
-# QT / MOC
+# QT6 GRAPHICAL INTERFACE (OPTIONAL TARGET: make gui)
+# INTERFACE GRAPHIQUE QT6 (CIBLE OPTIONNELLE : make gui)
 # =========================================================
 
-QT_HEADERS := $(shell find $(SRC_DIR)/interface/qt -type f \
-	\( -name "*.hpp" -o -name "*.h" \) \
-	-exec grep -l "Q_OBJECT" {} +)
+GUI_TARGET   := $(BIN_DIR)/DinotofuGUI
+QT_CXXFLAGS   = $(shell pkg-config --cflags Qt6Widgets 2>/dev/null)
+QT_LIBS       = $(shell pkg-config --libs Qt6Widgets 2>/dev/null)
+QT_MOC        = $(shell for cand in \
+	"$$(pkg-config --variable=libexecdir Qt6Core 2>/dev/null)/moc" \
+	"$$(command -v qmake6 >/dev/null 2>&1 && qmake6 -query QT_HOST_LIBEXECS 2>/dev/null)/moc" \
+	/usr/lib/qt6/moc /usr/lib/qt6/libexec/moc /usr/libexec/qt6/moc \
+	"$$(command -v moc-qt6 2>/dev/null)" "$$(command -v moc 2>/dev/null)"; do \
+	if [ -x "$$cand" ]; then echo "$$cand"; break; fi; done)
 
-MOC_HPP_HEADERS := $(filter %.hpp,$(QT_HEADERS))
+QT_HEADERS   := $(shell find $(SRC_DIR)/interface/qt -type f \( -name "*.hpp" -o -name "*.h" \) -exec grep -l "Q_OBJECT" {} + 2>/dev/null)
+MOC_SRCS     := $(patsubst $(SRC_DIR)/interface/qt/%.hpp,$(OBJ_DIR)/interface/qt/moc_%.cpp,$(filter %.hpp,$(QT_HEADERS)))
+MOC_OBJS     := $(MOC_SRCS:.cpp=.o)
+QT_OBJS      := $(patsubst $(SRC_DIR)/%.cpp,$(OBJ_DIR)/%.o,$(QT_SRCS))
+QT_DEPS      := $(QT_OBJS:.o=.d)
 
-MOC_SRCS := $(patsubst $(SRC_DIR)/interface/qt/%.hpp,$(OBJ_DIR)/interface/qt/moc_%.cpp,$(MOC_HPP_HEADERS))
-
-MOC_OBJS := $(MOC_SRCS:.cpp=.o)
-
-# Sources du jeu terminal
-GAME_SRCS := $(filter-out $(SRC_DIR)/gui_main.cpp,$(SRCS))
-OBJS := $(patsubst $(SRC_DIR)/%.cpp,$(OBJ_DIR)/%.o,$(GAME_SRCS))
-DEPS := $(OBJS:.o=.d)
-
-# Sources de l'interface Qt
-GAME_OBJS_NO_MAIN := $(filter-out $(OBJ_DIR)/main.o,$(OBJS))
-GUI_EXTRA_SRCS := $(SRC_DIR)/gui_main.cpp \
-                  $(SRC_DIR)/interface/qt/MainWindow.cpp
-
-GUI_EXTRA_OBJS := $(patsubst $(SRC_DIR)/%.cpp,$(OBJ_DIR)/%.o,$(GUI_EXTRA_SRCS))
-GUI_OBJS := $(GAME_OBJS_NO_MAIN) $(GUI_EXTRA_OBJS) $(MOC_OBJS)
-GUI_DEPS := $(GUI_EXTRA_OBJS:.o=.d)
-
-GUI_TARGET := $(BIN_DIR)/DinotofuGUI
 
 # =========================================================
 # MAIN RULES
 # RÈGLES PRINCIPALES
 # =========================================================
 
-all: $(TARGET)
+all: show-speed-hints $(TARGET) $(STATIC_LIB)
 	@echo ""
 	@echo "Build terminé avec succès."
 	@echo "Exécutable : $(TARGET)"
 	@echo "Pour lancer : make run"
 	@echo ""
 
+dev: all
+
+opt: OPT_LEVEL := -O3
+opt: all
+
+release: OPT_LEVEL := -O3
+release: all
+
+show-speed-hints:
+ifneq ($(strip $(MISSING_SPEED_TOOLS)),)
+	@echo "---------------------------------------------------------"
+	@echo " [ASTUCE] Des outils d'accélération ne sont pas installés : $(MISSING_SPEED_TOOLS)"
+	@echo "          Pour accélérer la compilation x10 sur votre système :"
+	@echo "            Arch / CachyOS : sudo pacman -S ccache mold"
+	@echo "            Debian / Ubuntu: sudo apt install ccache mold"
+	@echo "            Fedora         : sudo dnf install ccache mold"
+	@echo "---------------------------------------------------------"
+	@echo ""
+endif
+
 $(TARGET): $(OBJS)
 	@mkdir -p $(BIN_DIR)
 	$(CXX) $(CXXFLAGS) -o $@ $^ $(LDFLAGS)
 	@chmod u+x $@
 
-$(OBJ_DIR)/%.o: $(SRC_DIR)/%.cpp
+$(STATIC_LIB): $(LIB_OBJS)
 	@mkdir -p $(dir $@)
-	$(CXX) $(CXXFLAGS) -c $< -o $@
-
-$(OBJ_DIR)/interface/qt/%.o: $(SRC_DIR)/interface/qt/%.cpp
-	@mkdir -p $(dir $@)
-	$(CXX) $(CXXFLAGS) $(QT_CXXFLAGS) -c $< -o $@
+	@$(AR) rcs $@ $^
 
 $(OBJ_DIR)/gui_main.o: $(SRC_DIR)/gui_main.cpp
 	@mkdir -p $(dir $@)
 	$(CXX) $(CXXFLAGS) $(QT_CXXFLAGS) -c $< -o $@
 
-$(GUI_TARGET): $(GUI_OBJS)
-	@mkdir -p $(BIN_DIR)
-	$(CXX) $(CXXFLAGS) -o $@ $^ $(LDFLAGS) $(QT_LIBS)
-	@chmod u+x $@
-
 $(OBJ_DIR)/interface/qt/moc_%.cpp: $(SRC_DIR)/interface/qt/%.hpp
 	@mkdir -p $(dir $@)
+	@test -n "$(QT_MOC)" || { echo "Erreur : outil Qt6 'moc' introuvable (installe qt6-base / qt6-base-dev)." >&2; exit 1; }
 	$(QT_MOC) $< -o $@
 
 $(OBJ_DIR)/interface/qt/moc_%.o: $(OBJ_DIR)/interface/qt/moc_%.cpp
 	@mkdir -p $(dir $@)
 	$(CXX) $(CXXFLAGS) $(QT_CXXFLAGS) -c $< -o $@
-	
-gui: $(GUI_TARGET)
-	@echo ""
-	@echo "Interface Qt compilée avec succès."
-	@echo "Exécutable : $(GUI_TARGET)"
-	@echo "Pour lancer : ./$(GUI_TARGET)"
-	@echo ""	
+
+$(OBJ_DIR)/interface/qt/%.o: $(SRC_DIR)/interface/qt/%.cpp
+	@mkdir -p $(dir $@)
+	$(CXX) $(CXXFLAGS) $(QT_CXXFLAGS) -c $< -o $@
+
+$(OBJ_DIR)/%.o: $(SRC_DIR)/%.cpp
+	@mkdir -p $(dir $@)
+	$(CXX) $(CXXFLAGS) -c $< -o $@
+
+$(GUI_TARGET): $(STATIC_LIB) $(QT_OBJS) $(MOC_OBJS)
+	@test -n "$(QT_LIBS)" || { echo "Erreur : bibliothèques Qt6Widgets introuvables (pkg-config Qt6Widgets)." >&2; exit 1; }
+	@mkdir -p $(BIN_DIR)
+	$(CXX) $(CXXFLAGS) -o $@ $(QT_OBJS) $(MOC_OBJS) $(STATIC_LIB) $(LDFLAGS) $(QT_LIBS)
+	@chmod u+x $@
 
 -include $(DEPS)
+-include $(QT_DEPS)
 
 
 # =========================================================
@@ -161,8 +214,8 @@ gui: $(GUI_TARGET)
 # =========================================================
 
 
-test: all
-	@bash ./scripts/test_project.sh
+test: all $(STATIC_LIB)
+	@CXX="$(CXX)" LDFLAGS="$(LDFLAGS)" bash ./scripts/test_project.sh
 
 check: clean
 	@echo "=== [1/3] Validation de l'arborescence et des conventions ==="
@@ -186,20 +239,25 @@ help:
 	@echo "========================================================="
 	@echo ""
 	@echo " Compilation & Exécution locale :"
-	@echo "   make                     Compiler le projet en parallèle (output/$(APP_NAME))"
+	@echo "   make                     Compiler rapidement (-Og) en parallèle (output/$(APP_NAME))"
+	@echo "   make dev                 Alias de make (compilation dev rapide -Og)"
+	@echo "   make release / opt       Compiler avec optimisation maximale (-O3) pour le jeu"
 	@echo "   make run [ARGS=...]      Compiler puis lancer le jeu dans le terminal"
 	@echo "   make launch [ARGS=...]   Compiler, effacer l'écran puis lancer"
 	@echo "   make clean               Supprimer les objets, binaires et dossiers de debug"
 	@echo "   make rebuild             Nettoyer puis recompiler de zéro"
 	@echo "   make strip               Retirer les symboles de débogage du binaire"
+	@echo "   make CXX=clang++ / g++   Forcer un compilateur (auto-détecté : clang++ puis g++)"
 	@echo ""
 	@echo " Tests & Qualité de code :"
 	@echo "   make test                Exécuter la suite de tests du projet"
 	@echo "   make check               Nettoyer, valider l'arborescence, branding et tests"
 	@echo "   make release-check       Vérifier l'arborescence avant création d'archive"
+	@echo "   make pre-push            Nettoyer, auditer, valider les JSON, compiler et exécuter tous les tests avant Git"
 	@echo ""
-	@echo " Interface Graphique Expérimentale :"
-	@echo "   make gui-preview         Lancer le jeu avec le serveur d'aperçu web IG"
+	@echo " Interface Graphique Qt6 (en développement) :"
+	@echo "   make gui                 Compiler l'interface graphique Qt6 (output/DinotofuGUI)"
+	@echo "   make run-gui             Compiler et lancer l'interface graphique Qt6"
 	@echo ""
 	@echo " Raccourcis Système (Linux Desktop) :"
 	@echo "   make install-desktop     Créer le raccourci (.desktop) sur le bureau"
@@ -310,8 +368,19 @@ release-check: clean
 	@chmod +x ./scripts/validate_release_tree.sh
 	@./scripts/validate_release_tree.sh
 
-gui-preview: all
-	@chmod +x ./tools/gui/run_gui_debug.sh
-	@./tools/gui/run_gui_debug.sh
+pre-push:
+	@chmod +x ./scripts/pre_push_check.sh
+	@./scripts/pre_push_check.sh
 
-.PHONY: all test check run launch clean rebuild strip help install-desktop desktop remove-desktop package-source package-linux-release package-windows-release bump-patch bump-minor bump-major release-push release-trigger release-check gui-preview gui
+gui: show-speed-hints $(GUI_TARGET)
+	@echo ""
+	@echo "Interface Qt6 compilée avec succès."
+	@echo "Exécutable : $(GUI_TARGET)"
+	@echo "Pour lancer : ./$(GUI_TARGET)"
+	@echo ""
+
+run-gui: gui all
+	@echo "Lancement de DinotofuGUI..."
+	@./$(GUI_TARGET) $(ARGS)
+
+.PHONY: all dev opt release show-speed-hints test check run launch clean rebuild strip help install-desktop desktop remove-desktop package-source package-linux-release package-windows-release bump-patch bump-minor bump-major release-push release-trigger release-check pre-push gui run-gui

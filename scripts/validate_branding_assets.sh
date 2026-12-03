@@ -42,12 +42,12 @@ done
 current_version="$(bash ./scripts/get_version.sh)"
 grep -q "\"version\": \"${current_version}\"" assets/branding/branding_manifest.json || fail "branding_manifest.json n'est pas synchronisé avec V${current_version}."
 
-# GUI must use the official branding files and keep the banner as a visual background only.
-grep -q "assets/branding/dinotofu.ico" tools/gui/dinotofu_gui_experimental.html || fail "L'IG ne référence pas le favicon Dinotofu."
-grep -q "assets/branding/dinotofu_site_logo_512.png" tools/gui/dinotofu_gui_experimental.html || fail "L'IG ne référence pas le logo site 512 dans l'en-tête."
-grep -q "assets/branding/dinotofu_banner_web.png" tools/gui/dinotofu_gui_experimental.html || fail "L'IG ne référence pas la bannière web."
-grep -q "Interface graphique en production" tools/gui/dinotofu_gui_experimental.html || fail "L'accueil IG doit signaler clairement que l'interface est encore en production."
-grep -q "Arrêter et passer à la version terminale" tools/gui/dinotofu_gui_experimental.html || fail "L'accueil IG doit proposer la bascule vers le Terminal."
+# Qt6 GUI must use the official branding files and clearly expose the in-development screen + terminal handoff.
+grep -q "assets/branding/dinotofu.ico" src/gui_main.cpp || fail "L'IG Qt6 ne référence pas l'icône Dinotofu."
+grep -q "assets/branding/dinotofu_site_logo_512.png" src/interface/qt/screens/InDevelopmentScreen.cpp || fail "L'IG Qt6 ne référence pas le logo site 512."
+grep -q "assets/logo/ecran_jeu.png" styles/dinotofu.qss || fail "L'IG Qt6 ne référence pas le fond visuel principal."
+grep -q "Interface graphique en production" src/interface/qt/screens/InDevelopmentScreen.cpp || fail "L'IG Qt6 doit signaler clairement que l'interface est encore en production."
+grep -q "Arrêter et passer à la version terminale" src/interface/qt/screens/InDevelopmentScreen.cpp || fail "L'IG Qt6 doit proposer la bascule vers le Terminal."
 
 # Windows shortcuts must point to distinct launcher icons and distinct launch targets.
 grep -q "dinotofu_launcher_graphical.ico" tools/windows/DinotofuInstaller.ps1 || fail "L'installateur Windows ne référence pas l'icône graphique."

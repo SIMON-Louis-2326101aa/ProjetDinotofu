@@ -39,6 +39,7 @@
 #include "item/consumable/Consumable.hpp"
 #include "item/material/Material.hpp"
 #include "story/StoryCampaign.hpp"
+#include "tutorial/TutorialSystem.hpp"
 #include <algorithm>
 #include <cctype>
 #include <iostream>
@@ -59,6 +60,28 @@
 
 namespace
 {
+    std::vector<std::string> buildRaceInspectionLines(CharacterRace race)
+    {
+        const RaceStartingBonus bonus = RaceCatalog::getStartingBonus(race);
+        std::vector<std::string> lines;
+        lines.push_back("Race : " + characterRaceToText(race));
+        lines.push_back("Identité de jeu : " + RaceCatalog::getGameplayIdentity(race) + ".");
+        lines.push_back("Description : " + RaceCatalog::getShortDescription(race));
+        lines.push_back("Bonus de départ : PV " + std::to_string(bonus.maxHpBonus)
+            + " | dégâts min/max " + std::to_string(bonus.minDamageBonus) + "/" + std::to_string(bonus.maxDamageBonus)
+            + " | critique " + std::to_string(bonus.criticalDamageBonus) + ".");
+        lines.push_back(RaceCatalog::getRaceFamilyLine(race));
+        lines.push_back(RaceCatalog::getInnatePassiveLine(race));
+        lines.push_back(RaceCatalog::getElementalAffinityLine(race));
+        if (RaceCatalog::hasInnateNightVision(race)) lines.push_back("Perception : vision nocturne innée.");
+        lines.push_back("Âge maximum retenu pour la création : " + std::to_string(RaceCatalog::getMaximumAge(race)) + " ans.");
+        if (race == CharacterRace::Demon)
+        {
+            lines.push_back("Commerce : certains marchands peuvent appliquer des prix moins favorables selon le lieu et le contexte.");
+        }
+        return lines;
+    }
+
     std::string normalizeClassAuditText(std::string value)
     {
         std::string out;
@@ -432,23 +455,42 @@ void Game::askAccountName()
 
 void Game::askPlayerName()
 {
-    CharacterMenuResult result = CharacterMenu::open(accountName, mainPlayer);
-
-    characterLoaded = result.characterLoaded;
-    specialIdentityValidated = result.specialIdentityValidated;
-    playerName = result.playerName;
-
-    if (result.specialIdentityValidated)
+    while (true)
     {
-        selectedRace = result.forcedRace;
-    }
+        CharacterMenuResult result = CharacterMenu::open(accountName, mainPlayer);
 
-    if (characterLoaded)
-    {
-        selectedDifficulty = result.difficulty;
-        selectedDeathRule = result.deathRule;
-        selectedRace = mainPlayer.getRace();
-        mainPlayer.forceTerminalImagePolicy();
+        if (result.logoutRequested)
+        {
+            accountName = AccountMenu::open();
+            Console::clear();
+            continue;
+        }
+
+        if (result.tutorialRequested)
+        {
+            TutorialSystem::run(accountName);
+            Console::clear();
+            continue;
+        }
+
+        characterLoaded = result.characterLoaded;
+        specialIdentityValidated = result.specialIdentityValidated;
+        playerName = result.playerName;
+
+        if (result.specialIdentityValidated)
+        {
+            selectedRace = result.forcedRace;
+        }
+
+        if (characterLoaded)
+        {
+            selectedDifficulty = result.difficulty;
+            selectedDeathRule = result.deathRule;
+            selectedRace = mainPlayer.getRace();
+            mainPlayer.forceTerminalImagePolicy();
+        }
+
+        return;
     }
 }
 
@@ -670,6 +712,7 @@ void Game::choosePlayerRace()
         }
     };
 
+    bool raceConfirmed = false;
     while (true)
     {
         MenuScreen categoryScreen("RACE", "character.creation.race.category");
@@ -766,8 +809,50 @@ void Game::choosePlayerRace()
             continue;
         }
 
-        selectedRace = group.races[static_cast<std::size_t>(raceChoice - 1)];
-        break;
+        const CharacterRace candidateRace = group.races[static_cast<std::size_t>(raceChoice - 1)];
+        bool stayOnRaceAction = true;
+        while (stayOnRaceAction)
+        {
+            MenuScreen raceActionScreen("RACE — " + characterRaceToText(candidateRace), "character.creation.race.action");
+            raceActionScreen.addSubtitle("Inspecter ne valide rien. Sélectionner confirme réellement la race.");
+            const std::vector<std::string> previewLines = buildRaceInspectionLines(candidateRace);
+            for (const std::string& line : previewLines) raceActionScreen.addLine(line);
+            raceActionScreen.addOption(0, "Retour à la liste", "Ne valide pas cette race.", true, "character.race.action.back");
+            raceActionScreen.addOption(1, "Inspecter", "Voir les particularités, bonus, passifs et affinités de cette race.", true, "character.race.inspect");
+            raceActionScreen.addOption(2, "Sélectionner", "Valider cette race pour le personnage.", true, "character.race.confirm");
+
+            const int actionChoice = TerminalInterface::askMenuChoiceFromOptions(
+                raceActionScreen,
+                "Choisis Inspecter, Sélectionner ou Retour."
+            );
+            Console::clear();
+
+            if (actionChoice == 0)
+            {
+                stayOnRaceAction = false;
+                continue;
+            }
+            if (actionChoice == 1)
+            {
+                MessageScreen::show(
+                    "INSPECTION — " + characterRaceToText(candidateRace),
+                    "character.creation.race.inspect",
+                    buildRaceInspectionLines(candidateRace),
+                    false
+                );
+                Console::waitForEnter();
+                Console::clear();
+                continue;
+            }
+            if (actionChoice == 2)
+            {
+                selectedRace = candidateRace;
+                raceConfirmed = true;
+                stayOnRaceAction = false;
+                break;
+            }
+        }
+        if (raceConfirmed) break;
     }
 
     MenuScreen confirmation("RACE VALIDÉE", "character.creation.race.confirmation");
@@ -815,13 +900,14 @@ void Game::choosePlayerAppearance()
     selectedVisualPresentation = presentationChoice == 1 ? "Femme" : presentationChoice == 2 ? "Homme" : presentationChoice == 3 ? "Non-binaire / autre" : "Non précisé";
     Console::clear();
 
-    MenuScreen variantScreen("VARIANTE VISUELLE", "character.creation.appearance.variant");
-    variantScreen.addSubtitle("Choisis la variante visuelle qui correspond le mieux au personnage.");
-    variantScreen.addLine("La variante choisie est conservée dans la description du personnage.");
-    variantScreen.addOption(1, "Variante A — dynamique", "Silhouette plus légère, posture mobile, équipement présenté de façon vive.", true, "character.appearance.variant.a");
-    variantScreen.addOption(2, "Variante B — imposante", "Silhouette plus posée, posture robuste, équipement présenté de façon lourde.", true, "character.appearance.variant.b");
-    const int variantChoice = TerminalInterface::askMenuChoiceFromOptions(variantScreen, "Choisis la variante finale.");
-    selectedVisualVariant = variantChoice == 2 ? "Variante B — imposante" : "Variante A — dynamique";
+    MenuScreen variantScreen("MORPHOLOGIE", "character.creation.appearance.variant");
+    variantScreen.addSubtitle("La race fixe le gabarit naturel ; cette morphologie ajoute une variation légère à l'intérieur de la race.");
+    variantScreen.addLine("Ce choix influence modestement capacité, gabarit et mobilité, sans remplacer les caractéristiques raciales.");
+    variantScreen.addOption(1, "Morphologie fine", "Moins de capacité de portage, silhouette plus difficile à toucher et légèrement plus mobile.", true, "character.appearance.variant.fine");
+    variantScreen.addOption(2, "Morphologie standard", "Équilibre naturel de la race, sans modificateur supplémentaire.", true, "character.appearance.variant.standard");
+    variantScreen.addOption(3, "Morphologie robuste", "Plus de capacité de portage et un peu plus de résistance physique, mais un gabarit légèrement plus encombrant.", true, "character.appearance.variant.robust");
+    const int variantChoice = TerminalInterface::askMenuChoiceFromOptions(variantScreen, "Choisis la morphologie de départ.");
+    selectedVisualVariant = variantChoice == 1 ? "Morphologie fine" : variantChoice == 3 ? "Morphologie robuste" : "Morphologie standard";
     Console::clear();
 
     MessageScreen::show(
@@ -1463,4 +1549,3 @@ void Game::configurePartyMode()
     Console::waitForEnter();
     Console::clear();
 }
-

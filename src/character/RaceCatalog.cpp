@@ -457,7 +457,7 @@ std::string RaceCatalog::getElementalAffinityLine(CharacterRace race)
         case CharacterRace::Dwarf:
             return "Affinités : corps dense, meilleure tenue au froid, au poison et au saignement.";
         case CharacterRace::Fairy:
-            return "Affinités : magie très vive, mais faiblesse aux flammes sur les ailes/plumes fines ; les brûlures mordent plus fort.";
+            return "Affinités : magie très vive, mais faiblesse aux flammes sur les ailes/plumes fines ; les brûlures sont plus dangereuses.";
         case CharacterRace::Vampire:
             return "Affinités : très bon dans la nuit et le froid, mais vulnérable au feu et aux fortes chaleurs.";
         case CharacterRace::Aasimar:
@@ -518,7 +518,7 @@ std::string RaceCatalog::getInnatePassiveLine(CharacterRace race)
 
     if (race == CharacterRace::SemiLizard)
     {
-        return "Passif racial : Écailles tempérées. La chaleur et le feu faible passent mieux, mais le froid mord plus vite. Kanadé risque aussi de mal prendre certaines comparaisons.";
+        return "Passif racial : Écailles tempérées. La chaleur et le feu faible passent mieux, mais le froid devient plus pénible. Kanadé risque aussi de mal prendre certaines comparaisons.";
     }
 
     if (race == CharacterRace::SemiBird)

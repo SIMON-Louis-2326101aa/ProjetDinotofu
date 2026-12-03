@@ -2,6 +2,9 @@
 #define MAINWINDOW_HPP
 
 #include <QMainWindow>
+#include <QString>
+
+#include <functional>
 
 class MainWindow : public QMainWindow
 {
@@ -11,6 +14,10 @@ public:
 private:
     void showMainMenu();
     void showAccountScreen();
+    void showInDevelopmentScreen(
+        const QString& sectionSummary,
+        std::function<void()> onBack
+    );
 };
 
 #endif

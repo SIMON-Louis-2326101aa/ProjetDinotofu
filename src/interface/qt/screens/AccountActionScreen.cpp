@@ -1,12 +1,10 @@
 #include "AccountActionScreen.hpp"
 #include "../dialogs/MessageDialog.hpp"
 
-#include <QVBoxLayout>
 #include <QLabel>
 #include <QPushButton>
-#include <QMessageBox>
-#include <QMessageBox>
 #include <QString>
+#include <QVBoxLayout>
 
 AccountActionScreen::AccountActionScreen(
     const AccountSaveSummary& account,
@@ -26,7 +24,6 @@ AccountActionScreen::AccountActionScreen(
             .arg(QString::fromStdString(account.accountName)),
         this
     );
-
     accountLabel->setAlignment(Qt::AlignCenter);
 
     auto* charactersLabel = new QLabel(
@@ -36,7 +33,6 @@ AccountActionScreen::AccountActionScreen(
     charactersLabel->setObjectName("accountStat");
     charactersLabel->setAlignment(Qt::AlignCenter);
 
-
     auto* versionLabel = new QLabel(
         QString("Version de sauvegarde : %1")
             .arg(QString::fromStdString(account.savedForVersion)),
@@ -44,7 +40,6 @@ AccountActionScreen::AccountActionScreen(
     );
     versionLabel->setObjectName("accountStat");
     versionLabel->setAlignment(Qt::AlignCenter);
-
 
     auto* activityLabel = new QLabel(
         QString("Dernière activité : %1")
@@ -54,25 +49,10 @@ AccountActionScreen::AccountActionScreen(
     activityLabel->setObjectName("accountStat");
     activityLabel->setAlignment(Qt::AlignCenter);
 
-    auto* loginButton = new QPushButton(
-        "Se connecter",
-        this
-    );
-
-    auto* exportButton = new QPushButton(
-        "Extraire / transférer ce compte",
-        this
-    );
-
-    auto* deleteButton = new QPushButton(
-        "Supprimer ce compte",
-        this
-    );
-
-    auto* backButton = new QPushButton(
-        "Retour",
-        this
-    );
+    auto* loginButton = new QPushButton("Se connecter", this);
+    auto* exportButton = new QPushButton("Extraire / transférer ce compte", this);
+    auto* deleteButton = new QPushButton("Supprimer ce compte", this);
+    auto* backButton = new QPushButton("Retour", this);
 
     layout->addStretch();
 
@@ -96,12 +76,11 @@ AccountActionScreen::AccountActionScreen(
 
     layout->addStretch();
 
-
     connect(loginButton, &QPushButton::clicked, this, [this]()
     {
         if (!SaveManager::saveAccountSnapshot(this->account.accountName))
         {
-            QMessageBox::warning(
+            MessageDialog::showMessage(
                 this,
                 "Erreur",
                 "Impossible de sélectionner ce compte."
@@ -109,15 +88,33 @@ AccountActionScreen::AccountActionScreen(
             return;
         }
 
-        QMessageBox::information(
-            this,
-            "Compte sélectionné",
-            QString("Le compte \"%1\" est maintenant actif.")
-                .arg(QString::fromStdString(this->account.accountName))
-        );
+        emit loginSucceeded(QString::fromStdString(this->account.accountName));
     });
 
-    
+    connect(exportButton, &QPushButton::clicked, this, [this]()
+    {
+        std::string exportedPath;
+        if (SaveManager::exportAccountPackage(this->account.accountName, exportedPath))
+        {
+            MessageDialog::showMessage(
+                this,
+                "Compte extrait",
+                QString(
+                    "Le compte \"%1\" a été extrait avec succès.\n\nDossier : %2"
+                )
+                    .arg(QString::fromStdString(this->account.accountName))
+                    .arg(QString::fromStdString(exportedPath))
+            );
+        }
+        else
+        {
+            MessageDialog::showMessage(
+                this,
+                "Erreur",
+                "Impossible d'extraire ce compte pour le moment."
+            );
+        }
+    });
 
     connect(deleteButton, &QPushButton::clicked, this, [this]()
     {

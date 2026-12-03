@@ -1,6 +1,7 @@
 #ifndef ACCOUNTACTIONSCREEN_HPP
 #define ACCOUNTACTIONSCREEN_HPP
 
+#include <QString>
 #include <QWidget>
 
 #include "save/SaveManager.hpp"
@@ -17,6 +18,7 @@ public:
 
 signals:
     void backRequested();
+    void loginSucceeded(const QString& accountName);
 
 private:
     AccountSaveSummary account;

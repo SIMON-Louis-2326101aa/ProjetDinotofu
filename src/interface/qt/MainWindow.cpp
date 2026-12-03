@@ -1,11 +1,15 @@
 #include "MainWindow.hpp"
-#include "screens/AccountScreen.hpp"
+#include "TerminalHandoff.hpp"
 #include "screens/AccountActionScreen.hpp"
+#include "screens/AccountScreen.hpp"
+#include "screens/InDevelopmentScreen.hpp"
 
-#include <QWidget>
-#include <QVBoxLayout>
 #include <QLabel>
 #include <QPushButton>
+#include <QVBoxLayout>
+#include <QWidget>
+
+#include <utility>
 
 MainWindow::MainWindow(QWidget* parent)
     : QMainWindow(parent)
@@ -25,8 +29,10 @@ void MainWindow::showMainMenu()
     title->setAlignment(Qt::AlignCenter);
     title->setObjectName("MainTitle");
 
-    auto* account = new QPushButton("Se connecter / Crée un compte", centralWidget);
+    auto* account = new QPushButton("Se connecter / Créer un compte", centralWidget);
     auto* optionsButton = new QPushButton("Options", centralWidget);
+    auto* terminalButton = new QPushButton("Passer à la version terminale", centralWidget);
+    terminalButton->setObjectName("secondaryButton");
     auto* quitButton = new QPushButton("Quitter", centralWidget);
 
     layout->addStretch();
@@ -36,6 +42,7 @@ void MainWindow::showMainMenu()
 
     layout->addWidget(account, 0, Qt::AlignHCenter);
     layout->addWidget(optionsButton, 0, Qt::AlignHCenter);
+    layout->addWidget(terminalButton, 0, Qt::AlignHCenter);
     layout->addWidget(quitButton, 0, Qt::AlignHCenter);
 
     layout->addStretch();
@@ -45,6 +52,22 @@ void MainWindow::showMainMenu()
     connect(account, &QPushButton::clicked, this, [this]()
     {
         showAccountScreen();
+    });
+
+    connect(optionsButton, &QPushButton::clicked, this, [this]()
+    {
+        showInDevelopmentScreen(
+            "Le menu Options de la nouvelle interface Qt6 est encore en cours de développement.",
+            [this]()
+            {
+                showMainMenu();
+            }
+        );
+    });
+
+    connect(terminalButton, &QPushButton::clicked, this, []()
+    {
+        TerminalHandoff::requestSwitchToTerminal();
     });
 
     connect(quitButton, &QPushButton::clicked, this, [this]()
@@ -83,5 +106,39 @@ void MainWindow::showAccountScreen()
                         {
                             showAccountScreen();
                         });
+
+                connect(actionScreen, &AccountActionScreen::loginSucceeded,
+                        this, [this](const QString& accountName)
+                        {
+                            showInDevelopmentScreen(
+                                QString(
+                                    "Le compte \"%1\" est bien enregistré et actif.\n\n"
+                                    "La suite de l'interface graphique (sélection et création de personnage, "
+                                    "menus de ville, exploration, quêtes et combats) est encore en cours de développement."
+                                ).arg(accountName),
+                                [this]()
+                                {
+                                    showAccountScreen();
+                                }
+                            );
+                        });
+            });
+}
+
+void MainWindow::showInDevelopmentScreen(
+    const QString& sectionSummary,
+    std::function<void()> onBack
+)
+{
+    auto* inDevScreen = new InDevelopmentScreen(sectionSummary, this);
+    setCentralWidget(inDevScreen);
+
+    connect(inDevScreen, &InDevelopmentScreen::backRequested,
+            this, [callback = std::move(onBack)]()
+            {
+                if (callback)
+                {
+                    callback();
+                }
             });
 }

@@ -19,6 +19,8 @@ struct CharacterMenuResult
 {
     bool characterLoaded;
     bool specialIdentityValidated;
+    bool tutorialRequested;
+    bool logoutRequested;
     std::string playerName;
     DifficultyMode difficulty;
     DeathRuleMode deathRule;

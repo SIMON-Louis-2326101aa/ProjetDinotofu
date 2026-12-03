@@ -21,6 +21,7 @@ public:
     // EN: canBeBoughtNow declares or implements a focused behavior used by this module.
     // FR: canBeBoughtNow déclare ou implémente un comportement précis utilisé par ce module.
     static bool canBeBoughtNow(const ShopItem& item);
+    static std::string purchaseAvailabilityReason(const ShopItem& item);
 
     static bool buyItem(
         Player& player,

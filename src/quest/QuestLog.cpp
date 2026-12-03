@@ -5,6 +5,8 @@
 
 #include "quest/QuestLog.hpp"
 #include "quest/QuestCatalog.hpp"
+#include "quest/QuestSecondPhaseSystem.hpp"
+#include "quest/QuestObjectiveSystem.hpp"
 #include "world/City.hpp"
 
 #include <algorithm>
@@ -15,6 +17,17 @@
 
 namespace
 {
+    void finalizePrimaryQuestObjective(Quest& quest)
+    {
+        if (quest.progress < quest.target || !QuestObjectiveSystem::allExtraObjectivesCompleted(quest))
+        {
+            quest.completed = false;
+            return;
+        }
+        quest.completed = true;
+        QuestSecondPhaseSystem::revealAfterPrimaryCompletion(quest);
+    }
+
     std::string normalizeQuestText(std::string value)
     {
         std::transform(value.begin(), value.end(), value.begin(), [](unsigned char c) {
@@ -443,7 +456,7 @@ bool QuestLog::progressQuest(const std::string& questId, int amount)
             if (quest.progress >= quest.target)
             {
                 quest.progress = quest.target;
-                quest.completed = true;
+                finalizePrimaryQuestObjective(quest);
             }
 
             refreshLinkedQuestProgress();
@@ -463,7 +476,8 @@ bool QuestLog::completeQuest(const std::string& questId)
         if (quest.id == questId && quest.accepted && !quest.turnedIn && !quest.failed)
         {
             quest.progress = quest.target;
-            quest.completed = true;
+            QuestObjectiveSystem::completeAllExtraObjectives(quest);
+            finalizePrimaryQuestObjective(quest);
             refreshLinkedQuestProgress();
             return true;
         }
@@ -553,24 +567,22 @@ int QuestLog::progressCombatQuestsByFamily(int defeatedEnemyCount, const std::st
             continue;
         }
 
-        if (quest.objectiveType != "combat" && quest.objectiveType != "bestiaire")
+        bool changed = false;
+        if ((quest.objectiveType == "combat" || quest.objectiveType == "bestiaire")
+            && questTargetMatchesEncounter(quest, encounterFamily))
         {
-            continue;
+            quest.progress = std::min(quest.target, quest.progress + defeatedEnemyCount);
+            changed = true;
         }
 
-        if (!questTargetMatchesEncounter(quest, encounterFamily))
+        if (QuestObjectiveSystem::progressByKeys(quest, "combat", {encounterFamily}, defeatedEnemyCount) > 0
+            || QuestObjectiveSystem::progressByKeys(quest, "bestiaire", {encounterFamily}, defeatedEnemyCount) > 0)
         {
-            continue;
+            changed = true;
         }
 
-        quest.progress += defeatedEnemyCount;
-
-        if (quest.progress >= quest.target)
-        {
-            quest.progress = quest.target;
-            quest.completed = true;
-        }
-
+        if (!changed) continue;
+        finalizePrimaryQuestObjective(quest);
         updated++;
     }
 
@@ -601,34 +613,33 @@ int QuestLog::progressCombatQuestsForMonster(const Monster& monster, int amount)
             continue;
         }
 
-        if (quest.objectiveType != "combat" && quest.objectiveType != "bestiaire")
+        bool matchesPrimary = false;
+        if (quest.objectiveType == "combat" || quest.objectiveType == "bestiaire")
         {
-            continue;
-        }
-
-        bool matches = false;
-        for (const std::string& family : families)
-        {
-            if (questTargetMatchesEncounter(quest, family))
+            for (const std::string& family : families)
             {
-                matches = true;
-                break;
+                if (questTargetMatchesEncounter(quest, family))
+                {
+                    matchesPrimary = true;
+                    break;
+                }
             }
         }
 
-        if (!matches)
+        bool changed = false;
+        if (matchesPrimary)
         {
-            continue;
+            quest.progress = std::min(quest.target, quest.progress + amount);
+            changed = true;
         }
-
-        quest.progress += amount;
-
-        if (quest.progress >= quest.target)
+        if (QuestObjectiveSystem::progressByKeys(quest, "combat", families, amount) > 0
+            || QuestObjectiveSystem::progressByKeys(quest, "bestiaire", families, amount) > 0)
         {
-            quest.progress = quest.target;
-            quest.completed = true;
+            changed = true;
         }
+        if (!changed) continue;
 
+        finalizePrimaryQuestObjective(quest);
         updated++;
     }
 
@@ -648,17 +659,20 @@ int QuestLog::refreshMaterialDeliveryQuests(const Inventory& inventory)
             continue;
         }
 
-        if (quest.requiredMaterialId.empty() || quest.requiredMaterialQuantity <= 0)
+        bool changed = false;
+        if (!quest.requiredMaterialId.empty() && quest.requiredMaterialQuantity > 0)
         {
-            continue;
+            const int requiredQualityPoints = quest.requiredMaterialQuantity * 2;
+            if (inventory.countMaterialQualityPointsById(quest.requiredMaterialId) >= requiredQualityPoints)
+            {
+                if (quest.progress < quest.target) changed = true;
+                quest.progress = quest.target;
+            }
         }
-
-        int requiredQualityPoints = quest.requiredMaterialQuantity * 2;
-
-        if (inventory.countMaterialQualityPointsById(quest.requiredMaterialId) >= requiredQualityPoints)
+        if (QuestObjectiveSystem::refreshMaterialObjectives(quest, inventory) > 0) changed = true;
+        if (changed)
         {
-            quest.progress = quest.target;
-            quest.completed = true;
+            finalizePrimaryQuestObjective(quest);
             updated++;
         }
     }
