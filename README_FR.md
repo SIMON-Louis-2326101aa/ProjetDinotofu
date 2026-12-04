@@ -4,7 +4,7 @@ Dinotofu est un RPG / jeu d'arène en C++23. La version terminal reste le socle 
 
 ## Version actuelle   
 
-- Version actuelle : **V3.57.09**   
+- Version actuelle : **V3.57.10**   
 - Point de sauvegarde important : **V3.57.00**. Tout personnage dont la dernière adaptation est antérieure à ce jalon doit effectuer explicitement le rituel de transition avant un chargement normal.    Ce jalon protège la consolidation de l'entrée de jeu, du tutoriel isolé et de la progression de compte/titres introduite autour de V3.57.   
 - Avant cette transition, Dinotofu crée une copie de sécurité pré-mise-à-jour dédiée qui n'est jamais écrasée. Les très anciennes sauvegardes — y compris celles sans métadonnée de version — conservent l’alerte historique forte, mais ne peuvent plus contourner le backup + rituel obligatoire du jalon V3.57.00.   
 

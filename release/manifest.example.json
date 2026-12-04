@@ -1,15 +1,15 @@
 {
   "name": "Dinotofu",
-  "version": "3.57.09",
-  "releaseTag": "v3.57.09",
-  "assetPattern": "Dinotofu-Windows-v3.57.09-TECHNICAL-PAYLOAD.zip",
+  "version": "3.57.10",
+  "releaseTag": "v3.57.10",
+  "assetPattern": "Dinotofu-Windows-v3.57.10-TECHNICAL-PAYLOAD.zip",
   "notes": "Les fichiers INSTALLER-DINOTOFU sont les seuls telechargements conseilles aux joueurs; les archives marquees TECHNICAL-PAYLOAD sont reservees aux installateurs/updaters.",
   "installerAssets": {
-    "windows": "INSTALLER-DINOTOFU-WINDOWS-v3.57.09.zip",
-    "linux": "INSTALLER-DINOTOFU-LINUX-v3.57.09.7z"
+    "windows": "INSTALLER-DINOTOFU-WINDOWS-v3.57.10.zip",
+    "linux": "INSTALLER-DINOTOFU-LINUX-v3.57.10.7z"
   },
   "updaterPayloads": {
-    "windows": "Dinotofu-Windows-v3.57.09-TECHNICAL-PAYLOAD.zip",
-    "linux": "Dinotofu-Linux-v3.57.09-TECHNICAL-PAYLOAD.7z"
+    "windows": "Dinotofu-Windows-v3.57.10-TECHNICAL-PAYLOAD.zip",
+    "linux": "Dinotofu-Linux-v3.57.10-TECHNICAL-PAYLOAD.7z"
   }
 }

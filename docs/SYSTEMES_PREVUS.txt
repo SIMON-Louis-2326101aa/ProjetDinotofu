@@ -10,7 +10,7 @@ Les fonctionnalités déjà terminées appartiennent à CHANGELOG.md / CHANGELOG
 -----------
 - Terminal : mode jouable et référence fonctionnelle.
 - Interface graphique : nouvelle application desktop native Qt6 (`make gui` -> `output/DinotofuGUI`), en cours de développement ; l'ancien prototype HTML/JS a été retiré ; elle ne doit jamais masquer une information indispensable disponible dans le terminal.
-- Version de consolidation actuelle : V3.57.09.
+- Version de consolidation actuelle : V3.57.10.
 - Schéma de sauvegarde : 26.
 - V3.56.00 : les offres de quête distinguent désormais lieu accessible / chance réduite de trouvaille / lieu exact inaccessible, avec confirmation ou blocage selon le cas. Les contrats inter-ville versent seulement une prime logistique unique et plafonnée : aucun voyage gratuit illimité, détour ou retour remboursé.
 - Checkpoint important : V3.57.00.

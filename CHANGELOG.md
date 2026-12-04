@@ -1,5 +1,19 @@
 # Dinotofu changelog   
 
+## V3.57.10 — Class overhaul, 26 races & diets, 10 cities, non-omniscient pantheon, and modular refactor   
+
+- Major consolidation, content, and architecture milestone covering the full class overhaul, expanded races/diets and morphology combat impact, world expansion, and a large modular refactor of the codebase.   
+- **Full class overhaul (`ClassPowerPackSystem`)**: 14 archetypes covering 100% of the 141 classes with base identity skills, progressive techniques, and evolution tier; fixed evolution regressions (`Pyromancien`, `Tank sacré`) and UTF-8 accented uppercase normalization (`É -> é`).   
+- **26 playable races & dietary regimes**: added 5 new races (`ForgeAutomaton`, `AwakenedSlime`, `CounterGoblin`, `MinerKobold`, `ScholarSkeleton`), added `RaceDietType` and Origins-inspired traits across all 26 races with real exploration ration impact, plus the `Wild Monster Mode [In Development]` preview entry.   
+- **Real morphology and race combat differentiation**: `Morphologie fine`, `standard`, and `robuste` plus racial traits now actively affect carry load, escape odds, damage, and mitigation (`CarryLoadSystem`, `EscapeSystem`, `DamageSystem`, `CombatAttack`).   
+- **Playable realms & cities expansion (10 cities)**: added 6 playable cities (`Karak-Nain`, `Oasis du Protecteur`, `Bastion Pyrite`, `Umbra Noctis`, `Palentopia`, `Flèche de Lymerie`) and expanded `WorldMap` (38 places, 8 realms).   
+- **Strictly non-omniscient pantheon (`PantheonDatabase`)**: removed global church encyclopedia menus; each character only knows deities plausible for their background/race or genuinely discovered via `connaissances_divinites`, with subtle local church devotion lines.   
+- **Verbosity and terminal polish**: wired both display verbosity settings (`null`/`faible`/`normal`/`forte` and `concis`/`détaillé`), TTY-safe ANSI styling, fixed empty-Enter hang in `Console::readLine`, preserved settings on story start, and fixed JSON quote/backslash escaping in `SaveJsonCodec`.   
+- **Major modular refactor**: split the 10 largest source files (`Player.cpp`, `MonsterPveMode.cpp`, `BossPveMode.cpp`, `CombatActions.cpp`, `InventorySelection.cpp`, `ShopMenu.cpp`, `QuestTeamMenu.cpp`, `Game.cpp`, `QuestExplorationMenu.cpp`, `QuestMenu.cpp`) into **19 new `.cpp` + 14 `.hpp` modules** (18,116 lines reorganized; no source file above 5,000 lines anymore) and removed obsolete stub files.   
+- **Testing and quality**: added `DisplayVerbositySystemTest`, `ClassPowerPackSystemTest`, `RaceOriginsAndWorldMapTest`, and `WorldExpansionAndMorphologyTest`; global test runner raised to **125 / 125 PASS**, with both Terminal (`output/Dinotofu`, 0 Qt6 dependencies) and Qt6 (`output/DinotofuGUI`) building with 0 warnings. Save schema **26**, important checkpoint **V3.57.00**, and title catalog **V3.57.02 / 419 titles** unchanged.   
+
+---   
+
 ## V3.57.09 — Player feedback: adaptive combat, readability and richer quests   
 
 - Player-feedback pass before normal development resumes, focused on combat coherence, terminal readability, useful inspection screens and more varied contracts.   

@@ -1,5 +1,19 @@
 # Journal des modifications Dinotofu   
 
+## V3.57.10 — Refonte des classes, 26 races et régimes, 10 villes, panthéon non-omniscient et découpage modulaire   
+
+- Grande passe de consolidation, de contenu et d'architecture couvrant le refactor complet des classes, l'enrichissement des races et morphologies, l'extension du monde jouable et un découpage modulaire massif du code source.   
+- **Refonte complète des classes (`ClassPowerPackSystem`)** : 14 archétypes couvrant 100 % des 141 classes avec compétences d'identité de base, techniques progressives et palier d'évolution ; correction des régressions d'évolution (`Pyromancien`, `Tank sacré`) et de la normalisation UTF-8 des majuscules accentuées (`É -> é`).   
+- **26 races jouables & régimes alimentaires** : ajout de 5 nouvelles races (`Automate de forge`, `Slime éveillé`, `Gobelin de comptoir`, `Kobold mineur`, `Squelette lettré`), ajout de `RaceDietType` (omnivore, carnivore, végétarien, frugivore, nécrophage, minéral/arcanique) et traits d'inspiration Origins sur les 26 races, impact réel sur les rations d'exploration et bouton d'aperçu `Mode Monstre sauvage [En cours de développement]`.   
+- **Différences réelles de morphologie et de race en combat** : `Morphologie fine`, `standard` et `robuste` ainsi que les particularités raciales influencent désormais réellement le portage, la fuite, les dégâts et la résistance (`CarryLoadSystem`, `EscapeSystem`, `DamageSystem`, `CombatAttack`).   
+- **Extension des royaumes et villes jouables (10 villes)** : ajout de 6 nouvelles villes (`Karak-Nain`, `Oasis du Protecteur`, `Bastion Pyrite`, `Umbra Noctis`, `Palentopia`, `Flèche de Lymerie`) et cartographie enrichie (`WorldMap` : 38 lieux, 8 royaumes).   
+- **Panthéon strictement non-omniscient (`PantheonDatabase`)** : suppression de toute encyclopédie globale en église ; chaque personnage ne connaît que les divinités logiques pour sa culture/race ou réellement découvertes et enregistrées dans `connaissances_divinites`, avec simple mention discrète de dévotion locale à l'église.   
+- **Verbosité et confort terminal** : branchement effectif des deux réglages (`null`/`faible`/`normal`/`forte` et `concis`/`détaillé`), coloration ANSI sécurisée uniquement sur TTY, correction du blocage sur Entrée vide dans `Console::readLine`, correction du reset des paramètres au lancement de l'histoire et correction de l'échappement JSON (`\"` / `\\`) dans `SaveJsonCodec`.   
+- **Découpage modulaire massif** : les 10 plus gros fichiers du projet (`Player.cpp`, `MonsterPveMode.cpp`, `BossPveMode.cpp`, `CombatActions.cpp`, `InventorySelection.cpp`, `ShopMenu.cpp`, `QuestTeamMenu.cpp`, `Game.cpp`, `QuestExplorationMenu.cpp`, `QuestMenu.cpp`) ont été découpés en **19 nouveaux modules `.cpp` + 14 `.hpp`** (18 116 lignes réorganisées, plus aucun fichier source au-dessus de 5 000 lignes) et les anciens fichiers stubs obsolètes ont été nettoyés.   
+- **Tests et qualité** : ajout des tests `DisplayVerbositySystemTest`, `ClassPowerPackSystemTest`, `RaceOriginsAndWorldMapTest` et `WorldExpansionAndMorphologyTest` ; runner global porté à **125 / 125 PASS**, builds Terminal (`output/Dinotofu`, 0 dépendance Qt6) et Qt6 (`output/DinotofuGUI`) validés avec 0 warning. Schéma de sauvegarde **26**, checkpoint important **V3.57.00** et catalogue de titres **V3.57.02 / 419 titres** inchangés.   
+
+---   
+
 ## V3.57.09 — Retours joueurs : combat adaptatif, lisibilité et quêtes enrichies   
 
 - Passe centrée sur les retours de joueurs avant reprise du développement normal : priorité à la cohérence du combat, à la lisibilité terminal, aux inspections utiles et aux contrats plus variés.   
