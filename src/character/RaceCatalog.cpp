@@ -35,7 +35,12 @@ std::vector<CharacterRace> RaceCatalog::getPlayableRaces()
         CharacterRace::SemiDog,
         CharacterRace::SemiCat,
         CharacterRace::SemiLizard,
-        CharacterRace::SemiBird
+        CharacterRace::SemiBird,
+        CharacterRace::ForgeAutomaton,
+        CharacterRace::AwakenedSlime,
+        CharacterRace::CounterGoblin,
+        CharacterRace::MinerKobold,
+        CharacterRace::ScholarSkeleton
     };
 }
 
@@ -81,10 +86,11 @@ std::vector<std::string> RaceCatalog::getPlayableRaceDisplayLines()
             {
                 line += " | Vision nocturne";
             }
-            if (race == CharacterRace::Demon)
+            if (race == CharacterRace::Demon || isSemiCivilizedMonsterRace(race))
             {
-                line += " | Commerce tendu";
+                line += " | Commerce/regard tendu";
             }
+            line += " | Régime : " + getDietLabel(race);
             lines.push_back(line);
         }
         lines.push_back("");
@@ -132,6 +138,17 @@ std::vector<std::string> RaceCatalog::getPlayableRaceDisplayLines()
         "Hybrides rares",
         {
             CharacterRace::HalfDragon
+        }
+    );
+
+    appendGroup(
+        "Monstres semi-civilisés & atypiques",
+        {
+            CharacterRace::ForgeAutomaton,
+            CharacterRace::AwakenedSlime,
+            CharacterRace::CounterGoblin,
+            CharacterRace::MinerKobold,
+            CharacterRace::ScholarSkeleton
         }
     );
 
@@ -218,6 +235,21 @@ RaceStartingBonus RaceCatalog::getStartingBonus(CharacterRace race)
         case CharacterRace::SemiBird:
             return {-4, 0, 3, 3};
 
+        case CharacterRace::ForgeAutomaton:
+            return {22, 1, 1, -2};
+
+        case CharacterRace::AwakenedSlime:
+            return {8, 0, 1, 1};
+
+        case CharacterRace::CounterGoblin:
+            return {-8, 1, 2, 4};
+
+        case CharacterRace::MinerKobold:
+            return {-6, 1, 2, 3};
+
+        case CharacterRace::ScholarSkeleton:
+            return {-10, 0, 2, 4};
+
         case CharacterRace::Other:
         default:
             return {0, 0, 0, 0};
@@ -291,6 +323,21 @@ std::string RaceCatalog::getShortDescription(CharacterRace race)
         case CharacterRace::SemiBird:
             return "Semi-humain piaf, léger, mobile et perceptif, mais ses plumes craignent fortement les flammes.";
 
+        case CharacterRace::ForgeAutomaton:
+            return "Automate né d'ateliers anciens : châssis très solide, insensible aux poisons et à la faim, mais vulnérable à la foudre et à l'usure mécanique.";
+
+        case CharacterRace::AwakenedSlime:
+            return "Slime conscient ayant appris les usages de ville : corps fluide et absorption facile, mais craint fortement le feu et le sel.";
+
+        case CharacterRace::CounterGoblin:
+            return "Gobelin débrouillard habitué aux marchés et ruelles : œil affûté pour la valeur et la fuite, fragile au choc direct et surveillé par les gardes.";
+
+        case CharacterRace::MinerKobold:
+            return "Kobold des galeries ayant choisi la vie d'aventurier : redoutable sous terre et dans le noir, mais fragile et sensible au grand froid.";
+
+        case CharacterRace::ScholarSkeleton:
+            return "Squelette conscient attaché aux livres et aux serments : aucune faim ni peur du poison, mais regard très tendu des temples et fragilité au feu/sacré.";
+
         case CharacterRace::Other:
         default:
             return "Race non classée. Son potentiel reste enveloppé de brouillard.";
@@ -343,6 +390,16 @@ std::string RaceCatalog::getGameplayIdentity(CharacterRace race)
             return "écailles / chaleur / froid difficile";
         case CharacterRace::SemiBird:
             return "mobilité / perception / plumes inflammables";
+        case CharacterRace::ForgeAutomaton:
+            return "châssis lourd / sans faim / vulnérable au choc";
+        case CharacterRace::AwakenedSlime:
+            return "corps fluide / absorption / faiblesse feu et sel";
+        case CharacterRace::CounterGoblin:
+            return "revente habile / agilité / fragile";
+        case CharacterRace::MinerKobold:
+            return "galeries / vision nocturne / craint le froid";
+        case CharacterRace::ScholarSkeleton:
+            return "érudition / mort-vivant sans faim / méfiance sociale";
         case CharacterRace::Other:
         default:
             return "inconnue";
@@ -362,8 +419,26 @@ bool RaceCatalog::isSemiHumanFamily(CharacterRace race)
         || race == CharacterRace::HalfDragon;
 }
 
+bool RaceCatalog::isSemiCivilizedMonsterRace(CharacterRace race)
+{
+    return race == CharacterRace::AwakenedSlime
+        || race == CharacterRace::CounterGoblin
+        || race == CharacterRace::MinerKobold
+        || race == CharacterRace::ScholarSkeleton;
+}
+
 std::string RaceCatalog::getRaceFamilyLine(CharacterRace race)
 {
+    if (race == CharacterRace::ForgeAutomaton)
+    {
+        return "Famille : créature artificielle / automate (originaire des ateliers anciens et cités de la Connaissance).";
+    }
+
+    if (isSemiCivilizedMonsterRace(race))
+    {
+        return "Famille : monstre semi-civilisé. Autorisé en ville sous regard prudent, avec compromis sociaux et biologiques marqués.";
+    }
+
     if (race == CharacterRace::HalfDragon)
     {
         return "Famille : hybride draconique, proche de la logique semi-humaine mais traité comme lignée spéciale.";
@@ -389,7 +464,10 @@ bool RaceCatalog::hasInnateNightVision(CharacterRace race)
         || race == CharacterRace::Vampire
         || race == CharacterRace::Demon
         || race == CharacterRace::SemiCat
-        || race == CharacterRace::SemiFox;
+        || race == CharacterRace::SemiFox
+        || race == CharacterRace::CounterGoblin
+        || race == CharacterRace::MinerKobold
+        || race == CharacterRace::ScholarSkeleton;
 }
 
 int RaceCatalog::getEnvironmentalTemperatureScore(CharacterRace race, const std::string& hazard)
@@ -427,6 +505,23 @@ int RaceCatalog::getEnvironmentalTemperatureScore(CharacterRace race, const std:
         if (hazard == "chaleur" || hazard == "feu") score -= 1;
     }
 
+    if (race == CharacterRace::ForgeAutomaton)
+    {
+        if (hazard == "froid" || hazard == "chaleur") score += 2;
+        if (hazard == "choc" || hazard == "foudre") score -= 2;
+    }
+
+    if (race == CharacterRace::ScholarSkeleton)
+    {
+        if (hazard == "froid") score += 2;
+        if (hazard == "feu") score -= 1;
+    }
+
+    if (race == CharacterRace::MinerKobold)
+    {
+        if (hazard == "froid") score -= 1;
+    }
+
     if (hasFireWeakness(race) && (hazard == "chaleur" || hazard == "feu"))
     {
         score -= 1;
@@ -439,7 +534,9 @@ bool RaceCatalog::hasFireWeakness(CharacterRace race)
 {
     return race == CharacterRace::Fairy
         || race == CharacterRace::Vampire
-        || race == CharacterRace::SemiBird;
+        || race == CharacterRace::SemiBird
+        || race == CharacterRace::AwakenedSlime
+        || race == CharacterRace::ScholarSkeleton;
 }
 
 std::string RaceCatalog::getElementalAffinityLine(CharacterRace race)
@@ -476,6 +573,16 @@ std::string RaceCatalog::getElementalAffinityLine(CharacterRace race)
             return "Affinités : grande perception et mobilité, mais faiblesse au feu à cause des plumes.";
         case CharacterRace::Orc:
             return "Affinités : marche forcée et endurance physique ; peu sensible aux saignements simples.";
+        case CharacterRace::ForgeAutomaton:
+            return "Affinités : châssis insensible au poison, au saignement et aux écarts thermiques, mais très conducteur face à la foudre/choc.";
+        case CharacterRace::AwakenedSlime:
+            return "Affinités : amortit bien les coups contondants et digère presque tout, mais vulnérable au feu et aux zones salines/arides.";
+        case CharacterRace::CounterGoblin:
+            return "Affinités : vision nocturne et réflexes de fuite, mais constitution légère face aux gros chocs.";
+        case CharacterRace::MinerKobold:
+            return "Affinités : vision nocturne et sens des galeries souterraines, mais sensible au grand froid.";
+        case CharacterRace::ScholarSkeleton:
+            return "Affinités : insensible au poison, au saignement et au froid, mais vulnérable au feu et aux énergies sacrées.";
         default:
             return "Affinités : aucune résistance ou faiblesse élémentaire majeure.";
     }
@@ -551,9 +658,29 @@ std::string RaceCatalog::getInnatePassiveLine(CharacterRace race)
     }
 
 
-    if (race == CharacterRace::SemiBird)
+    if (race == CharacterRace::ForgeAutomaton)
     {
-        return "Passif racial : Sens des hauteurs. Les falaises, routes ouvertes et zones aériennes donnent parfois de meilleurs appuis.";
+        return "Passif racial : Châssis de forge. Aucune ration organique requise et forte tenue thermique, mais les décharges électriques font plus mal.";
+    }
+
+    if (race == CharacterRace::AwakenedSlime)
+    {
+        return "Passif racial : Corps gélatineux. Absorption efficace sur le terrain (+autonomie), mais grande sensibilité au feu et à la sécheresse.";
+    }
+
+    if (race == CharacterRace::CounterGoblin)
+    {
+        return "Passif racial : Flair de comptoir & vision nocturne. Vend ses trouvailles plus cher, mais les marchands se méfient à l'achat.";
+    }
+
+    if (race == CharacterRace::MinerKobold)
+    {
+        return "Passif racial : Sens des galeries kobold & vision nocturne. Lit les mines et pièges facilement, mais supporte mal le froid extrême.";
+    }
+
+    if (race == CharacterRace::ScholarSkeleton)
+    {
+        return "Passif racial : Calme d'outre-tombe & vision nocturne. Aucune faim ni sensibilité au poison, mais vulnérable au feu et mal vu des temples.";
     }
 
     if (race == CharacterRace::Orc)
@@ -562,6 +689,144 @@ std::string RaceCatalog::getInnatePassiveLine(CharacterRace race)
     }
 
     return "Identité raciale surtout sociale et statistique, sans affinité élémentaire majeure supplémentaire.";
+}
+
+RaceDietType RaceCatalog::getDietType(CharacterRace race)
+{
+    switch (race)
+    {
+        case CharacterRace::SemiWolf:
+        case CharacterRace::SemiFox:
+        case CharacterRace::SemiCat:
+        case CharacterRace::SemiLizard:
+        case CharacterRace::Orc:
+        case CharacterRace::HalfDragon:
+            return RaceDietType::Carnivore;
+
+        case CharacterRace::Elf:
+        case CharacterRace::Fairy:
+        case CharacterRace::Gnome:
+            return RaceDietType::Vegetarian;
+
+        case CharacterRace::Vampire:
+            return RaceDietType::SanguineNocturnal;
+
+        case CharacterRace::ForgeAutomaton:
+            return RaceDietType::MechanicalMaintenance;
+
+        case CharacterRace::AwakenedSlime:
+            return RaceDietType::GelatinousAbsorption;
+
+        case CharacterRace::ScholarSkeleton:
+            return RaceDietType::UndeadNoFood;
+
+        default:
+            return RaceDietType::Omnivore;
+    }
+}
+
+std::string RaceCatalog::getDietLabel(CharacterRace race)
+{
+    switch (getDietType(race))
+    {
+        case RaceDietType::Carnivore: return "Carnivore strict";
+        case RaceDietType::Vegetarian: return "Végétarien strict";
+        case RaceDietType::SanguineNocturnal: return "Sanguin / nocturne";
+        case RaceDietType::MechanicalMaintenance: return "Entretien mécanique (sans nourriture)";
+        case RaceDietType::GelatinousAbsorption: return "Absorption gélatineuse";
+        case RaceDietType::UndeadNoFood: return "Aucun (mort-vivant)";
+        case RaceDietType::Omnivore:
+        default:
+            return "Omnivore";
+    }
+}
+
+std::string RaceCatalog::getDietRuleLine(CharacterRace race)
+{
+    switch (getDietType(race))
+    {
+        case RaceDietType::Carnivore:
+            return "Régime carnivore strict : exige des protéines/viandes ; les rations standard mixtes tiennent un peu moins longtemps en expédition.";
+        case RaceDietType::Vegetarian:
+            return "Régime végétarien strict : refuse les viandes lourdes, profite mieux des plantes/tisanes et gère sobrement ses rations légères.";
+        case RaceDietType::SanguineNocturnal:
+            return "Régime sanguin nocturne : la nourriture ordinaire nourrit très mal ; la récupération nocturne et la chasse compensent.";
+        case RaceDietType::MechanicalMaintenance:
+            return "Entretien mécanique : aucune ration organique nécessaire en expédition ; l'entretien d'atelier remplace les repas.";
+        case RaceDietType::GelatinousAbsorption:
+            return "Absorption gélatineuse : assimile presque toute matière organique simple sur le terrain (+1 moment d'autonomie par ration).";
+        case RaceDietType::UndeadNoFood:
+            return "Mort-vivant sans faim : aucune ration alimentaire nécessaire en expédition, mais le feu et le sacré restent dangereux.";
+        case RaceDietType::Omnivore:
+        default:
+            return "Régime omnivore : tolère toutes les rations de survie et repas d'auberge sans pénalité.";
+    }
+}
+
+bool RaceCatalog::needsOrganicFoodRations(CharacterRace race)
+{
+    const RaceDietType diet = getDietType(race);
+    return diet != RaceDietType::MechanicalMaintenance && diet != RaceDietType::UndeadNoFood;
+}
+
+int RaceCatalog::getRationAutonomyModifier(CharacterRace race)
+{
+    switch (getDietType(race))
+    {
+        case RaceDietType::GelatinousAbsorption: return 1;
+        case RaceDietType::Carnivore: return -1;
+        case RaceDietType::SanguineNocturnal: return -1;
+        default: return 0;
+    }
+}
+
+std::string RaceCatalog::getOriginsBonusLine(CharacterRace race)
+{
+    switch (race)
+    {
+        case CharacterRace::ForgeAutomaton: return "Bonus (Origins) : +22 PV, aucune faim, résiste au froid, à la chaleur et aux poisons.";
+        case CharacterRace::AwakenedSlime: return "Bonus (Origins) : +8 PV, absorption de terrain (+autonomie), corps souple face aux chocs.";
+        case CharacterRace::CounterGoblin: return "Bonus (Origins) : vision nocturne, +4 critique et meilleur prix de revente (+5%).";
+        case CharacterRace::MinerKobold: return "Bonus (Origins) : vision nocturne, sens des galeries souterraines et +3 critique.";
+        case CharacterRace::ScholarSkeleton: return "Bonus (Origins) : vision nocturne, aucune faim, résiste au froid/poison, +4 critique.";
+        case CharacterRace::Vampire: return "Bonus (Origins) : vision nocturne, +froid, fort en combat nocturne et +2 critique.";
+        case CharacterRace::Demon: return "Bonus (Origins) : +2/+2 dégâts, +2 critique, vision nocturne et forte résistance au feu.";
+        case CharacterRace::Fairy: return "Bonus (Origins) : +5 critique et sens féerique du mana.";
+        case CharacterRace::Orc: return "Bonus (Origins) : +10 PV, +3 dégâts min et marche forcée endurante.";
+        case CharacterRace::Dwarf: return "Bonus (Origins) : +15 PV, sens des galeries et résistance au froid.";
+        case CharacterRace::Elf: return "Bonus (Origins) : perception elfique, +2 dégâts max et sobriété végétarienne.";
+        case CharacterRace::SemiWolf: return "Bonus (Origins) : flair de meute, +8 PV, +2 dégâts min et tenue au froid.";
+        case CharacterRace::SemiBird: return "Bonus (Origins) : vue des hauteurs, +3 dégâts max et +3 critique.";
+        default: return "Bonus (Origins) : " + getGameplayIdentity(race) + ".";
+    }
+}
+
+std::string RaceCatalog::getOriginsMalusLine(CharacterRace race)
+{
+    switch (race)
+    {
+        case CharacterRace::ForgeAutomaton: return "Malus (Origins) : -2 critique, lourd et très vulnérable aux décharges électriques/choc.";
+        case CharacterRace::AwakenedSlime: return "Malus (Origins) : faiblesse marquée au feu et aux zones arides/salines, regard méfiant en boutique (+12% achat).";
+        case CharacterRace::CounterGoblin: return "Malus (Origins) : -8 PV (fragile) et méfiance des marchands/gardes à l'achat (+15%).";
+        case CharacterRace::MinerKobold: return "Malus (Origins) : -6 PV, sensible au grand froid et prix d'achat un peu tendus (+12%).";
+        case CharacterRace::ScholarSkeleton: return "Malus (Origins) : -10 PV, faiblesse au feu/sacré et forte méfiance sociale (+20% achat).";
+        case CharacterRace::Vampire: return "Malus (Origins) : faiblesse au feu/chaleur, régime sanguin exigeant et méfiance marchande (+10%).";
+        case CharacterRace::Demon: return "Malus (Origins) : forte méfiance en ville (+25% achat, -20% vente).";
+        case CharacterRace::Fairy: return "Malus (Origins) : -10 PV, ailes vulnérables au feu et régime végétarien strict.";
+        case CharacterRace::SemiBird: return "Malus (Origins) : -4 PV et plumes très vulnérables au feu.";
+        case CharacterRace::SemiLizard: return "Malus (Origins) : supporte mal le froid et régime carnivore strict.";
+        case CharacterRace::SemiWolf:
+        case CharacterRace::SemiFox:
+        case CharacterRace::SemiCat:
+        case CharacterRace::Orc:
+        case CharacterRace::HalfDragon:
+            return "Malus (Origins) : régime carnivore strict (rations mixtes moins efficaces en longue sortie).";
+        case CharacterRace::Elf:
+        case CharacterRace::Gnome:
+            return "Malus (Origins) : régime végétarien strict (refuse les plats purement carnés).";
+        default:
+            return "Malus (Origins) : aucun handicap biologique extrême, compromis équilibré.";
+    }
 }
 
 int RaceCatalog::getMaximumAge(CharacterRace race)
@@ -590,6 +855,16 @@ int RaceCatalog::getMaximumAge(CharacterRace race)
         case CharacterRace::SemiLizard:
         case CharacterRace::SemiBird:
             return 150;
+        case CharacterRace::ForgeAutomaton:
+            return 500;
+        case CharacterRace::AwakenedSlime:
+            return 300;
+        case CharacterRace::CounterGoblin:
+            return 90;
+        case CharacterRace::MinerKobold:
+            return 110;
+        case CharacterRace::ScholarSkeleton:
+            return 1500;
         case CharacterRace::Other:
         default:
             return 120;
@@ -610,46 +885,24 @@ std::string RaceCatalog::getAgeBand(CharacterRace race, int age)
     return "Ancien";
 }
 
-// EN: getMerchantPurchasePricePercentage declares or implements a focused behavior used by this module.
-// FR: getMerchantPurchasePricePercentage déclare ou implémente un comportement précis utilisé par ce module.
 int RaceCatalog::getMerchantPurchasePricePercentage(CharacterRace race)
 {
-    if (race == CharacterRace::Demon)
-    {
-        return 125;
-    }
-
-    if (race == CharacterRace::Vampire || race == CharacterRace::Tiefling)
-    {
-        return 110;
-    }
-
-    if (race == CharacterRace::Human || race == CharacterRace::Halfling || race == CharacterRace::SemiDog)
-    {
-        return 95;
-    }
-
+    if (race == CharacterRace::Demon) return 125;
+    if (race == CharacterRace::ScholarSkeleton) return 120;
+    if (race == CharacterRace::CounterGoblin) return 115;
+    if (race == CharacterRace::AwakenedSlime || race == CharacterRace::MinerKobold) return 112;
+    if (race == CharacterRace::Vampire || race == CharacterRace::Tiefling) return 110;
+    if (race == CharacterRace::Human || race == CharacterRace::Halfling || race == CharacterRace::SemiDog) return 95;
     return 100;
 }
 
-// EN: getMerchantSalePricePercentage declares or implements a focused behavior used by this module.
-// FR: getMerchantSalePricePercentage déclare ou implémente un comportement précis utilisé par ce module.
 int RaceCatalog::getMerchantSalePricePercentage(CharacterRace race)
 {
-    if (race == CharacterRace::Demon)
-    {
-        return 80;
-    }
-
-    if (race == CharacterRace::Vampire || race == CharacterRace::Tiefling)
-    {
-        return 90;
-    }
-
-    if (race == CharacterRace::Human || race == CharacterRace::Halfling || race == CharacterRace::SemiFox)
-    {
-        return 105;
-    }
-
+    if (race == CharacterRace::Demon) return 80;
+    if (race == CharacterRace::ScholarSkeleton) return 88;
+    if (race == CharacterRace::Vampire || race == CharacterRace::Tiefling) return 90;
+    if (race == CharacterRace::AwakenedSlime) return 92;
+    if (race == CharacterRace::MinerKobold) return 95;
+    if (race == CharacterRace::Human || race == CharacterRace::Halfling || race == CharacterRace::SemiFox || race == CharacterRace::CounterGoblin) return 105;
     return 100;
 }

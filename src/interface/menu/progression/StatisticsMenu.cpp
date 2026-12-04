@@ -6,6 +6,8 @@
 #include "interface/menu/progression/StatisticsMenu.hpp"
 #include "interface/menu/progression/CharacterHistoryMenu.hpp"
 
+#include "character/RaceCatalog.hpp"
+#include "class_system/ClassPowerPackSystem.hpp"
 #include "core/Console.hpp"
 #include "entity/Player.hpp"
 #include "economy/Money.hpp"
@@ -814,6 +816,8 @@ void StatisticsMenu::displaySummary(const Player& player)
         );
     }
     lines.push_back("Classe : " + player.getType());
+    lines.push_back("Pack de classe : " + ClassPowerPackSystem::buildCompactSummary(player.getType()));
+    lines.push_back("Régime racial : " + RaceCatalog::getDietLabel(player.getRace()));
     lines.push_back("Titres équipés : " + player.getActiveTitleSummary());
     lines.push_back("Titres possédés : " + std::to_string(player.getTitles().size()));
     lines.push_back("Niveau : " + std::to_string(player.getLevel()));

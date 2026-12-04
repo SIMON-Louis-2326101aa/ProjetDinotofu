@@ -1,7 +1,5 @@
-// EN: Console.cpp briefly defines this Dinotofu module and its responsibilities.
-// FR: Console.cpp résume brièvement ce module de Dinotofu et ses responsabilités.
-// English: This file is part of Dinotofu. Code identifiers are written in English, while player-facing text can stay in French.
-// Français : Ce fichier fait partie de Dinotofu. Les identifiants du code sont en anglais, tandis que les textes affichés au joueur peuvent rester en français.
+// EN: Console.cpp implements UTF-8 terminal I/O, safe TTY-only ANSI themes, GUI input bridge, and output capture.
+// FR: Console.cpp implémente les E/S terminal UTF-8, les thèmes ANSI sur TTY réel, le pont d'entrée IG et la capture de sortie.
 
 #include "core/Console.hpp"
 
@@ -28,6 +26,11 @@
 #if defined(_WIN32)
 #define NOMINMAX
 #include <windows.h>
+#ifndef ENABLE_VIRTUAL_TERMINAL_PROCESSING
+#define ENABLE_VIRTUAL_TERMINAL_PROCESSING 0x0004
+#endif
+#else
+#include <unistd.h>
 #endif
 
 namespace
@@ -39,12 +42,25 @@ namespace
     };
 
     ConsoleTheme activeConsoleTheme = ConsoleTheme::Normal;
+    int activeCaptureDepth = 0;
+    bool exitResetHookRegistered = false;
+#if defined(_WIN32)
+    bool windowsAnsiVirtualTerminalEnabled = false;
+#endif
+
+    void resetConsoleAttributesOnExit()
+    {
+        if (Console::isAnsiStylingEnabled())
+        {
+            std::cout << "\033[0m" << std::flush;
+        }
+    }
 
     void applyConsoleTheme()
     {
-        // FR: l'IG récupère la sortie texte ; on évite donc les codes ANSI dans ce mode.
-        // EN: the GUI consumes text output, so ANSI escape codes are skipped there.
-        if (std::getenv("DINOTOFU_GUI_INPUT_MODE") != nullptr)
+        // FR: aucun code ANSI en mode IG, en capture ou lorsque stdout est redirigé.
+        // EN: skip ANSI escape codes in GUI mode, capture mode, or redirected stdout.
+        if (!Console::isAnsiStylingEnabled())
         {
             return;
         }
@@ -619,12 +635,67 @@ void Console::configureTerminalEncoding()
 #if defined(_WIN32)
     // EN: Dinotofu texts are encoded in UTF-8. Windows terminals may still start
     // with an old code page, which breaks French accents. We switch the current
-    // console to UTF-8 at runtime; Linux/macOS terminals are generally already UTF-8.
-    // FR: les textes Dinotofu sont encodés en UTF-8. Certains terminaux Windows
-    // démarrent encore avec une ancienne page de code, ce qui casse les accents.
+    // console to UTF-8 and enable ANSI virtual terminal processing at runtime.
+    // FR: les textes Dinotofu sont encodés en UTF-8. On bascule la console Windows
+    // en UTF-8 et on active le traitement ANSI natif à l'exécution.
     SetConsoleOutputCP(CP_UTF8);
     SetConsoleCP(CP_UTF8);
+    HANDLE outputHandle = GetStdHandle(STD_OUTPUT_HANDLE);
+    if (isWindowsConsoleHandle(outputHandle))
+    {
+        DWORD mode = 0;
+        if (GetConsoleMode(outputHandle, &mode) != 0)
+        {
+            if (SetConsoleMode(outputHandle, mode | ENABLE_VIRTUAL_TERMINAL_PROCESSING) != 0)
+            {
+                windowsAnsiVirtualTerminalEnabled = true;
+            }
+        }
+    }
     installWindowsUtf8ConsoleBuffers();
+#endif
+
+    if (!exitResetHookRegistered)
+    {
+        exitResetHookRegistered = true;
+        std::atexit(resetConsoleAttributesOnExit);
+    }
+}
+
+bool Console::isAnsiStylingEnabled()
+{
+    if (activeCaptureDepth > 0)
+    {
+        return false;
+    }
+
+    if (std::getenv("DINOTOFU_GUI_INPUT_MODE") != nullptr)
+    {
+        return false;
+    }
+
+    const char* noColor = std::getenv("NO_COLOR");
+    if (noColor != nullptr && noColor[0] != '\0')
+    {
+        return false;
+    }
+
+#if defined(_WIN32)
+    return windowsAnsiVirtualTerminalEnabled
+        && isWindowsConsoleHandle(GetStdHandle(STD_OUTPUT_HANDLE));
+#else
+    if (isatty(STDOUT_FILENO) == 0)
+    {
+        return false;
+    }
+
+    const char* term = std::getenv("TERM");
+    if (term != nullptr && std::string(term) == "dumb")
+    {
+        return false;
+    }
+
+    return true;
 #endif
 }
 
@@ -649,6 +720,13 @@ void Console::useCombatTheme()
 
 std::vector<std::string> Console::captureLines(const std::function<void()>& action)
 {
+    struct CaptureDepthGuard
+    {
+        CaptureDepthGuard() { ++activeCaptureDepth; }
+        ~CaptureDepthGuard() { --activeCaptureDepth; }
+    };
+
+    CaptureDepthGuard guard;
     std::ostringstream capture;
     std::streambuf* previousBuffer = std::cout.rdbuf(capture.rdbuf());
 
@@ -696,20 +774,36 @@ std::vector<std::string> Console::captureLines(const std::function<void()>& acti
 
 void Console::clear()
 {
-#if defined(_WIN32)
-    const int clearResult = system("cls");
-    (void)clearResult;
-#else
-    const char* term = std::getenv("TERM");
-    if (term != nullptr && std::string(term).empty() == false && std::string(term) != "dumb")
+    if (isAnsiStylingEnabled())
     {
-        const int clearResult = system("clear");
-        (void)clearResult;
         applyConsoleTheme();
+        std::cout << "\033[2J\033[H" << std::flush;
         return;
     }
 
-    std::cout << std::string(60, '\n');
+#if defined(_WIN32)
+    if (isWindowsConsoleHandle(GetStdHandle(STD_OUTPUT_HANDLE)))
+    {
+        const int clearResult = system("cls");
+        (void)clearResult;
+    }
+#else
+    if (isatty(STDOUT_FILENO) != 0)
+    {
+        const char* term = std::getenv("TERM");
+        if (term != nullptr && std::string(term).empty() == false && std::string(term) != "dumb")
+        {
+            const int clearResult = system("clear");
+            (void)clearResult;
+            applyConsoleTheme();
+            return;
+        }
+    }
+
+    if (std::getenv("DINOTOFU_GUI_INPUT_MODE") == nullptr && activeCaptureDepth == 0)
+    {
+        std::cout << std::string(60, '\n');
+    }
 #endif
     applyConsoleTheme();
 }
@@ -775,14 +869,9 @@ bool Console::readLine(std::string& line, bool trimLeadingWhitespace)
     }
 #endif
 
-    if (trimLeadingWhitespace)
-    {
-        if (!std::getline(std::cin >> std::ws, line))
-        {
-            return false;
-        }
-    }
-    else if (!std::getline(std::cin, line))
+    // EN: Always read a full line so pressing Enter on an empty line never blocks silently.
+    // FR: Lit toujours une ligne complète pour éviter qu'un appui sur Entrée vide ne bloque silencieusement.
+    if (!std::getline(std::cin, line))
     {
         return false;
     }
@@ -790,6 +879,11 @@ bool Console::readLine(std::string& line, bool trimLeadingWhitespace)
     if (!line.empty() && line.back() == '\r')
     {
         line.pop_back();
+    }
+
+    if (trimLeadingWhitespace)
+    {
+        trimLeadingWhitespaceInPlace(line);
     }
 
     return true;

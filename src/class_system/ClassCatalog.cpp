@@ -6,6 +6,7 @@
 // Description : Catalogue central des classes jouables. Il conserve l'ancien accès par index direct tout en ajoutant les menus par catégories.
 
 #include "class_system/ClassCatalog.hpp"
+#include "class_system/ClassPowerPackSystem.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -57,13 +58,13 @@ namespace
             {"Lame brisée", 180, 14, 32, 50, 3, 4, "risque, revanche et coups décisifs", ClassCategory::Melee},
             {"Martelier", 250, 14, 33, 50, 2, 3, "marteau, armure et brise-construction", ClassCategory::Melee},
 
-            {"Archer", 160, 10, 29, 44, 5, 3, "distance, précision et mobilité", ClassCategory::Distance},
-            {"Rôdeur", 180, 9, 27, 40, 5, 3, "distance, pistage et survie", ClassCategory::Distance},
-            {"Arbalétrier", 175, 12, 32, 46, 3, 3, "tir lourd, plus lent mais puissant", ClassCategory::Distance},
-            {"Chasseur", 190, 9, 24, 37, 4, 3, "traque, pièges et survie", ClassCategory::Distance},
-            {"Lanceur de dagues", 150, 12, 28, 50, 5, 3, "distance courte, multi-projectiles et critiques nets", ClassCategory::Distance},
-            {"Tireur", 165, 11, 31, 45, 3, 3, "visée, armes de trait et précision", ClassCategory::Distance},
-            {"Pisteur", 175, 10, 28, 41, 5, 3, "lecture de traces, chasse et survie", ClassCategory::Distance},
+            {"Archer", 158, 10, 30, 46, 4, 3, "distance pure, précision et mobilité", ClassCategory::Distance},
+            {"Rôdeur", 185, 9, 27, 40, 5, 3, "distance polyvalente, pistage et survie", ClassCategory::Distance},
+            {"Arbalétrier", 178, 13, 33, 47, 3, 3, "tir lourd, plancher élevé mais moins mobile", ClassCategory::Distance},
+            {"Chasseur", 200, 10, 26, 41, 4, 3, "traque robuste, pièges et endurance", ClassCategory::Distance},
+            {"Lanceur de dagues", 148, 12, 28, 52, 5, 3, "distance courte, multi-projectiles et critiques nets", ClassCategory::Distance},
+            {"Tireur", 162, 11, 32, 48, 3, 3, "visée froide, armes de trait et gros critiques", ClassCategory::Distance},
+            {"Pisteur", 190, 9, 25, 39, 6, 2, "lecture de traces, endurance et économie de soins", ClassCategory::Distance},
             {"Frondeur tactique", 155, 9, 25, 39, 5, 2, "harcèlement, contrôle léger et économie de munitions", ClassCategory::Distance},
             {"Éclaireur d'élite", 170, 12, 30, 47, 4, 3, "initiative, vision et retrait propre", ClassCategory::Distance},
             {"Javelinier", 190, 11, 29, 43, 4, 3, "projectiles lourds, allonge et repli court", ClassCategory::Distance},
@@ -80,14 +81,14 @@ namespace
             {"Ensorceleur", 145, 8, 27, 42, 4, 4, "magie instinctive et explosive", ClassCategory::Magic},
             {"Sorcier", 160, 7, 25, 40, 4, 4, "pactes, malédictions et risques", ClassCategory::Magic},
             {"Magicien", 135, 6, 30, 48, 4, 5, "gros potentiel magique, fragile", ClassCategory::Magic},
-            {"Pyromancien", 145, 8, 32, 50, 3, 5, "feu, burst et risques", ClassCategory::Magic},
-            {"Cryomancien", 160, 6, 25, 38, 4, 4, "contrôle, ralentissement et survie", ClassCategory::Magic},
-            {"Arcaniste", 150, 7, 31, 49, 4, 5, "magie pure et instable", ClassCategory::Magic},
-            {"Occultiste", 155, 9, 29, 45, 3, 5, "ombres, pactes et dégâts étranges", ClassCategory::Magic},
-            {"Mage fou", 140, 1, 36, 55, 3, 6, "résultats absurdes, parfois géniaux", ClassCategory::Magic},
-            {"Mage flame", 150, 9, 32, 50, 3, 5, "flammes rapides et dégâts croissants", ClassCategory::Magic},
-            {"Mage zodiacal", 155, 7, 33, 51, 4, 5, "sorts aléatoires liés aux signes", ClassCategory::Magic},
-            {"Électromancien", 145, 8, 31, 50, 3, 5, "choc, équipement métallique et burst nerveux", ClassCategory::Magic},
+            {"Pyromancien", 138, 7, 35, 55, 3, 5, "feu explosif, très haut plafond mais fragile", ClassCategory::Magic},
+            {"Cryomancien", 175, 7, 24, 37, 5, 4, "contrôle, ralentissement et meilleure tenue", ClassCategory::Magic},
+            {"Arcaniste", 148, 7, 31, 50, 4, 5, "magie pure, polyvalente et instable", ClassCategory::Magic},
+            {"Occultiste", 160, 10, 29, 44, 3, 5, "ombres, malédictions durables et pactes", ClassCategory::Magic},
+            {"Mage fou", 140, 1, 38, 58, 3, 6, "variance extrême : résultats absurdes ou brillants", ClassCategory::Magic},
+            {"Mage flame", 156, 11, 30, 46, 4, 5, "flammes rapides, dégâts réguliers et cadence soutenue", ClassCategory::Magic},
+            {"Mage zodiacal", 155, 7, 33, 52, 4, 5, "sorts imprévisibles liés aux signes", ClassCategory::Magic},
+            {"Électromancien", 142, 6, 33, 56, 3, 5, "choc, critiques nerveux et anti-armure métallique", ClassCategory::Magic},
             {"Gravemage", 155, 7, 28, 44, 4, 5, "runes lentes, défense magique et préparation", ClassCategory::Magic},
             {"Miragien", 140, 6, 26, 46, 4, 5, "illusions, erreurs de cible et duel mental", ClassCategory::Magic},
             {"Hydromancien", 155, 6, 25, 39, 5, 4, "eau, amortissement et soins mineurs", ClassCategory::Magic},
@@ -341,6 +342,7 @@ namespace
             + " | " + classSurvivalBand(currentClass)
             + " | " + classCritBand(currentClass)
             + " | " + classBalanceWarning(currentClass));
+        lines.push_back("    Pack de pouvoirs : " + ClassPowerPackSystem::buildCompactSummary(currentClass.name));
         lines.push_back("    Synergie attendue : " + classEquipmentExpectationLine(currentClass));
         lines.push_back("    Potions de soin : " + std::to_string(currentClass.healingPotionCount));
         lines.push_back("    Potions de dégâts : " + std::to_string(currentClass.damagePotionCount));
@@ -590,71 +592,23 @@ PlayerClass ClassCatalog::createClassByName(const std::string& className)
     return createClassFromNormalizedName(normalizeClassName(className));
 }
 
-// EN: createEvolvedClassFromClass declares or implements a focused behavior used by this module.
-// FR: createEvolvedClassFromClass déclare ou implémente un comportement précis utilisé par ce module.
+// EN: createEvolvedClassFromClass builds a role-appropriate evolved class using ClassPowerPackSystem.
+// FR: createEvolvedClassFromClass construit une classe évoluée cohérente avec le rôle via ClassPowerPackSystem.
 PlayerClass ClassCatalog::createEvolvedClassFromClass(const std::string& currentClass)
 {
-    std::string normalizedName = normalizeClassName(currentClass);
+    const PlayerClass baseClass = createClassByName(currentClass);
+    const ClassPowerPack pack = ClassPowerPackSystem::getPackForClass(currentClass);
 
-    if (normalizedName == normalizeClassName("Chevalier"))
-    {
-        return PlayerClass("Chevalier éveillé", 315, 10, 31, 47, 5, 3);
-    }
-
-    if (normalizedName == normalizeClassName("Assassin")
-        || normalizedName == normalizeClassName("Classe Légère")
-        || normalizedName == normalizeClassName("Roublard"))
-    {
-        return PlayerClass("Assassin éveillé", 215, 16, 39, 70, 6, 3);
-    }
-
-    if (normalizedName == normalizeClassName("Colosse")
-        || normalizedName == normalizeClassName("Classe Lourde"))
-    {
-        return PlayerClass("Colosse éveillé", 520, 8, 23, 40, 2, 3);
-    }
-
-    if (normalizedName == normalizeClassName("Mage flame")
-        || normalizedName == normalizeClassName("Pyromancien"))
-    {
-        return createClassByName("Arcaniste");
-    }
-
-    if (normalizedName == normalizeClassName("Tank sacré")
-        || normalizedName == normalizeClassName("Sanctus"))
-    {
-        return createClassByName("Paladin");
-    }
-
-    if (normalizedName == normalizeClassName("Lancier"))
-    {
-        return PlayerClass("Maître de la hampe", 295, 13, 35, 52, 4, 3);
-    }
-
-    if (normalizedName == normalizeClassName("Archer")
-        || normalizedName == normalizeClassName("Rôdeur")
-        || normalizedName == normalizeClassName("Chasseur"))
-    {
-        return PlayerClass("Tireur éveillé", 230, 13, 36, 54, 4, 3);
-    }
-
-    if (normalizedName == normalizeClassName("Mage")
-        || normalizedName == normalizeClassName("Magicien")
-        || normalizedName == normalizeClassName("Ensorceleur")
-        || normalizedName == normalizeClassName("Sorcier"))
-    {
-        return PlayerClass("Mage éveillé", 210, 10, 38, 62, 4, 5);
-    }
-
-    PlayerClass baseClass = createClassByName(currentClass);
+    // EN: Ensure every evolution is a genuine upgrade aligned with its archetype (fixing legacy Pyromancer/Sacred Tank regressions).
+    // FR: Garantit que chaque évolution est une vraie progression cohérente avec son archétype (sans régression de stats).
     return PlayerClass(
-        baseClass.getName() + " éveillé",
-        baseClass.getMaxHp() + 80,
-        baseClass.getMinDamage() + 3,
-        baseClass.getMaxDamage() + 8,
-        baseClass.getCriticalDamage() + 12,
-        baseClass.getHealingPotionCount(),
-        baseClass.getDamagePotionCount()
+        pack.evolvedClassName,
+        baseClass.getMaxHp() + pack.evolvedHpBonus,
+        baseClass.getMinDamage() + pack.evolvedMinDamageBonus,
+        baseClass.getMaxDamage() + pack.evolvedMaxDamageBonus,
+        baseClass.getCriticalDamage() + pack.evolvedCritBonus,
+        baseClass.getHealingPotionCount() + pack.evolvedHealPotionBonus,
+        baseClass.getDamagePotionCount() + pack.evolvedDamagePotionBonus
     );
 }
 

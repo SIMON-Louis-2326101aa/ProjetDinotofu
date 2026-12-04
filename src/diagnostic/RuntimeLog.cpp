@@ -60,9 +60,9 @@ namespace
         }
 
         std::ofstream file(path, std::ios::app);
-        file << "DINOTOFU - journal de session beta" << '\n';
-        file << "Ce fichier aide a envoyer les evenements combats/exploration au dev." << '\n';
-        file << "Il ne remplace pas une sauvegarde et peut etre supprime sans risque." << '\n';
+        file << "DINOTOFU - journal de session bêta" << '\n';
+        file << "Ce fichier aide à envoyer les événements combats/exploration au dev." << '\n';
+        file << "Il ne remplace pas une sauvegarde et peut être supprimé sans risque." << '\n';
         file << "---" << '\n';
     }
 }

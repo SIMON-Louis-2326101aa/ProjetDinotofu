@@ -1,3 +1,6 @@
+// EN: AccountNameDialog.cpp implements the Qt modal dialog used to create a new player account.
+// FR: AccountNameDialog.cpp implémente la fenêtre Qt permettant de saisir le nom d'un nouveau compte joueur.
+
 #include "AccountNameDialog.hpp"
 
 #include <QVBoxLayout>

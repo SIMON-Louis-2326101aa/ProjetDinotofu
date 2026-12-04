@@ -1,58 +1,113 @@
-// EN: MenuFrame.cpp centralizes small terminal UI helpers used by multiple menus.
-// FR: MenuFrame.cpp centralise de petits helpers d'interface terminal utilisés par plusieurs menus.
-// English: This file is part of Dinotofu. Code identifiers are written in English, while player-facing text can stay in French.
-// Français : Ce fichier fait partie de Dinotofu. Les identifiants du code sont en anglais, tandis que les textes affichés au joueur peuvent rester en français.
+// EN: MenuFrame.cpp centralizes terminal menu framing with safe TTY-only ANSI styling.
+// FR: MenuFrame.cpp centralise l'encadrement des menus terminal avec un style ANSI sûr (actif uniquement sur TTY réel).
 
 #include "interface/menu/common/MenuFrame.hpp"
 
+#include "core/Console.hpp"
+
 #include <iostream>
 
-// EN: title prints a normalized framed title for terminal menus.
-// FR: title affiche un titre encadré normalisé pour les menus terminal.
+namespace
+{
+    // EN: Restores foreground weight and bright white text without resetting the active theme background.
+    // FR: Restaure l'épaisseur et le blanc vif sans casser la couleur de fond du thème actif (normal ou combat).
+    const char* fgReset()
+    {
+        return "\033[22;97m";
+    }
+}
+
 void MenuFrame::title(const std::string& text)
 {
+    if (Console::isAnsiStylingEnabled())
+    {
+        std::cout << "\033[1;93m========== " << text << " ==========" << fgReset() << std::endl;
+        return;
+    }
+
     std::cout << "========== " << text << " ==========" << std::endl;
 }
 
-// EN: subtitle prints a compact contextual line under a menu title.
-// FR: subtitle affiche une ligne de contexte compacte sous un titre de menu.
 void MenuFrame::subtitle(const std::string& text)
 {
+    if (Console::isAnsiStylingEnabled())
+    {
+        std::cout << "\033[36m" << text << fgReset() << std::endl;
+        return;
+    }
+
     std::cout << text << std::endl;
 }
 
-// EN: separator prints a simple horizontal separator.
-// FR: separator affiche une séparation horizontale simple.
 void MenuFrame::separator()
 {
+    if (Console::isAnsiStylingEnabled())
+    {
+        std::cout << "\033[90m--------------------------------------------------" << fgReset() << std::endl;
+        return;
+    }
+
     std::cout << "----------------------------------------" << std::endl;
 }
 
-// EN: option prints a normalized numbered menu option.
-// FR: option affiche une option numérotée de menu de façon normalisée.
 void MenuFrame::option(int number, const std::string& label)
 {
+    if (Console::isAnsiStylingEnabled())
+    {
+        const char* numberColor = (number == 0) ? "\033[1;90m" : "\033[1;96m";
+        std::cout << numberColor << "[" << number << "]" << fgReset() << " " << label << std::endl;
+        return;
+    }
+
     std::cout << number << " : " << label << std::endl;
 }
 
-// EN: backOption prints the normalized return/cancel option.
-// FR: backOption affiche l'option normalisée de retour/annulation.
+void MenuFrame::lockedOption(int number, const std::string& label)
+{
+    if (Console::isAnsiStylingEnabled())
+    {
+        std::cout << "\033[90m[" << number << "] [Verrouillé] " << label << fgReset() << std::endl;
+        return;
+    }
+
+    std::cout << number << " : [Verrouillé] " << label << std::endl;
+}
+
+void MenuFrame::hint(const std::string& text)
+{
+    if (Console::isAnsiStylingEnabled())
+    {
+        std::cout << "\033[2;37m    " << text << fgReset() << std::endl;
+        return;
+    }
+
+    std::cout << "    " << text << std::endl;
+}
+
 void MenuFrame::backOption(const std::string& label)
 {
     option(0, label);
 }
 
-// EN: prompt prints the terminal input marker.
-// FR: prompt affiche le marqueur de saisie terminal.
 void MenuFrame::prompt()
 {
     std::cout << std::endl;
+    if (Console::isAnsiStylingEnabled())
+    {
+        std::cout << "\033[1;92mRéponse : " << fgReset() << std::flush;
+        return;
+    }
+
     std::cout << "Réponse : ";
 }
 
-// EN: end closes a framed menu visually.
-// FR: end ferme visuellement un menu encadré.
 void MenuFrame::end()
 {
+    if (Console::isAnsiStylingEnabled())
+    {
+        std::cout << "\033[1;93m==================================================" << fgReset() << std::endl;
+        return;
+    }
+
     std::cout << "========================================" << std::endl;
 }

@@ -8,8 +8,10 @@
 #include "core/Console.hpp"
 
 #include "character/SpecialCharacterDialogueCatalog.hpp"
+#include "entity/Player.hpp"
 #include "interface/menu/common/MessageScreen.hpp"
 #include "interface/GuiDebugExporter.hpp"
+#include "interface/TerminalInterface.hpp"
 #include "interface/model/CombatStateSnapshot.hpp"
 
 #include <string>
@@ -20,43 +22,77 @@ void CombatDisplay::displayCombatResult(
     const Entity& combattant2
 )
 {
+    const Player* p1 = dynamic_cast<const Player*>(&combattant1);
+    const Player* p2 = dynamic_cast<const Player*>(&combattant2);
+    const bool concise = (p1 != nullptr && p1->usesConciseCombatDisplay())
+        || (p2 != nullptr && p2->usesConciseCombatDisplay())
+        || TerminalInterface::isConciseCombatDisplay();
+
     std::vector<std::string> lines;
 
-    // FR: ces lignes restent lisibles en terminal, mais donnent aussi à l'IG
-    // des paires label/valeur propres pour créer des cartes de résultat.
-    lines.push_back("Combattant 1 : " + combattant1.getName());
-    lines.push_back("PV combattant 1 : " + std::to_string(combattant1.getHp()) + "/" + std::to_string(combattant1.getMaxHp()));
-    lines.push_back("Combattant 2 : " + combattant2.getName());
-    lines.push_back("PV combattant 2 : " + std::to_string(combattant2.getHp()) + "/" + std::to_string(combattant2.getMaxHp()));
+    if (concise)
+    {
+        lines.push_back(
+            combattant1.getName() + " (" + std::to_string(combattant1.getHp()) + "/" + std::to_string(combattant1.getMaxHp()) + " PV)"
+            + " vs "
+            + combattant2.getName() + " (" + std::to_string(combattant2.getHp()) + "/" + std::to_string(combattant2.getMaxHp()) + " PV)"
+        );
 
-    if (combattant1.isDead() && combattant2.isDead())
-    {
-        lines.push_back("Résultat : double effondrement");
-        lines.push_back("Vainqueur : aucun");
-        lines.push_back("Les deux combattants s'effondrent en même temps.");
-        lines.push_back("L'arène reste silencieuse... aucun vainqueur clair.");
-    }
-    else if (combattant1.isDead())
-    {
-        lines.push_back("Résultat : victoire de " + combattant2.getName());
-        lines.push_back("Vainqueur : " + combattant2.getName());
-        lines.push_back("Vaincu : " + combattant1.getName());
-        lines.push_back(combattant1.getName() + " tombe au sol.");
-        lines.push_back(combattant2.getName() + " remporte le duel.");
-    }
-    else if (combattant2.isDead())
-    {
-        lines.push_back("Résultat : victoire de " + combattant1.getName());
-        lines.push_back("Vainqueur : " + combattant1.getName());
-        lines.push_back("Vaincu : " + combattant2.getName());
-        lines.push_back(combattant2.getName() + " tombe au sol.");
-        lines.push_back(combattant1.getName() + " remporte le duel.");
+        if (combattant1.isDead() && combattant2.isDead())
+        {
+            lines.push_back("Résultat : double effondrement (aucun vainqueur).");
+        }
+        else if (combattant1.isDead())
+        {
+            lines.push_back("Vainqueur : " + combattant2.getName() + " | Vaincu : " + combattant1.getName() + ".");
+        }
+        else if (combattant2.isDead())
+        {
+            lines.push_back("Vainqueur : " + combattant1.getName() + " | Vaincu : " + combattant2.getName() + ".");
+        }
+        else
+        {
+            lines.push_back("Résultat : arrêt sans vainqueur.");
+        }
     }
     else
     {
-        lines.push_back("Résultat : arrêt sans vainqueur");
-        lines.push_back("Vainqueur : aucun");
-        lines.push_back("Le combat s'arrête sans vainqueur.");
+        // FR: ces lignes restent lisibles en terminal, mais donnent aussi à l'IG
+        // des paires label/valeur propres pour créer des cartes de résultat.
+        lines.push_back("Combattant 1 : " + combattant1.getName());
+        lines.push_back("PV combattant 1 : " + std::to_string(combattant1.getHp()) + "/" + std::to_string(combattant1.getMaxHp()));
+        lines.push_back("Combattant 2 : " + combattant2.getName());
+        lines.push_back("PV combattant 2 : " + std::to_string(combattant2.getHp()) + "/" + std::to_string(combattant2.getMaxHp()));
+
+        if (combattant1.isDead() && combattant2.isDead())
+        {
+            lines.push_back("Résultat : double effondrement");
+            lines.push_back("Vainqueur : aucun");
+            lines.push_back("Les deux combattants s'effondrent en même temps.");
+            lines.push_back("L'arène reste silencieuse... aucun vainqueur clair.");
+        }
+        else if (combattant1.isDead())
+        {
+            lines.push_back("Résultat : victoire de " + combattant2.getName());
+            lines.push_back("Vainqueur : " + combattant2.getName());
+            lines.push_back("Vaincu : " + combattant1.getName());
+            lines.push_back(combattant1.getName() + " tombe au sol.");
+            lines.push_back(combattant2.getName() + " remporte le duel.");
+        }
+        else if (combattant2.isDead())
+        {
+            lines.push_back("Résultat : victoire de " + combattant1.getName());
+            lines.push_back("Vainqueur : " + combattant1.getName());
+            lines.push_back("Vaincu : " + combattant2.getName());
+            lines.push_back(combattant2.getName() + " tombe au sol.");
+            lines.push_back(combattant1.getName() + " remporte le duel.");
+        }
+        else
+        {
+            lines.push_back("Résultat : arrêt sans vainqueur");
+            lines.push_back("Vainqueur : aucun");
+            lines.push_back("Le combat s'arrête sans vainqueur.");
+        }
     }
 
     MessageScreen::show("RÉSULTAT DU COMBAT", "combat.result", lines, false);
@@ -123,5 +159,10 @@ void CombatDisplay::displayCombatState(const GuiCombatStateSnapshot& snapshot, b
 {
     GuiDebugExporter::exportCombat(snapshot);
 
-    MessageScreen::show(snapshot.title, snapshot.screenId, CombatStateSnapshot::toDisplayLines(snapshot), waitAndClear);
+    MessageScreen::show(
+        snapshot.title,
+        snapshot.screenId,
+        CombatStateSnapshot::toDisplayLines(snapshot, TerminalInterface::isConciseCombatDisplay()),
+        waitAndClear
+    );
 }

@@ -34,9 +34,34 @@ const std::vector<WorldMapPlace>& WorldMap::getPlaces()
         {"kitsune_nine_sparks", "Sentier des Neuf Étincelles", "Sanctuaire kitsuné des Neuf Étincelles", "Neuf lanternes marquent un sentier dont l'ordre change selon l'heure et l'humeur des esprits.", "torii, lanternes, feu follet", 18, false, false, true},
         {"pure_mana_confluence", "Confluence des trois halos", "Confluence du Mana pur", "Trois courants de mana se rencontrent sans se mélanger et altèrent brièvement sons, couleurs et sorts.", "rivières de mana, halos instables", 20, false, false, true},
         {"floating_island_anchor", "Ancre des îles flottantes", "Archipel des îles flottantes", "Des blocs de roche dérivent autour d'une ancienne ancre de pierre, reliés par des courants ascendants imprévisibles.", "îlots suspendus, nuages rapides", 23, false, false, true},
-        {"city_arena_valebrume", "Arène urbaine de Valebrume", "Ville", "Arène de pierre réservée aux combats uniques et aux entraînements.", "arène de pierre, gradins simples", 1, true, true, false}
+        {"city_arena_valebrume", "Arène urbaine de Valebrume", "Ville", "Arène de pierre réservée aux combats uniques et aux entraînements.", "arène de pierre, gradins simples", 1, true, true, false},
+        {"pyrite_blood_lake", "Lac couleur sang de Pyrite", "Bois de la Corruption", "Étendue sombre bordée d'arbres tordus, réputée à la frontière de l'Empire de Pyrite pour ses rumeurs inquiétantes.", "lac carmin, forêt dense, brume lourde", 16, false, false, true},
+        {"pyrite_tiered_ruins", "Bastions ruinés de Pyrite", "Crypte du Sombre-Lien", "Anciens postes de garde incendiés reconvertis en repaires de bandits et de cultes clandestins.", "remparts calcinés, bannières déchirées", 18, false, false, true},
+        {"protector_oasis_market", "Oasis des effigies du Protecteur", "Désert d'argile rouge", "Halte caravanière du Royaume Protecteur où des statuettes du Protecteur veillent sur chaque étal.", "oasis chaude, voiles ocre, effigies de sable", 11, false, false, true},
+        {"umbra_noctis_ridge", "Corniche d'Umbra Noctis", "Falaises des drakes gris", "Crête sombre menant vers les montagnes du Royaume de la Nuit, jalonnée de petites statues lunaires.", "roche noire, statues de lune, vent nocturne", 14, false, false, true},
+        {"syvara_ash_caldera", "Caldeira de cendres de Syvara", "Montagne froide", "Faille volcanique aux confins de la Toundra des Éléments où la roche fume au milieu de la neige.", "basalte chaud, neige grise, fumerolles", 16, false, false, true},
+        {"nelya_frost_spire", "Aiguille boréale de Nelya", "Glacier des Serments froids", "Flèche de glace bleue vénérée par les voyageurs du versant glacé de la Toundra des Éléments.", "cristaux boréaux, givre pur, reflets bleus", 17, false, false, true},
+        {"manaology_crystal_bridge", "Ponts translucides de Manaologie", "Confluence du Mana pur", "Passerelles de mana figé qui vibrent sous les pas et relient des terrasses saturées d'énergie.", "ponts translucides, aurores d'arcane", 20, false, false, true},
+        {"knowledge_automaton_spire", "Ateliers flottants de la Connaissance", "Archipel des îles flottantes", "Îlots d'érudits et d'automates de forge reliés par des arches lumineuses au-dessus des nuages.", "tours de cuivre, engrenages, ciel ouvert", 22, false, false, true},
+        {"dwarven_underway_hub", "Carrefour des galeries naines", "Mine sifflante", "Nœud souterrain monumental appartenant au réseau nain qui relie discrètement les sous-sols de plusieurs pays.", "voûtes gravées, rails nains, lanternes ambre", 9, false, false, true},
+        {"palentopia_tide_gate", "Dôme des marées de Palentopia", "Canaux de brume bleue", "Écluse côtière d'où partent les récits sur Palentopia, la cité sous-marine alliée aux forges naines.", "arches marines, courants bleus, algues lumineuses", 15, false, false, true}
     };
     return places;
+}
+
+const std::vector<WorldRealmInfo>& WorldMap::getRealms()
+{
+    static const std::vector<WorldRealmInfo> realms = {
+        {"obliv_start", "Terres de départ (région de Valebrume / Obliv)", "Ordre (Orimaru) et Lumière (Ariel & Numaios)", "Jeune pays d'environ un siècle : forêts, grottes, villages et routes d'aventuriers.", 1, true},
+        {"pyrite_empire", "Empire de Pyrite", "Ténèbres (Xermeros) dans la capitale, Ordre (Orimaru) hors des murs", "Capitale colossale à plusieurs niveaux, quatre grandes villes, forêts denses, ruines et lac couleur sang.", 2, false},
+        {"protector_kingdom", "Royaume Protecteur", "Le Protecteur", "Grand désert antique vieux de plus de quatre siècles, oasis fortifiées et cités régies par des régents.", 3, false},
+        {"night_kingdom", "Royaume de la Nuit", "Lune (Luna) et temples discrets d'Orimaru", "Montagnes d'ombre comme Umbra Noctis, petites forêts dispersées et cités prisées des lames discrètes.", 4, false},
+        {"elements_tundra", "Toundra des Éléments", "Feu (Syvara) côté volcanique, Eau/Glace (Nelya) côté boréal", "Terres draconiques scindées entre chaleur volcanique et glaces éternelles, trois grandes cités par versant.", 5, false},
+        {"manaology", "Manaologie", "Nature (Lamilis) et courants de mana", "Contrées saturées d'arcane où coexistent fées, kitsuné et confluences élémentaires.", 6, false},
+        {"divine_knowledge_archipelago", "Pays de la Connaissance Divine", "Connaissance (Lymerie) et panthéon ouvert", "Archipel de villes flottantes habitées par des érudits, peuples anthropomorphes et automates de forge.", 8, false},
+        {"dwarf_palentopia_alliance", "Alliance des Nains et de Palentopia", "Forges naines, Connaissance (Lymerie) et Océan (Elymarée)", "Immense réseau de cités souterraines naines reliées sous les pays jusqu'à la cité sous-marine de Palentopia.", 9, false}
+    };
+    return realms;
 }
 
 std::vector<WorldMapPlace> WorldMap::getPlacesForBiome(const std::string& biomeName)
@@ -79,6 +104,22 @@ std::vector<std::string> WorldMap::buildPlacePreviewLines(const std::string& bio
         {
             lines.push_back("  Silhouette de lieu grisée/enfumée : le nom et le détail restent inconnus.");
         }
+    }
+    return lines;
+}
+
+std::vector<std::string> WorldMap::buildWorldCartographyLines()
+{
+    std::vector<std::string> lines;
+    lines.push_back("Cartographie connue de la guilde (régions et royaumes répertoriés) :");
+    for (const WorldRealmInfo& realm : getRealms())
+    {
+        lines.push_back(
+            "- " + realm.name
+            + (realm.openInCurrentBuild ? " [Région active]" : " [Récits de cartographes / palier " + std::to_string(realm.estimatedTier) + "]")
+        );
+        lines.push_back("  Géographie : " + realm.geographySummary);
+        lines.push_back("  Cultes publics connus : " + realm.mainReligion + ".");
     }
     return lines;
 }

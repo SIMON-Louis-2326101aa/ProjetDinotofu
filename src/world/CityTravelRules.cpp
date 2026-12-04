@@ -464,6 +464,12 @@ std::vector<std::string> CityTravelRules::buildSchematicMapLines(const Player& p
             lines.push_back("- " + std::string(biome.initiallyKnown ? "visible" : "gris/enfumé") + " : " + biome.biomeName + " à " + std::to_string(biome.distanceKm) + " km — ambiance : " + biome.backgroundTheme + ".");
         }
     }
+    lines.push_back("");
+    for (const std::string& realmLine : WorldMap::buildWorldCartographyLines())
+    {
+        lines.push_back(realmLine);
+    }
+    lines.push_back("");
     lines.push_back("Note : cette carte est volontairement schématique. Le vrai hub cliquable arrivera avec la bible pixel-art et les assets.");
     lines.push_back("Accessibilité : l’image ne devra jamais cacher une condition, un danger, un coût ou une récompense.");
     return lines;

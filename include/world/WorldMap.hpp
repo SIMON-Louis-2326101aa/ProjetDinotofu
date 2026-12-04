@@ -19,12 +19,24 @@ struct WorldMapPlace
     bool questIllustrationRecommended = false;
 };
 
+struct WorldRealmInfo
+{
+    std::string id;
+    std::string name;
+    std::string mainReligion;
+    std::string geographySummary;
+    int estimatedTier = 1;
+    bool openInCurrentBuild = false;
+};
+
 class WorldMap
 {
 public:
     static const std::vector<WorldMapPlace>& getPlaces();
+    static const std::vector<WorldRealmInfo>& getRealms();
     static std::vector<WorldMapPlace> getPlacesForBiome(const std::string& biomeName);
     static std::vector<std::string> buildPlacePreviewLines(const std::string& biomeName, int distanceKm, bool known);
+    static std::vector<std::string> buildWorldCartographyLines();
     static std::string fogStateText(bool known);
 };
 

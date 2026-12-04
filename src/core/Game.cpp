@@ -2777,6 +2777,7 @@ void Game::openInterfaceSettingsMenu()
         if (choice == 7)
         {
             mainPlayer.setConciseCombatDisplay(!mainPlayer.usesConciseCombatDisplay());
+            TerminalInterface::syncDisplayPreferences(mainPlayer.getInterfaceHintFrequency(), mainPlayer.usesConciseCombatDisplay());
             saveCurrentProgress("Affichage combat");
             MessageScreen::show(
                 "AFFICHAGE COMBAT",
@@ -2793,6 +2794,7 @@ void Game::openInterfaceSettingsMenu()
         {
             mainPlayer.setInterfaceHintFrequency(value);
             mainPlayer.forceTerminalImagePolicy();
+            TerminalInterface::syncDisplayPreferences(mainPlayer.getInterfaceHintFrequency(), mainPlayer.usesConciseCombatDisplay());
             saveCurrentProgress("Paramètres d'indications");
             MessageScreen::show(
                 "PARAMÈTRES",

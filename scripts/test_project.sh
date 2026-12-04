@@ -224,6 +224,9 @@ run_bg_test "title_progress_system" "tests/TitleProgressSystemTest.cpp" "$PROJEC
 run_bg_test "account_aware_ultimate_title" "tests/AccountAwareUltimateTitleTest.cpp" "$PROJECT_OBJECTS"
 run_bg_test "cheat_legacy_codes" "tests/CheatLegacyCodesTest.cpp" "$PROJECT_OBJECTS"
 run_bg_test "guild_finance" "tests/GuildFinanceSystemTest.cpp" "$PROJECT_OBJECTS"
+run_bg_test "display_verbosity" "tests/DisplayVerbositySystemTest.cpp" "$PROJECT_OBJECTS"
+run_bg_test "class_power_packs" "tests/ClassPowerPackSystemTest.cpp" "$PROJECT_OBJECTS"
+run_bg_test "race_origins_worldmap" "tests/RaceOriginsAndWorldMapTest.cpp" "$PROJECT_OBJECTS"
 
 VERSION="$(bash ./scripts/get_version.sh)"
 [[ -n "$VERSION" ]] || fail "version introuvable"
@@ -567,7 +570,7 @@ grep -q 'InventorySelection::openCraft(mainPlayer)' src/core/Game.cpp || fail "a
 pass "bureau de change, légende monétaire unique et accès direct à l'artisanat protégés"
 
 grep -q 'command == "retour"' src/interface/TerminalInterface.cpp || fail "alias texte retour absent des menus terminal"
-[[ "$(grep -c 'command == \"aide\"' src/interface/TerminalInterface.cpp)" -ge 2 ]] || fail "aide de sélection terminal absente d'un des deux lecteurs de menu"
+[[ "$(grep -c 'command == "aide"' src/interface/TerminalInterface.cpp)" -ge 2 ]] || fail "aide de sélection terminal absente d'un des deux lecteurs de menu"
 grep -q 'Choix disponibles :' src/interface/TerminalInterface.cpp || fail "liste des choix valides absente après erreur de saisie"
 grep -q 'activeCombatStatusSummary' src/interface/menu/CombatMenu.cpp || fail "résumé des états actifs absent du menu de combat"
 grep -q 'Posture actuelle :' src/interface/menu/CombatMenu.cpp || fail "posture défensive active non visible dans le menu de combat"
@@ -959,5 +962,12 @@ grep -q 'salaires_recrues_impayes' src/interface/menu/quest/QuestTeamMenu.cpp ||
 grep -q 'objectifs_communs_recrues' src/interface/menu/quest/QuestTeamMenu.cpp || fail "exception de salaire pour objectif commun absente"
 grep -q 'sauvetages_relation_recrues' src/interface/menu/quest/QuestTeamMenu.cpp || fail "les sauvetages ne nourrissent plus la relation compagnon"
 pass "recrues : engagement réel, amitié, motivation et salaire protégés"
+
+wait_bg_test "display_verbosity" "test de verbosité d'affichage, mode concis et échappement JSON en échec"
+pass "verbosité d'affichage (null/faible/normal/forte, combat concis/détaillé) et échappement JSON validés"
+wait_bg_test "class_power_packs" "test du refactor des classes, packs de pouvoirs et évolutions en échec"
+pass "refactor des classes : packs de pouvoirs, identités de base et évolutions validés sur 100% du catalogue"
+wait_bg_test "race_origins_worldmap" "test des nouvelles races, régimes alimentaires, cartographie et panthéon public en échec"
+pass "26 races (dont monstres semi-civilisés), régimes alimentaires, lieux et panthéon public validés"
 
 echo "Tous les tests Dinotofu sont passés."

@@ -1,9 +1,14 @@
-// EN: InitiativeQueue.cpp builds and sorts initiative entries.
-// FR: InitiativeQueue.cpp construit et trie les entrées d'initiative.
+// EN: InitiativeQueue.cpp implements initiative roll ordering and Dexterity-based base initiative scoring.
+// FR: InitiativeQueue.cpp implémente le tri des jets d'initiative et le calcul d'initiative de base selon la Dextérité.
 
 #include "combat/initiative/InitiativeQueue.hpp"
+#include "combat/initiative/InitiativeRules.hpp"
 
+#include "combat/summon/Summon.hpp"
 #include "core/Random.hpp"
+#include "entity/Boss.hpp"
+#include "entity/Monster.hpp"
+#include "entity/Player.hpp"
 
 #include <algorithm>
 
@@ -36,4 +41,27 @@ void InitiativeQueue::rollAndSort(Random& random)
 const std::vector<InitiativeRoll>& InitiativeQueue::getEntries() const
 {
     return entries;
+}
+
+int InitiativeRules::playerBaseScore(const Player& player)
+{
+    return std::max(1, player.getAttributes().getDexterity() * 2 + player.getLevel());
+}
+
+int InitiativeRules::monsterBaseScore(const Monster& monster)
+{
+    int score = monster.getLevel() * 2 + std::max(1, monster.getMaxDamage() / 4);
+    if (monster.isElite()) score += 3;
+    if (monster.isEvolved()) score += 2;
+    return std::max(1, score);
+}
+
+int InitiativeRules::bossBaseScore(const Boss& boss)
+{
+    return std::max(1, 12 + boss.getBossId() / 2 + boss.getMaxDamage() / 5);
+}
+
+int InitiativeRules::summonBaseScore(const Player& owner, const Summon& summon)
+{
+    return std::max(1, playerBaseScore(owner) - 3 + summon.getMaxDamage() / 6);
 }

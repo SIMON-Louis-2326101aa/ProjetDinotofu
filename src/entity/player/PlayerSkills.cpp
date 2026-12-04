@@ -15,6 +15,7 @@
 #include "progression/TechniqueProgressionRules.hpp"
 #include "progression/TitleCatalog.hpp"
 #include "character/RaceCatalog.hpp"
+#include "class_system/ClassPowerPackSystem.hpp"
 #include "combat/system/CombatClassSystem.hpp"
 #include "interface/menu/common/MessageScreen.hpp"
 #include "item/equipment/EquipmentWeightRules.hpp"
@@ -1194,7 +1195,11 @@ void Player::refreshLevelAndIdentitySkills(bool silent)
         unlockPassiveSkill("infernal_fire_resistance", currentRace == CharacterRace::Tiefling ? "Résistance infernale tieffeline" : "Résistance infernale démoniaque", silent);
     }
 
-    if (currentRace == CharacterRace::Dwarf || currentRace == CharacterRace::Vampire || currentRace == CharacterRace::HalfDragon)
+    if (currentRace == CharacterRace::Dwarf
+        || currentRace == CharacterRace::Vampire
+        || currentRace == CharacterRace::HalfDragon
+        || currentRace == CharacterRace::ForgeAutomaton
+        || currentRace == CharacterRace::ScholarSkeleton)
     {
         unlockPassiveSkill("minor_cold_resistance", currentRace == CharacterRace::Vampire ? "Résistance froide vampirique" : "Résistance légère au froid", silent);
     }
@@ -1205,6 +1210,8 @@ void Player::refreshLevelAndIdentitySkills(bool silent)
         if (currentRace == CharacterRace::Fairy) fireWeaknessName = "Faiblesse des ailes aux flammes";
         else if (currentRace == CharacterRace::Vampire) fireWeaknessName = "Faiblesse vampirique au feu";
         else if (currentRace == CharacterRace::SemiBird) fireWeaknessName = "Faiblesse des plumes aux flammes";
+        else if (currentRace == CharacterRace::AwakenedSlime) fireWeaknessName = "Faiblesse gélatineuse au feu";
+        else if (currentRace == CharacterRace::ScholarSkeleton) fireWeaknessName = "Faiblesse osseuse au feu";
         unlockPassiveSkill("fire_vulnerability", fireWeaknessName, silent);
     }
 
@@ -1257,6 +1264,27 @@ void Player::refreshLevelAndIdentitySkills(bool silent)
     {
         unlockPassiveSkill("fairy_mana_sense", currentRace == CharacterRace::Fairy ? "Sens féerique du mana" : "Sens lumineux du mana", silent);
     }
+    else if (currentRace == CharacterRace::ForgeAutomaton)
+    {
+        unlockPassiveSkill("automaton_chassis", "Châssis de forge", silent);
+        unlockPassiveSkill("temperature_adaptation", "Isolation thermique de châssis", silent);
+    }
+    else if (currentRace == CharacterRace::AwakenedSlime)
+    {
+        unlockPassiveSkill("slime_fluid_body", "Corps gélatineux", silent);
+    }
+    else if (currentRace == CharacterRace::CounterGoblin)
+    {
+        unlockPassiveSkill("goblin_ledger_instinct", "Flair de comptoir gobelin", silent);
+    }
+    else if (currentRace == CharacterRace::MinerKobold)
+    {
+        unlockPassiveSkill("dwarven_mine_sense", "Sens des galeries kobold", silent);
+    }
+    else if (currentRace == CharacterRace::ScholarSkeleton)
+    {
+        unlockPassiveSkill("skeleton_undead_calm", "Calme d'outre-tombe", silent);
+    }
 
     if (level >= 3)
     {
@@ -1266,37 +1294,22 @@ void Player::refreshLevelAndIdentitySkills(bool silent)
     std::string className = getType();
 
     const int classIdentityLevel = TechniqueProgressionRules::classIdentityUnlockLevel(className);
-    if (level >= classIdentityLevel && className == "Assassin")
+    if (level >= classIdentityLevel)
     {
-        unlockActiveSkill("shadow_step", "Pas de l'ombre", silent);
-    }
-    else if (level >= classIdentityLevel && className == "Chevalier")
-    {
-        unlockPassiveSkill("steady_guard", "Garde stable", silent);
-    }
-    else if (level >= classIdentityLevel && className == "Colosse")
-    {
-        unlockPassiveSkill("living_rampart", "Rempart vivant", silent);
-    }
-    else if (level >= classIdentityLevel && className == "Mage")
-    {
-        unlockActiveSkill("arcane_impulse", "Élan arcanique", silent);
-    }
-    else if (level >= classIdentityLevel && className == "Forgeron")
-    {
-        unlockPassiveSkill("sure_hand", "Main sûre", silent);
-    }
-    else if (level >= classIdentityLevel && className == "Alchimiste")
-    {
-        unlockPassiveSkill("careful_dosage", "Dosage prudent", silent);
-    }
-    else if (level >= classIdentityLevel && className == "Rôdeur")
-    {
-        unlockActiveSkill("tracking_mark", "Marque de pisteur", silent);
-    }
-    else if (level >= classIdentityLevel && className == "Artificier")
-    {
-        unlockActiveSkill("prepared_volley", "Salve préparée", silent);
+        // EN: Unlock the class's base identity power from the central power pack (covers all 130+ playable classes).
+        // FR: Débloque le pouvoir identitaire de base via le pack central de classe (couvre les 130+ classes jouables).
+        const ClassPowerPack pack = ClassPowerPackSystem::getPackForClass(className);
+        if (!pack.identitySkillId.empty())
+        {
+            if (pack.identityIsActive)
+            {
+                unlockActiveSkill(pack.identitySkillId, pack.identitySkillName, silent);
+            }
+            else
+            {
+                unlockPassiveSkill(pack.identitySkillId, pack.identitySkillName, silent);
+            }
+        }
     }
 
     refreshCareerSkillProgress();

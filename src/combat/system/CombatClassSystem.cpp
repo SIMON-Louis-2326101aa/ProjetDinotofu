@@ -1,9 +1,8 @@
-// EN: CombatClassSystem.cpp briefly defines this Dinotofu module and its responsibilities.
-// FR: CombatClassSystem.cpp résume brièvement ce module de Dinotofu et ses responsabilités.
-// English: This file is part of Dinotofu. Code identifiers are written in English, while player-facing text can stay in French.
-// Français : Ce fichier fait partie de Dinotofu. Les identifiants du code sont en anglais, tandis que les textes affichés au joueur peuvent rester en français.
+// EN: CombatClassSystem.cpp computes class combat modifiers, weapon/armor affinities, and balance identities via ClassPowerPackSystem.
+// FR: CombatClassSystem.cpp calcule les modificateurs de combat, affinités d'armes/armures et identités de classe via ClassPowerPackSystem.
 
 #include "combat/system/CombatClassSystem.hpp"
+#include "class_system/ClassPowerPackSystem.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -29,19 +28,27 @@ namespace
 
 std::string CombatClassSystem::normalizeClassText(const std::string& classText)
 {
-    std::string resultat = classText;
+    std::string resultat;
+    resultat.reserve(classText.size());
 
-    std::transform(
-        resultat.begin(),
-        resultat.end(),
-        resultat.begin(),
-        // EN: [] declares or implements a focused behavior used by this module.
-        // FR: [] déclare ou implémente un comportement précis utilisé par ce module.
-        [](unsigned char caractere)
+    for (std::size_t i = 0; i < classText.size(); ++i)
+    {
+        const unsigned char c = static_cast<unsigned char>(classText[i]);
+        // EN: Properly lowercase UTF-8 uppercase accented letters (É -> é, À -> à, Ç -> ç).
+        // FR: Passe correctement en minuscule les majuscules accentuées UTF-8 (É -> é, À -> à, Ç -> ç).
+        if (c == 0xC3 && i + 1 < classText.size())
         {
-            return static_cast<char>(std::tolower(caractere));
+            const unsigned char next = static_cast<unsigned char>(classText[i + 1]);
+            if (next >= 0x80 && next <= 0x9E && next != 0x97)
+            {
+                resultat.push_back(static_cast<char>(0xC3));
+                resultat.push_back(static_cast<char>(next + 0x20));
+                ++i;
+                continue;
+            }
         }
-    );
+        resultat.push_back(static_cast<char>(std::tolower(c)));
+    }
 
     return resultat;
 }
@@ -192,7 +199,8 @@ int CombatClassSystem::getOutgoingDamagePercent(const Entity& entity)
         return 105;
     }
 
-    if (className.find("duelliste") != std::string::npos)
+    if (className.find("duelliste") != std::string::npos
+        || className.find("escrimeur") != std::string::npos)
     {
         return 108;
     }
@@ -201,18 +209,20 @@ int CombatClassSystem::getOutgoingDamagePercent(const Entity& entity)
         || className.find("briseur lourd") != std::string::npos
         || className.find("barbare") != std::string::npos
         || className.find("faucheur") != std::string::npos
-        || className.find("ravageur") != std::string::npos)
+        || className.find("ravageur") != std::string::npos
+        || className.find("martelier") != std::string::npos
+        || className.find("fureur incarn") != std::string::npos)
     {
         return 112;
     }
 
-    if (className.find("duelliste") != std::string::npos
-        || className.find("guerrier") != std::string::npos
+    if (className.find("guerrier") != std::string::npos
         || className.find("chevalier runique") != std::string::npos
         || className.find("mage-lame") != std::string::npos
         || className.find("sabreur") != std::string::npos
         || className.find("lame tellurique") != std::string::npos
-        || className.find("chaman de guerre") != std::string::npos)
+        || className.find("chaman de guerre") != std::string::npos
+        || className.find("brise-rune") != std::string::npos)
     {
         return 106;
     }
@@ -391,13 +401,13 @@ bool CombatClassSystem::hasWeaponAffinity(
         case WeaponType::Spear:
             return containsAny(className, {"lancier", "javelinier", "garde", "chevalier", "sentinelle"});
         case WeaponType::Bow:
-            return containsAny(className, {"archer", "rôdeur", "rodeur", "chasseur", "tireur", "arbal", "trappeur", "guetteur", "messager arm"})
+            return containsAny(className, {"archer", "rôdeur", "rodeur", "chasseur", "tireur", "arbal", "trappeur", "guetteur", "messager arm", "pisteur", "frondeur", "fauconnier", "arquebusier", "sentinelle", "éclaireur", "eclaireur"})
                 || weapon.find("arbal") != std::string::npos;
         case WeaponType::Staff:
-            return containsAny(className, {"mage", "sorcier", "arcaniste", "clerc", "prêtre", "pretre", "druide", "invoc", "nécro", "necro", "occultiste", "mancien", "démoniste", "demoniste", "runiste", "enchanteur", "oracle"});
+            return containsAny(className, {"mage", "sorcier", "arcaniste", "clerc", "prêtre", "pretre", "druide", "invoc", "nécro", "necro", "occultiste", "mancien", "démoniste", "demoniste", "runiste", "enchanteur", "oracle", "totémiste", "totemiste", "pactisant", "marionnettiste", "conjurateur", "reliquaire", "appelant", "shaman", "chaman", "aumônier", "aumonier"});
         case WeaponType::Axe:
         case WeaponType::Hammer:
-            return containsAny(className, {"berserker", "barbare", "briseur", "colosse", "forgeron", "gardien", "orc", "faucheur", "siège", "siege", "lame tellurique"});
+            return containsAny(className, {"berserker", "barbare", "briseur", "colosse", "forgeron", "gardien", "orc", "faucheur", "siège", "siege", "lame tellurique", "martelier", "ravageur", "charpentier"});
         case WeaponType::BareHands:
             return containsAny(className, {"moine", "pugiliste", "bagarreur"});
         default:
@@ -472,7 +482,7 @@ namespace
 
     bool isRangedWeaponClass(const std::string& className)
     {
-        return classContainsAny(className, {"archer", "rôdeur", "rodeur", "chasseur", "arbal", "tireur", "trappeur", "guetteur", "pisteur", "frondeur", "fauconnier", "javelinier"});
+        return classContainsAny(className, {"archer", "rôdeur", "rodeur", "chasseur", "arbal", "tireur", "trappeur", "guetteur", "pisteur", "frondeur", "fauconnier", "javelinier", "arquebusier", "sentinelle", "éclaireur", "eclaireur"});
     }
 
     bool isHeavyWeaponClass(const std::string& className)
@@ -497,7 +507,7 @@ namespace
 
     bool isCraftWeaponClass(const std::string& className)
     {
-        return classContainsAny(className, {"artificier", "forgeron", "alchimiste", "cuisinier", "cartographe", "récupérateur", "recuperateur", "runiste", "enchanteur", "bricoleur", "mécanicien", "mecanicien"});
+        return classContainsAny(className, {"artificier", "forgeron", "alchimiste", "cuisinier", "cartographe", "récupérateur", "recuperateur", "runiste", "enchanteur", "bricoleur", "mécanicien", "mecanicien", "herboriste", "joaillier", "charpentier", "scribe", "intendant"});
     }
 
     bool isWeaponClearlyAwkward(const std::string& className, WeaponType weaponType, const std::string& weaponName)

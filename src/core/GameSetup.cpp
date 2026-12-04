@@ -7,6 +7,7 @@
 #include "core/Random.hpp"
 #include "core/VersionInfo.hpp"
 #include "class_system/ClassCatalog.hpp"
+#include "class_system/ClassPowerPackSystem.hpp"
 #include "combat/Combat.hpp"
 #include "combat/system/CombatClassSystem.hpp"
 #include "combat/modes/pve/MonsterPveMode.hpp"
@@ -71,11 +72,15 @@ namespace
             + " | dégâts min/max " + std::to_string(bonus.minDamageBonus) + "/" + std::to_string(bonus.maxDamageBonus)
             + " | critique " + std::to_string(bonus.criticalDamageBonus) + ".");
         lines.push_back(RaceCatalog::getRaceFamilyLine(race));
+        lines.push_back("Régime alimentaire : " + RaceCatalog::getDietLabel(race) + ".");
+        lines.push_back("  > " + RaceCatalog::getDietRuleLine(race));
+        lines.push_back(RaceCatalog::getOriginsBonusLine(race));
+        lines.push_back(RaceCatalog::getOriginsMalusLine(race));
         lines.push_back(RaceCatalog::getInnatePassiveLine(race));
         lines.push_back(RaceCatalog::getElementalAffinityLine(race));
         if (RaceCatalog::hasInnateNightVision(race)) lines.push_back("Perception : vision nocturne innée.");
         lines.push_back("Âge maximum retenu pour la création : " + std::to_string(RaceCatalog::getMaximumAge(race)) + " ans.");
-        if (race == CharacterRace::Demon)
+        if (race == CharacterRace::Demon || RaceCatalog::isSemiCivilizedMonsterRace(race))
         {
             lines.push_back("Commerce : certains marchands peuvent appliquer des prix moins favorables selon le lieu et le contexte.");
         }
@@ -304,9 +309,12 @@ namespace
             lines.push_back("- " + line);
         }
         lines.push_back("");
-        lines.push_back("Ce qu'elle a de base :");
-        lines.push_back("- Une identité de combat, des statistiques et un kit initial adaptés à la difficulté.");
-        lines.push_back("- Des armes/potions de départ qui seront ensuite complétées par l'inventaire, les boutiques et les quêtes.");
+        lines.push_back("Pack de pouvoirs (base et améliorations futures) :");
+        const std::vector<std::string> packLines = ClassPowerPackSystem::buildInspectionLines(info.name);
+        for (const std::string& line : packLines)
+        {
+            lines.push_back(line);
+        }
         return lines;
     }
 
@@ -709,6 +717,17 @@ void Game::choosePlayerRace()
             {
                 CharacterRace::HalfDragon
             }
+        },
+        {
+            "Monstres semi-civilisés & atypiques",
+            "Automate de forge, Slime éveillé, Gobelin, Kobold et Squelette lettré : autorisés en ville avec forts bonus/malus (style Origins).",
+            {
+                CharacterRace::ForgeAutomaton,
+                CharacterRace::AwakenedSlime,
+                CharacterRace::CounterGoblin,
+                CharacterRace::MinerKobold,
+                CharacterRace::ScholarSkeleton
+            }
         }
     };
 
@@ -718,7 +737,7 @@ void Game::choosePlayerRace()
         MenuScreen categoryScreen("RACE", "character.creation.race.category");
         categoryScreen.addSubtitle("Choisis d'abord une catégorie");
         categoryScreen.addLine("La liste est séparée pour éviter les pages trop longues.");
-        categoryScreen.addLine("Les semi-humains et leurs sous-types sont rangés ensemble.");
+        categoryScreen.addLine("Chaque race possède un régime alimentaire et des bonus/malus distincts (style Origins).");
 
         for (std::size_t i = 0; i < groups.size(); ++i)
         {
@@ -741,11 +760,36 @@ void Game::choosePlayerRace()
             );
         }
 
+        const int wildMonsterOptionNumber = static_cast<int>(groups.size() + 1);
+        categoryScreen.addOption(
+            wildMonsterOptionNumber,
+            "Mode Monstre sauvage [En cours de développement]",
+            "Futur départ hors ville (biome/tanière, survie de meute et apprentissage de la civilisation).",
+            true,
+            "character.race.wild_monster.wip"
+        );
+
         const int categoryChoice = TerminalInterface::askMenuChoiceFromOptions(
             categoryScreen,
             "Veuillez entrer un chiffre correspondant à une catégorie affichée."
         );
         Console::clear();
+
+        if (categoryChoice == wildMonsterOptionNumber)
+        {
+            MenuScreen wipScreen("MODE MONSTRE SAUVAGE — EN COURS DE DÉVELOPPEMENT", "character.creation.wild_monster.wip");
+            wipScreen.addSubtitle("Chantier futur prévu dans la feuille de route Dinotofu");
+            wipScreen.addLine("Ce mode dédié permettra d'incarner un vrai monstre sauvage loin des villes :");
+            wipScreen.addLine("- Point d'apparition directement dans un biome ou une tanière (hors remparts).");
+            wipScreen.addLine("- Quêtes de territoire, chasse, survie de meute et méfiance totale des gardes.");
+            wipScreen.addLine("- Progression progressive vers la « civilisation » (langues, réputation) pour finir par entrer en ville.");
+            wipScreen.addLine("");
+            wipScreen.addLine("En attendant, tu peux déjà jouer une race de la catégorie « Monstres semi-civilisés & atypiques » !");
+            wipScreen.addOption(0, "Revenir au menu des races", "Retourner choisir une catégorie jouable.", true, "character.wild_monster.wip.back");
+            TerminalInterface::askMenuChoiceFromOptions(wipScreen, "Tape 0 pour revenir au menu des races.");
+            Console::clear();
+            continue;
+        }
 
         const RaceCreationGroup& group = groups[static_cast<std::size_t>(categoryChoice - 1)];
 
@@ -770,10 +814,11 @@ void Game::choosePlayerRace()
                 hint << " | Vision nocturne";
             }
 
-            if (race == CharacterRace::Demon)
+            if (race == CharacterRace::Demon || RaceCatalog::isSemiCivilizedMonsterRace(race))
             {
-                hint << " | Commerce tendu";
+                hint << " | Regard/commerce tendu";
             }
+            hint << " | Régime : " << RaceCatalog::getDietLabel(race);
 
             raceScreen.addOption(
                 static_cast<int>(i + 1),
@@ -858,13 +903,14 @@ void Game::choosePlayerRace()
     MenuScreen confirmation("RACE VALIDÉE", "character.creation.race.confirmation");
     confirmation.setContinueInput("Valide pour continuer vers le choix de classe.");
     confirmation.addLine("Race sélectionnée : " + characterRaceToText(selectedRace) + ".");
+    confirmation.addLine("Régime alimentaire : " + RaceCatalog::getDietLabel(selectedRace) + ".");
     confirmation.addLine(RaceCatalog::getShortDescription(selectedRace));
     confirmation.addLine(RaceCatalog::getInnatePassiveLine(selectedRace));
 
-    if (selectedRace == CharacterRace::Demon)
+    if (selectedRace == CharacterRace::Demon || RaceCatalog::isSemiCivilizedMonsterRace(selectedRace))
     {
         confirmation.addLine("Note commerce : certains marchands risquent de serrer les dents en te voyant arriver.");
-        confirmation.addLine("Les prix pourront être plus élevés que la norme, surtout dans les villes peu habituées aux démons.");
+        confirmation.addLine("Les prix pourront être plus élevés que la norme, surtout dans les villes peu habituées à cette espèce.");
     }
 
     TerminalInterface::renderMenuScreen(confirmation, false);
@@ -1094,6 +1140,7 @@ void Game::choosePlayerClass()
 
                 mainPlayer = Player(playerName, chosenClass);
                 mainPlayer.forceTerminalImagePolicy();
+                TerminalInterface::syncDisplayPreferences(mainPlayer.getInterfaceHintFrequency(), mainPlayer.usesConciseCombatDisplay());
                 mainPlayer.setRace(selectedRace);
                 mainPlayer.setAppearanceProfile(selectedAge, selectedVisualPresentation, selectedVisualVariant);
 

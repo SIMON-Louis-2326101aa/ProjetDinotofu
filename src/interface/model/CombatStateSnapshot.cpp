@@ -219,9 +219,71 @@ GuiCombatStateSnapshot CombatStateSnapshot::fromWaveParty(
     return snapshot;
 }
 
-std::vector<std::string> CombatStateSnapshot::toDisplayLines(const GuiCombatStateSnapshot& snapshot)
+std::vector<std::string> CombatStateSnapshot::toDisplayLines(const GuiCombatStateSnapshot& snapshot, bool concise)
 {
     std::vector<std::string> lines;
+
+    if (concise)
+    {
+        std::string header;
+        if (snapshot.turnNumber > 0)
+        {
+            header = "Tour " + std::to_string(snapshot.turnNumber);
+        }
+        if (!snapshot.phase.empty())
+        {
+            if (!header.empty()) header += " | ";
+            header += snapshot.phase;
+        }
+        if (!snapshot.currentActorName.empty())
+        {
+            if (!header.empty()) header += " | ";
+            header += snapshot.currentActorName;
+            if (!snapshot.currentTargetName.empty())
+            {
+                header += " -> " + snapshot.currentTargetName;
+            }
+        }
+        if (!header.empty())
+        {
+            lines.push_back(header);
+        }
+
+        auto appendConciseGroup = [&lines](const std::string& label, const std::vector<GuiCombatUnitSnapshot>& units)
+        {
+            if (units.empty()) return;
+            lines.push_back(label + " :");
+            for (const GuiCombatUnitSnapshot& unit : units)
+            {
+                std::string line = "  - " + unit.name + " : " + healthText(unit);
+                std::vector<std::string> flags = unit.statusLabels;
+                if (unit.provoking) flags.push_back("provocation");
+                if (unit.defensePostureActive) flags.push_back("garde");
+                if (!flags.empty())
+                {
+                    line += " [";
+                    for (std::size_t i = 0; i < flags.size(); ++i)
+                    {
+                        if (i > 0) line += ", ";
+                        line += flags[i];
+                    }
+                    line += "]";
+                }
+                lines.push_back(line);
+            }
+        };
+
+        appendConciseGroup("Alliés", snapshot.playerUnits);
+        appendConciseGroup("Ennemis", snapshot.enemyUnits);
+        appendConciseGroup("Neutres", snapshot.neutralUnits);
+
+        if (!snapshot.logLines.empty())
+        {
+            lines.push_back("Dernier événement : " + snapshot.logLines.back());
+        }
+
+        return lines;
+    }
 
     if (!snapshot.phase.empty())
     {

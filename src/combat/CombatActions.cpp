@@ -8,6 +8,7 @@
 
 #include "combat/action/CombatAttack.hpp"
 #include "combat/action/CombatPotion.hpp"
+#include "class_system/ClassPowerPackSystem.hpp"
 #include "combat/system/CombatClassSystem.hpp"
 #include "combat/system/ElementalAffinitySystem.hpp"
 #include "progression/TechniqueProgressionRules.hpp"
@@ -1679,8 +1680,42 @@ bool CombatActions::executeClassSkill(
 )
 {
     std::string className = CombatClassSystem::normalizeClassText(attacker.getType());
+    const ClassArchetype archetype = ClassPowerPackSystem::resolveArchetype(attacker.getType());
+    const bool evolvedTier = ClassPowerPackSystem::isEvolvedClassName(attacker.getType());
+    const std::string elementalFlavor = ClassPowerPackSystem::resolveElementalFlavor(attacker.getType());
     Player* player = dynamic_cast<Player*>(&attacker);
     int level = player != nullptr ? player->getLevel() : 1;
+
+    auto applyClassFlavorEffect = [&](Entity& target, int potencyBonus) {
+        if (elementalFlavor == "fire")
+        {
+            ElementalAffinitySystem::applyBurning(target, 2 + potencyBonus, 2 + level / 18);
+        }
+        else if (elementalFlavor == "frost")
+        {
+            ElementalAffinitySystem::applyFrost(target, 2 + potencyBonus);
+        }
+        else if (elementalFlavor == "shock")
+        {
+            ElementalAffinitySystem::applyShock(target, 2 + potencyBonus);
+        }
+        else if (elementalFlavor == "poison")
+        {
+            ElementalAffinitySystem::applyPoison(target, 2 + potencyBonus, 2 + level / 18);
+        }
+        else if (elementalFlavor == "bleed")
+        {
+            ElementalAffinitySystem::applyBleeding(target, 2 + potencyBonus, 2 + level / 16);
+        }
+        else if (elementalFlavor == "light")
+        {
+            target.applyWeakening(2 + potencyBonus, 10 + level / 12);
+        }
+        else
+        {
+            target.applyVulnerability(2, 10 + level / 14);
+        }
+    };
 
     auto hasAny = [&](std::initializer_list<const char*> terms) {
         for (const char* term : terms)
@@ -1799,20 +1834,37 @@ bool CombatActions::executeClassSkill(
         }
     }
 
-    if (hasAny({"voleur", "roublard", "brigand"}) && level >= TechniqueProgressionRules::classTechniqueUnlockLevel("opportunist_hit"))
+    if (archetype == ClassArchetype::OpportunistRogue && level >= TechniqueProgressionRules::classTechniqueUnlockLevel("opportunist_hit"))
     {
+        const bool canMasterSabotage = evolvedTier || level >= TechniqueProgressionRules::classTechniqueUnlockLevel("master_sabotage");
         int choice = askStructuredCombatChoice(
-            "COMPÉTENCE VOLEUR",
+            "COMPÉTENCE ROUBLARDE",
             "combat.class_skill.thief",
             {attacker.getName() + " cherche une ouverture sale, pratique ou simplement rentable."},
             {
                 {1, "Coup opportuniste", "Niv. " + std::to_string(TechniqueProgressionRules::classTechniqueUnlockLevel("opportunist_hit")) + ", recharge 3 tours. Vulnérabilité courte.", true, "opportunist_hit"},
                 {2, "Poudre d'échappée", "Niv. " + std::to_string(TechniqueProgressionRules::classTechniqueUnlockLevel("escape_powder")) + ", recharge 4 tours. Défense + affaiblissement.", level >= TechniqueProgressionRules::classTechniqueUnlockLevel("escape_powder"), "escape_powder"},
                 {3, "Frappe aux poches", "Niv. " + std::to_string(TechniqueProgressionRules::classTechniqueUnlockLevel("pocket_strike")) + ", recharge 5 tours. Blessure + gêne durable.", level >= TechniqueProgressionRules::classTechniqueUnlockLevel("pocket_strike"), "pocket_strike"},
+                {4, "Sabotage magistral", "Niv. " + std::to_string(TechniqueProgressionRules::classTechniqueUnlockLevel("master_sabotage")) + " ou éveillé, recharge 5 tours. Vulnérabilité + affaiblissement + saignement.", canMasterSabotage, "master_sabotage"},
                 {0, "Retour", "Ne consomme pas le tour.", true, "back"}
             }
         );
         if (choice == 0) return false;
+
+        if (choice == 4)
+        {
+            showClassSkillResult(
+                "Sabotage magistral",
+                "combat.class_skill.thief.master_sabotage.result",
+                {"Tu désorganises complètement la garde et l'équipement de la cible avant de punir l'ouverture."}
+            );
+            defender.applyVulnerability(3, 14 + level / 10);
+            defender.applyWeakening(3, 14 + level / 10);
+            ElementalAffinitySystem::applyBleeding(defender, 3, 3 + level / 15);
+            executeBoostedAttack(attacker, defender, random, 6 + level / 16);
+            startCooldown(5);
+            return true;
+        }
 
         if (choice == 3)
         {
@@ -1862,8 +1914,9 @@ bool CombatActions::executeClassSkill(
         return true;
     }
 
-    if (hasAny({"assassin", "ombrelame", "lanceur de dagues"}) && level >= TechniqueProgressionRules::classTechniqueUnlockLevel("shadow_step"))
+    if (archetype == ClassArchetype::ShadowAssassin && level >= TechniqueProgressionRules::classTechniqueUnlockLevel("shadow_step"))
     {
+        const bool canEclipse = evolvedTier || level >= TechniqueProgressionRules::classTechniqueUnlockLevel("eclipse_execution");
         int choice = askStructuredCombatChoice(
             "COMPÉTENCE ASSASSIN",
             "combat.class_skill.assassin",
@@ -1871,10 +1924,29 @@ bool CombatActions::executeClassSkill(
             {
                 {1, "Pas dans l'angle mort", "Niv. " + std::to_string(TechniqueProgressionRules::classTechniqueUnlockLevel("shadow_step")) + ", recharge 3 tours. Saignement préparé.", true, "shadow_step"},
                 {2, "Disparition basse", "Niv. " + std::to_string(TechniqueProgressionRules::classTechniqueUnlockLevel("low_disappearance")) + ", recharge 4 tours. Défense + blessure longue.", level >= TechniqueProgressionRules::classTechniqueUnlockLevel("low_disappearance"), "low_disappearance"},
+                {3, "Exécution d'éclipse", "Niv. " + std::to_string(TechniqueProgressionRules::classTechniqueUnlockLevel("eclipse_execution")) + " ou éveillé, recharge 5 tours. Exécution amplifiée sur cible blessée.", canEclipse, "eclipse_execution"},
                 {0, "Retour", "Ne consomme pas le tour.", true, "back"}
             }
         );
         if (choice == 0) return false;
+        if (choice == 3)
+        {
+            const bool targetWounded = defender.getMaxHp() > 0 && defender.getHp() * 100 <= defender.getMaxHp() * 55;
+            showClassSkillResult(
+                "Exécution d'éclipse",
+                "combat.class_skill.assassin.eclipse_execution.result",
+                {
+                    targetWounded
+                        ? "La cible est déjà entamée : l'angle mort se referme pour une exécution violente."
+                        : "Tu frappes l'angle mort en préparant un saignement profond."
+                }
+            );
+            ElementalAffinitySystem::applyBleeding(defender, 4, 4 + std::max(1, level / 12));
+            defender.applyVulnerability(2, 12 + level / 12);
+            executeBoostedAttack(attacker, defender, random, (targetWounded ? 12 : 6) + level / 14);
+            startCooldown(5);
+            return true;
+        }
         if (choice == 2)
         {
             showClassSkillResult(
@@ -1900,19 +1972,34 @@ bool CombatActions::executeClassSkill(
         return true;
     }
 
-    if (hasAny({"gardien", "tank", "colosse"}) && level >= TechniqueProgressionRules::classTechniqueUnlockLevel("taunting_wall"))
+    if (archetype == ClassArchetype::HeavyBastion && level >= TechniqueProgressionRules::classTechniqueUnlockLevel("taunting_wall"))
     {
+        const bool canAegis = evolvedTier || level >= TechniqueProgressionRules::classTechniqueUnlockLevel("bastion_aegis");
         int choice = askStructuredCombatChoice(
-            "COMPÉTENCE DÉFENSIVE",
+            "COMPÉTENCE BASTION",
             "combat.class_skill.defense",
             {attacker.getName() + " choisit une posture de protection."},
             {
                 {1, "Rempart provoquant", "Niv. " + std::to_string(TechniqueProgressionRules::classTechniqueUnlockLevel("taunting_wall")) + ", recharge 3 tours. Défense et menace.", true, "taunting_wall"},
                 {2, "Ancrage total", "Niv. " + std::to_string(TechniqueProgressionRules::classTechniqueUnlockLevel("total_anchor")) + ", recharge 4 tours. Défense très forte.", level >= TechniqueProgressionRules::classTechniqueUnlockLevel("total_anchor"), "total_anchor"},
+                {3, "Égide inébranlable", "Niv. " + std::to_string(TechniqueProgressionRules::classTechniqueUnlockLevel("bastion_aegis")) + " ou éveillé, recharge 5 tours. Garde maximale + contre-choc + affaiblissement.", canAegis, "bastion_aegis"},
                 {0, "Retour", "Ne consomme pas le tour.", true, "back"}
             }
         );
         if (choice == 0) return false;
+        if (choice == 3)
+        {
+            showClassSkillResult(
+                "Égide inébranlable",
+                "combat.class_skill.defense.bastion_aegis.result",
+                {"Tu verrouilles la ligne de front : chaque assaut contre toi rebondit et brise l'élan adverse."}
+            );
+            attacker.startDefensePosture(44, 24, "Égide inébranlable");
+            defender.applyWeakening(3, 14 + level / 12);
+            executeBoostedAttack(attacker, defender, random, 2 + level / 20);
+            startCooldown(5);
+            return true;
+        }
         if (choice == 2)
         {
             showClassSkillResult(
@@ -1937,8 +2024,9 @@ bool CombatActions::executeClassSkill(
         return true;
     }
 
-    if (hasAny({"clerc", "prêtre", "pretre", "paladin"}) && level >= TechniqueProgressionRules::classTechniqueUnlockLevel("survival_oath"))
+    if (archetype == ClassArchetype::SacredSupport && level >= TechniqueProgressionRules::classTechniqueUnlockLevel("survival_oath"))
     {
+        const bool canRadiant = evolvedTier || level >= TechniqueProgressionRules::classTechniqueUnlockLevel("radiant_bastion");
         int choice = askStructuredCombatChoice(
             "COMPÉTENCE SACRÉE",
             "combat.class_skill.sacred",
@@ -1946,11 +2034,33 @@ bool CombatActions::executeClassSkill(
             {
                 {1, "Serment de survie", "Niv. " + std::to_string(TechniqueProgressionRules::classTechniqueUnlockLevel("survival_oath")) + ", recharge 3 tours. Soin personnel + garde légère.", true, "survival_oath"},
                 {2, "Prière purificatrice", "Niv. " + std::to_string(TechniqueProgressionRules::classTechniqueUnlockLevel("purifying_prayer")) + ", recharge 5 tours. Soin + purification.", level >= TechniqueProgressionRules::classTechniqueUnlockLevel("purifying_prayer"), "purifying_prayer"},
+                {3, "Jugement lumineux", "Niv. " + std::to_string(TechniqueProgressionRules::classTechniqueUnlockLevel("radiant_bastion")) + " ou éveillé, recharge 5 tours. Soin + purification + riposte sacrée.", canRadiant, "radiant_bastion"},
                 {0, "Retour", "Ne consomme pas le tour.", true, "back"}
             }
         );
         if (choice == 0) return false;
         int heal = std::max(5, attacker.getMaxHp() / 12 + level / 5);
+        if (choice == 3)
+        {
+            showClassSkillResult(
+                "Jugement lumineux",
+                "combat.class_skill.sacred.radiant_bastion.result",
+                {"La lumière purifie tes plaies puis frappe la cible d'un jugement aveuglant."}
+            );
+            attacker.cureBurning();
+            attacker.curePoison();
+            attacker.cureFrost();
+            attacker.cureShock();
+            attacker.cureBleeding();
+            attacker.cureWeakening();
+            attacker.cureVulnerability();
+            attacker.heal(heal + level / 3);
+            attacker.startDefensePosture(18, 10, "Jugement lumineux");
+            defender.applyWeakening(3, 14 + level / 12);
+            executeBoostedAttack(attacker, defender, random, 5 + level / 16);
+            startCooldown(5);
+            return true;
+        }
         if (choice == 2)
         {
             showClassSkillResult(
@@ -1998,7 +2108,8 @@ bool CombatActions::executeClassSkill(
         return true;
     }
 
-    if (hasAny({"mage", "magicien", "ensorceleur", "sorcier", "arcaniste", "pyromancien", "cryomancien", "occultiste", "invocateur", "nécromancien", "necromancien", "pactisant", "clerc", "prêtre", "pretre", "paladin", "druide", "shaman", "templier", "mage-lame", "chevalier runique"})
+    if ((archetype == ClassArchetype::ArcaneElementalist
+            || hasAny({"mage", "magicien", "ensorceleur", "sorcier", "arcaniste", "pyromancien", "cryomancien", "occultiste", "mancien"}))
         && (level >= TechniqueProgressionRules::classTechniqueUnlockLevel("arcane_mark")
             || (player != nullptr && ((player->hasActiveSkill("learned_arcane_mark") && level >= TechniqueProgressionRules::magicStudyUnlockLevel("learned_arcane_mark"))
                 || (player->hasActiveSkill("learned_arcane_binding") && level >= TechniqueProgressionRules::magicStudyUnlockLevel("learned_arcane_binding"))
@@ -2266,7 +2377,7 @@ bool CombatActions::executeClassSkill(
         return true;
     }
 
-    if (hasAny({"archer", "rôdeur", "rodeur", "tireur"}) && level >= TechniqueProgressionRules::classTechniqueUnlockLevel("cover_shot"))
+    if (archetype == ClassArchetype::MarksmanTracker && level >= TechniqueProgressionRules::classTechniqueUnlockLevel("cover_shot"))
     {
         if (!hasRangedWeapon())
         {
@@ -2279,6 +2390,7 @@ bool CombatActions::executeClassSkill(
             return false;
         }
 
+        const bool canPinpoint = evolvedTier || level >= TechniqueProgressionRules::classTechniqueUnlockLevel("pinpoint_barrage");
         int choice = askStructuredCombatChoice(
             "COMPÉTENCE DISTANCE",
             "combat.class_skill.ranged",
@@ -2286,10 +2398,25 @@ bool CombatActions::executeClassSkill(
             {
                 {1, "Tir de couverture", "Niv. " + std::to_string(TechniqueProgressionRules::classTechniqueUnlockLevel("cover_shot")) + ", recharge 3 tours. Contrôle la cible.", true, "cover_shot"},
                 {2, "Tir d'arrêt", "Niv. " + std::to_string(TechniqueProgressionRules::classTechniqueUnlockLevel("stopping_shot")) + ", recharge 4 tours. Casse l'élan.", level >= TechniqueProgressionRules::classTechniqueUnlockLevel("stopping_shot"), "stopping_shot"},
+                {3, "Tir de précision mortel", "Niv. " + std::to_string(TechniqueProgressionRules::classTechniqueUnlockLevel("pinpoint_barrage")) + " ou éveillé, recharge 5 tours. Perforation + vulnérabilité + entrave.", canPinpoint, "pinpoint_barrage"},
                 {0, "Retour", "Ne consomme pas le tour.", true, "back"}
             }
         );
         if (choice == 0) return false;
+        if (choice == 3)
+        {
+            showClassSkillResult(
+                "Tir de précision mortel",
+                "combat.class_skill.ranged.pinpoint_barrage.result",
+                {"Un tir verrouillé qui perce la garde, immobilise l'élan et expose un point vital."}
+            );
+            defender.applyVulnerability(3, 15 + level / 12);
+            ElementalAffinitySystem::applyBleeding(defender, 3, 3 + level / 15);
+            ElementalAffinitySystem::applyFrost(defender, 2);
+            executeBoostedAttack(attacker, defender, random, 9 + level / 14);
+            startCooldown(5);
+            return true;
+        }
         if (choice == 2)
         {
             showClassSkillResult(
@@ -2315,8 +2442,9 @@ bool CombatActions::executeClassSkill(
         return true;
     }
 
-    if (hasAny({"berserker", "barbare", "briseur"}) && level >= TechniqueProgressionRules::classTechniqueUnlockLevel("assumed_rage"))
+    if (archetype == ClassArchetype::FuryBreaker && level >= TechniqueProgressionRules::classTechniqueUnlockLevel("assumed_rage"))
     {
+        const bool canCataclysm = evolvedTier || level >= TechniqueProgressionRules::classTechniqueUnlockLevel("cataclysm_cleave");
         int choice = askStructuredCombatChoice(
             "COMPÉTENCE BRUTALE",
             "combat.class_skill.brutal",
@@ -2324,6 +2452,7 @@ bool CombatActions::executeClassSkill(
             {
                 {1, "Rage assumée", "Niv. " + std::to_string(TechniqueProgressionRules::classTechniqueUnlockLevel("assumed_rage")) + ", recharge 3 tours. Bonus de dégâts avec contrecoup.", true, "assumed_rage"},
                 {2, "Coup de rupture", "Niv. " + std::to_string(TechniqueProgressionRules::classTechniqueUnlockLevel("rupture_blow")) + ", recharge 4 tours. Frappe plus lourde et saignement.", level >= TechniqueProgressionRules::classTechniqueUnlockLevel("rupture_blow"), "rupture_blow"},
+                {3, "Fente cataclysmique", "Niv. " + std::to_string(TechniqueProgressionRules::classTechniqueUnlockLevel("cataclysm_cleave")) + " ou éveillé, recharge 5 tours. Frappe dévastatrice + saignement lourd + vulnérabilité.", canCataclysm, "cataclysm_cleave"},
                 {0, "Retour", "Ne consomme pas le tour.", true, "back"}
             }
         );
@@ -2341,7 +2470,20 @@ bool CombatActions::executeClassSkill(
             );
         }
         int cooldownTurns = 3;
-        if (choice == 2)
+        if (choice == 3)
+        {
+            showClassSkillResult(
+                "Fente cataclysmique",
+                "combat.class_skill.brutal.cataclysm_cleave.result",
+                {"Toute la masse et la fureur s'abattent en une seule fente qui fracasse la garde adverse."}
+            );
+            bonus += 14;
+            recoil = std::max(3, attacker.getMaxHp() / 22);
+            defender.applyVulnerability(3, 14 + level / 12);
+            ElementalAffinitySystem::applyBleeding(defender, 3, 3 + level / 14);
+            cooldownTurns = 5;
+        }
+        else if (choice == 2)
         {
             showClassSkillResult(
                 "Coup de rupture",
@@ -2373,8 +2515,9 @@ bool CombatActions::executeClassSkill(
         return true;
     }
 
-    if (hasAny({"alchim", "artific", "bricoleur"}) && level >= TechniqueProgressionRules::classTechniqueUnlockLevel("improvised_mix"))
+    if (archetype == ClassArchetype::AlchemistArtificer && level >= TechniqueProgressionRules::classTechniqueUnlockLevel("improvised_mix"))
     {
+        const bool canCatalyst = evolvedTier || level >= TechniqueProgressionRules::classTechniqueUnlockLevel("masterwork_catalyst");
         int choice = askStructuredCombatChoice(
             "COMPÉTENCE EXPÉRIMENTALE",
             "combat.class_skill.experimental",
@@ -2383,10 +2526,25 @@ bool CombatActions::executeClassSkill(
                 {1, "Mélange improvisé", "Niv. " + std::to_string(TechniqueProgressionRules::classTechniqueUnlockLevel("improvised_mix")) + ", recharge 3 tours. Effet aléatoire.", true, "improvised_mix"},
                 {2, "Fiole tactique", "Niv. " + std::to_string(TechniqueProgressionRules::classTechniqueUnlockLevel("tactical_vial")) + ", recharge 4 tours. Choix d'effet.", level >= TechniqueProgressionRules::classTechniqueUnlockLevel("tactical_vial"), "tactical_vial"},
                 {3, "Poudre de fragilisation", "Niv. " + std::to_string(TechniqueProgressionRules::classTechniqueUnlockLevel("fragility_powder")) + ", recharge 5 tours. Vulnérabilité.", level >= TechniqueProgressionRules::classTechniqueUnlockLevel("fragility_powder"), "fragility_powder"},
+                {4, "Catalyseur de maître", "Niv. " + std::to_string(TechniqueProgressionRules::classTechniqueUnlockLevel("masterwork_catalyst")) + " ou éveillé, recharge 5 tours. Double réaction + vulnérabilité.", canCatalyst, "masterwork_catalyst"},
                 {0, "Retour", "Ne consomme pas le tour.", true, "back"}
             }
         );
         if (choice == 0) return false;
+        if (choice == 4)
+        {
+            showClassSkillResult(
+                "Catalyseur de maître",
+                "combat.class_skill.experimental.masterwork_catalyst.result",
+                {"Une charge parfaitement dosée déclenche deux réactions successives et fissure la défense."}
+            );
+            ElementalAffinitySystem::applyPoison(defender, 3, 3 + level / 16);
+            ElementalAffinitySystem::applyShock(defender, 2);
+            defender.applyVulnerability(3, 16 + level / 12);
+            executeBoostedAttack(attacker, defender, random, 6 + level / 18);
+            startCooldown(5);
+            return true;
+        }
         if (choice == 3)
         {
             showClassSkillResult(
@@ -2437,8 +2595,9 @@ bool CombatActions::executeClassSkill(
         return true;
     }
 
-    if (hasAny({"invoc", "dresseur", "nécro", "necro"}) && level >= TechniqueProgressionRules::classTechniqueUnlockLevel("spectral_order"))
+    if (archetype == ClassArchetype::SummonerCaller && level >= TechniqueProgressionRules::classTechniqueUnlockLevel("spectral_order"))
     {
+        const bool canSovereign = evolvedTier || level >= TechniqueProgressionRules::classTechniqueUnlockLevel("sovereign_pact");
         int choice = askStructuredCombatChoice(
             "COMPÉTENCE D'APPEL",
             "combat.class_skill.call",
@@ -2446,10 +2605,25 @@ bool CombatActions::executeClassSkill(
             {
                 {1, "Ordre spectral", "Niv. " + std::to_string(TechniqueProgressionRules::classTechniqueUnlockLevel("spectral_order")) + ", recharge 3 tours. Appui invisible et froid.", true, "spectral_order"},
                 {2, "Lien de meute / ombre", "Niv. " + std::to_string(TechniqueProgressionRules::classTechniqueUnlockLevel("pack_shadow_link")) + ", recharge 4 tours. Pression renforcée.", level >= TechniqueProgressionRules::classTechniqueUnlockLevel("pack_shadow_link"), "pack_shadow_link"},
+                {3, "Pacte souverain", "Niv. " + std::to_string(TechniqueProgressionRules::classTechniqueUnlockLevel("sovereign_pact")) + " ou éveillé, recharge 5 tours. Double pression d'appel + garde partagée.", canSovereign, "sovereign_pact"},
                 {0, "Retour", "Ne consomme pas le tour.", true, "back"}
             }
         );
         if (choice == 0) return false;
+        if (choice == 3)
+        {
+            showClassSkillResult(
+                "Pacte souverain",
+                "combat.class_skill.call.sovereign_pact.result",
+                {"Ton pacte répond d'un seul bloc : assaut coordonné et bouclier spirituel."}
+            );
+            applyClassFlavorEffect(defender, 1);
+            ElementalAffinitySystem::applyFrost(defender, 2);
+            attacker.startDefensePosture(20, 10, "Pacte souverain");
+            executeBoostedAttack(attacker, defender, random, 7 + level / 16);
+            startCooldown(5);
+            return true;
+        }
         if (choice == 2)
         {
             showClassSkillResult(
@@ -2473,6 +2647,218 @@ bool CombatActions::executeClassSkill(
         ElementalAffinitySystem::applyFrost(defender, 2);
         attacker.startDefensePosture(8, 3, "Ordre spectral");
         executeBoostedAttack(attacker, defender, random, 3 + level / 24);
+        startCooldown(3);
+        return true;
+    }
+
+    if (archetype == ClassArchetype::MartialVanguard && level >= TechniqueProgressionRules::classTechniqueUnlockLevel("discipline_strike"))
+    {
+        const bool canAscendant = evolvedTier || level >= TechniqueProgressionRules::classTechniqueUnlockLevel("vanguard_ascendant");
+        int choice = askStructuredCombatChoice(
+            "COMPÉTENCE MARTIALE",
+            "combat.class_skill.vanguard",
+            {attacker.getName() + " impose le rythme de la ligne martiale."},
+            {
+                {1, "Frappe de discipline", "Niv. " + std::to_string(TechniqueProgressionRules::classTechniqueUnlockLevel("discipline_strike")) + ", recharge 3 tours. Impact propre + posture défensive légère.", true, "discipline_strike"},
+                {2, "Brise-ligne martial", "Niv. " + std::to_string(TechniqueProgressionRules::classTechniqueUnlockLevel("martial_line_break")) + ", recharge 4 tours. Vulnérabilité + contre préparé.", level >= TechniqueProgressionRules::classTechniqueUnlockLevel("martial_line_break"), "martial_line_break"},
+                {3, "Ascendant du front", "Niv. " + std::to_string(TechniqueProgressionRules::classTechniqueUnlockLevel("vanguard_ascendant")) + " ou éveillé, recharge 5 tours. Gros impact + garde lourde + affaiblissement.", canAscendant, "vanguard_ascendant"},
+                {0, "Retour", "Ne consomme pas le tour.", true, "back"}
+            }
+        );
+        if (choice == 0) return false;
+        if (choice == 3)
+        {
+            showClassSkillResult("Ascendant du front", "combat.class_skill.vanguard.ascendant.result", {"Tu verrouilles l'échange avec une frappe souveraine et une garde lourde."});
+            attacker.startDefensePosture(28, 18, "Ascendant du front");
+            defender.applyWeakening(3, 12 + level / 12);
+            executeBoostedAttack(attacker, defender, random, 8 + level / 15);
+            startCooldown(5);
+            return true;
+        }
+        if (choice == 2)
+        {
+            showClassSkillResult("Brise-ligne martial", "combat.class_skill.vanguard.line_break.result", {"Tu casses la posture adverse et prépares une riposte immédiate."});
+            defender.applyVulnerability(2, 12 + level / 14);
+            attacker.startDefensePosture(16, 14, "Brise-ligne martial");
+            executeBoostedAttack(attacker, defender, random, 5 + level / 18);
+            startCooldown(4);
+            return true;
+        }
+        showClassSkillResult("Frappe de discipline", "combat.class_skill.vanguard.discipline_strike.result", {"Une frappe nette suivie d'un replacement défensif propre."});
+        attacker.startDefensePosture(14, 10, "Frappe de discipline");
+        executeBoostedAttack(attacker, defender, random, 3 + level / 22);
+        startCooldown(3);
+        return true;
+    }
+
+    if (archetype == ClassArchetype::AgileDuelist && level >= TechniqueProgressionRules::classTechniqueUnlockLevel("tempo_feint"))
+    {
+        const bool canRuptureDance = evolvedTier || level >= TechniqueProgressionRules::classTechniqueUnlockLevel("rupture_dance");
+        int choice = askStructuredCombatChoice(
+            "COMPÉTENCE DE DUEL",
+            "combat.class_skill.duelist",
+            {attacker.getName() + " lit la garde adverse et accélère le tempo."},
+            {
+                {1, "Feinte de tempo", "Niv. " + std::to_string(TechniqueProgressionRules::classTechniqueUnlockLevel("tempo_feint")) + ", recharge 3 tours. Vulnérabilité + garde de contre.", true, "tempo_feint"},
+                {2, "Enchaînement vif", "Niv. " + std::to_string(TechniqueProgressionRules::classTechniqueUnlockLevel("swift_flurry")) + ", recharge 4 tours. Pression rapide + saignement.", level >= TechniqueProgressionRules::classTechniqueUnlockLevel("swift_flurry"), "swift_flurry"},
+                {3, "Danse de rupture", "Niv. " + std::to_string(TechniqueProgressionRules::classTechniqueUnlockLevel("rupture_dance")) + " ou éveillé, recharge 5 tours. Burst vif + vulnérabilité longue + contre élevé.", canRuptureDance, "rupture_dance"},
+                {0, "Retour", "Ne consomme pas le tour.", true, "back"}
+            }
+        );
+        if (choice == 0) return false;
+        if (choice == 3)
+        {
+            showClassSkillResult("Danse de rupture", "combat.class_skill.duelist.rupture_dance.result", {"Tu enchaînes les angles sans laisser la cible respirer."});
+            defender.applyVulnerability(3, 15 + level / 12);
+            ElementalAffinitySystem::applyBleeding(defender, 3, 3 + level / 16);
+            attacker.startDefensePosture(18, 28, "Danse de rupture");
+            executeBoostedAttack(attacker, defender, random, 9 + level / 15);
+            startCooldown(5);
+            return true;
+        }
+        if (choice == 2)
+        {
+            showClassSkillResult("Enchaînement vif", "combat.class_skill.duelist.swift_flurry.result", {"Deux gestes nets qui ouvrent une plaie et maintiennent la pression."});
+            ElementalAffinitySystem::applyBleeding(defender, 2, 2 + level / 18);
+            executeBoostedAttack(attacker, defender, random, 6 + level / 18);
+            startCooldown(4);
+            return true;
+        }
+        showClassSkillResult("Feinte de tempo", "combat.class_skill.duelist.tempo_feint.result", {"La feinte déséquilibre la cible et ouvre une fenêtre de riposte."});
+        defender.applyVulnerability(2, 10 + level / 14);
+        attacker.startDefensePosture(12, 18, "Feinte de tempo");
+        executeBoostedAttack(attacker, defender, random, 3 + level / 22);
+        startCooldown(3);
+        return true;
+    }
+
+    if (archetype == ClassArchetype::FieldTacticianSupport && level >= TechniqueProgressionRules::classTechniqueUnlockLevel("field_triage"))
+    {
+        const bool canOrchestration = evolvedTier || level >= TechniqueProgressionRules::classTechniqueUnlockLevel("grand_orchestration");
+        int choice = askStructuredCombatChoice(
+            "COMPÉTENCE DE SOUTIEN",
+            "combat.class_skill.tactician",
+            {attacker.getName() + " organise le rythme du combat et préserve son endurance."},
+            {
+                {1, "Soutien de terrain", "Niv. " + std::to_string(TechniqueProgressionRules::classTechniqueUnlockLevel("field_triage")) + ", recharge 3 tours. Soin mesuré + affaiblissement cible.", true, "field_triage"},
+                {2, "Cadence de rupture", "Niv. " + std::to_string(TechniqueProgressionRules::classTechniqueUnlockLevel("cadence_disruption")) + ", recharge 4 tours. Soin léger + vulnérabilité + garde.", level >= TechniqueProgressionRules::classTechniqueUnlockLevel("cadence_disruption"), "cadence_disruption"},
+                {3, "Direction d'ensemble", "Niv. " + std::to_string(TechniqueProgressionRules::classTechniqueUnlockLevel("grand_orchestration")) + " ou éveillé, recharge 5 tours. Soin + purification + affaiblissement + élan.", canOrchestration, "grand_orchestration"},
+                {0, "Retour", "Ne consomme pas le tour.", true, "back"}
+            }
+        );
+        if (choice == 0) return false;
+        const int heal = std::max(6, attacker.getMaxHp() / 11 + level / 5);
+        if (choice == 3)
+        {
+            showClassSkillResult("Direction d'ensemble", "combat.class_skill.tactician.orchestration.result", {"Tu reprends le contrôle total du tempo : soin, purification et contre-pression."});
+            attacker.curePoison();
+            attacker.cureBleeding();
+            attacker.cureWeakening();
+            attacker.cureVulnerability();
+            attacker.heal(heal + level / 3);
+            attacker.startDefensePosture(18, 12, "Direction d'ensemble");
+            defender.applyWeakening(3, 14 + level / 12);
+            defender.applyVulnerability(2, 12 + level / 14);
+            executeBoostedAttack(attacker, defender, random, 4 + level / 18);
+            startCooldown(5);
+            return true;
+        }
+        if (choice == 2)
+        {
+            showClassSkillResult("Cadence de rupture", "combat.class_skill.tactician.cadence.result", {"Tu casses la concentration ennemie tout en stabilisant ta position."});
+            attacker.heal(heal / 2);
+            attacker.startDefensePosture(15, 10, "Cadence de rupture");
+            defender.applyVulnerability(2, 12 + level / 14);
+            executeBoostedAttack(attacker, defender, random, 2 + level / 22);
+            startCooldown(4);
+            return true;
+        }
+        showClassSkillResult("Soutien de terrain", "combat.class_skill.tactician.triage.result", {"Tu panses l'urgence et troubles l'offensive adverse."});
+        attacker.heal(heal);
+        defender.applyWeakening(2, 10 + level / 14);
+        startCooldown(3);
+        return true;
+    }
+
+    if (archetype == ClassArchetype::SpellbladeHybrid && level >= TechniqueProgressionRules::classTechniqueUnlockLevel("infused_strike"))
+    {
+        const bool canConvergence = evolvedTier || level >= TechniqueProgressionRules::classTechniqueUnlockLevel("arcane_blade_convergence");
+        int choice = askStructuredCombatChoice(
+            "COMPÉTENCE HYBRIDE",
+            "combat.class_skill.spellblade",
+            {attacker.getName() + " lie la maîtrise de l'arme et la résonance élémentaire."},
+            {
+                {1, "Frappe infusée", "Niv. " + std::to_string(TechniqueProgressionRules::classTechniqueUnlockLevel("infused_strike")) + ", recharge 3 tours. Coup d'arme + effet élémentaire de classe.", true, "infused_strike"},
+                {2, "Brise-sceau hybride", "Niv. " + std::to_string(TechniqueProgressionRules::classTechniqueUnlockLevel("hybrid_seal_break")) + ", recharge 4 tours. Dégâts hybrides + vulnérabilité + garde.", level >= TechniqueProgressionRules::classTechniqueUnlockLevel("hybrid_seal_break"), "hybrid_seal_break"},
+                {3, "Convergence lame-arcane", "Niv. " + std::to_string(TechniqueProgressionRules::classTechniqueUnlockLevel("arcane_blade_convergence")) + " ou éveillé, recharge 5 tours. Gros impact hybride + double statut + garde.", canConvergence, "arcane_blade_convergence"},
+                {0, "Retour", "Ne consomme pas le tour.", true, "back"}
+            }
+        );
+        if (choice == 0) return false;
+        if (choice == 3)
+        {
+            showClassSkillResult("Convergence lame-arcane", "combat.class_skill.spellblade.convergence.result", {"L'arme et la résonance frappent exactement au même instant."});
+            applyClassFlavorEffect(defender, 1);
+            defender.applyVulnerability(3, 14 + level / 12);
+            attacker.startDefensePosture(18, 12, "Convergence lame-arcane");
+            executeBoostedAttack(attacker, defender, random, 9 + level / 15);
+            startCooldown(5);
+            return true;
+        }
+        if (choice == 2)
+        {
+            showClassSkillResult("Brise-sceau hybride", "combat.class_skill.spellblade.seal_break.result", {"Un choc d'arme et de sceau fissure la défense adverse."});
+            defender.applyVulnerability(2, 12 + level / 14);
+            attacker.startDefensePosture(16, 10, "Brise-sceau hybride");
+            executeBoostedAttack(attacker, defender, random, 5 + level / 18);
+            startCooldown(4);
+            return true;
+        }
+        showClassSkillResult("Frappe infusée", "combat.class_skill.spellblade.infused_strike.result", {"Tu charges ton arme d'une signature élémentaire avant de frapper."});
+        applyClassFlavorEffect(defender, 0);
+        executeBoostedAttack(attacker, defender, random, 4 + level / 20);
+        startCooldown(3);
+        return true;
+    }
+
+    if (archetype == ClassArchetype::GuildArtisan && level >= TechniqueProgressionRules::classTechniqueUnlockLevel("workshop_strike"))
+    {
+        const bool canMasterwork = evolvedTier || level >= TechniqueProgressionRules::classTechniqueUnlockLevel("masterwork_maneuver");
+        int choice = askStructuredCombatChoice(
+            "COMPÉTENCE D'ATELIER",
+            "combat.class_skill.artisan",
+            {attacker.getName() + " exploite ses préparations de terrain et son sens pratique."},
+            {
+                {1, "Coup d'atelier", "Niv. " + std::to_string(TechniqueProgressionRules::classTechniqueUnlockLevel("workshop_strike")) + ", recharge 3 tours. Frappe technique + affaiblissement de garde.", true, "workshop_strike"},
+                {2, "Renfort de terrain", "Niv. " + std::to_string(TechniqueProgressionRules::classTechniqueUnlockLevel("field_reinforcement")) + ", recharge 4 tours. Garde solide + soin léger + vulnérabilité.", level >= TechniqueProgressionRules::classTechniqueUnlockLevel("field_reinforcement"), "field_reinforcement"},
+                {3, "Chef-d'œuvre tactique", "Niv. " + std::to_string(TechniqueProgressionRules::classTechniqueUnlockLevel("masterwork_maneuver")) + " ou éveillé, recharge 5 tours. Impact lourd + affaiblissement + garde renforcée.", canMasterwork, "masterwork_maneuver"},
+                {0, "Retour", "Ne consomme pas le tour.", true, "back"}
+            }
+        );
+        if (choice == 0) return false;
+        const int rationHeal = std::max(5, attacker.getMaxHp() / 14 + level / 6);
+        if (choice == 3)
+        {
+            showClassSkillResult("Chef-d'œuvre tactique", "combat.class_skill.artisan.masterwork.result", {"Préparation impeccable : défense renforcée, point faible exposé et coup précis."});
+            attacker.startDefensePosture(24, 14, "Chef-d'œuvre tactique");
+            defender.applyWeakening(3, 14 + level / 12);
+            defender.applyVulnerability(2, 12 + level / 14);
+            executeBoostedAttack(attacker, defender, random, 7 + level / 16);
+            startCooldown(5);
+            return true;
+        }
+        if (choice == 2)
+        {
+            showClassSkillResult("Renfort de terrain", "combat.class_skill.artisan.reinforcement.result", {"Tu ajustes ton matériel en plein combat tout en ouvrant une faille."});
+            attacker.heal(rationHeal);
+            attacker.startDefensePosture(20, 10, "Renfort de terrain");
+            defender.applyVulnerability(2, 10 + level / 14);
+            startCooldown(4);
+            return true;
+        }
+        showClassSkillResult("Coup d'atelier", "combat.class_skill.artisan.workshop_strike.result", {"Un geste précis qui vise les jointures et affaiblit la réplique adverse."});
+        defender.applyWeakening(2, 10 + level / 14);
+        executeBoostedAttack(attacker, defender, random, 3 + level / 20);
         startCooldown(3);
         return true;
     }
@@ -2828,6 +3214,45 @@ bool CombatActions::executeAIClassSkill(
             executeBoostedAttack(attacker, defender, random, 2 + level / 24);
             finishAIClassSkill(3);
         }
+        return true;
+    }
+
+    const ClassArchetype aiArchetype = ClassPowerPackSystem::resolveArchetype(attacker.getType());
+    if (aiArchetype == ClassArchetype::SpellbladeHybrid)
+    {
+        showCombatActionMessage("TECHNIQUE IA", "combat.ai.class_skill.spellblade", {attacker.getName() + " infuse son arme d'une résonance élémentaire.", "Effet : vulnérabilité et frappe hybride."}, false);
+        defender.applyVulnerability(2, 10 + level / 14);
+        executeBoostedAttack(attacker, defender, random, 4 + level / 20);
+        finishAIClassSkill(3);
+        return true;
+    }
+
+    if (aiArchetype == ClassArchetype::AgileDuelist)
+    {
+        showCombatActionMessage("TECHNIQUE IA", "combat.ai.class_skill.duelist", {attacker.getName() + " place une feinte rapide et se prépare au contre.", "Effet : vulnérabilité courte et posture de contre."}, false);
+        defender.applyVulnerability(2, 9 + level / 15);
+        attacker.startDefensePosture(12, 16, "Feinte de tempo");
+        executeBoostedAttack(attacker, defender, random, 3 + level / 22);
+        finishAIClassSkill(3);
+        return true;
+    }
+
+    if (aiArchetype == ClassArchetype::FieldTacticianSupport)
+    {
+        const int heal = std::max(5, attacker.getMaxHp() / 12 + level / 6);
+        showCombatActionMessage("TECHNIQUE IA", "combat.ai.class_skill.tactician", {attacker.getName() + " temporise l'échange et soigne ses blessures.", "Effet : soin personnel et affaiblissement."}, false);
+        attacker.heal(heal);
+        defender.applyWeakening(2, 9 + level / 15);
+        finishAIClassSkill(3);
+        return true;
+    }
+
+    if (aiArchetype == ClassArchetype::MartialVanguard || aiArchetype == ClassArchetype::GuildArtisan)
+    {
+        showCombatActionMessage("TECHNIQUE IA", "combat.ai.class_skill.vanguard", {attacker.getName() + " lance une frappe disciplinée puis referme sa garde.", "Effet : frappe renforcée et posture défensive."}, false);
+        attacker.startDefensePosture(14, 10, "Frappe de discipline");
+        executeBoostedAttack(attacker, defender, random, 3 + level / 22);
+        finishAIClassSkill(3);
         return true;
     }
 

@@ -724,6 +724,10 @@ CharacterMenuResult CharacterMenu::open(const std::string& accountName, Player& 
                 result.difficulty,
                 result.deathRule
             );
+            if (result.characterLoaded)
+            {
+                TerminalInterface::syncDisplayPreferences(player.getInterfaceHintFrequency(), player.usesConciseCombatDisplay());
+            }
 
             std::vector<std::string> adaptationChanges;
 

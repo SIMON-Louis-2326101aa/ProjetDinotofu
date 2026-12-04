@@ -1,3 +1,6 @@
+// EN: MessageDialog.cpp implements a styled Qt confirmation and information dialog.
+// FR: MessageDialog.cpp implémente une boîte de dialogue Qt stylisée d'information et de confirmation.
+
 #include "MessageDialog.hpp"
 
 #include <QLabel>

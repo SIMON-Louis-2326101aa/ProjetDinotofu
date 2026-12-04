@@ -1,3 +1,6 @@
+// EN: AccountScreen.cpp lists saved accounts and lets the player create, import, or open an account in the Qt GUI.
+// FR: AccountScreen.cpp liste les comptes sauvegardés et permet d'en créer, importer ou ouvrir un dans l'interface Qt.
+
 #include "AccountScreen.hpp"
 #include "../dialogs/AccountNameDialog.hpp"
 #include "../dialogs/MessageDialog.hpp"

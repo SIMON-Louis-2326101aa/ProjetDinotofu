@@ -1,7 +1,5 @@
-// EN: CombatMenu.cpp briefly defines this Dinotofu module and its responsibilities.
-// FR: CombatMenu.cpp résume brièvement ce module de Dinotofu et ses responsabilités.
-// English: This file is part of Dinotofu. Code identifiers are written in English, while player-facing text can stay in French.
-// Français : Ce fichier fait partie de Dinotofu. Les identifiants du code sont en anglais, tandis que les textes affichés au joueur peuvent rester en français.
+// EN: CombatMenu.cpp builds combat turn menus, respecting the player's concise or detailed combat display preference.
+// FR: CombatMenu.cpp construit les menus de tour de combat en respectant le mode concis ou détaillé du joueur.
 
 #include "interface/menu/CombatMenu.hpp"
 
@@ -15,7 +13,7 @@
 
 namespace
 {
-    std::string activeCombatStatusSummary(const Entity& entity)
+    std::string activeCombatStatusSummary(const Entity& entity, bool concise)
     {
         std::vector<std::string> statuses;
         if (entity.isInDefensePosture()) statuses.push_back("garde : " + entity.getDefensePostureLabel());
@@ -36,7 +34,7 @@ namespace
         if (entity.hasFlight()) statuses.push_back("vol");
         if (entity.hasIllusion()) statuses.push_back("illusion");
 
-        if (statuses.empty()) return "Aucun état de combat actif notable.";
+        if (statuses.empty()) return concise ? "" : "Aucun état de combat actif notable.";
 
         std::ostringstream out;
         out << "États actifs : ";
@@ -75,28 +73,53 @@ namespace
 
 MenuScreen CombatMenu::buildTurnScreen(const Entity& entity, bool teamOrdersAvailable)
 {
+    const Player* player = dynamic_cast<const Player*>(&entity);
+    const bool concise = (player != nullptr)
+        ? player->usesConciseCombatDisplay()
+        : TerminalInterface::isConciseCombatDisplay();
+
     MenuScreen screen("COMBAT", "combat.turn");
-    screen.addSubtitle("Tour de " + entity.getName());
-    if (const Player* player = dynamic_cast<const Player*>(&entity))
+    screen.addSubtitle("Tour de " + entity.getName() + " (PV " + std::to_string(entity.getHp()) + "/" + std::to_string(entity.getMaxHp()) + ")");
+    if (player != nullptr)
     {
-        screen.addLine("Mana : " + std::to_string(player->getMana()) + "/" + std::to_string(player->getMaxMana())
-            + " | Voie : " + player->getMagicChannelingStyleLabel() + " | Rythme : " + player->getMagicRecoveryLabel());
-        if (player->getMagicChannelingStyleLabel() != "Réserve mineure")
+        if (concise)
         {
-            screen.addLine(player->getMagicSupportStatusLine());
+            screen.addLine("Mana : " + std::to_string(player->getMana()) + "/" + std::to_string(player->getMaxMana()));
+        }
+        else
+        {
+            screen.addLine("Mana : " + std::to_string(player->getMana()) + "/" + std::to_string(player->getMaxMana())
+                + " | Voie : " + player->getMagicChannelingStyleLabel() + " | Rythme : " + player->getMagicRecoveryLabel());
+            if (player->getMagicChannelingStyleLabel() != "Réserve mineure")
+            {
+                screen.addLine(player->getMagicSupportStatusLine());
+            }
         }
         if (player->getManaExhaustionTurns() > 0)
         {
             screen.addLine("Épuisement magique : " + std::to_string(player->getManaExhaustionTurns()) + " tour(s) de malaise restant(s).");
         }
     }
-    screen.addLine(activeCombatStatusSummary(entity));
+
+    const std::string statusLine = activeCombatStatusSummary(entity, concise);
+    if (!statusLine.empty())
+    {
+        screen.addLine(statusLine);
+    }
+
     if (entity.isInDefensePosture())
     {
-        screen.addLine(
-            "Posture actuelle : -" + std::to_string(entity.getDefenseReductionPercent())
-            + "% sur le prochain impact, contre " + std::to_string(entity.getDefenseCounterChance()) + "% si la posture le permet."
-        );
+        if (concise)
+        {
+            screen.addLine("Garde active : -" + std::to_string(entity.getDefenseReductionPercent()) + "% dégâts.");
+        }
+        else
+        {
+            screen.addLine(
+                "Posture actuelle : -" + std::to_string(entity.getDefenseReductionPercent())
+                + "% sur le prochain impact, contre " + std::to_string(entity.getDefenseCounterChance()) + "% si la posture le permet."
+            );
+        }
     }
 
     if (entity.getClassSkillCooldownTurns() > 0)
@@ -114,10 +137,14 @@ MenuScreen CombatMenu::buildTurnScreen(const Entity& entity, bool teamOrdersAvai
         ? "combat.quick_heal.recommend_heal.low_hp"
         : "combat.quick_heal";
 
+    auto hintFor = [concise](const std::string& detailed, const std::string& compact = "") -> std::string {
+        return concise ? compact : detailed;
+    };
+
     screen.addOption(
         1,
         "Attaquer",
-        "Attaque simple, technique d'arme, attaque lourde/rapide ou compétence.",
+        hintFor("Attaque simple, technique d'arme, attaque lourde/rapide ou compétence."),
         true,
         "combat.attack",
         buildCombatTurnActionData(
@@ -132,7 +159,10 @@ MenuScreen CombatMenu::buildTurnScreen(const Entity& entity, bool teamOrdersAvai
     screen.addOption(
         2,
         "Potion de soin rapide",
-        "Liste seulement les potions de soin utilisables rapidement.",
+        hintFor(
+            "Liste seulement les potions de soin utilisables rapidement.",
+            (lowHealth && hasHealingTool) ? "PV bas : soin recommandé." : ""
+        ),
         true,
         quickHealActionId,
         buildCombatTurnActionData(
@@ -147,7 +177,7 @@ MenuScreen CombatMenu::buildTurnScreen(const Entity& entity, bool teamOrdersAvai
     screen.addOption(
         3,
         "Potions",
-        "Curatif, défensif, buff, offensive ou debuff.",
+        hintFor("Curatif, défensif, buff, offensive ou debuff."),
         true,
         "combat.potions",
         buildCombatTurnActionData(entity, "use", "Potions", "Ouvre toutes les familles de potions de combat.")
@@ -155,7 +185,7 @@ MenuScreen CombatMenu::buildTurnScreen(const Entity& entity, bool teamOrdersAvai
     screen.addOption(
         4,
         "Équipement",
-        "Voir ou changer rapidement l'arme et la tenue.",
+        hintFor("Voir ou changer rapidement l'arme et la tenue."),
         true,
         "combat.equipment",
         buildCombatTurnActionData(entity, "equip", "Équipement", "Consulte ou modifie l'équipement sans consommer le tour.")
@@ -163,7 +193,7 @@ MenuScreen CombatMenu::buildTurnScreen(const Entity& entity, bool teamOrdersAvai
     screen.addOption(
         5,
         "Inventaire / bestiaire",
-        "Consulter les objets, matériaux et informations connues.",
+        hintFor("Consulter les objets, matériaux et informations connues."),
         true,
         "combat.inventory",
         buildCombatTurnActionData(entity, "inspect", "Inventaire / bestiaire", "Consulte les objets et les informations connues sans révéler de faiblesse cachée.")
@@ -171,7 +201,10 @@ MenuScreen CombatMenu::buildTurnScreen(const Entity& entity, bool teamOrdersAvai
     screen.addOption(
         6,
         "Posture de défense",
-        "Renforce la survie jusqu'au prochain coup, y compris contre une attaque préparée qui aboutit.",
+        hintFor(
+            "Renforce la survie jusqu'au prochain coup, y compris contre une attaque préparée qui aboutit.",
+            entity.isInDefensePosture() ? "Garde déjà active." : ""
+        ),
         true,
         "combat.defend",
         buildCombatTurnActionData(
@@ -186,7 +219,7 @@ MenuScreen CombatMenu::buildTurnScreen(const Entity& entity, bool teamOrdersAvai
     screen.addOption(
         7,
         "Passer son tour",
-        "Ne rien faire volontairement.",
+        hintFor("Ne rien faire volontairement."),
         true,
         "combat.wait",
         buildCombatTurnActionData(entity, "wait", "Passer son tour", "Abandonne volontairement l'action de ce tour.", "Action volontaire")
@@ -194,7 +227,7 @@ MenuScreen CombatMenu::buildTurnScreen(const Entity& entity, bool teamOrdersAvai
     screen.addOption(
         8,
         "Fuir",
-        "Impossible contre un boss, variable contre les autres ennemis.",
+        hintFor("Impossible contre un boss, variable contre les autres ennemis."),
         true,
         "combat.flee",
         buildCombatTurnActionData(entity, "flee", "Fuir", "Tente de quitter le combat quand le contexte le permet.", "Risque : tour consommé")
@@ -203,7 +236,7 @@ MenuScreen CombatMenu::buildTurnScreen(const Entity& entity, bool teamOrdersAvai
         9,
         "Consignes d'équipe",
         teamOrdersAvailable
-            ? "Donner une directive aux recrues équipées sans consommer le tour du joueur."
+            ? hintFor("Donner une directive aux recrues équipées sans consommer le tour du joueur.", "Action gratuite.")
             : "Disponible seulement avec au moins une recrue ou IA alliée stable équipée.",
         teamOrdersAvailable,
         teamOrdersAvailable ? "combat.team_orders" : "combat.team_orders.unavailable",
@@ -218,7 +251,7 @@ MenuScreen CombatMenu::buildTurnScreen(const Entity& entity, bool teamOrdersAvai
     screen.addOption(
         10,
         "Actions tactiques",
-        "Lanterne, coup de pied, poussière, observation, ouvertures et pièges improvisés.",
+        hintFor("Lanterne, coup de pied, poussière, observation, ouvertures et pièges improvisés."),
         true,
         "combat.tactical_actions",
         buildCombatTurnActionData(
@@ -233,7 +266,7 @@ MenuScreen CombatMenu::buildTurnScreen(const Entity& entity, bool teamOrdersAvai
     screen.addOption(
         0,
         "Interface / aide rapide",
-        "Rappelle les règles principales du combat.",
+        hintFor("Rappelle les règles principales du combat."),
         true,
         "combat.help"
     );

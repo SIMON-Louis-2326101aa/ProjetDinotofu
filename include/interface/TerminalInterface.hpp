@@ -1,7 +1,5 @@
-// EN: TerminalInterface.hpp renders shared interface models in the terminal.
-// FR: TerminalInterface.hpp rend les modèles d'interface partagés dans le terminal.
-// English: This file is part of Dinotofu. Code identifiers are written in English, while player-facing text can stay in French.
-// Français : Ce fichier fait partie de Dinotofu. Les identifiants du code sont en anglais, tandis que les textes affichés au joueur peuvent rester en français.
+// EN: TerminalInterface.hpp renders shared interface models in the terminal and manages active verbosity preferences.
+// FR: TerminalInterface.hpp rend les modèles d'interface partagés en terminal et gère les préférences actives de verbosité.
 
 #ifndef INCLUDE_INTERFACE_TERMINALINTERFACE_HPP
 #define INCLUDE_INTERFACE_TERMINALINTERFACE_HPP
@@ -13,6 +11,14 @@
 class TerminalInterface
 {
 public:
+    // EN: Updates active terminal hint frequency ("null", "faible", "normal", "forte") and combat display verbosity.
+    // FR: Met à jour la fréquence active des indications ("null", "faible", "normal", "forte") et le mode d'affichage combat.
+    static void setActiveHintFrequency(const std::string& frequency);
+    static const std::string& getActiveHintFrequency();
+    static void setConciseCombatDisplay(bool concise);
+    static bool isConciseCombatDisplay();
+    static void syncDisplayPreferences(const std::string& hintFrequency, bool conciseCombatDisplay);
+
     static void renderMenuScreen(const MenuScreen& screen, bool showPrompt = true);
     static int askMenuChoice(
         const MenuScreen& screen,

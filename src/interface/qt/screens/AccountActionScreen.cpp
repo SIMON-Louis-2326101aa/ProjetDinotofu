@@ -1,3 +1,6 @@
+// EN: AccountActionScreen.cpp displays actions available for a selected account in the Qt GUI.
+// FR: AccountActionScreen.cpp affiche les actions disponibles pour un compte sélectionné dans l'interface Qt.
+
 #include "AccountActionScreen.hpp"
 #include "../dialogs/MessageDialog.hpp"
 

@@ -31,6 +31,11 @@ enum class CharacterRace
     SemiCat,
     SemiLizard,
     SemiBird,
+    ForgeAutomaton,
+    AwakenedSlime,
+    CounterGoblin,
+    MinerKobold,
+    ScholarSkeleton,
     Other
 };
 
@@ -80,6 +85,16 @@ inline std::string characterRaceToText(CharacterRace race)
             return "Semi-humain lézard";
         case CharacterRace::SemiBird:
             return "Semi-humain piaf";
+        case CharacterRace::ForgeAutomaton:
+            return "Automate de forge";
+        case CharacterRace::AwakenedSlime:
+            return "Slime éveillé";
+        case CharacterRace::CounterGoblin:
+            return "Gobelin de comptoir";
+        case CharacterRace::MinerKobold:
+            return "Kobold mineur";
+        case CharacterRace::ScholarSkeleton:
+            return "Squelette lettré";
         default:
             return "Autre";
     }

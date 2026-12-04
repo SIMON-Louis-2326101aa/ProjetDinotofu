@@ -1,3 +1,6 @@
+// EN: InDevelopmentScreen.cpp presents the Qt GUI work-in-progress screen and offers a direct handoff to the Terminal version.
+// FR: InDevelopmentScreen.cpp présente l'écran en cours de développement de l'interface Qt et propose le passage direct vers le Terminal.
+
 #include "InDevelopmentScreen.hpp"
 #include "../TerminalHandoff.hpp"
 

@@ -739,7 +739,7 @@ namespace
     {
         if (containsText(action.actionId, "recommend_heal") || containsText(action.actionId, "low_hp"))
         {
-            return "PV bas : le soin peut etre signale sans imposer l'action au joueur.";
+            return "PV bas : le soin peut être signalé sans imposer l'action au joueur.";
         }
 
         if (action.role == "primary")

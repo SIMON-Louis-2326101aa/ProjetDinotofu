@@ -1,7 +1,5 @@
-// EN: Console.hpp briefly defines this Dinotofu module and its responsibilities.
-// FR: Console.hpp résume brièvement ce module de Dinotofu et ses responsabilités.
-// English: This file is part of Dinotofu. Code identifiers are written in English, while player-facing text can stay in French.
-// Français : Ce fichier fait partie de Dinotofu. Les identifiants du code sont en anglais, tandis que les textes affichés au joueur peuvent rester en français.
+// EN: Console.hpp declares the central UTF-8 console I/O, theme, ANSI styling, and output-capture utilities.
+// FR: Console.hpp déclare les utilitaires centraux d'E/S console UTF-8, de thème, de style ANSI et de capture de sortie.
 
 #ifndef INCLUDE_CORE_CONSOLE_HPP
 #define INCLUDE_CORE_CONSOLE_HPP
@@ -13,40 +11,36 @@
 class Console
 {
 public:
-    // EN: configureTerminalEncoding prepares UTF-8 console I/O when supported.
-    // FR: configureTerminalEncoding prépare l'encodage UTF-8 du terminal quand c'est possible.
+    // EN: configureTerminalEncoding prepares UTF-8 console I/O and ANSI virtual terminal mode when supported.
+    // FR: configureTerminalEncoding prépare l'encodage UTF-8 et le mode terminal virtuel ANSI quand c'est possible.
     static void configureTerminalEncoding();
+
+    // EN: Returns true when stdout is an interactive terminal safe for ANSI styling (disabled in GUI mode, pipes, NO_COLOR, and captureLines).
+    // FR: Renvoie vrai quand stdout est un terminal interactif sûr pour le style ANSI (désactivé en mode IG, tubes, NO_COLOR et captureLines).
+    static bool isAnsiStylingEnabled();
 
     // EN: printLine writes one UTF-8 terminal line through the central console layer.
     // FR: printLine écrit une ligne terminal UTF-8 via le socle console central.
     static void printLine(const std::string& text);
 
-    // EN: clear declares or implements a focused behavior used by this module.
-    // FR: clear déclare ou implémente un comportement précis utilisé par ce module.
+    // EN: clear refreshes the terminal screen cleanly and reapplies the active theme.
+    // FR: clear nettoie proprement l'écran terminal et réapplique le thème actif.
     static void clear();
     static void useNormalTheme();
     static void useCombatTheme();
-    // EN: pauseSeconds declares or implements a focused behavior used by this module.
-    // FR: pauseSeconds déclare ou implémente un comportement précis utilisé par ce module.
     static void pauseSeconds(int seconds);
-    // EN: waitForEnter declares or implements a focused behavior used by this module.
-    // FR: waitForEnter déclare ou implémente un comportement précis utilisé par ce module.
     static void waitForEnter();
 
-    // EN: askNumberBetween declares or implements a focused behavior used by this module.
-    // FR: askNumberBetween déclare ou implémente un comportement précis utilisé par ce module.
     static int askNumberBetween(int min, int max, const std::string& errorMessage);
 
-    // EN: readLine can receive terminal input or a queued GUI input line.
-    // FR: readLine peut recevoir une saisie terminal ou une ligne envoyée par l'IG.
+    // EN: readLine receives terminal input or a queued GUI input line without blocking on blank lines.
+    // FR: readLine lit une saisie terminal ou une ligne envoyée par l'IG sans bloquer sur une ligne vide.
     static bool readLine(std::string& line, bool trimLeadingWhitespace = false);
 
     // EN: Captures legacy terminal output and returns cleaned non-empty lines.
     // FR: Capture les anciens affichages terminal et renvoie les lignes utiles nettoyées.
     static std::vector<std::string> captureLines(const std::function<void()>& action);
 
-    // EN: flushAvailableInputBuffer declares or implements a focused behavior used by this module.
-    // FR: flushAvailableInputBuffer déclare ou implémente un comportement précis utilisé par ce module.
     static void flushAvailableInputBuffer();
 };
 

@@ -12,6 +12,19 @@
 #include <string>
 #include <vector>
 
+// EN: Dietary regime inspired by tabletop/Origins trade-offs (impacts expedition rations and food compatibility).
+// FR: Régime alimentaire inspiré des compromis JDR/Origins (impacte les rations d'expédition et la compatibilité alimentaire).
+enum class RaceDietType
+{
+    Omnivore,
+    Carnivore,
+    Vegetarian,
+    SanguineNocturnal,
+    MechanicalMaintenance,
+    GelatinousAbsorption,
+    UndeadNoFood
+};
+
 struct RaceStartingBonus
 {
     int maxHpBonus;
@@ -53,15 +66,24 @@ public:
     static std::string getElementalAffinityLine(CharacterRace race);
     static std::string getInnatePassiveLine(CharacterRace race);
     static bool isSemiHumanFamily(CharacterRace race);
+    static bool isSemiCivilizedMonsterRace(CharacterRace race);
     static std::string getRaceFamilyLine(CharacterRace race);
     static int getMaximumAge(CharacterRace race);
     static std::string getAgeBand(CharacterRace race, int age);
 
-    // EN: getMerchantPurchasePricePercentage declares or implements a focused behavior used by this module.
-    // FR: getMerchantPurchasePricePercentage déclare ou implémente un comportement précis utilisé par ce module.
+    // EN: Dietary regime and Origins-style racial bonus/malus helpers.
+    // FR: Régime alimentaire et compromis bonus/malus raciaux (style Origins).
+    static RaceDietType getDietType(CharacterRace race);
+    static std::string getDietLabel(CharacterRace race);
+    static std::string getDietRuleLine(CharacterRace race);
+    static bool needsOrganicFoodRations(CharacterRace race);
+    static int getRationAutonomyModifier(CharacterRace race);
+    static std::string getOriginsBonusLine(CharacterRace race);
+    static std::string getOriginsMalusLine(CharacterRace race);
+
+    // EN: getMerchantPurchasePricePercentage computes racial shop buy multiplier.
+    // FR: getMerchantPurchasePricePercentage calcule le multiplicateur d'achat racial en boutique.
     static int getMerchantPurchasePricePercentage(CharacterRace race);
-    // EN: getMerchantSalePricePercentage declares or implements a focused behavior used by this module.
-    // FR: getMerchantSalePricePercentage déclare ou implémente un comportement précis utilisé par ce module.
     static int getMerchantSalePricePercentage(CharacterRace race);
 };
 

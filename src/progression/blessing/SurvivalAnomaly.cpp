@@ -1,3 +1,4 @@
+#include "progression/blessing/BlessingSystem.hpp"
 // English: Applies the irreversible cost of surviving a lethal death through blessings.
 // Français : Applique le coût irréversible d'une survie à une mort léthale grâce aux bénédictions.
 #include "progression/blessing/SurvivalAnomaly.hpp"
@@ -70,4 +71,17 @@ void SurvivalAnomaly::apply(Player& player)
 
     player.addOrRefreshCurse(scar);
     player.setHealingReceivedPercent(95);
+}
+
+// EN: Delegates exceptional lethal-survival activation to SurvivalAnomaly.
+// FR: Délègue le déclenchement de la survie létale exceptionnelle à SurvivalAnomaly.
+bool BlessingSystem::tryTriggerLethalSurvival(Player& player)
+{
+    if (!SurvivalAnomaly::canApply(player))
+    {
+        return false;
+    }
+
+    SurvivalAnomaly::apply(player);
+    return !player.isDead();
 }

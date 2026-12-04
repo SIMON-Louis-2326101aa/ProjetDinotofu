@@ -27,6 +27,14 @@ public:
     // FR: option affiche une option numérotée de menu de façon normalisée.
     static void option(int number, const std::string& label);
 
+    // EN: lockedOption prints a visually muted, clearly labeled unavailable menu option.
+    // FR: lockedOption affiche une option indisponible atténuée et clairement étiquetée.
+    static void lockedOption(int number, const std::string& label);
+
+    // EN: hint prints an indented contextual hint under an option (dimmed on ANSI terminals).
+    // FR: hint affiche une indication indentée sous une option (atténuée sur les terminaux ANSI).
+    static void hint(const std::string& text);
+
     // EN: backOption prints the normalized return/cancel option.
     // FR: backOption affiche l'option normalisée de retour/annulation.
     static void backOption(const std::string& label = "Retour");

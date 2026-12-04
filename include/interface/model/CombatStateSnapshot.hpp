@@ -107,7 +107,7 @@ public:
         int turnNumber = 0
     );
 
-    static std::vector<std::string> toDisplayLines(const GuiCombatStateSnapshot& snapshot);
+    static std::vector<std::string> toDisplayLines(const GuiCombatStateSnapshot& snapshot, bool concise = false);
     static std::string healthText(const GuiCombatUnitSnapshot& unit);
 
 private:

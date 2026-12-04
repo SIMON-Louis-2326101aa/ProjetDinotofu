@@ -728,6 +728,8 @@ void Game::resetMainPlayerForStoryStart()
     const std::string oldClassName = mainPlayer.getType().empty() ? "Chevalier" : mainPlayer.getType();
     const CharacterRace oldRace = mainPlayer.getRace();
     const std::string hintFrequency = mainPlayer.getInterfaceHintFrequency();
+    const bool conciseCombatDisplay = mainPlayer.usesConciseCombatDisplay();
+    const bool revealHiddenTitles = mainPlayer.areHiddenTitlesRevealed();
     const std::string creatorAccount = mainPlayer.getCreatorAccountName();
     const std::string ownerAccount = mainPlayer.getCurrentOwnerAccountName();
 
@@ -736,6 +738,9 @@ void Game::resetMainPlayerForStoryStart()
     mainPlayer.setRace(oldRace);
     mainPlayer.getInventory().clearAll();
     mainPlayer.setInterfaceHintFrequency(hintFrequency);
+    mainPlayer.setConciseCombatDisplay(conciseCombatDisplay);
+    mainPlayer.setRevealHiddenTitles(revealHiddenTitles);
+    TerminalInterface::syncDisplayPreferences(mainPlayer.getInterfaceHintFrequency(), mainPlayer.usesConciseCombatDisplay());
     mainPlayer.setOwnershipMetadata(creatorAccount.empty() ? accountName : creatorAccount, ownerAccount.empty() ? accountName : ownerAccount);
     mainPlayer.grantTitle("Bienvenue dans Dinotofu");
     mainPlayer.grantTitle("Voix du terminal");
@@ -3046,6 +3051,7 @@ void Game::launchEphemeralSandboxCloneFromStory()
     }
 
     mainPlayer = savedStoryPlayer;
+    TerminalInterface::syncDisplayPreferences(mainPlayer.getInterfaceHintFrequency(), mainPlayer.usesConciseCombatDisplay());
     selectedMode = savedMode;
     ephemeralSandboxSession = previousEphemeral;
     saveCurrentProgress("Retour du clone éphémère vers la route histoire");

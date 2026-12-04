@@ -18,6 +18,18 @@
 
 namespace
 {
+    std::string activeHintFrequency = "faible";
+    bool activeConciseCombatDisplay = false;
+
+    std::string normalizeHintFrequencyValue(const std::string& value)
+    {
+        if (value == "null" || value == "faible" || value == "normal" || value == "forte")
+        {
+            return value;
+        }
+        return "faible";
+    }
+
     bool isOutOfCombatUtilityOption(const MenuOption& option)
     {
         const std::string& actionId = option.getActionId();
@@ -50,26 +62,84 @@ namespace
         return out.str();
     }
 
-    void renderOptionLine(const MenuOption& option)
+    bool shouldShowHintForOption(const MenuOption& option, const std::string& screenId)
     {
-        std::string label = option.getLabel();
+        if (option.getHint().empty())
+        {
+            return false;
+        }
 
+        // EN: Always keep hints on disabled/locked options and inside the settings menu itself so players stay informed.
+        // FR: Conserve toujours les indications sur les options verrouillées et dans le menu Paramètres lui-même.
+        if (!option.isEnabled() || screenId == "utility.settings.menu")
+        {
+            return true;
+        }
+
+        return activeHintFrequency != "null";
+    }
+
+    bool footerMentionsShortcuts(const std::vector<std::string>& footerLines)
+    {
+        for (const std::string& line : footerLines)
+        {
+            if (line.find("retour") != std::string::npos || line.find("aide") != std::string::npos)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    void renderOptionLine(const MenuOption& option, const std::string& screenId)
+    {
         if (!option.isEnabled())
         {
-            label = "[◘ " + label + "]";
+            MenuFrame::lockedOption(option.getNumber(), option.getLabel());
         }
-
-        MenuFrame::option(option.getNumber(), label);
-
-        if (!option.getHint().empty())
+        else
         {
-            std::cout << "    " << option.getHint() << std::endl;
+            MenuFrame::option(option.getNumber(), option.getLabel());
         }
 
-        // FR: espace visuel entre deux choix pour éviter le bloc compact illisible en terminal.
-        // EN: keep a small visual gap between options so terminal menus stay readable.
-        std::cout << std::endl;
+        if (shouldShowHintForOption(option, screenId))
+        {
+            MenuFrame::hint(option.getHint());
+        }
+
+        // FR: espace visuel entre deux choix (plus compact quand les indications sont sur null).
+        // EN: keep a visual gap between options (tighter when hints are disabled).
+        if (activeHintFrequency != "null" || shouldShowHintForOption(option, screenId))
+        {
+            std::cout << std::endl;
+        }
     }
+}
+
+void TerminalInterface::setActiveHintFrequency(const std::string& frequency)
+{
+    activeHintFrequency = normalizeHintFrequencyValue(frequency);
+}
+
+const std::string& TerminalInterface::getActiveHintFrequency()
+{
+    return activeHintFrequency;
+}
+
+void TerminalInterface::setConciseCombatDisplay(bool concise)
+{
+    activeConciseCombatDisplay = concise;
+}
+
+bool TerminalInterface::isConciseCombatDisplay()
+{
+    return activeConciseCombatDisplay;
+}
+
+void TerminalInterface::syncDisplayPreferences(const std::string& hintFrequency, bool conciseCombatDisplay)
+{
+    setActiveHintFrequency(hintFrequency);
+    setConciseCombatDisplay(conciseCombatDisplay);
 }
 
 void TerminalInterface::renderMenuScreen(const MenuScreen& screen, bool showPrompt)
@@ -121,25 +191,57 @@ void TerminalInterface::renderMenuScreen(const MenuScreen& screen, bool showProm
             continue;
         }
 
-        renderOptionLine(option);
+        renderOptionLine(option, screen.getScreenId());
     }
 
     if (!utilityOptions.empty())
     {
         MenuFrame::separator();
-        std::cout << "Accès rapides hors combat" << std::endl;
+        MenuFrame::subtitle("Accès rapides hors combat");
         for (const MenuOption& option : utilityOptions)
         {
-            renderOptionLine(option);
+            renderOptionLine(option, screen.getScreenId());
         }
     }
 
-    if (!screen.getFooterLines().empty())
+    std::vector<std::string> contextualFooter;
+    if (showPrompt && !screen.getOptions().empty() && !footerMentionsShortcuts(screen.getFooterLines()))
+    {
+        if (activeHintFrequency == "normal" || activeHintFrequency == "forte")
+        {
+            contextualFooter.push_back("Raccourcis : 0 / retour = précédent | ? / aide = choix valides");
+        }
+        if (activeHintFrequency == "forte")
+        {
+            int lockedCount = 0;
+            for (const MenuOption& option : screen.getOptions())
+            {
+                if (!option.isEnabled())
+                {
+                    ++lockedCount;
+                }
+            }
+            std::string extraLine = std::string("Affichage combat actif : ")
+                + (activeConciseCombatDisplay ? "concis" : "détaillé")
+                + " | Indications : forte";
+            if (lockedCount > 0)
+            {
+                extraLine += " | " + std::to_string(lockedCount) + " option(s) verrouillée(s)";
+            }
+            contextualFooter.push_back(extraLine);
+        }
+    }
+
+    if (!screen.getFooterLines().empty() || !contextualFooter.empty())
     {
         MenuFrame::separator();
         for (const std::string& line : screen.getFooterLines())
         {
             std::cout << line << std::endl;
+        }
+        for (const std::string& line : contextualFooter)
+        {
+            MenuFrame::hint(line);
         }
     }
 
@@ -170,6 +272,12 @@ int TerminalInterface::askMenuChoice(
         }
 
         const std::string command = normalizeMenuCommand(line);
+        if (command.empty())
+        {
+            std::cout << "Saisie vide. Choisis un nombre entre " << minChoice << " et " << maxChoice << " (ou ? pour l'aide)." << std::endl;
+            MenuFrame::prompt();
+            continue;
+        }
         if ((command == "r" || command == "retour" || command == "back")
             && minChoice <= 0 && maxChoice >= 0)
         {
@@ -236,6 +344,12 @@ int TerminalInterface::askMenuChoiceFromOptions(
         }
 
         const std::string command = normalizeMenuCommand(line);
+        if (command.empty())
+        {
+            std::cout << "Saisie vide. Choix disponibles : " << formatAllowedChoices(allowedChoices) << " (ou ? pour l'aide)." << std::endl;
+            MenuFrame::prompt();
+            continue;
+        }
         if ((command == "r" || command == "retour" || command == "back") && hasAllowedChoice(allowedChoices, 0))
         {
             Console::flushAvailableInputBuffer();
