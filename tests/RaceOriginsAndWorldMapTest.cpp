@@ -117,30 +117,42 @@ int main()
         return fail("WorldMap::getRealms() devrait répertorier au moins 8 royaumes/régions.");
     }
 
-    // 6. Public PantheonDatabase present AND strictly spoiler-free
-    const auto& deities = PantheonDatabase::getPublicDeities();
-    if (deities.size() < 15)
+    // 6. Non-omniscient PantheonDatabase: logical per-character knowledge + discovery
     {
-        return fail("PantheonDatabase devrait contenir au moins 15 divinités/esprits publics.");
-    }
-    if (PantheonDatabase::findById("orimaru") == nullptr || PantheonDatabase::findById("elymaree") == nullptr)
-    {
-        return fail("Orimaru et Elymarée doivent figurer dans le panthéon public.");
-    }
-    const std::vector<std::string> pantheonLines = PantheonDatabase::buildPublicPantheonLines();
-    for (const std::string& line : pantheonLines)
-    {
-        if (line.find("Obérion") != std::string::npos
-            || line.find("FireFlight") != std::string::npos
-            || line.find("Anomalie") != std::string::npos
-            || line.find("Onyrae") != std::string::npos)
+        Player human("Voyageur", ClassCatalog::createClassByName("Guerrier"));
+        human.setRace(CharacterRace::Human);
+        human.setCurrentCityId("valebrume");
+
+        Player dragonkin("Écaille", ClassCatalog::createClassByName("Chevalier draconique"));
+        dragonkin.setRace(CharacterRace::HalfDragon);
+        dragonkin.setCurrentCityId("valebrume");
+
+        if (!PantheonDatabase::playerKnowsDeity(dragonkin, "thamarys"))
         {
-            return fail("Fuite de spoiler privé détectée dans PantheonDatabase : " + line);
+            return fail("Un Semi-dragon doit logiquement connaître Thamarys.");
+        }
+        if (PantheonDatabase::playerKnowsDeity(human, "thamarys"))
+        {
+            return fail("Un Humain de départ à Valebrume ne doit pas connaître Thamarys par omniscience.");
+        }
+        if (PantheonDatabase::playerKnowsDeity(human, "elymaree"))
+        {
+            return fail("Un Humain à Valebrume ne doit pas connaître Elymarée avant voyage ou recherche.");
+        }
+
+        PantheonDatabase::recordDeityDiscovery(human, "elymaree", "Rumeur de marin à Port-Lanterne");
+        if (!PantheonDatabase::playerKnowsDeity(human, "elymaree"))
+        {
+            return fail("Une divinité apprise en jeu doit être retenue par le personnage.");
+        }
+
+        if (PantheonDatabase::localChurchDevotionLine("valebrume").empty())
+        {
+            return fail("L'église locale doit disposer d'une ligne d'ambiance sur son culte local.");
         }
     }
 
     std::cout << "[OK] RaceOriginsAndWorldMapTest passed (26 races, "
-              << WorldMap::getPlaces().size() << " places, "
-              << deities.size() << " public deities)." << std::endl;
+              << WorldMap::getPlaces().size() << " places, non-omniscient pantheon)." << std::endl;
     return 0;
 }

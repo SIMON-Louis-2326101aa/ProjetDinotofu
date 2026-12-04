@@ -52,14 +52,14 @@ const std::vector<WorldMapPlace>& WorldMap::getPlaces()
 const std::vector<WorldRealmInfo>& WorldMap::getRealms()
 {
     static const std::vector<WorldRealmInfo> realms = {
-        {"obliv_start", "Terres de départ (région de Valebrume / Obliv)", "Ordre (Orimaru) et Lumière (Ariel & Numaios)", "Jeune pays d'environ un siècle : forêts, grottes, villages et routes d'aventuriers.", 1, true},
-        {"pyrite_empire", "Empire de Pyrite", "Ténèbres (Xermeros) dans la capitale, Ordre (Orimaru) hors des murs", "Capitale colossale à plusieurs niveaux, quatre grandes villes, forêts denses, ruines et lac couleur sang.", 2, false},
-        {"protector_kingdom", "Royaume Protecteur", "Le Protecteur", "Grand désert antique vieux de plus de quatre siècles, oasis fortifiées et cités régies par des régents.", 3, false},
-        {"night_kingdom", "Royaume de la Nuit", "Lune (Luna) et temples discrets d'Orimaru", "Montagnes d'ombre comme Umbra Noctis, petites forêts dispersées et cités prisées des lames discrètes.", 4, false},
-        {"elements_tundra", "Toundra des Éléments", "Feu (Syvara) côté volcanique, Eau/Glace (Nelya) côté boréal", "Terres draconiques scindées entre chaleur volcanique et glaces éternelles, trois grandes cités par versant.", 5, false},
-        {"manaology", "Manaologie", "Nature (Lamilis) et courants de mana", "Contrées saturées d'arcane où coexistent fées, kitsuné et confluences élémentaires.", 6, false},
-        {"divine_knowledge_archipelago", "Pays de la Connaissance Divine", "Connaissance (Lymerie) et panthéon ouvert", "Archipel de villes flottantes habitées par des érudits, peuples anthropomorphes et automates de forge.", 8, false},
-        {"dwarf_palentopia_alliance", "Alliance des Nains et de Palentopia", "Forges naines, Connaissance (Lymerie) et Océan (Elymarée)", "Immense réseau de cités souterraines naines reliées sous les pays jusqu'à la cité sous-marine de Palentopia.", 9, false}
+        {"obliv_start", "Terres de départ (région de Valebrume)", "Chapelles locales de l'Ordre et cultes récents de la Lumière", "Jeune pays d'environ un siècle : forêts, grottes, villages et routes d'aventuriers.", 1, true},
+        {"pyrite_empire", "Empire de Pyrite (Avant-poste de Pyrite)", "Cultes locaux tendus entre ordre rural et traditions sombres de capitale", "Capitale colossale à plusieurs niveaux, quatre grandes villes, forêts denses, ruines et lac couleur sang.", 2, true},
+        {"protector_kingdom", "Royaume Protecteur (Oasis du Protecteur)", "Culte public du Protecteur du désert", "Grand désert antique vieux de plus de quatre siècles, oasis fortifiées et cités régies par des régents.", 3, true},
+        {"night_kingdom", "Royaume de la Nuit (Umbra Noctis)", "Traditions nocturnes autour de Luna et chapelles discrètes", "Montagnes d'ombre comme Umbra Noctis, petites forêts dispersées et cités prisées des lames discrètes.", 4, true},
+        {"elements_tundra", "Toundra des Éléments", "Traditions élémentaires de feu et de glace selon le versant", "Terres draconiques scindées entre chaleur volcanique et glaces éternelles, trois grandes cités par versant.", 5, false},
+        {"manaology", "Manaologie", "Traditions naturelles et courants de mana locaux", "Contrées saturées d'arcane où coexistent fées, kitsuné et confluences élémentaires.", 6, false},
+        {"divine_knowledge_archipelago", "Pays de la Connaissance Divine (Flèche de Lymerie)", "Cultes ouverts tournés vers le savoir et les archives", "Archipel de villes flottantes habitées par des érudits, peuples anthropomorphes et automates de forge.", 8, true},
+        {"dwarf_palentopia_alliance", "Alliance des Nains et de Palentopia (Karak-Sous-Pierre & Palentopia)", "Traditions naines de forge/savoir et culte côtier d'Elymarée", "Immense réseau de cités souterraines naines reliées sous les pays jusqu'à la cité sous-marine de Palentopia.", 9, true}
     };
     return realms;
 }

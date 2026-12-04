@@ -185,6 +185,53 @@ DamageReport DamageSystem::calculateReceivedDamage(Entity& defender, int rawDama
     int classReductionPercentage =
         CombatClassSystem::getBaseDamageReductionPercentage(defender);
 
+    if (defendingPlayer != nullptr)
+    {
+        // EN: Apply body morphology and racial physical/magical resilience modifiers cleanly.
+        // FR: Applique les modificateurs réels de morphologie et de constitution raciale du joueur.
+        const std::string morphology = defendingPlayer->getBodyMorphology();
+        if (nature == DamageNature::Physical)
+        {
+            if (morphology == "Robuste")
+            {
+                classReductionPercentage += 4;
+            }
+            else if (morphology == "Fine" && rawDamage >= 24)
+            {
+                classReductionPercentage = std::max(0, classReductionPercentage - 2);
+            }
+
+            switch (defendingPlayer->getRace())
+            {
+                case CharacterRace::ForgeAutomaton:
+                    classReductionPercentage += 6;
+                    break;
+                case CharacterRace::AwakenedSlime:
+                    classReductionPercentage += 5;
+                    break;
+                case CharacterRace::Dwarf:
+                case CharacterRace::Orc:
+                case CharacterRace::HalfDragon:
+                    classReductionPercentage += 3;
+                    break;
+                case CharacterRace::ScholarSkeleton:
+                    classReductionPercentage = std::max(0, classReductionPercentage - 3);
+                    break;
+                default:
+                    break;
+            }
+        }
+        else if (nature == DamageNature::Magical)
+        {
+            if (defendingPlayer->getRace() == CharacterRace::ScholarSkeleton
+                || defendingPlayer->getRace() == CharacterRace::Aasimar
+                || defendingPlayer->getRace() == CharacterRace::Fairy)
+            {
+                classReductionPercentage += 5;
+            }
+        }
+    }
+
     Monster* defendingMonster = dynamic_cast<Monster*>(&defender);
     if (defendingMonster != nullptr)
     {

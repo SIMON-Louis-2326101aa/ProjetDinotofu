@@ -52,6 +52,69 @@ namespace
                     {ShopType::Material, 2, "composants magiques et d'expédition"},
                     {ShopType::Lodging, 2, "hébergement d'expédition"}
                 }
+            },
+            {
+                "karak_nain",
+                CitySecurityTier::HighlySecured,
+                CityWealthTier::Rich,
+                {
+                    {ShopType::Blacksmith, 3, "forges naines monumentales et entretien d'automates"},
+                    {ShopType::Armor, 3, "armures lourdes et plaques profondes"},
+                    {ShopType::Weapon, 2, "armes de forge naine"},
+                    {ShopType::Material, 2, "minerais profonds et alliages"}
+                }
+            },
+            {
+                "oasis_protecteur",
+                CitySecurityTier::Watched,
+                CityWealthTier::Comfortable,
+                {
+                    {ShopType::Alchemist, 3, "remèdes désertiques, antidotes et sel lunaire"},
+                    {ShopType::Transport, 2, "caravanes et guides du Royaume Protecteur"},
+                    {ShopType::Material, 2, "reliques et composants arides"},
+                    {ShopType::Church, 2, "rites et bénédictions du Protecteur"}
+                }
+            },
+            {
+                "bastion_pyrite",
+                CitySecurityTier::Unstable,
+                CityWealthTier::Modest,
+                {
+                    {ShopType::BlackMarket, 3, "marché noir et recel frontalier de Pyrite"},
+                    {ShopType::Weapon, 2, "armes agressives de mercenaires"},
+                    {ShopType::Consumable, 2, "mélanges brutaux et fournitures de raid"}
+                }
+            },
+            {
+                "umbra_noctis",
+                CitySecurityTier::NeutralIndependent,
+                CityWealthTier::Rich,
+                {
+                    {ShopType::Weapon, 3, "lames fines, dagues et matériel d'assassin"},
+                    {ShopType::BlackMarket, 3, "renseignements discrets et poisons rares"},
+                    {ShopType::Alchemist, 2, "venins et préparations nocturnes"}
+                }
+            },
+            {
+                "palentopia",
+                CitySecurityTier::HighlySecured,
+                CityWealthTier::Opulent,
+                {
+                    {ShopType::Enchanter, 3, "enchantements marins et arcanes d'Elymarée"},
+                    {ShopType::Material, 3, "perles, coraux lumineux et sels rares"},
+                    {ShopType::CityService, 2, "archives englouties et transit sous-marin"}
+                }
+            },
+            {
+                "fleche_lymerie",
+                CitySecurityTier::HighlySecured,
+                CityWealthTier::Opulent,
+                {
+                    {ShopType::Enchanter, 3, "haute magie, grimoires et recherche arcanique"},
+                    {ShopType::CityService, 3, "bibliothèques divines et études de langues"},
+                    {ShopType::Blacksmith, 2, "atelier de précision et châssis d'automates"},
+                    {ShopType::Alchemist, 2, "stabilisateurs de mana"}
+                }
             }
         };
         return profiles;

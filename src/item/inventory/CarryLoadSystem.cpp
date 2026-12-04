@@ -41,6 +41,11 @@ namespace
             case CharacterRace::Demon: return 5;
             case CharacterRace::HalfDragon: return 10;
             case CharacterRace::Orc: return 15;
+            case CharacterRace::ForgeAutomaton: return 20;
+            case CharacterRace::AwakenedSlime: return 5;
+            case CharacterRace::CounterGoblin: return -12;
+            case CharacterRace::MinerKobold: return -8;
+            case CharacterRace::ScholarSkeleton: return -5;
             default: return 0;
         }
     }
@@ -61,6 +66,11 @@ namespace
             case CharacterRace::Dwarf: return 2;
             case CharacterRace::HalfDragon: return 4;
             case CharacterRace::Orc: return 5;
+            case CharacterRace::ForgeAutomaton: return 6;
+            case CharacterRace::AwakenedSlime: return -2;
+            case CharacterRace::CounterGoblin: return -6;
+            case CharacterRace::MinerKobold: return -5;
+            case CharacterRace::ScholarSkeleton: return -3;
             default: return 0;
         }
     }

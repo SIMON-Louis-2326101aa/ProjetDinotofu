@@ -1,57 +1,225 @@
-// EN: PantheonDatabase.cpp stores the spoiler-free public pantheon and mythic spirits known to mortals in Dinotofu.
-// FR: PantheonDatabase.cpp stocke le panthéon public et les esprits mythiques connus des mortels dans Dinotofu (sans spoilers).
+// EN: PantheonDatabase.cpp provides logical, non-omniscient deity knowledge per character and subtle local church ambiance.
+// FR: PantheonDatabase.cpp gère la connaissance logique et non-omnisciente des divinités par personnage et l'ambiance des églises locales.
 
 #include "lore/PantheonDatabase.hpp"
 
-const std::vector<PantheonDeityEntry>& PantheonDatabase::getPublicDeities()
+#include "character/CharacterRace.hpp"
+#include "class_system/ClassPowerPackSystem.hpp"
+#include "entity/Player.hpp"
+
+#include <algorithm>
+#include <string>
+#include <vector>
+
+namespace
 {
-    static const std::vector<PantheonDeityEntry> deities = {
-        {"orimaru", "Orimaru", "Ordre", "Dieu primordial", "Culte répandu", "Terres de départ, villages de Pyrite, temples discrets du Royaume de la Nuit", "Divinité de l'ordre et des lois ; la plupart des villages possèdent une petite chapelle dédiée."},
-        {"nyssara", "Nyssara", "Chaos", "Déesse primordiale", "Rumeurs prudentes", "Zones instables et frontières troublées", "Rivale de l'Ordre, rarement priée en public mais souvent évoquée dans les récits d'anomalies."},
-        {"ariel_numaios", "Ariel & Numaios", "Lumière", "Dieux primordiaux", "Culte connu", "Chapelle principale de la capitale de départ, terres naines", "Couple divin de la lumière, invoqué pour protéger les routes, les soins et les serments."},
-        {"xermeros", "Xermeros", "Ténèbres", "Dieu primordial", "Nom redouté", "Capitale de l'Empire de Pyrite", "Divinité des ténèbres opposée à la lumière, surtout crainte hors des frontières impériales."},
-        {"thanasia", "Thanasia", "Mort", "Déesse primordiale", "Culte discret", "Cimetières anciens, sanctuaires du Royaume de la Nuit", "Sœur du dieu de la vie, respectée lors des rites funéraires et par les gardiens de sépultures."},
-        {"valerios", "Valerios", "Vie", "Dieu primordial", "Culte connu", "Temples de soins, sanctuaires ruraux", "Frère de la déesse de la mort, prié par les guérisseurs et les voyageurs blessés."},
-        {"lymerie", "Lymerie", "Connaissance", "Déesse", "Culte lettré", "Archives, bibliothèques, Pays de la Connaissance Divine, cités naines", "Déesse du savoir et des registres, vénérée par les archivistes, artisans et érudits."},
-        {"lamilis", "Lamilis", "Nature", "Déesse", "Légende vivante", "Forêts anciennes, Manaologie, bosquets féeriques", "Fille de la vie et de la mort, très vénérée chez les fées et respectée dans les bois anciens."},
-        {"boros", "Boros", "Guerre", "Dieu", "Légende connue", "Arènes, garnisons, camps orques", "Dieu de la guerre né des conflits eux-mêmes, invoqué avant les grands duels."},
-        {"anastasia", "Anastasia", "Amour", "Déesse", "Légende connue", "Villes marchandes, fêtes populaires", "Déesse des liens entre les êtres, opposée au dieu de la guerre."},
-        {"luna", "Luna", "Lune", "Demi-déesse", "Culte nocturne", "Royaume de la Nuit, routes maritimes", "Figure protectrice des nuits ; ses statues ornent les maisons et places du Royaume de la Nuit."},
-        {"ignis", "Ignis", "Soleil", "Demi-dieu", "Culte solaire", "Routes ouvertes, terres agricoles", "Époux de la Lune dans les chants populaires, symbole de chaleur et de récolte."},
-        {"protector_desert", "Le Protecteur", "Désert antique", "Entité vénérée", "Culte majeur local", "Royaume Protecteur", "Figure colossale vénérée publiquement dans tout le désert, dont les effigies gardent les marchés."},
-        {"syvara", "Syvara", "Feu", "Esprit mythique", "Légende élémentaire", "Versant volcanique de la Toundra des Éléments", "Esprit majeur du feu prié sur les terres volcaniques draconiques."},
-        {"varanel", "Varanel", "Terre", "Esprit mythique", "Légende élémentaire", "Montagnes et carrières anciennes", "Esprit majeur de la terre évoqué par les mineurs et bâtisseurs."},
-        {"nelya", "Nelya", "Eau & Glace", "Esprit mythique", "Légende élémentaire", "Versant glacé de la Toundra des Éléments", "Esprit majeur des eaux et des glaces vénéré dans les régions boréales."},
-        {"yalis", "Yalis", "Vent", "Esprit mythique", "Légende élémentaire", "Falaises et archipels venteux", "Esprit majeur des courants aériens cité par les éclaireurs et navigateurs."},
-        {"mojo", "Mojo", "Forêt", "Esprit mythique", "Récit forestier", "Grandes forêts anciennes", "Esprit sylvestre lié à la déesse de la nature, rarement aperçu par les mortels."},
-        {"elymaree", "Elymarée", "Océan", "Esprit mythique", "Culte côtier", "Palentopia et routes maritimes", "Esprit océanique vénéré dans la cité sous-marine de Palentopia."}
+    struct BaseDeityCatalogEntry
+    {
+        std::string id;
+        std::string name;
+        std::string domain;
+        std::string shortNote;
     };
-    return deities;
+
+    const std::vector<BaseDeityCatalogEntry>& baseCatalog()
+    {
+        // EN: Kept intentionally concise and spoiler-free; unknown or secret entities are never exposed here.
+        // FR: Volontairement sobre et sans spoilers ; les entités inconnues ou secrètes ne sont jamais exposées ici.
+        static const std::vector<BaseDeityCatalogEntry> catalog = {
+            {"orimaru", "Orimaru", "Ordre", "Divinité de l'ordre couramment évoquée dans les chapelles de village."},
+            {"ariel_numaios", "Ariel & Numaios", "Lumière", "Figures de la lumière invoquées dans certains sanctuaires et rites de soin."},
+            {"hitogami", "Hitogami", "Humains", "Figure répandue dans les récits et proverbes humains."},
+            {"lamilis", "Lamilis", "Nature", "Déesse de la nature surtout connue des fées, des bois anciens et de certains elfes."},
+            {"thamarys", "Thamarys", "Dragons", "Figure draconique presque toujours connue des lignées draconiques."},
+            {"lymerie", "Lymerie", "Connaissance", "Déesse du savoir évoquée dans les archives, ateliers érudits et bibliothèques."},
+            {"boros", "Boros", "Guerre", "Figure guerrière citée dans les arènes et traditions martiales."},
+            {"thanasia", "Thanasia", "Mort", "Déesse de la mort évoquée discrètement dans les rites funéraires."},
+            {"valerios", "Valerios", "Vie", "Dieu de la vie invoqué par certains guérisseurs."},
+            {"luna", "Luna", "Lune", "Demi-déesse nocturne dont les statues veillent sur plusieurs routes de nuit."},
+            {"ignis", "Ignis", "Soleil", "Demi-dieu solaire connu dans les chants et bénédictions de route."},
+            {"lyknir", "Lyknir", "Meute", "Figure liée aux loups et aux meutes, connue surtout des peuples proches des forêts sombres."},
+            {"protector_desert", "Le Protecteur", "Désert antique", "Figure vénérée publiquement dans les cités du Royaume Protecteur."},
+            {"elymaree", "Elymarée", "Océan", "Esprit océanique surtout connu sur les côtes et à Palentopia."},
+            {"gorvald", "Gorvald", "Roi Orc", "Figure majeure des récits orques."},
+            {"grinka", "Grinka", "Reine Gobeline", "Nom bien connu chez les gobelins et les marchands méfiants."},
+            {"serana", "Serana", "Reine Vampire", "Nom évoqué avec prudence dans les lignées vampiriques."},
+            {"azelanos", "Azelanos", "Roi Démon", "Figure redoutée connue des démons et de rares érudits."}
+        };
+        return catalog;
+    }
+
+    const BaseDeityCatalogEntry* findBaseEntry(const std::string& id)
+    {
+        for (const BaseDeityCatalogEntry& entry : baseCatalog())
+        {
+            if (entry.id == id)
+            {
+                return &entry;
+            }
+        }
+        return nullptr;
+    }
+
+    void addIfMissing(
+        std::vector<PantheonDeityEntry>& out,
+        const std::string& id,
+        const std::string& origin
+    )
+    {
+        for (const PantheonDeityEntry& existing : out)
+        {
+            if (existing.id == id)
+            {
+                return;
+            }
+        }
+
+        const BaseDeityCatalogEntry* base = findBaseEntry(id);
+        if (base == nullptr)
+        {
+            return;
+        }
+
+        out.push_back({base->id, base->name, base->domain, origin, base->shortNote});
+    }
 }
 
-const PantheonDeityEntry* PantheonDatabase::findById(const std::string& deityId)
+std::vector<PantheonDeityEntry> PantheonDatabase::knownDeitiesForPlayer(const Player& player)
 {
-    for (const PantheonDeityEntry& entry : getPublicDeities())
+    std::vector<PantheonDeityEntry> known;
+
+    // 1. Common everyday knowledge in starting mortal lands (very limited by default).
+    addIfMissing(known, "orimaru", "Notoriété courante");
+
+    // 2. Logical origin knowledge based on race (e.g. HalfDragon -> Thamarys, Fairy/Elf -> Lamilis, etc.).
+    switch (player.getRace())
     {
-        if (entry.id == deityId)
+        case CharacterRace::Human:
+            addIfMissing(known, "hitogami", "Culture humaine");
+            addIfMissing(known, "ariel_numaios", "Chapelles locales");
+            break;
+        case CharacterRace::HalfDragon:
+            addIfMissing(known, "thamarys", "Mémoire draconique");
+            break;
+        case CharacterRace::Fairy:
+        case CharacterRace::Elf:
+            addIfMissing(known, "lamilis", "Tradition naturelle");
+            break;
+        case CharacterRace::Orc:
+            addIfMissing(known, "boros", "Tradition guerrière");
+            addIfMissing(known, "gorvald", "Récits orques");
+            break;
+        case CharacterRace::CounterGoblin:
+            addIfMissing(known, "grinka", "Récits gobelins");
+            break;
+        case CharacterRace::Vampire:
+            addIfMissing(known, "thanasia", "Lignée nocturne");
+            addIfMissing(known, "serana", "Récits vampiriques");
+            break;
+        case CharacterRace::Demon:
+            addIfMissing(known, "azelanos", "Origine démoniaque");
+            break;
+        case CharacterRace::SemiWolf:
+        case CharacterRace::SemiDog:
+            addIfMissing(known, "lyknir", "Légendes de meute");
+            break;
+        case CharacterRace::Aasimar:
+            addIfMissing(known, "ariel_numaios", "Affinité lumineuse");
+            addIfMissing(known, "ignis", "Chants solaires");
+            break;
+        case CharacterRace::ForgeAutomaton:
+        case CharacterRace::ScholarSkeleton:
+        case CharacterRace::Gnome:
+        case CharacterRace::Dwarf:
+            addIfMissing(known, "lymerie", "Archives et ateliers");
+            break;
+        case CharacterRace::DarkElf:
+            addIfMissing(known, "luna", "Routes nocturnes");
+            break;
+        default:
+            break;
+    }
+
+    // 3. Class-specific baseline knowledge (sacred / scholarly backgrounds know a bit more).
+    const ClassArchetype archetype = ClassPowerPackSystem::resolveArchetype(player.getType());
+    if (archetype == ClassArchetype::SacredSupport)
+    {
+        addIfMissing(known, "ariel_numaios", "Formation cléricale");
+        addIfMissing(known, "valerios", "Rites de soin");
+    }
+    else if (archetype == ClassArchetype::ArcaneElementalist)
+    {
+        addIfMissing(known, "lymerie", "Études arcaniques");
+    }
+
+    // 4. Current visited city naturally exposes its local prominent cult (1 figure max).
+    const std::string cityId = player.getCurrentCityId();
+    if (cityId == "oasis_protecteur") addIfMissing(known, "protector_desert", "Présence au Royaume Protecteur");
+    else if (cityId == "umbra_noctis") addIfMissing(known, "luna", "Statues d'Umbra Noctis");
+    else if (cityId == "palentopia") addIfMissing(known, "elymaree", "Sanctuaires de Palentopia");
+    else if (cityId == "fleche_lymerie") addIfMissing(known, "lymerie", "Flèche de Lymerie");
+
+    // 5. Explicit knowledge learned via dialogues, travel, or research in the player's canonical journal.
+    for (const PlayerJournalRecord& record : player.getCanonicalJournalRecords())
+    {
+        if (record.category == "connaissances_divinites" && record.count > 0)
         {
-            return &entry;
+            addIfMissing(known, record.key, record.label.empty() ? "Découvert en jeu" : record.label);
         }
     }
-    return nullptr;
+
+    return known;
 }
 
-std::vector<std::string> PantheonDatabase::buildPublicPantheonLines()
+bool PantheonDatabase::playerKnowsDeity(const Player& player, const std::string& deityId)
 {
-    std::vector<std::string> lines;
-    lines.push_back("Panthéon public connu des peuples (sans les mythes interdits) :");
-    for (const PantheonDeityEntry& entry : getPublicDeities())
+    const std::vector<PantheonDeityEntry> known = knownDeitiesForPlayer(player);
+    return std::any_of(known.begin(), known.end(), [&](const PantheonDeityEntry& entry) {
+        return entry.id == deityId;
+    });
+}
+
+void PantheonDatabase::recordDeityDiscovery(Player& player, const std::string& deityId, const std::string& sourceLabel)
+{
+    if (findBaseEntry(deityId) == nullptr)
     {
-        lines.push_back(
-            "- " + entry.name + " (" + entry.domain + " — " + entry.rankLabel + ") [" + entry.publicAwareness + "]"
-        );
-        lines.push_back("  Présence : " + entry.regionalPresence + ".");
-        lines.push_back("  " + entry.publicSummary);
+        return;
     }
-    return lines;
+
+    player.recordCanonicalEvent(
+        "connaissances_divinites",
+        deityId,
+        sourceLabel.empty() ? "Entendu en jeu" : sourceLabel,
+        1
+    );
+}
+
+std::string PantheonDatabase::localChurchDevotionLine(const std::string& cityId)
+{
+    if (cityId == "oasis_protecteur")
+    {
+        return "Culte local : ici, les prières et les effigies s'adressent surtout au Protecteur du désert.";
+    }
+    if (cityId == "umbra_noctis")
+    {
+        return "Culte local : quelques cierges discrets brûlent devant une statue de Luna ; le reste se murmure à voix basse.";
+    }
+    if (cityId == "palentopia")
+    {
+        return "Culte local : les chants d'eau rendent hommage à Elymarée, avec quelques niches dédiées au savoir nain.";
+    }
+    if (cityId == "fleche_lymerie")
+    {
+        return "Culte local : le sanctuaire met surtout en avant Lymerie, tout en tolérant d'autres prières calmes.";
+    }
+    if (cityId == "bastion_pyrite")
+    {
+        return "Culte local : les petites chapelles hors capitale s'accrochent prudemment à l'Ordre, loin des grands temples sombres.";
+    }
+    if (cityId == "karak_nain")
+    {
+        return "Culte local : les halls nains honorent surtout l'Ordre, les forges ancestrales et la Connaissance.";
+    }
+
+    return "Culte local : cette chapelle de province prie surtout Orimaru (l'Ordre), parfois accompagné d'un cierge pour la Lumière.";
 }

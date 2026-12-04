@@ -25,6 +25,7 @@
 #include "interface/TerminalInterface.hpp"
 #include "interface/model/MenuScreen.hpp"
 #include "lore/LegendTriggerSystem.hpp"
+#include "lore/PantheonDatabase.hpp"
 #include "item/material/MaterialCatalog.hpp"
 #include "item/material/Material.hpp"
 #include "quest/Quest.hpp"
@@ -1320,6 +1321,7 @@ void ChurchServiceMenu::open(Player& player)
         screen.addLine("Règle : une malédiction inconnue reste affichée ????? et ne peut pas être exorcisée avant le niveau 1.");
         screen.addLine("Chaque diagnostic peut échouer : 10% de chance de lecture inutilisable.");
         screen.addLine("Temps : " + worldTimeLineForPlayer(player));
+        screen.addLine(PantheonDatabase::localChurchDevotionLine(player.getCurrentCityId()));
         screen.addLine("Argent : " + player.getInventory().getWalletLine());
         screen.addLine("Traces actives : " + std::to_string(player.getActiveCurseCount()) + ".");
         screen.addLine(serviceCostLine(player, "sanctuary_candle", "Cierge de veille", 32));

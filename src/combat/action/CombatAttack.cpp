@@ -732,6 +732,21 @@ void CombatAttack::executeBoostedAttack(
     {
         int damagePercent = CombatClassSystem::getOutgoingDamagePercent(attacker);
         int flatBonus = CombatClassSystem::getOutgoingFlatBonus(attacker);
+        const std::string attackerMorphology = attackingPlayerIdentity->getBodyMorphology();
+        if (attackingPlayerIdentity->hasEquippedWeapon())
+        {
+            const WeaponType wType = attackingPlayerIdentity->getEquippedWeapon().getType();
+            if (attackerMorphology == "Robuste"
+                && (wType == WeaponType::Axe || wType == WeaponType::Hammer || wType == WeaponType::Spear || wType == WeaponType::Sword))
+            {
+                flatBonus += 2;
+            }
+            else if (attackerMorphology == "Fine"
+                && (wType == WeaponType::Dagger || wType == WeaponType::Bow || wType == WeaponType::BareHands))
+            {
+                flatBonus += 2;
+            }
+        }
         int beforeSpecialityDamage = rawDamage;
 
         rawDamage = rawDamage * damagePercent / 100 + flatBonus;

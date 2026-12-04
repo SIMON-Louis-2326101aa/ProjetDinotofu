@@ -159,25 +159,39 @@ MonsterEscapeAttemptResult EscapeSystem::attemptMonsterEscapeStep(
 // FR: playerAttemptsEscape déclare ou implémente un comportement précis utilisé par ce module.
 int EscapeSystem::playerEscapeMobilityModifier(const Player& player)
 {
+    int modifier = 0;
     switch (player.getRace())
     {
-        case CharacterRace::Fairy: return 12;
-        case CharacterRace::Kitsune: return 8;
+        case CharacterRace::Fairy: modifier = 12; break;
+        case CharacterRace::CounterGoblin: modifier = 9; break;
+        case CharacterRace::Kitsune: modifier = 8; break;
         case CharacterRace::Gnome:
-        case CharacterRace::Halfling: return 7;
-        case CharacterRace::Elf:
-        case CharacterRace::DarkElf: return 5;
+        case CharacterRace::Halfling: modifier = 7; break;
         case CharacterRace::SemiFox:
         case CharacterRace::SemiCat:
-        case CharacterRace::SemiBird: return 6;
+        case CharacterRace::SemiBird:
+        case CharacterRace::MinerKobold: modifier = 6; break;
+        case CharacterRace::Elf:
+        case CharacterRace::DarkElf: modifier = 5; break;
         case CharacterRace::SemiWolf:
-        case CharacterRace::SemiDog: return 3;
-        case CharacterRace::Dwarf: return -4;
-        case CharacterRace::Orc: return -7;
-        case CharacterRace::HalfDragon: return -8;
-        case CharacterRace::Demon: return -2;
-        default: return 0;
+        case CharacterRace::SemiDog:
+        case CharacterRace::AwakenedSlime: modifier = 3; break;
+        case CharacterRace::ScholarSkeleton: modifier = 2; break;
+        case CharacterRace::Demon: modifier = -2; break;
+        case CharacterRace::Dwarf: modifier = -4; break;
+        case CharacterRace::Orc: modifier = -7; break;
+        case CharacterRace::HalfDragon: modifier = -8; break;
+        case CharacterRace::ForgeAutomaton: modifier = -9; break;
+        default: modifier = 0; break;
     }
+
+    // EN: Body morphology reinforces agile escapes for fine builds and weighs slightly on robust frames.
+    // FR: La morphologie favorise la mobilité des gabarits fins et alourdit légèrement la fuite des gabarits robustes.
+    const std::string morphology = player.getBodyMorphology();
+    if (morphology == "Fine") modifier += 5;
+    else if (morphology == "Robuste") modifier -= 4;
+
+    return modifier;
 }
 
 MonsterEscapeAttemptResult EscapeSystem::attemptPlayerEscapeStep(

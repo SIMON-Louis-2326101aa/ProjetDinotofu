@@ -227,6 +227,7 @@ run_bg_test "guild_finance" "tests/GuildFinanceSystemTest.cpp" "$PROJECT_OBJECTS
 run_bg_test "display_verbosity" "tests/DisplayVerbositySystemTest.cpp" "$PROJECT_OBJECTS"
 run_bg_test "class_power_packs" "tests/ClassPowerPackSystemTest.cpp" "$PROJECT_OBJECTS"
 run_bg_test "race_origins_worldmap" "tests/RaceOriginsAndWorldMapTest.cpp" "$PROJECT_OBJECTS"
+run_bg_test "world_expansion_morphology" "tests/WorldExpansionAndMorphologyTest.cpp" "$PROJECT_OBJECTS"
 
 VERSION="$(bash ./scripts/get_version.sh)"
 [[ -n "$VERSION" ]] || fail "version introuvable"
@@ -969,5 +970,7 @@ wait_bg_test "class_power_packs" "test du refactor des classes, packs de pouvoir
 pass "refactor des classes : packs de pouvoirs, identités de base et évolutions validés sur 100% du catalogue"
 wait_bg_test "race_origins_worldmap" "test des nouvelles races, régimes alimentaires, cartographie et panthéon public en échec"
 pass "26 races (dont monstres semi-civilisés), régimes alimentaires, lieux et panthéon public validés"
+wait_bg_test "world_expansion_morphology" "test des 10 villes/royaumes et différences réelles de morphologie/race en échec"
+pass "10 villes/royaumes et différences réelles de morphologie/race en combat validés"
 
 echo "Tous les tests Dinotofu sont passés."
