@@ -7,6 +7,7 @@
 #include "world/WorldMap.hpp"
 #include "world/LocalReputationSystem.hpp"
 #include "world/CityProfileSystem.hpp"
+#include "world/CityArtisanServiceSystem.hpp"
 
 #include "boss/BossCatalog.hpp"
 
@@ -82,6 +83,39 @@ CityAccessReport CityTravelRules::evaluateAccess(const Player& player, const Cit
         }
     }
 
+    if (city.getId() == "palentopia")
+    {
+        const bool hasMaritimePass = player.hasTitle("Aventurier")
+            || player.getInventory().countMaterialById("guild_card") > 0
+            || player.getInventory().countMaterialById("relay_route_badge") > 0
+            || player.getInventory().countMaterialById("guarded_transport_pass") > 0;
+        if (!hasMaritimePass)
+        {
+            report.allowed = false;
+            report.lines.push_back("Refus : le dôme sous-marin de Palentopia demande un sauf-conduit maritime/relais ou un statut d'aventurier reconnu.");
+        }
+        else
+        {
+            report.lines.push_back("Dossier : sauf-conduit reconnu pour les écluses de Palentopia.");
+        }
+    }
+
+    if (city.getId() == "fleche_lymerie")
+    {
+        const bool hasScholarPass = player.hasTitle("Aventurier")
+            || player.getInventory().countMaterialById("guild_card") > 0
+            || player.getInventory().countMaterialById("municipal_proof_letter") > 0;
+        if (!hasScholarPass)
+        {
+            report.allowed = false;
+            report.lines.push_back("Refus : l'archipel de la Flèche de Lymerie demande une reconnaissance officielle de guilde ou de cité.");
+        }
+        else
+        {
+            report.lines.push_back("Dossier : reconnaissance acceptée pour l'accès aux ponts de mana de Lymerie.");
+        }
+    }
+
     if (report.allowed)
     {
         report.lines.push_back("Accès : les portes peuvent s'ouvrir.");
@@ -107,7 +141,13 @@ int CityTravelRules::getDistanceBetweenCities(const std::string& fromCityId, con
 
 int CityTravelRules::getTravelTaxCopper(const Player& player, const City& destination, int distanceKm)
 {
-    return EconomyBalance::cityChangeTaxCopper(destination.getId(), distanceKm, player.hasCityVaultInCity(destination.getId()));
+    const int baseTax = EconomyBalance::cityChangeTaxCopper(
+        destination.getId(),
+        distanceKm,
+        player.hasCityVaultInCity(destination.getId())
+    );
+    const TransportServiceProfile originRelay = CityArtisanServiceSystem::transportProfileForPlayer(player);
+    return std::max(1, baseTax * (100 + originRelay.travelTaxModifierPercent) / 100);
 }
 
 int CityTravelRules::getRouteDiscoveryLimit(int distanceKm)

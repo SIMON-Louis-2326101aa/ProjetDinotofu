@@ -1,4 +1,5 @@
 #include "world/CityEconomyDynamicsSystem.hpp"
+#include "world/CityArtisanServiceSystem.hpp"
 #include "world/CityTradeFlowSystem.hpp"
 
 #include <algorithm>
@@ -317,6 +318,10 @@ std::vector<std::string> CityEconomyDynamicsSystem::informationLines(
             lines.push_back("- " + specialization.label + " (niveau " + std::to_string(std::clamp(specialization.strength, 1, 3)) + "/3)");
         }
     }
+
+    const CityRegionalSpecialty regional = CityArtisanServiceSystem::regionalSpecialtyFor(cityId);
+    lines.push_back("Production régionale signature : " + regional.goodsName + " — " + regional.description);
+    lines.push_back("Repère marchand : " + regional.tradeTip);
 
     lines.push_back("Qualité locale des services (richesse, spécialisation et conjoncture combinées) :");
     for (ShopType serviceType : {ShopType::Blacksmith, ShopType::Alchemist, ShopType::Enchanter, ShopType::Transport})

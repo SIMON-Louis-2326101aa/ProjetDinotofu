@@ -30,6 +30,7 @@
 #include "quest/Quest.hpp"
 #include "progression/bestiary/BestiaryRuntimeProgress.hpp"
 #include "story/StoryCampaign.hpp"
+#include "world/CityArtisanServiceSystem.hpp"
 #include "world/LocalReputationSystem.hpp"
 #include "world/npc/NpcKnowledgeSystem.hpp"
 #include "world/npc/NpcInformationPropagationSystem.hpp"
@@ -165,7 +166,9 @@ namespace
     void maybeApplyRunicBacklashCurse(Player& player, int destroyedEnchantments, int riskPercent, const std::string& destroyedItemName, std::vector<std::string>& lines)
     {
         static std::mt19937 generator(std::random_device{}());
-        const int chancePercent = std::max(15, std::min(70, 25 + destroyedEnchantments * 8 + riskPercent / 5));
+        const EnchanterServiceProfile localProfile = CityArtisanServiceSystem::enchanterProfileForPlayer(player);
+        const int baseChancePercent = std::max(15, std::min(70, 25 + destroyedEnchantments * 8 + riskPercent / 5));
+        const int chancePercent = CityArtisanServiceSystem::adjustedBacklashChance(baseChancePercent, localProfile);
         std::uniform_int_distribution<int> distribution(1, 100);
         if (distribution(generator) > chancePercent)
         {
@@ -212,6 +215,8 @@ namespace
 
     bool consumeEnchantmentCost(Player& player, const EnchantmentOffer& offer, std::vector<std::string>& lines)
     {
+        const EnchanterServiceProfile localProfile = CityArtisanServiceSystem::enchanterProfileForPlayer(player);
+        const int finalPrice = CityArtisanServiceSystem::adjustedEnchanterPrice(offer.price, localProfile);
         if (player.getInventory().countMaterialById(offer.materialId) < offer.materialQuantity)
         {
             lines.push_back("Composant manquant : " + offer.materialName + " x" + std::to_string(offer.materialQuantity) + ".");
@@ -226,9 +231,9 @@ namespace
             return false;
         }
 
-        if (!player.getInventory().spendEconomyUnits(offer.price))
+        if (!player.getInventory().spendEconomyUnits(finalPrice))
         {
-            lines.push_back("Paiement refusé : il faut " + Money::formatEconomyUnits(offer.price) + ".");
+            lines.push_back("Paiement refusé : il faut " + Money::formatEconomyUnits(finalPrice) + ".");
             return false;
         }
 
@@ -238,7 +243,7 @@ namespace
             return false;
         }
 
-        lines.push_back("Coût payé : " + Money::formatEconomyUnits(offer.price) + " + " + offer.materialName + " x" + std::to_string(offer.materialQuantity) + ".");
+        lines.push_back("Coût payé : " + Money::formatEconomyUnits(finalPrice) + " + " + offer.materialName + " x" + std::to_string(offer.materialQuantity) + ".");
         return true;
     }
 
@@ -305,11 +310,14 @@ namespace
             return;
         }
 
-        const int risk = std::max(1, std::min(95, enchantmentBreakRiskPercent(
+        const EnchanterServiceProfile localProfile = CityArtisanServiceSystem::enchanterProfileForPlayer(player);
+        const int localPrice = CityArtisanServiceSystem::adjustedEnchanterPrice(offer.price, localProfile);
+        const int baseRisk = std::max(1, std::min(95, enchantmentBreakRiskPercent(
             weapon->getEnchantmentCount(),
             equipmentQualityRiskPenalty(weapon->getName(), weapon->getValue(), weapon->getMaxDurability()),
             false
         ) + offer.riskModifier));
+        const int risk = CityArtisanServiceSystem::adjustedEnchantmentRisk(baseRisk, localProfile);
 
         const bool confirmed = askShopConfirmation(
             "CONFIRMER L'ENCHANTEMENT",
@@ -318,8 +326,9 @@ namespace
                 "Arme : " + weapon->getName(),
                 "Enchantements actuels : " + std::to_string(weapon->getEnchantmentCount()) + " — " + weapon->getEnchantmentSummaryText(),
                 "Rune : " + offer.label,
-                "Coût : " + Money::formatEconomyUnits(offer.price) + " + " + offer.materialName + " x" + std::to_string(offer.materialQuantity),
-                "Risque de casse définitive : " + std::to_string(risk) + "%.",
+                "Coût : " + Money::formatEconomyUnits(localPrice) + " + " + offer.materialName + " x" + std::to_string(offer.materialQuantity),
+                localProfile.summaryLine,
+                "Risque de casse définitive (atelier local inclus) : " + std::to_string(risk) + "%.",
                 weapon->getEnchantmentCount() == 0
                     ? "Note : premier enchantement très stable sur une bonne arme, mais les armes nulles restent dangereuses."
                     : enchantmentRiskWarningText(weapon->getEnchantmentCount())
@@ -392,11 +401,14 @@ namespace
             return;
         }
 
-        const int risk = std::max(1, std::min(95, enchantmentBreakRiskPercent(
+        const EnchanterServiceProfile localProfile = CityArtisanServiceSystem::enchanterProfileForPlayer(player);
+        const int localPrice = CityArtisanServiceSystem::adjustedEnchanterPrice(offer.price, localProfile);
+        const int baseRisk = std::max(1, std::min(95, enchantmentBreakRiskPercent(
             armor->getEnchantmentCount(),
             equipmentQualityRiskPenalty(armor->getName(), armor->getValue(), armor->getMaxDurability()),
             true
         ) + offer.riskModifier));
+        const int risk = CityArtisanServiceSystem::adjustedEnchantmentRisk(baseRisk, localProfile);
 
         const bool confirmed = askShopConfirmation(
             "CONFIRMER L'ENCHANTEMENT",
@@ -405,8 +417,9 @@ namespace
                 "Armure : " + armor->getName(),
                 "Enchantements actuels : " + std::to_string(armor->getEnchantmentCount()) + " — " + armor->getEnchantmentSummaryText(),
                 "Rune : " + offer.label,
-                "Coût : " + Money::formatEconomyUnits(offer.price) + " + " + offer.materialName + " x" + std::to_string(offer.materialQuantity),
-                "Risque de casse définitive : " + std::to_string(risk) + "%.",
+                "Coût : " + Money::formatEconomyUnits(localPrice) + " + " + offer.materialName + " x" + std::to_string(offer.materialQuantity),
+                localProfile.summaryLine,
+                "Risque de casse définitive (atelier local inclus) : " + std::to_string(risk) + "%.",
                 armor->getEnchantmentCount() == 0
                     ? "Note : premier enchantement très stable sur une bonne armure, mais les tenues trop faibles peuvent céder."
                     : enchantmentRiskWarningText(armor->getEnchantmentCount())
@@ -510,13 +523,18 @@ namespace
     void inspectRunicOverload(Player& player)
     {
         std::vector<std::string> lines;
+        const EnchanterServiceProfile localProfile = CityArtisanServiceSystem::enchanterProfileForPlayer(player);
         lines.push_back("L'enchanteur pose les outils sans toucher aux runes : ici, on regarde avant de graver.");
+        lines.push_back(localProfile.summaryLine);
         const std::vector<Weapon>& weapons = player.getInventory().getWeapons();
         for (std::size_t i = 0; i < weapons.size(); ++i)
         {
             const Weapon& weapon = weapons[i];
             if (weapon.getEnchantmentCount() <= 0) continue;
-            const int risk = enchantmentBreakRiskPercent(weapon.getEnchantmentCount(), equipmentQualityRiskPenalty(weapon.getName(), weapon.getValue(), weapon.getMaxDurability()), false);
+            const int risk = CityArtisanServiceSystem::adjustedEnchantmentRisk(
+                enchantmentBreakRiskPercent(weapon.getEnchantmentCount(), equipmentQualityRiskPenalty(weapon.getName(), weapon.getValue(), weapon.getMaxDurability()), false),
+                localProfile
+            );
             lines.push_back("Arme : " + weapon.getName() + " | runes " + std::to_string(weapon.getEnchantmentCount()) + " | prochain risque estimé " + std::to_string(risk) + "%.");
         }
         const std::vector<Armor>& armors = player.getInventory().getArmors();
@@ -524,7 +542,10 @@ namespace
         {
             const Armor& armor = armors[i];
             if (armor.getEnchantmentCount() <= 0) continue;
-            const int risk = enchantmentBreakRiskPercent(armor.getEnchantmentCount(), equipmentQualityRiskPenalty(armor.getName(), armor.getValue(), armor.getMaxDurability()), true);
+            const int risk = CityArtisanServiceSystem::adjustedEnchantmentRisk(
+                enchantmentBreakRiskPercent(armor.getEnchantmentCount(), equipmentQualityRiskPenalty(armor.getName(), armor.getValue(), armor.getMaxDurability()), true),
+                localProfile
+            );
             lines.push_back("Armure : " + armor.getName() + " | runes " + std::to_string(armor.getEnchantmentCount()) + " | prochain risque estimé " + std::to_string(risk) + "%.");
         }
         if (lines.size() <= 1)
@@ -813,7 +834,9 @@ namespace
         }
         const std::vector<std::string> sourceRunes = source->getEnchantments();
         const std::string movedRune = sourceRunes.empty() ? "Rune inconnue" : sourceRunes.back();
-        const int risk = std::min(80, 25 + source->getEnchantmentCount() * 5 + target->getEnchantmentCount() * 10);
+        const EnchanterServiceProfile localProfile = CityArtisanServiceSystem::enchanterProfileForPlayer(player);
+        const int baseRisk = std::min(80, 25 + source->getEnchantmentCount() * 5 + target->getEnchantmentCount() * 10);
+        const int risk = CityArtisanServiceSystem::adjustedRuneTransferRisk(baseRisk, localProfile);
         const bool confirmed = askShopConfirmation(
             "CONFIRMER LE TRANSFERT",
             "shop.enchanter.transfer.weapon.confirm",
@@ -898,7 +921,9 @@ namespace
         }
         const std::vector<std::string> sourceRunes = source->getEnchantments();
         const std::string movedRune = sourceRunes.empty() ? "Rune inconnue" : sourceRunes.back();
-        const int risk = std::min(80, 22 + source->getEnchantmentCount() * 5 + target->getEnchantmentCount() * 9);
+        const EnchanterServiceProfile localProfile = CityArtisanServiceSystem::enchanterProfileForPlayer(player);
+        const int baseRisk = std::min(80, 22 + source->getEnchantmentCount() * 5 + target->getEnchantmentCount() * 9);
+        const int risk = CityArtisanServiceSystem::adjustedRuneTransferRisk(baseRisk, localProfile);
         const bool confirmed = askShopConfirmation(
             "CONFIRMER LE TRANSFERT",
             "shop.enchanter.transfer.armor.confirm",
@@ -971,7 +996,9 @@ void EnchanterServiceMenu::open(Player& player)
     bool stay = true;
     while (stay)
     {
+        const EnchanterServiceProfile localProfile = CityArtisanServiceSystem::enchanterProfileForPlayer(player);
         MenuScreen screen("ATELIER DE L'ENCHANTEUR", "shop.enchanter.services");
+        screen.addLine(localProfile.summaryLine);
         screen.addLine("Principe : une arme ou armure peut recevoir plusieurs enchantements.");
         screen.addLine("Risque : chaque nouvel enchantement augmente la chance de casse définitive, sans réparation possible.");
         screen.addLine("Limite pratique : 5 enchantements environ. Passé 5, l'enchanteur peut tenter, mais stabiliser devient vraiment dur.");
@@ -1012,7 +1039,10 @@ void EnchanterServiceMenu::open(Player& player)
             for (std::size_t i = 0; i < weapons.size(); ++i)
             {
                 const Weapon& weapon = weapons[i];
-                const int risk = enchantmentBreakRiskPercent(weapon.getEnchantmentCount(), equipmentQualityRiskPenalty(weapon.getName(), weapon.getValue(), weapon.getMaxDurability()), false);
+                const int risk = CityArtisanServiceSystem::adjustedEnchantmentRisk(
+                    enchantmentBreakRiskPercent(weapon.getEnchantmentCount(), equipmentQualityRiskPenalty(weapon.getName(), weapon.getValue(), weapon.getMaxDurability()), false),
+                    localProfile
+                );
                 weaponScreen.addOption(static_cast<int>(i + 1), weapon.getName() + " | runes " + std::to_string(weapon.getEnchantmentCount()) + " | risque prochain essai " + std::to_string(risk) + "%", weapon.getEnchantmentSummaryText(), true, "shop.enchanter.weapon." + std::to_string(i));
             }
             Console::clear();
@@ -1067,7 +1097,10 @@ void EnchanterServiceMenu::open(Player& player)
             for (std::size_t i = 0; i < armors.size(); ++i)
             {
                 const Armor& armor = armors[i];
-                const int risk = enchantmentBreakRiskPercent(armor.getEnchantmentCount(), equipmentQualityRiskPenalty(armor.getName(), armor.getValue(), armor.getMaxDurability()), true);
+                const int risk = CityArtisanServiceSystem::adjustedEnchantmentRisk(
+                    enchantmentBreakRiskPercent(armor.getEnchantmentCount(), equipmentQualityRiskPenalty(armor.getName(), armor.getValue(), armor.getMaxDurability()), true),
+                    localProfile
+                );
                 armorScreen.addOption(static_cast<int>(i + 1), armor.getName() + " | runes " + std::to_string(armor.getEnchantmentCount()) + " | risque prochain essai " + std::to_string(risk) + "%", armor.getEnchantmentSummaryText(), true, "shop.enchanter.armor." + std::to_string(i));
             }
             Console::clear();

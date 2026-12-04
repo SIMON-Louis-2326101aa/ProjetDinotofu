@@ -21,6 +21,7 @@
 #include "quest/Quest.hpp"
 #include "world/City.hpp"
 #include "world/CityProfileSystem.hpp"
+#include "world/CityArtisanServiceSystem.hpp"
 #include "world/CityEconomyDynamicsSystem.hpp"
 #include "world/CityTradeIncidentMissionSystem.hpp"
 #include "world/LocalReputationSystem.hpp"
@@ -2172,16 +2173,24 @@ namespace ShopCityServiceMenu
 
         while (stayInServices)
         {
+            const TransportServiceProfile transportProfile = CityArtisanServiceSystem::transportProfileForPlayer(player);
+            const int stablePrice = CityArtisanServiceSystem::adjustedTransportPrice(30, transportProfile);
+            const int caravanPrice = CityArtisanServiceSystem::adjustedTransportPrice(60, transportProfile);
+            const int guardedPrice = CityArtisanServiceSystem::adjustedTransportPrice(105, transportProfile);
+            const int scoutPrice = CityArtisanServiceSystem::adjustedTransportPrice(38, transportProfile);
+            const int badgePrice = CityArtisanServiceSystem::adjustedTransportPrice(55, transportProfile);
+
             MenuScreen screen("RELAIS DES ROUTES", "shop.transport.services");
             screen.addLine("Noro transforme les papiers de transport en vrais préparatifs : route, écurie, bagages, péages et convoi.");
+            screen.addLine(transportProfile.summaryLine);
             screen.addLine("Temps : " + worldTimeLineForPlayer(player));
             if (subscriptionCoversService(player, "transport"))
             {
                 screen.addLine("Abonnement : les préparatifs de route simples sont couverts par la période active.");
             }
-            screen.addLine(serviceCostLine(player, "stable_stall_ticket", "Ticket d'écurie", 30));
-            screen.addLine(serviceCostLine(player, "caravan_seat_ticket", "Place de caravane", 60));
-            screen.addLine(serviceCostLine(player, "guarded_transport_pass", "Pass de transport gardé", 105));
+            screen.addLine(serviceCostLine(player, "stable_stall_ticket", "Ticket d'écurie", stablePrice));
+            screen.addLine(serviceCostLine(player, "caravan_seat_ticket", "Place de caravane", caravanPrice));
+            screen.addLine(serviceCostLine(player, "guarded_transport_pass", "Pass de transport gardé", guardedPrice));
             screen.addOption(0, "Retour", "Revenir au comptoir du relais.", true, "shop.transport.back");
             screen.addOption(1, "Préparer monture et bagages", "Consomme 1 moment de la journée et produit une preuve de route simple.", true, "shop.transport.stable");
             screen.addOption(2, "Préparer un départ de caravane", "Consomme 2 moments de la journée et produit un reçu de péage.", true, "shop.transport.caravan");
@@ -2205,7 +2214,7 @@ namespace ShopCityServiceMenu
             if (choice == 1)
             {
                 std::vector<std::string> lines;
-                if (!payServiceWithSubscriptionVoucherOrGold(player, "stable", "stable_stall_ticket", "Ticket d'écurie", 30, lines))
+                if (!payServiceWithSubscriptionVoucherOrGold(player, "stable", "stable_stall_ticket", "Ticket d'écurie", stablePrice, lines))
                 {
                     showShopResult("PRÉPARATION REFUSÉE", "shop.transport.stable.failed", lines);
                     continue;
@@ -2220,39 +2229,49 @@ namespace ShopCityServiceMenu
             else if (choice == 2)
             {
                 std::vector<std::string> lines;
-                if (!payServiceWithSubscriptionVoucherOrGold(player, "transport", "caravan_seat_ticket", "Place de caravane", 60, lines))
+                if (!payServiceWithSubscriptionVoucherOrGold(player, "transport", "caravan_seat_ticket", "Place de caravane", caravanPrice, lines))
                 {
                     showShopResult("CARAVANE REFUSÉE", "shop.transport.caravan.failed", lines);
                     continue;
                 }
 
+                const int distanceMarks = 2 + transportProfile.bonusDistanceMarks;
                 player.getInventory().addMaterial(MaterialCatalog::createById("route_toll_receipt", 1));
-                player.getInventory().addMaterial(MaterialCatalog::createById("travel_distance_mark", 2));
+                player.getInventory().addMaterial(MaterialCatalog::createById("travel_distance_mark", distanceMarks));
                 lines.push_back("Départ préparé : nom inscrit, place notée, caisse attachée avec une confiance relative.");
-                lines.push_back("Preuves obtenues : Reçu de péage de route x1, Marque de distance de trajet x2.");
+                lines.push_back("Preuves obtenues : Reçu de péage de route x1, Marque de distance de trajet x" + std::to_string(distanceMarks) + ".");
+                if (transportProfile.bonusDistanceMarks > 0)
+                {
+                    lines.push_back("Bonus de relais local (" + std::to_string(transportProfile.qualityScore) + "/100) : +1 marque de distance grâce à l'organisation du réseau.");
+                }
                 lines.push_back("Le trajet n'est pas joué automatiquement : ce service prépare surtout les quêtes et justificatifs de transport.");
                 showLocalServiceResult("CARAVANE PRÉPARÉE", "shop.transport.caravan.success", player, lines, 2);
             }
             else if (choice == 3)
             {
                 std::vector<std::string> lines;
-                if (!payServiceWithSubscriptionVoucherOrGold(player, "transport", "guarded_transport_pass", "Pass de transport gardé", 105, lines))
+                if (!payServiceWithSubscriptionVoucherOrGold(player, "transport", "guarded_transport_pass", "Pass de transport gardé", guardedPrice, lines))
                 {
                     showShopResult("CONVOI REFUSÉ", "shop.transport.guarded.failed", lines);
                     continue;
                 }
 
+                const int distanceMarks = 2 + transportProfile.bonusDistanceMarks;
                 player.getInventory().addMaterial(MaterialCatalog::createById("local_reputation_note", 1));
-                player.getInventory().addMaterial(MaterialCatalog::createById("travel_distance_mark", 2));
+                player.getInventory().addMaterial(MaterialCatalog::createById("travel_distance_mark", distanceMarks));
                 lines.push_back("Convoi préparé : garde prévu, itinéraire noté, et quelqu'un d'autre que toi sera payé pour surveiller les roues.");
-                lines.push_back("Preuves obtenues : Note de réputation locale x1, Marque de distance de trajet x2.");
+                lines.push_back("Preuves obtenues : Note de réputation locale x1, Marque de distance de trajet x" + std::to_string(distanceMarks) + ".");
+                if (transportProfile.bonusDistanceMarks > 0)
+                {
+                    lines.push_back("Bonus de relais local (" + std::to_string(transportProfile.qualityScore) + "/100) : +1 marque de distance sur ce convoi.");
+                }
                 lines.push_back("Ce service coûte cher mais peut aider les demandes de haut niveau liées aux routes gardées.");
                 showLocalServiceResult("CONVOI GARDÉ PRÉPARÉ", "shop.transport.guarded.success", player, lines, 2);
             }
             else if (choice == 4)
             {
                 std::vector<std::string> lines;
-                if (!payServiceWithSubscriptionVoucherOrGold(player, "transport", "route_toll_receipt", "Reçu de péage de route", 38, lines))
+                if (!payServiceWithSubscriptionVoucherOrGold(player, "transport", "route_toll_receipt", "Reçu de péage de route", scoutPrice, lines))
                 {
                     showShopResult("ITINÉRAIRE REFUSÉ", "shop.transport.scout.failed", lines);
                     continue;
@@ -2267,7 +2286,7 @@ namespace ShopCityServiceMenu
             else if (choice == 5)
             {
                 std::vector<std::string> lines;
-                if (!payServiceWithSubscriptionVoucherOrGold(player, "transport", "relay_route_badge", "Badge de route du relais", 55, lines))
+                if (!payServiceWithSubscriptionVoucherOrGold(player, "transport", "relay_route_badge", "Badge de route du relais", badgePrice, lines))
                 {
                     showShopResult("BADGE REFUSÉ", "shop.transport.badge.failed", lines);
                     continue;

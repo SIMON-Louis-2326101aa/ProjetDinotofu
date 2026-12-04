@@ -228,6 +228,7 @@ run_bg_test "display_verbosity" "tests/DisplayVerbositySystemTest.cpp" "$PROJECT
 run_bg_test "class_power_packs" "tests/ClassPowerPackSystemTest.cpp" "$PROJECT_OBJECTS"
 run_bg_test "race_origins_worldmap" "tests/RaceOriginsAndWorldMapTest.cpp" "$PROJECT_OBJECTS"
 run_bg_test "world_expansion_morphology" "tests/WorldExpansionAndMorphologyTest.cpp" "$PROJECT_OBJECTS"
+run_bg_test "city_artisan_service" "tests/CityArtisanServiceSystemTest.cpp" "$PROJECT_OBJECTS"
 
 VERSION="$(bash ./scripts/get_version.sh)"
 [[ -n "$VERSION" ]] || fail "version introuvable"
@@ -506,10 +507,10 @@ pass "échelle économique physique PC/PF/PE/PO/PP, départ, boutiques, combats 
 wait_bg_test "econ_mig" "migration monétaire schema 24 -> 25 invalide"
 pass "migration monétaire unique 24 -> 25 et conservation du reliquat PC testées"
 
-wait_bg_test "checkpoint" "point de sauvegarde important V3.57.00 invalide"
-grep -q 'return "3.57.00";' src/core/VersionInfo.cpp || fail "jalon de sauvegarde important V3.57.00 absent"
-grep -Fq 'Important save checkpoint: **V3.57.00**' README.md || fail "README anglais désynchronisé du checkpoint important"
-grep -Fq 'Point de sauvegarde important : **V3.57.00**' README_FR.md || fail "README français désynchronisé du checkpoint important"
+wait_bg_test "checkpoint" "point de sauvegarde important V3.58.00 invalide"
+grep -q 'return "3.58.00";' src/core/VersionInfo.cpp || fail "jalon de sauvegarde important V3.58.00 absent"
+grep -Fq 'Important save checkpoint: **V3.58.00**' README.md || fail "README anglais désynchronisé du checkpoint important"
+grep -Fq 'Point de sauvegarde important : **V3.58.00**' README_FR.md || fail "README français désynchronisé du checkpoint important"
 grep -q 'POINT DE SAUVEGARDE IMPORTANT' src/save/menu/CharacterMenu.cpp || fail "rituel de transition obligatoire absent"
 grep -q 'createImportantUpdateBackup' src/save/menu/CharacterMenu.cpp || fail "backup pré-mise-à-jour non branché au chargement"
 pass "point de sauvegarde important, backup non écrasant et rituel de transition testés"
@@ -517,7 +518,7 @@ pass "point de sauvegarde important, backup non écrasant et rituel de transitio
 wait_bg_test "legacy" "migration forcée des anciennes sauvegardes invalide"
 grep -q 'if (!saved.known)' src/core/VersionInfo.cpp || fail "anciennes sauvegardes non versionnées non forcées vers le checkpoint"
 grep -q 'createdForVersion", summary.gameVersion' src/save/SaveManager.cpp || fail "fallback gameVersion des anciennes sauvegardes absent"
-pass "anciennes sauvegardes versionnées ou non forcées vers la migration V3.57.00"
+pass "anciennes sauvegardes versionnées ou non forcées vers la migration V3.58.00"
 
 # Updater compatibility: old configs using the historical placeholder must be repaired automatically.
 grep -q 'TON_COMPTE/TON_REPO' tools/linux/DinotofuLauncher.sh || fail "compatibilité placeholder repo absente du launcher Linux"
@@ -972,5 +973,11 @@ wait_bg_test "race_origins_worldmap" "test des nouvelles races, régimes aliment
 pass "26 races (dont monstres semi-civilisés), régimes alimentaires, lieux et panthéon public validés"
 wait_bg_test "world_expansion_morphology" "test des 10 villes/royaumes et différences réelles de morphologie/race en échec"
 pass "10 villes/royaumes et différences réelles de morphologie/race en combat validés"
+wait_bg_test "city_artisan_service" "test de qualité locale des artisans, ateliers et spécialités régionales en échec"
+grep -q 'ArtisanWorkshopMenu::openBlacksmith' src/interface/menu/shop/ShopMenu.cpp || fail "atelier de forge local non relié à ShopMenu"
+grep -q 'ArtisanWorkshopMenu::openAlchemist' src/interface/menu/shop/ShopMenu.cpp || fail "comptoir d'alchimie locale non relié à ShopMenu"
+grep -q 'CityArtisanServiceSystem::adjustedEnchantmentRisk' src/interface/menu/shop/EnchanterServiceMenu.cpp || fail "qualité locale non reliée à l'enchanteur"
+grep -q 'CityArtisanServiceSystem::transportProfileForPlayer' src/interface/menu/shop/ShopCityServiceMenu.cpp || fail "qualité locale non reliée au relais de transport"
+pass "qualité locale des artisans (forgeron, enchanteur, alchimiste, transport) et spécialités régionales des 10 villes validées"
 
 echo "Tous les tests Dinotofu sont passés."

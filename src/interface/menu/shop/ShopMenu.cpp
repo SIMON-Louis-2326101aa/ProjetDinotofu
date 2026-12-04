@@ -4,8 +4,10 @@
 // FR: La dynamique de catalogue, promotions, horaires, dialogues vendeurs, troc et épreuves Bob & Maurice vivent dans leurs modules dédiés.
 
 #include "interface/menu/shop/ShopMenu.hpp"
+#include "interface/menu/shop/ArtisanWorkshopMenu.hpp"
 #include "interface/menu/shop/ShopCatalogAndVendorSupport.hpp"
 #include "interface/menu/shop/ShopBarterAndTrialSupport.hpp"
+#include "world/CityArtisanServiceSystem.hpp"
 #include "interface/menu/shop/ChurchServiceMenu.hpp"
 #include "interface/menu/shop/EnchanterServiceMenu.hpp"
 #include "interface/menu/shop/ShopCityServiceMenu.hpp"
@@ -542,6 +544,30 @@ namespace
                 "shop.single.enchanter_services"
             );
         }
+        else if (!temporaryRecommended && shop.getType() == ShopType::Blacksmith)
+        {
+            const BlacksmithServiceProfile forgeProfile = CityArtisanServiceSystem::blacksmithProfileForPlayer(player);
+            screen.addLine(forgeProfile.summaryLine);
+            screen.addOption(
+                6,
+                "Atelier de forge et réparations",
+                "Réparer armes/armures sur place selon la qualité locale de la forge.",
+                shopOpen,
+                "shop.single.blacksmith_workshop"
+            );
+        }
+        else if (!temporaryRecommended && shop.getType() == ShopType::Alchemist)
+        {
+            const AlchemistServiceProfile alchProfile = CityArtisanServiceSystem::alchemistProfileForPlayer(player);
+            screen.addLine(alchProfile.summaryLine);
+            screen.addOption(
+                6,
+                "Comptoir d'alchimie locale",
+                "Commander la formule signature de la ville ou des fioles dosées selon la qualité locale.",
+                shopOpen,
+                "shop.single.alchemist_workshop"
+            );
+        }
         else if (!temporaryRecommended && shop.getType() == ShopType::Library)
         {
             screen.addOption(
@@ -1011,9 +1037,11 @@ namespace
         }
         if (cityProfileContext.specializationStrength > 0)
         {
+            const int effectiveQuality = CityArtisanServiceSystem::effectiveServiceQualityForPlayer(player, shop.getType());
             screen.addLine("Spécialité locale : " + cityProfileContext.specializationLabel
                 + " (niveau " + std::to_string(cityProfileContext.specializationStrength) + "/3)"
-                + " | qualité " + std::to_string(cityProfileContext.serviceQualityScore) + "/100.");
+                + " | qualité locale " + std::to_string(effectiveQuality) + "/100 ("
+                + CityArtisanServiceSystem::qualityTierLabel(effectiveQuality) + ").");
         }
         screen.addLine(ShopPriceRules::buyQuoteStyleText(shop.getType()));
         const ShopPromotionOffer promotion = promotionForShop(shop, player);
@@ -1758,6 +1786,18 @@ namespace
                 if (shop.getType() == ShopType::Enchanter)
                 {
                     EnchanterServiceMenu::open(player);
+                    continue;
+                }
+
+                if (shop.getType() == ShopType::Blacksmith)
+                {
+                    ArtisanWorkshopMenu::openBlacksmith(player);
+                    continue;
+                }
+
+                if (shop.getType() == ShopType::Alchemist)
+                {
+                    ArtisanWorkshopMenu::openAlchemist(player);
                     continue;
                 }
 

@@ -1,5 +1,17 @@
 # Dinotofu changelog   
 
+## V3.58.00 — Real local artisan/service quality, blacksmith & alchemist workshops, and 10-city regional identity   
+
+- Added `CityArtisanServiceSystem` to connect dynamic local service quality (`CityEconomyDynamicsSystem` + documented local crime pressure from `CrimeLocalImpactSystem`) to all four core artisan/service tracks: **blacksmithing/repairs**, **enchanting**, **alchemy**, and **transport relays**.   
+- **New interactive workshops (`ArtisanWorkshopMenu`)**: Blacksmith shops (`ShopType::Blacksmith`) now feature a live repair workshop (single weapon, single armor, or repair-all up to the local quality cap 85% / 92% / 100%, RP-rounded quotes, plus dedicated mechanical chassis maintenance for Forge Automatons with strong discounts in Karak-Sous-Pierre and Flèche de Lymerie). Alchemist shops (`ShopType::Alchemist`) now feature a local formulation desk offering quality-scaled vials and a **unique signature remedy for each of the 10 cities**.   
+- **Localized enchanting (`EnchanterServiceMenu`)**: local enchanting quality now applies bounded modifiers to enchantment break risk (-8% to +6%), rune transfer loss risk (-10% to +7%), runic backlash probability, and workshop pricing. Arcane hubs (Flèche de Lymerie, Palentopia, Lys-de-Givre) provide noticeably safer work than generalist towns without ever removing stacking risk.   
+- **Localized transport relays (`ShopCityServiceMenu` & `CityTravelRules`)**: relay preparation fees and departure travel taxes now reflect local relay quality; major logistics hubs (quality >= 78/100 such as Port-Lanterne or Oasis du Protecteur) grant +1 `Travel Distance Mark` on caravan and guarded convoy preparations.   
+- **Regional specialties & 10-city access**: every city now exposes a signature regional production in its economic report (`CityEconomyDynamicsSystem::informationLines`) and workshops, along with consistent travel-pass checks for Palentopia and Flèche de Lymerie (`CityTravelRules`).   
+- **Important save checkpoint updated to `V3.58.00`**: older saves automatically go through the non-destructive backup and adaptation ritual to cleanly align with the class, race, and city-service updates.   
+- **Validation**: added `CityArtisanServiceSystemTest` to the global test suite (**126 / 126 PASS**), with both Terminal (`output/Dinotofu`, 0 Qt6 dependencies) and Qt6 (`output/DinotofuGUI`) building with 0 warnings. Save schema **26** and title catalog **V3.57.02 / 419 titles** unchanged.   
+
+---   
+
 ## V3.57.10 — Class overhaul, 26 races & diets, 10 cities, non-omniscient pantheon, and modular refactor   
 
 - Major consolidation, content, and architecture milestone covering the full class overhaul, expanded races/diets and morphology combat impact, world expansion, and a large modular refactor of the codebase.   

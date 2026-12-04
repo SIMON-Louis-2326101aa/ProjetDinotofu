@@ -1,5 +1,17 @@
 # Journal des modifications Dinotofu   
 
+## V3.58.00 — Qualité locale réelle des artisans/services, ateliers de forge et d'alchimie et identité des 10 villes   
+
+- Nouveau système central `CityArtisanServiceSystem` reliant la qualité locale dynamique (`CityEconomyDynamicsSystem` + pression criminelle locale documentée par `CrimeLocalImpactSystem`) aux quatre grands corps de métier : **forge/réparations**, **enchantement**, **alchimie** et **relais de transport**.   
+- **Nouveaux ateliers jouables (`ArtisanWorkshopMenu`)** : le Forgeron (`ShopType::Blacksmith`) ouvre désormais un véritable atelier de réparation sur place (arme, armure ou réparation globale au plafond local 85 % / 92 % / 100 %, tarifs arrondis RP, et entretien mécanique dédié aux Automates de forge avec remise forte à Karak-Sous-Pierre et Flèche de Lymerie). L'Alchimiste (`ShopType::Alchemist`) ouvre un comptoir de préparations locales proposant des fioles dosées selon la qualité de l'atelier et une **formule signature propre à chacune des 10 villes**.   
+- **Enchanteur localisé (`EnchanterServiceMenu`)** : la qualité locale d'enchantement modifie désormais de façon bornée le risque de casse de gravure (-8 % à +6 %), le risque de perte lors d'un transfert de rune (-10 % à +7 %), la probabilité de contrecoup runique et les tarifs d'atelier. Les hauts lieux runiques (Flèche de Lymerie, Dôme de Palentopia, Lys-de-Givre) offrent une stabilité nettement supérieure aux bourgades généralistes, sans jamais annuler le risque d'empilement.   
+- **Relais de transport localisés (`ShopCityServiceMenu` & `CityTravelRules`)** : les tarifs des préparatifs de route et la taxe de départ reflètent la qualité du relais local ; les grands pôles logistiques (qualité >= 78/100 comme Port-Lanterne ou Oasis du Protecteur) octroient +1 `Marque de distance de trajet` sur les départs de caravane et convois gardés.   
+- **Spécialités régionales et accès des 10 villes** : chaque ville possède une production régionale signature affichée dans son rapport économique (`CityEconomyDynamicsSystem::informationLines`) et dans ses ateliers, ainsi que des vérifications d'accès cohérentes pour Palentopia et Flèche de Lymerie (`CityTravelRules`).   
+- **Point de sauvegarde important mis à jour en `V3.58.00`** : les sauvegardes antérieures passent automatiquement par le backup non écrasant et le rituel d'adaptation pour intégrer proprement la refonte des classes, des races et des nouveaux services de ville.   
+- **Validation** : nouveau test `CityArtisanServiceSystemTest` ajouté au runner global (**126 / 126 PASS**), builds Terminal (`output/Dinotofu`, 0 dépendance Qt6) et Qt6 (`output/DinotofuGUI`) validés avec 0 warning. Schéma de sauvegarde **26** et catalogue de titres **V3.57.02 / 419 titres** inchangés.   
+
+---   
+
 ## V3.57.10 — Refonte des classes, 26 races et régimes, 10 villes, panthéon non-omniscient et découpage modulaire   
 
 - Grande passe de consolidation, de contenu et d'architecture couvrant le refactor complet des classes, l'enrichissement des races et morphologies, l'extension du monde jouable et un découpage modulaire massif du code source.   

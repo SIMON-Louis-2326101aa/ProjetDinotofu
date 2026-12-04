@@ -26,7 +26,7 @@ int main()
     const std::string currentVersion = VersionInfo::currentVersion();
     const std::string checkpointVersion = VersionInfo::importantSaveUpdateVersion();
     assert(VersionInfo::compare(currentVersion, checkpointVersion) >= 0);
-    assert(checkpointVersion == "3.57.00");
+    assert(checkpointVersion == "3.58.00");
     assert(VersionInfo::requiresImportantSaveUpdate("3.50.08"));
     assert(VersionInfo::requiresImportantSaveUpdate("3.49.93"));
     assert(VersionInfo::requiresImportantSaveUpdate("2.99.99"));
@@ -43,7 +43,9 @@ int main()
     assert(VersionInfo::requiresImportantSaveUpdate("3.51.14"));
     assert(VersionInfo::requiresImportantSaveUpdate("3.51.15"));
     assert(VersionInfo::requiresImportantSaveUpdate("3.56.00"));
-    assert(!VersionInfo::requiresImportantSaveUpdate("3.57.00"));
+    assert(VersionInfo::requiresImportantSaveUpdate("3.57.00"));
+    assert(VersionInfo::requiresImportantSaveUpdate("3.57.10"));
+    assert(!VersionInfo::requiresImportantSaveUpdate(checkpointVersion));
 
     fs::remove_all("assets/saves");
 
