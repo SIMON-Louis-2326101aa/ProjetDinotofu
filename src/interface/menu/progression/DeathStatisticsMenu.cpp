@@ -11,6 +11,8 @@
 #include "interface/menu/common/MessageScreen.hpp"
 #include "interface/model/MenuScreen.hpp"
 #include "progression/death/LegacyAndScarSystem.hpp"
+#include "progression/statistics/AccountStatisticsTracker.hpp"
+#include "progression/statistics/CharacterStatistics.hpp"
 #include "progression/statistics/DeathRecord.hpp"
 #include "world/City.hpp"
 
@@ -38,6 +40,14 @@ void DeathStatisticsMenu::open(
         const std::string cityName = currentCity != nullptr ? currentCity->getName() : "Ville locale";
 
         MenuScreen screen("ARCHIVES DES MORTS, CICATRICES & HÉRITAGE", "progression.death_statistics.hub");
+        for (const std::string& statLine : CharacterStatistics::fromPlayer(player).buildSummaryLines())
+        {
+            screen.addLine(statLine);
+        }
+        for (const std::string& accLine : AccountStatisticsTracker::buildAccountSummaryLines(accountName))
+        {
+            screen.addLine(accLine);
+        }
         if (newTombRumors > 0)
         {
             screen.addLine("Rumeur locale entendue : les habitants de " + cityName + " évoquent encore " + std::to_string(newTombRumors) + " ancien(s) héros tombé(s) près d'ici.");

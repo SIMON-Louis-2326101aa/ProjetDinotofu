@@ -12,6 +12,7 @@
 #include "combat/group/TurnOrder.hpp"
 #include "combat/role/CombatRoleActionSystem.hpp"
 #include "combat/TurnManager.hpp"
+#include "progression/DndSystem.hpp"
 #include "interface/menu/potions/CombatPotionUtils.hpp"
 #include "interface/TerminalInterface.hpp"
 #include "interface/CombatDisplay.hpp"
@@ -858,6 +859,7 @@ void MonsterPveMode::runTeam(
 
     while (countAlivePlayers(party) > 0 && wave.hasEnemiesLeft() && !escapeSucceeded)
     {
+        DndSystem::CombatPartyContextGuard partyContextGuard(std::max(0, countAlivePlayers(party) - 1));
         MessageScreen::show(
             "TOUR DE GROUPE " + std::to_string(round),
             "pve.coop.round." + std::to_string(round),

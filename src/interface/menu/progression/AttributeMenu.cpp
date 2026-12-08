@@ -250,7 +250,7 @@ namespace
     }
 }
 
-void AttributeMenu::open(Player& player)
+void AttributeMenu::runInitialRollIfNeeded(Player& player)
 {
     Random random;
     if (DndSystem::needsInitialAttributeRoll(player))
@@ -265,6 +265,11 @@ void AttributeMenu::open(Player& player)
             MessageScreen::show("REGISTRE D'ATTRIBUTS INITIALISÉ", "attributes.sync.init", syncLines);
         }
     }
+}
+
+void AttributeMenu::open(Player& player)
+{
+    runInitialRollIfNeeded(player);
 
     while (true)
     {

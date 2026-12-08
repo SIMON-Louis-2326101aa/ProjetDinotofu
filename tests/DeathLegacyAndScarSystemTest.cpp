@@ -8,6 +8,8 @@
 #include "progression/OathSystem.hpp"
 #include "progression/blessing/BlessingSystem.hpp"
 #include "progression/death/LegacyAndScarSystem.hpp"
+#include "progression/statistics/AccountStatisticsTracker.hpp"
+#include "progression/statistics/CharacterStatistics.hpp"
 #include "progression/statistics/DeathRecord.hpp"
 #include "world/rumor/WorldRumorSystem.hpp"
 
@@ -224,6 +226,27 @@ int main()
         const LethalBlessingEligibility afterAnomaly = LegacyAndScarSystem::evaluateLethalBlessingEligibility(candidate);
         assert(!afterAnomaly.eligible);
         assert(afterAnomaly.permanentlyBlocked);
+    }
+
+    // 5. Activated statistics headers (SurvivalTimer, KillCounter, RunStatistics, CharacterStatistics, AccountStatisticsTracker).
+    {
+        Player hero("Talia", ClassCatalog::createClassByName("Guerrier"));
+        raiseToLevel(hero, 12);
+        hero.advanceWorldDays(9);
+        const CharacterStatistics charStats = CharacterStatistics::fromPlayer(hero);
+        assert(charStats.run.level == 12);
+        assert(charStats.run.survival.worldDaysSurvived == 9);
+        assert(!charStats.run.survival.formatPlayTime().empty());
+        assert(charStats.run.kills.totalCombatEliminations() >= 0);
+        assert(charStats.buildSummaryLines().size() == 3);
+
+        const AccountStatisticsSnapshot accStats = AccountStatisticsTracker::summarizeRecords(
+            "TestAccount",
+            DeathRecord::loadAllFromDirectory(tempDir, "TestAccount")
+        );
+        assert(accStats.totalDeathRecords >= 1);
+        assert(accStats.permanentDeaths >= 1);
+        assert(!AccountStatisticsTracker::buildAccountSummaryLines("TestAccount").empty());
     }
 
     std::filesystem::remove_all(tempDir, ec);

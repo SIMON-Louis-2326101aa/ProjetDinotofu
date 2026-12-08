@@ -27,6 +27,9 @@
 
 namespace
 {
+    thread_local int gActiveCombatAlliesCount = 0;
+    thread_local bool gArcaneAttackActive = false;
+
     int statValueByChoice(const DndAttributes& attrs, int choice)
     {
         switch (choice)
@@ -170,7 +173,7 @@ AttributeModifiers DndSystem::raceAttributeModifiers(CharacterRace race)
         case CharacterRace::Fairy:          return {-2,  2, -1,  0,  0,  2, "Fée : +2 DEX, +2 CHA, -2 FOR, -1 CON."};
         case CharacterRace::HalfDragon:     return { 2, -1,  2,  0,  0, -1, "Semi-dragon : +2 FOR, +2 CON, -1 DEX, -1 CHA."};
         case CharacterRace::Vampire:        return { 0,  2, -1,  0, -1,  1, "Vampire : +2 DEX, +1 CHA, -1 CON, -1 SAG."};
-        case CharacterRace::Demon:          return { 2,  0,  0,  0, -2,  1, "Démon : +2 FOR, +1 CHA, -2 SAG."};
+        case CharacterRace::Demon:          return { 2,  1,  1,  1, -6,  2, "Démon (extrême inversé) : +2 FOR/CHA, +1 DEX/CON/INT, -6 SAG."};
         case CharacterRace::SemiHuman:      return { 0,  1,  1, -1,  0,  0, "Semi-humain : +1 DEX, +1 CON, -1 INT."};
         case CharacterRace::SemiWolf:       return { 2,  1,  0, -1,  0, -1, "Semi-loup : +2 FOR, +1 DEX, -1 INT, -1 CHA."};
         case CharacterRace::SemiFox:        return {-1,  2,  0,  0,  0,  1, "Semi-renard : +2 DEX, +1 CHA, -1 FOR."};
@@ -178,7 +181,7 @@ AttributeModifiers DndSystem::raceAttributeModifiers(CharacterRace race)
         case CharacterRace::SemiCat:        return {-1,  2, -1,  0,  1,  0, "Semi-chat : +2 DEX, +1 SAG, -1 FOR, -1 CON."};
         case CharacterRace::SemiLizard:     return { 1,  0,  2,  0,  0, -1, "Semi-lézard : +2 CON, +1 FOR, -1 CHA."};
         case CharacterRace::SemiBird:       return { 0,  2, -1,  0,  1,  0, "Semi-oiseau : +2 DEX, +1 SAG, -1 CON."};
-        case CharacterRace::ForgeAutomaton: return { 2, -2,  3,  0,  0, -2, "Automate de forge : +3 CON, +2 FOR, -2 DEX, -2 CHA."};
+        case CharacterRace::ForgeAutomaton: return { 2,  1,  2,  1,  1, -6, "Automate de forge (extrême inversé) : +2 FOR/CON, +1 DEX/INT/SAG, -6 CHA."};
         case CharacterRace::AwakenedSlime:  return {-2, -2,  6, -2, -2, -2, "Slime éveillé (extrême) : +6 CON, -2 FOR/DEX/INT/SAG/CHA."};
         case CharacterRace::CounterGoblin:  return {-2,  1,  0,  0,  0,  2, "Gobelin de comptoir : +2 CHA, +1 DEX, -2 FOR."};
         case CharacterRace::MinerKobold:    return {-2,  2,  1,  0,  0,  0, "Kobold mineur : +2 DEX, +1 CON, -2 FOR."};
@@ -626,21 +629,23 @@ PlayerAttackCheckResult DndSystem::resolvePlayerAttackCheck(
 )
 {
     PlayerAttackCheckResult result;
-    const EnemyDefenseProfile enemyDef = evaluateEnemyDefense(defender, meleeAttack, extraTargetAcModifier);
+    const bool arcaneAttack = isArcaneAttackActive();
+    const bool effectiveMelee = !arcaneAttack && meleeAttack;
+    const EnemyDefenseProfile enemyDef = evaluateEnemyDefense(defender, effectiveMelee, extraTargetAcModifier);
     result.targetArmorClass = enemyDef.effectiveArmorClass;
-    result.attackBonus = playerAttackBonus(attacker, meleeAttack);
+    result.attackBonus = arcaneAttack ? arcaneAttackBonus(attacker) : playerAttackBonus(attacker, effectiveMelee);
 
     const bool hasAdv = extraAdvantage
         || defender.hasEntanglement()
         || defender.hasVulnerability()
         || (attacker.hasPassiveSkill("church_oath_shadow") && defender.hasBleeding());
 
-    const bool mageMeleeDisadv = meleeAttack && CrossTrainingSystem::hasPureMageMeleeDisadvantage(attacker);
-    const bool heavyCarryDisadv = meleeAttack && CarryLoadSystem::meleeAccuracyModifierPercent(attacker) <= -12;
+    const bool mageMeleeDisadv = effectiveMelee && CrossTrainingSystem::hasPureMageMeleeDisadvantage(attacker);
+    const bool heavyCarryDisadv = effectiveMelee && CarryLoadSystem::meleeAccuracyModifierPercent(attacker) <= -12;
     const bool hasDisadv = extraDisadvantage
         || attacker.hasWeakening()
         || attacker.hasFrost()
-        || (meleeAttack && defender.hasFlight())
+        || (effectiveMelee && defender.hasFlight())
         || mageMeleeDisadv
         || heavyCarryDisadv;
 
@@ -651,6 +656,10 @@ PlayerAttackCheckResult DndSystem::resolvePlayerAttackCheck(
     const int maxPossibleRoll = 20 + result.attackBonus;
     result.gapAboveMaxRoll = result.targetArmorClass - maxPossibleRoll;
 
+    if (arcaneAttack)
+    {
+        result.rpLines.push_back("Canalisation arcanique (INT/SAG) : le sort suit ta maîtrise mentale plutôt que la force brute.");
+    }
     if (mode == RollAdvantageMode::Advantage)
     {
         result.rpLines.push_back("Avantage tactique : tu exploites une ouverture nette sur la posture adverse.");
@@ -1014,10 +1023,88 @@ std::vector<std::string> DndSystem::buildBossReadinessWarningLines(const Player&
     return lines;
 }
 
+DndSystem::CombatPartyContextGuard::CombatPartyContextGuard(int aliveAlliesCount)
+    : previousCount_(gActiveCombatAlliesCount)
+{
+    gActiveCombatAlliesCount = std::max(0, aliveAlliesCount);
+}
+
+DndSystem::CombatPartyContextGuard::~CombatPartyContextGuard()
+{
+    gActiveCombatAlliesCount = previousCount_;
+}
+
+DndSystem::ArcaneAttackContextGuard::ArcaneAttackContextGuard(bool active)
+    : previousActive_(gArcaneAttackActive)
+{
+    gArcaneAttackActive = active;
+}
+
+DndSystem::ArcaneAttackContextGuard::~ArcaneAttackContextGuard()
+{
+    gArcaneAttackActive = previousActive_;
+}
+
+int DndSystem::activeCombatAlliesCount()
+{
+    return gActiveCombatAlliesCount;
+}
+
+bool DndSystem::isArcaneAttackActive()
+{
+    return gArcaneAttackActive;
+}
+
+bool DndSystem::isRangedWeapon(const Weapon& weapon)
+{
+    if (weapon.getType() == WeaponType::Bow)
+    {
+        return true;
+    }
+    const std::string lower = TextUtils::toLowerUtf8(weapon.getName());
+    return TextUtils::containsAny(lower, {
+        "arc", "arbal", "fronde", "javelot", "lancer", "shuriken", "sarbacane", "pistole"
+    });
+}
+
 int DndSystem::meleeStrengthBonusDamage(const Player& player)
 {
     const int mod = attributeModifier(player.getAttributes().getStrength());
     return std::clamp(mod / 2, -2, 12);
+}
+
+int DndSystem::arcaneSpellBonusDamage(const Player& player)
+{
+    const int bestMental = std::max(
+        player.getAttributes().getIntelligence(),
+        player.getAttributes().getWisdom()
+    );
+    const int mod = attributeModifier(bestMental);
+    return std::clamp(mod / 2, -2, 16);
+}
+
+int DndSystem::arcaneAttackBonus(const Player& player)
+{
+    const int lv = std::max(1, player.getLevel());
+    const int proficiency = 2 + (lv / 8) + (lv / 24);
+    const int bestMental = std::max(
+        player.getAttributes().getIntelligence(),
+        player.getAttributes().getWisdom()
+    );
+    int bonus = proficiency + attributeModifier(bestMental);
+    if (player.hasEquippedWeapon())
+    {
+        const Weapon weapon = player.getEquippedWeapon();
+        if (!weapon.isBroken() && weapon.getType() == WeaponType::Staff)
+        {
+            bonus += 1;
+        }
+    }
+    if (player.getCanonicalJournalCategoryTotal("observations_combat") >= 3)
+    {
+        bonus += 1;
+    }
+    return bonus;
 }
 
 int DndSystem::carryCapacityStrengthBonus(const Player& player)
@@ -1054,6 +1141,24 @@ int DndSystem::charismaPressureBonus(const Player& player)
 {
     const int mod = attributeModifier(player.getAttributes().getCharisma());
     return std::clamp(mod, -3, 12);
+}
+
+int DndSystem::charismaShopBuyModifierPercent(const Player& player)
+{
+    const int delta = (player.getAttributes().getCharisma() - 10) / 3;
+    return std::clamp(-delta, -5, 5);
+}
+
+int DndSystem::charismaShopSellModifierPercent(const Player& player)
+{
+    const int delta = (player.getAttributes().getCharisma() - 10) / 3;
+    return std::clamp(delta, -5, 5);
+}
+
+int DndSystem::wisdomExplorationVigilanceBonusPercent(const Player& player)
+{
+    const int delta = (player.getAttributes().getWisdom() - 10) / 2;
+    return std::clamp(delta, -6, 12);
 }
 
 bool DndSystem::hasLevel50BonusClass(const Player& player)

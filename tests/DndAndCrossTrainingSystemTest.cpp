@@ -304,6 +304,73 @@ int main()
         assert(!psych.rpLine.empty());
     }
 
+    // 9. Inverted extreme races (+1/+2 everywhere, -6 on one stat), ranged detection, tactical contexts, and CHA/SAG/INT hooks.
+    {
+        const AttributeModifiers automatonMod = DndSystem::raceAttributeModifiers(CharacterRace::ForgeAutomaton);
+        assert(automatonMod.cha == -6 && automatonMod.str == 2 && automatonMod.con == 2 && automatonMod.dex == 1 && automatonMod.intel == 1 && automatonMod.wis == 1);
+        const AttributeModifiers demonMod = DndSystem::raceAttributeModifiers(CharacterRace::Demon);
+        assert(demonMod.wis == -6 && demonMod.str == 2 && demonMod.cha == 2 && demonMod.dex == 1 && demonMod.con == 1 && demonMod.intel == 1);
+
+        const DndAttributes automatonSpawn = DndSystem::buildSpawnAttributesFromAssignedPool(
+            {14, 14, 14, 14, 14, 8}, CharacterRace::ForgeAutomaton, "Guerrier"
+        );
+        assert(automatonSpawn.getStrength() == 15);
+        assert(automatonSpawn.getConstitution() == 15);
+        assert(automatonSpawn.getCharisma() == DndSystem::MIN_STAT_FLOOR);
+
+        Weapon bow("Arc long", "Arc de chasse", 50, WeaponType::Bow, 6, 10, 4, 100);
+        Weapon crossbow("Arbalète légère", "Arbalète compacte", 55, WeaponType::Unknown, 7, 11, 4, 100);
+        Weapon knives("Couteaux de lancer", "Lames équilibrées", 30, WeaponType::Dagger, 4, 7, 5, 100);
+        Weapon sword("Épée longue", "Acier trempé", 60, WeaponType::Sword, 8, 12, 3, 100);
+        assert(DndSystem::isRangedWeapon(bow));
+        assert(DndSystem::isRangedWeapon(crossbow));
+        assert(DndSystem::isRangedWeapon(knives));
+        assert(!DndSystem::isRangedWeapon(sword));
+
+        // Scoped tactical contexts reset cleanly on scope exit.
+        assert(DndSystem::activeCombatAlliesCount() == 0);
+        assert(!DndSystem::isArcaneAttackActive());
+        {
+            DndSystem::CombatPartyContextGuard partyGuard(2);
+            DndSystem::ArcaneAttackContextGuard arcaneGuard;
+            assert(DndSystem::activeCombatAlliesCount() == 2);
+            assert(DndSystem::isArcaneAttackActive());
+
+            Player caster("Sera", ClassCatalog::createClassByName("Mage"));
+            DndAttributes highInt;
+            highInt.setValues(8, 10, 10, 18, 14, 10);
+            caster.setLoadedAttributes(highInt, 0);
+            assert(DndSystem::arcaneSpellBonusDamage(caster) > 0);
+            assert(DndSystem::arcaneAttackBonus(caster) > DndSystem::playerAttackBonus(caster, true));
+
+            Monster target("Gobelin", "Gobelin", Race::Gobelin, 3, 50, 5, 5, 10, 0, 0);
+            const PlayerAttackCheckResult spellCheck = DndSystem::resolvePlayerAttackCheck(caster, target, random, true);
+            assert(spellCheck.d20.mode != RollAdvantageMode::Disadvantage);
+        }
+        assert(DndSystem::activeCombatAlliesCount() == 0);
+        assert(!DndSystem::isArcaneAttackActive());
+
+        // CHA shop negotiation & SAG exploration vigilance: neutral at 10, real bonuses/penalties away from 10.
+        Player neutral("Base", ClassCatalog::createClassByName("Guerrier"));
+        assert(DndSystem::charismaShopBuyModifierPercent(neutral) == 0);
+        assert(DndSystem::charismaShopSellModifierPercent(neutral) == 0);
+        assert(DndSystem::wisdomExplorationVigilanceBonusPercent(neutral) == 0);
+
+        DndAttributes smoothTalker;
+        smoothTalker.setValues(10, 10, 10, 10, 18, 19);
+        neutral.setLoadedAttributes(smoothTalker, 0);
+        assert(DndSystem::charismaShopBuyModifierPercent(neutral) < 0);
+        assert(DndSystem::charismaShopSellModifierPercent(neutral) > 0);
+        assert(DndSystem::wisdomExplorationVigilanceBonusPercent(neutral) > 0);
+
+        DndAttributes awkwardLowWis;
+        awkwardLowWis.setValues(14, 12, 14, 10, 4, 4);
+        neutral.setLoadedAttributes(awkwardLowWis, 0);
+        assert(DndSystem::charismaShopBuyModifierPercent(neutral) > 0);
+        assert(DndSystem::charismaShopSellModifierPercent(neutral) < 0);
+        assert(DndSystem::wisdomExplorationVigilanceBonusPercent(neutral) < 0);
+    }
+
     std::cout << "DndAndCrossTrainingSystemTest: PASS\n";
     return 0;
 }

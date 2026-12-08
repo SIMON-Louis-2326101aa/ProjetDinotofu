@@ -491,6 +491,7 @@ void Game::run()
         }
 
         choosePlayerClass();
+        AttributeMenu::runInitialRollIfNeeded(mainPlayer);
     }
 
     const std::vector<std::string> titlesBeforeLaunch = mainPlayer.getTitles();
@@ -1641,14 +1642,14 @@ bool Game::handleOutOfCombatUtilityChoice(int choice, bool inventoryAvailable)
 
     if (choice == UtilityChoiceSaveQuit)
     {
-        saveCurrentProgress("Sauvegarder et quitter");
+        savePartyProgress("Sauvegarder et quitter");
         MessageScreen::show(
             "SAUVEGARDE",
             "utility.save_quit.done",
             {"Progression sauvegardée. Fermeture de Dinotofu."},
             false
         );
-        std::exit(0);
+        throw QuitGameRequest();
     }
 
     if (choice == UtilityChoiceSaveReturnMenu)

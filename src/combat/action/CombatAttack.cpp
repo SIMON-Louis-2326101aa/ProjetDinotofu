@@ -699,6 +699,7 @@ void CombatAttack::executeBoostedAttack(
     Monster* attackingMonster = dynamic_cast<Monster*>(&attacker);
 
     Player* defendingPlayerIdentity = dynamic_cast<Player*>(&defender);
+    const int activeAllies = DndSystem::activeCombatAlliesCount();
     if (defendingPlayerIdentity != nullptr
         && (attackingMonster != nullptr || dynamic_cast<Boss*>(&attacker) != nullptr))
     {
@@ -706,7 +707,7 @@ void CombatAttack::executeBoostedAttack(
         const PsychologicalCombatAssessment psych = AdaptiveBossLearningSystem::assessEnemyPsychology(
             *defendingPlayerIdentity,
             attacker,
-            0,
+            activeAllies,
             attackerIsBoss
         );
         const PlayerAttackCheckResult enemyCheck = DndSystem::resolveEnemyAttackCheck(
@@ -743,24 +744,29 @@ void CombatAttack::executeBoostedAttack(
         bool meleeStrike = true;
         if (attackingPlayerIdentity->hasEquippedWeapon())
         {
-            meleeStrike = attackingPlayerIdentity->getEquippedWeapon().getType() != WeaponType::Bow;
+            meleeStrike = !DndSystem::isRangedWeapon(attackingPlayerIdentity->getEquippedWeapon());
         }
         const bool defenderIsBoss = dynamic_cast<Boss*>(&defender) != nullptr;
         const PsychologicalCombatAssessment psych = AdaptiveBossLearningSystem::assessEnemyPsychology(
             *attackingPlayerIdentity,
             defender,
-            0,
+            activeAllies,
             defenderIsBoss
         );
+        const bool allyFlankingAdvantage = activeAllies > 0 && !defender.hasFlight();
         const PlayerAttackCheckResult dndCheck = DndSystem::resolvePlayerAttackCheck(
             *attackingPlayerIdentity,
             defender,
             random,
             meleeStrike,
-            false,
+            allyFlankingAdvantage,
             false,
             psych.enemyAcDelta
         );
+        if (allyFlankingAdvantage)
+        {
+            dndHitNotes.push_back("Prise en tenaille : tes alliés occupent la garde de " + defender.getName() + " (Avantage tactique).");
+        }
         if (dndCheck.outcome == AttackCheckOutcome::OutOfReach
             || dndCheck.outcome == AttackCheckOutcome::QuasiImpossibleMiss)
         {
@@ -837,8 +843,12 @@ void CombatAttack::executeBoostedAttack(
         int damagePercent = CombatClassSystem::getOutgoingDamagePercent(attacker);
         int flatBonus = CombatClassSystem::getOutgoingFlatBonus(attacker);
         const bool isMeleeWeapon = !attackingPlayerIdentity->hasEquippedWeapon()
-            || attackingPlayerIdentity->getEquippedWeapon().getType() != WeaponType::Bow;
-        if (isMeleeWeapon)
+            || !DndSystem::isRangedWeapon(attackingPlayerIdentity->getEquippedWeapon());
+        if (DndSystem::isArcaneAttackActive())
+        {
+            flatBonus += DndSystem::arcaneSpellBonusDamage(*attackingPlayerIdentity);
+        }
+        else if (isMeleeWeapon)
         {
             flatBonus += DndSystem::meleeStrengthBonusDamage(*attackingPlayerIdentity);
         }

@@ -9,6 +9,7 @@
 #include "entity/Boss.hpp"
 #include "entity/Monster.hpp"
 #include "entity/Player.hpp"
+#include "progression/DndSystem.hpp"
 
 #include <algorithm>
 
@@ -45,7 +46,7 @@ const std::vector<InitiativeRoll>& InitiativeQueue::getEntries() const
 
 int InitiativeRules::playerBaseScore(const Player& player)
 {
-    return std::max(1, player.getAttributes().getDexterity() * 2 + player.getLevel());
+    return std::max(1, DndSystem::effectiveDexterity(player) * 2 + player.getLevel());
 }
 
 int InitiativeRules::monsterBaseScore(const Monster& monster)

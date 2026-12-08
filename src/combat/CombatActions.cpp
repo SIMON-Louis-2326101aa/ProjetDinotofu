@@ -12,6 +12,7 @@
 #include "class_system/ClassPowerPackSystem.hpp"
 #include "combat/system/CombatClassSystem.hpp"
 #include "combat/system/ElementalAffinitySystem.hpp"
+#include "progression/DndSystem.hpp"
 #include "progression/TechniqueProgressionRules.hpp"
 #include "core/Console.hpp"
 #include "interface/TerminalInterface.hpp"
@@ -1800,7 +1801,10 @@ bool CombatActions::executeClassSkill(
                     false
                 );
             }
-            executeBoostedAttack(attacker, defender, random, 1 + level / 28);
+            {
+                DndSystem::ArcaneAttackContextGuard arcaneGuard;
+                executeBoostedAttack(attacker, defender, random, 1 + level / 28);
+            }
             startMagicCooldown(4);
             return true;
         }
@@ -1853,7 +1857,10 @@ bool CombatActions::executeClassSkill(
                     false
                 );
             }
-            executeBoostedAttack(attacker, defender, random, 2 + level / 26);
+            {
+                DndSystem::ArcaneAttackContextGuard arcaneGuard;
+                executeBoostedAttack(attacker, defender, random, 2 + level / 26);
+            }
             startMagicCooldown(4);
             return true;
         }
@@ -1883,7 +1890,10 @@ bool CombatActions::executeClassSkill(
             if (choice == 1) ElementalAffinitySystem::applyBurning(defender, 3, 3 + level / 18);
             else if (choice == 2) ElementalAffinitySystem::applyFrost(defender, 3);
             else ElementalAffinitySystem::applyShock(defender, 2);
-            executeBoostedAttack(attacker, defender, random, 3 + level / 24);
+            {
+                DndSystem::ArcaneAttackContextGuard arcaneGuard;
+                executeBoostedAttack(attacker, defender, random, 3 + level / 24);
+            }
             startMagicCooldown(5);
             return true;
         }
@@ -1911,7 +1921,10 @@ bool CombatActions::executeClassSkill(
             else if (choice == 2) ElementalAffinitySystem::applyFrost(defender, 4);
             else if (choice == 3) ElementalAffinitySystem::applyShock(defender, 3);
             else ElementalAffinitySystem::applyPoison(defender, 4, 3 + level / 18);
-            executeBoostedAttack(attacker, defender, random, 4 + level / 22);
+            {
+                DndSystem::ArcaneAttackContextGuard arcaneGuard;
+                executeBoostedAttack(attacker, defender, random, 4 + level / 22);
+            }
             startMagicCooldown(5);
             return true;
         }
@@ -1958,7 +1971,10 @@ bool CombatActions::executeClassSkill(
                 showCombatActionMessage("ENTRAVE ARCANIQUE", "combat.class_skill.arcane.arcane_shackle.frost", {"L'entrave refroidit le rythme plutôt que le corps."}, false);
             }
             /* Écran structuré déjà affiché. */
-            executeBoostedAttack(attacker, defender, random, 2 + level / 28);
+            {
+                DndSystem::ArcaneAttackContextGuard arcaneGuard;
+                executeBoostedAttack(attacker, defender, random, 2 + level / 28);
+            }
             startMagicCooldown(4);
             return true;
         }
@@ -1988,7 +2004,10 @@ bool CombatActions::executeClassSkill(
         else if (choice == 3) { ElementalAffinitySystem::applyShock(defender, 2); markNote = "Une décharge instable trouble le prochain geste adverse."; }
         else { ElementalAffinitySystem::applyPoison(defender, 3, 2 + level / 22); markNote = "Un venin arcanique faible entre dans la blessure."; }
         showCombatActionMessage("MARQUE ÉLÉMENTAIRE", "combat.class_skill.arcane.elemental_mark.result", {markNote}, false);
-        executeBoostedAttack(attacker, defender, random, 1 + level / 30);
+        {
+            DndSystem::ArcaneAttackContextGuard arcaneGuard;
+            executeBoostedAttack(attacker, defender, random, 1 + level / 30);
+        }
         startMagicCooldown(3);
         return true;
     }

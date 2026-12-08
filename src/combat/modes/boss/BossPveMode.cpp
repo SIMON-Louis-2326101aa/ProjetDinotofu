@@ -13,6 +13,7 @@
 #include "combat/ally/RecruitedAllyAftermathSystem.hpp"
 #include "combat/death/LethalTeamRescueSystem.hpp"
 #include "combat/death/LethalSpiritResistanceSystem.hpp"
+#include "progression/DndSystem.hpp"
 #include "combat/ai/AdaptiveBossLearningSystem.hpp"
 
 #include "core/Console.hpp"
@@ -811,6 +812,12 @@ void BossPveMode::run(
 
     while (!player1.isDead() && !boss.isDead())
     {
+        int aliveAlliesForTurn = 0;
+        for (const auto& ally : recruitedAllies)
+        {
+            if (ally.currentHp > 0) ++aliveAlliesForTurn;
+        }
+        DndSystem::CombatPartyContextGuard partyContextGuard(aliveAlliesForTurn);
         bool turnFinished = false;
 
         if (turn == 1)
@@ -1792,6 +1799,7 @@ void BossPveMode::runTeam(
 
     while (countAliveBossParty(party) > 0 && !boss.isDead())
     {
+        DndSystem::CombatPartyContextGuard partyContextGuard(std::max(0, countAliveBossParty(party) - 1));
         MessageScreen::show(
             "TOUR DE GROUPE BOSS",
             "boss.coop.round." + std::to_string(round),

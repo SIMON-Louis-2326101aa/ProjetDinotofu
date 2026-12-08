@@ -1,5 +1,24 @@
 # Journal des modifications Dinotofu   
 
+## V3.61.04 — Alliés/flanquement D&D, détection distance, sorts INT/SAG, CHA boutiques, SAG exploration, tirage 4d6 à la création, races extrêmes inversées et statistiques activées   
+
+- **Prise en tenaille et psychologie d'équipe réelle (`DndSystem::CombatPartyContextGuard`, `CombatAttack`, `BossPveMode`, `MonsterPveMode`, `MonsterPveCoopMode`)** :   
+  - Le nombre réel d'alliés vivants (recrues actives ou joueurs coop) est désormais transmis en direct aux évaluations psychologiques ennemies (`AdaptiveBossLearningSystem`) et accorde un **Avantage tactique (« Prise en tenaille »)** contre les cibles non volantes en combat de groupe.   
+- **Détection complète des armes à distance (`DndSystem::isRangedWeapon`)** : couvre arcs, arbalètes, frondes, javelots et armes de lancer pour éviter d'appliquer par erreur des malus ou bonus de mêlée sur un tir.   
+- **Canalisation arcanique INT/SAG sur les sorts offensifs (`DndSystem::ArcaneAttackContextGuard` & `CombatActions`)** : les sorts offensifs arcaniques et de grimoire utilisent désormais la précision et les dégâts bonus liés à **INT/SAG** sans subir le Désavantage mêlée des mages purs.   
+- **Races extrêmes inversées (`+1/+2` sur 5 stats, `-6` sur une stat)** :   
+  - **Automate de forge** : `+2 FOR/CON`, `+1 DEX/INT/SAG`, **`-6 CHA`**.   
+  - **Démon** : `+2 FOR/CHA`, `+1 DEX/CON/INT`, **`-6 SAG`**.   
+- **Tirage initial `4d6` directement à la création (`Game.cpp` & `AttributeMenu::runInitialRollIfNeeded`)** : tout nouveau personnage effectue son tirage interactif (placement libre ou tri par classe) juste après le choix de classe, tandis que les anciennes sauvegardes gardent la bascule automatique dans `Attributs`.   
+- **CHA en boutique & SAG en exploration (`ShopMenu`, `ShopTransactionSystem`, `QuestExplorationMenu`)** :   
+  - Le **Charisme** applique désormais un modificateur borné **±5 %** à l'achat et à la revente (neutre à 10 CHA, bonus de négociation à haut CHA, surcoût/revente réduite à très bas CHA).   
+  - La **Sagesse** influe sur la réussite de récupération prudente sur obstacle de terrain, atténue légèrement les dégâts de pièges naturels et réduit le risque d'embuscade sur cache surveillée.   
+- **Activation des 5 modules `progression/statistics/`** : `SurvivalTimer`, `KillCounter`, `RunStatistics`, `CharacterStatistics` et `AccountStatisticsTracker` remplacent les anciens squelettes `TODO` et alimentent la synthèse de carrière et de compte dans `DeathStatisticsMenu`.   
+- **Correctifs de finition (`Game.cpp` & `InitiativeQueue.cpp`)** : `Sauvegarder et quitter` depuis le menu utilitaire sauvegarde désormais tout le groupe (`savePartyProgress`) et ferme proprement via `QuitGameRequest` (suppression du dernier `std::exit(0)` de gameplay) ; l'initiative de combat utilise désormais la **DEX effective** (prenant en compte les malus d'armures lourdes).   
+- **Validation** : `DndAndCrossTrainingSystemTest` et `DeathLegacyAndScarSystemTest` enrichis (**130 / 130 PASS**), builds Terminal (`output/Dinotofu`, 0 dépendance Qt6) et Qt6 (`output/DinotofuGUI`) validés avec 0 warning. Schéma **26**, checkpoint important **V3.61.03** et catalogue de titres **V3.57.02** inchangés.   
+
+---   
+
 ## V3.61.03 — Plafond de spawn à 15, bonus/malus des 26 races et 14 classes, tirage interactif, armes lourdes FOR 12+ et fiche Stats enrichie   
 
 - **Plafond strict de départ à 15 (`DndSystem::SPAWN_STAT_CAP = 15`, plancher `3`)** : aucune statistique ne peut dépasser **15** au spawn niveau 1 (même après bonus raciaux et de classe) afin d'éviter les personnages trop forts dès la création ; il faut ensuite progresser pour monter vers le cap initial de 19 puis +5 tous les 15 niveaux.   

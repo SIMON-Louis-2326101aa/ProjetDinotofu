@@ -17,6 +17,7 @@ class Entity;
 class Monster;
 class Player;
 class Random;
+class Weapon;
 
 enum class RollAdvantageMode
 {
@@ -131,6 +132,35 @@ public:
     static D20RollResult rollD20(Random& random, RollAdvantageMode mode = RollAdvantageMode::Normal);
     static std::string advantageModeLabel(RollAdvantageMode mode);
 
+    // Scoped combat tactical contexts (allies count for psychology/flanking & active arcane spell casts)
+    class CombatPartyContextGuard
+    {
+    public:
+        explicit CombatPartyContextGuard(int aliveAlliesCount);
+        ~CombatPartyContextGuard();
+        CombatPartyContextGuard(const CombatPartyContextGuard&) = delete;
+        CombatPartyContextGuard& operator=(const CombatPartyContextGuard&) = delete;
+
+    private:
+        int previousCount_ = 0;
+    };
+
+    class ArcaneAttackContextGuard
+    {
+    public:
+        explicit ArcaneAttackContextGuard(bool active = true);
+        ~ArcaneAttackContextGuard();
+        ArcaneAttackContextGuard(const ArcaneAttackContextGuard&) = delete;
+        ArcaneAttackContextGuard& operator=(const ArcaneAttackContextGuard&) = delete;
+
+    private:
+        bool previousActive_ = false;
+    };
+
+    static int activeCombatAlliesCount();
+    static bool isArcaneAttackActive();
+    static bool isRangedWeapon(const Weapon& weapon);
+
     // Enemy defense/stats & player attack check (including DEX melee accuracy and gap > 5 RP rules)
     static EnemyDefenseProfile evaluateEnemyDefense(
         const Entity& defender,
@@ -167,12 +197,17 @@ public:
     static std::vector<std::string> buildBossReadinessWarningLines(const Player& player, const Boss& boss);
 
     static int meleeStrengthBonusDamage(const Player& player);
+    static int arcaneSpellBonusDamage(const Player& player);
+    static int arcaneAttackBonus(const Player& player);
     static int carryCapacityStrengthBonus(const Player& player);
     static int escapeDexterityModifierPercent(const Player& player);
     static int physicalReductionConstitutionPercent(const Player& player);
     static int magicalReductionWisdomPercent(const Player& player);
     static int healingWisdomBonusPercent(const Player& player);
     static int charismaPressureBonus(const Player& player);
+    static int charismaShopBuyModifierPercent(const Player& player);
+    static int charismaShopSellModifierPercent(const Player& player);
+    static int wisdomExplorationVigilanceBonusPercent(const Player& player);
 
     // Level 50 (player-chosen) & Level 100 (game-chosen from stats/deeds) bonus classes
     static bool hasLevel50BonusClass(const Player& player);

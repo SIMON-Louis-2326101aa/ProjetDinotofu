@@ -11,6 +11,7 @@
 #include "interface/menu/shop/ChurchServiceMenu.hpp"
 #include "interface/menu/shop/EnchanterServiceMenu.hpp"
 #include "interface/menu/shop/ShopCityServiceMenu.hpp"
+#include "progression/DndSystem.hpp"
 
 #include "core/Console.hpp"
 #include "combat/modes/pve/MonsterPveMode.hpp"
@@ -266,6 +267,12 @@ namespace
         if (promotionDiscount > 0)
         {
             price = std::max(1, price * (100 - promotionDiscount) / 100);
+        }
+
+        const int chaBuyMod = DndSystem::charismaShopBuyModifierPercent(player);
+        if (chaBuyMod != 0)
+        {
+            price = std::max(1, (price * (100 + chaBuyMod) + 50) / 100);
         }
 
         return ShopPriceRules::roundBuyQuote(shop.getType(), price);
@@ -1011,6 +1018,11 @@ namespace
         {
             finalSellPrice = std::max(1, finalSellPrice * (100 + cityProfileContext.sellPriceModifierPercent) / 100);
         }
+        const int chaSellMod = DndSystem::charismaShopSellModifierPercent(player);
+        if (chaSellMod != 0)
+        {
+            finalSellPrice = std::max(1, (finalSellPrice * (100 + chaSellMod) + 50) / 100);
+        }
 
         MenuScreen screen("ARTICLE", "shop.item");
         screen.addLine("Nom : " + item.getName());
@@ -1022,6 +1034,15 @@ namespace
             screen.addLine(classCompatibilityLine);
         }
         screen.addLine("Prix d'achat : " + Money::formatEconomyUnits(finalBuyPrice));
+        const int chaBuyDisplayMod = DndSystem::charismaShopBuyModifierPercent(player);
+        if (chaBuyDisplayMod < 0)
+        {
+            screen.addLine("Charisme (négociation) : " + std::to_string(chaBuyDisplayMod) + "% sur l'achat.");
+        }
+        else if (chaBuyDisplayMod > 0)
+        {
+            screen.addLine("Charisme (négociation) : +" + std::to_string(chaBuyDisplayMod) + "% sur l'achat (présence difficile).");
+        }
         const CityGameplayProfile cityGameplayProfile = CityProfileSystem::profileFor(player.getCurrentCityId());
         const CityEconomicPulse cityEconomicPulse = CityEconomyDynamicsSystem::stateFor(
             player.getCurrentCityId(),

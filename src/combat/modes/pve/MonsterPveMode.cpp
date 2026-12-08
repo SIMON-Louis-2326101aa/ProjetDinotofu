@@ -13,6 +13,7 @@
 #include "combat/ally/RecruitedAllyInitiativeSystem.hpp"
 #include "combat/ally/RecruitedAllyConditionSystem.hpp"
 #include "story/HestiaCompanionSystem.hpp"
+#include "progression/DndSystem.hpp"
 #include "combat/ally/RecruitedAllyOrderSafetySystem.hpp"
 #include "combat/ally/RecruitedAllyActionPlanner.hpp"
 #include "combat/death/LethalTeamRescueSystem.hpp"
@@ -1906,6 +1907,12 @@ void MonsterPveMode::run(
 
     while (!player.isDead() && wave.hasEnemiesLeft() && !escapeSucceeded)
     {
+        int aliveAlliesForTurn = 0;
+        for (const auto& ally : recruitedAllies)
+        {
+            if (ally.currentHp > 0) ++aliveAlliesForTurn;
+        }
+        DndSystem::CombatPartyContextGuard partyContextGuard(aliveAlliesForTurn);
         if (employerMissionTeam && wave.hasActiveEnemies())
         {
             applyEmployerTacticalOrderToAllies(employerTacticalOrder, wave, recruitedAllyOrders);
@@ -2433,6 +2440,12 @@ bool MonsterPveMode::runExplorationWave(
 
     while (!player.isDead() && wave.hasEnemiesLeft() && !escapeSucceeded)
     {
+        int aliveAlliesForTurn = 0;
+        for (const auto& ally : recruitedAllies)
+        {
+            if (ally.currentHp > 0) ++aliveAlliesForTurn;
+        }
+        DndSystem::CombatPartyContextGuard partyContextGuard(aliveAlliesForTurn);
         if (employerMissionTeam && wave.hasActiveEnemies())
         {
             applyEmployerTacticalOrderToAllies(employerTacticalOrder, wave, recruitedAllyOrders);

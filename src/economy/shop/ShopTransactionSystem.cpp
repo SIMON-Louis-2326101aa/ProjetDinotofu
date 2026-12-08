@@ -9,6 +9,7 @@
 #include "progression/language/LanguageSystem.hpp"
 #include "progression/TechniqueProgressionRules.hpp"
 #include "progression/magic/MagicStudyRules.hpp"
+#include "progression/DndSystem.hpp"
 
 #include "economy/shop/ShopPriceRules.hpp"
 #include "economy/Money.hpp"
@@ -1327,6 +1328,12 @@ int ShopTransactionSystem::getSellPriceForEntry(
     if (demandBonus > 0)
     {
         finalPrice = std::max(1, (finalPrice * (100 + demandBonus) + 50) / 100);
+    }
+
+    const int chaSellMod = DndSystem::charismaShopSellModifierPercent(player);
+    if (chaSellMod != 0)
+    {
+        finalPrice = std::max(1, (finalPrice * (100 + chaSellMod) + 50) / 100);
     }
 
     return finalPrice;

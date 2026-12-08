@@ -1,5 +1,24 @@
 # Dinotofu changelog   
 
+## V3.61.04 — Live ally flanking/psychology, ranged detection, INT/WIS spell scaling, CHA shops, WIS exploration, creation 4d6 roll, inverted extreme races, and activated statistics modules   
+
+- **Live ally count & tactical flanking Advantage (`DndSystem::CombatPartyContextGuard`, `CombatAttack`, `BossPveMode`, `MonsterPveMode`, `MonsterPveCoopMode`)**:   
+  - Active living allies (recruited allies and coop players) now feed directly into enemy psychological assessments (`AdaptiveBossLearningSystem`) and grant **Flanking Advantage** against grounded foes in group fights.   
+- **Accurate ranged weapon detection (`DndSystem::isRangedWeapon`)**: covers bows, crossbows, slings, javelins, and throwing weapons so ranged attacks never receive melee penalties or STR melee bonuses by mistake.   
+- **INT/WIS arcane attack scaling (`DndSystem::ArcaneAttackContextGuard` & `CombatActions`)**: offensive arcane and grimoire spells now scale accuracy and bonus damage off **INT/WIS** without triggering the pure-mage melee Disadvantage.   
+- **Inverted extreme racial profiles (`+1/+2` on 5 stats, `-6` on 1 stat)**:   
+  - **Forge Automaton**: `+2 STR/CON`, `+1 DEX/INT/WIS`, **`-6 CHA`**.   
+  - **Demon**: `+2 STR/CHA`, `+1 DEX/CON/INT`, **`-6 WIS`**.   
+- **Interactive `4d6` roll directly at character creation (`Game.cpp` & `AttributeMenu::runInitialRollIfNeeded`)**: brand-new characters roll and place their initial attributes right after choosing their class, while legacy saves keep automatic migration in `Attributes`.   
+- **CHA shop negotiation & WIS exploration vigilance (`ShopMenu`, `ShopTransactionSystem`, `QuestExplorationMenu`)**:   
+  - **Charisma** applies a bounded **±5%** buy/sell modifier (neutral at 10 CHA, discount/better resale at high CHA, penalty at very low CHA).   
+  - **Wisdom** improves careful terrain-hazard recovery, softens natural trap failure damage at high WIS, and lowers ambush odds on watched clandestine caches.   
+- **Activated the 5 `progression/statistics/` modules**: `SurvivalTimer`, `KillCounter`, `RunStatistics`, `CharacterStatistics`, and `AccountStatisticsTracker` replace the legacy `TODO` stubs and display live career and account summaries in `DeathStatisticsMenu`.   
+- **Polish bugfixes (`Game.cpp` & `InitiativeQueue.cpp`)**: `Save and quit` from the utility menu now saves the whole coop party (`savePartyProgress`) and exits cleanly via `QuitGameRequest` (removing the last gameplay `std::exit(0)`); group combat initiative now uses **effective DEX** (reflecting unmet heavy armor requirements).   
+- **Validation**: expanded `DndAndCrossTrainingSystemTest` and `DeathLegacyAndScarSystemTest` (**130 / 130 PASS**), with both Terminal (`output/Dinotofu`, 0 Qt6 dependencies) and Qt6 (`output/DinotofuGUI`) building with 0 warnings. Save schema **26**, important checkpoint **V3.61.03**, and title catalog **V3.57.02** unchanged.   
+
+---   
+
 ## V3.61.03 — Level-1 spawn cap of 15, bonuses & penalties across all 26 races and 14 class archetypes, interactive roll assignment, heavy weapon STR 12+, and enriched Stats card   
 
 - **Strict level-1 spawn cap of 15 (`DndSystem::SPAWN_STAT_CAP = 15`, floor `3`)**: no attribute can start above **15** at creation even after race and class modifiers, keeping level-1 characters grounded before leveling toward the 19 base cap and +5 every 15 levels.   

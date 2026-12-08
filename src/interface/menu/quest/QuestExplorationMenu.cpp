@@ -12,6 +12,7 @@
 #include "interface/menu/quest/QuestClientNavigationSupport.hpp"
 #include "interface/menu/quest/QuestStorySupport.hpp"
 #include "interface/menu/quest/QuestPresentationSupport.hpp"
+#include "progression/DndSystem.hpp"
 
 #include "adventure/flavor/ExplorationBiomeFlavor.hpp"
 #include "adventure/flavor/ExplorationLanguageTrace.hpp"
@@ -3165,11 +3166,14 @@ namespace
 
             if (choice == 2)
             {
-                int successChance = 62 + intensity.carefulBonus * 4;
+                const int wisdomBonus = DndSystem::wisdomExplorationVigilanceBonusPercent(player);
+                int successChance = std::clamp(62 + intensity.carefulBonus * 4 + wisdomBonus, 20, 95);
                 if (random.between(1, 100) <= successChance)
                 {
                     std::vector<std::string> rewardLines = {
-                        "Tu récupères sans réveiller toute la zone.",
+                        wisdomBonus >= 3
+                            ? "Ta vigilance (Sagesse) lit le piège naturel avant qu'il ne claque : tu récupères sans réveiller toute la zone."
+                            : "Tu récupères sans réveiller toute la zone.",
                         addExplorationMaterial(player, biome.commonMaterialId, applyExplorationQuantityBonus(1, intensity), chooseExplorationQuality(random, true))
                     };
                     if (random.between(1, 100) <= 28)
@@ -3181,8 +3185,17 @@ namespace
                     return;
                 }
 
-                int damage = std::min(random.between(4, 12 + player.getLevel()), std::max(0, player.getHp() - 1));
-                std::vector<std::string> lines = {"La zone répond mal à ta récupération."};
+                int rawDamage = random.between(4, 12 + player.getLevel());
+                if (wisdomBonus >= 4)
+                {
+                    rawDamage = std::max(2, rawDamage * 80 / 100);
+                }
+                int damage = std::min(rawDamage, std::max(0, player.getHp() - 1));
+                std::vector<std::string> lines = {
+                    wisdomBonus <= -3
+                        ? "Tu réagis trop tard aux signes du terrain : la zone répond sèchement à ta récupération."
+                        : "La zone répond mal à ta récupération."
+                };
                 if (damage > 0)
                 {
                     player.takeDamage(damage);
@@ -3236,9 +3249,15 @@ namespace
                 return;
             }
 
-            if (random.between(1, 100) <= 55)
+            const int wisdomAmbushShift = DndSystem::wisdomExplorationVigilanceBonusPercent(player);
+            const int ambushChance = std::clamp(55 - wisdomAmbushShift, 25, 75);
+            if (random.between(1, 100) <= ambushChance)
             {
-                showExplorationNotice("CACHE SURVEILLÉE", "exploration.event.hidden_cache.guards", {"La cache était surveillée. Des gardes privés ou voleurs reviennent la défendre."});
+                showExplorationNotice("CACHE SURVEILLÉE", "exploration.event.hidden_cache.guards", {
+                    wisdomAmbushShift <= -3
+                        ? "Tu n'as pas repéré les guetteurs à temps : des gardes privés ou voleurs surgissent autour de la cache."
+                        : "La cache était surveillée. Des gardes privés ou voleurs reviennent la défendre."
+                });
                 bool victory = runTrackedExplorationWave(
                     player,
                     random,

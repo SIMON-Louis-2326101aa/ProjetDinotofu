@@ -12,6 +12,9 @@
 class AttributeMenu
 {
 public:
+    // EN: runInitialRollIfNeeded prompts the interactive 4d6 roll and assignment once for new or legacy characters.
+    // FR: runInitialRollIfNeeded lance le tirage interactif 4d6 et le placement une seule fois pour les nouveaux ou anciens personnages.
+    static void runInitialRollIfNeeded(Player& player);
     // EN: open declares or implements a focused behavior used by this module.
     // FR: open déclare ou implémente un comportement précis utilisé par ce module.
     static void open(Player& player);
