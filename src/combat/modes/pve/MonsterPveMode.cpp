@@ -17,6 +17,7 @@
 #include "combat/ally/RecruitedAllyActionPlanner.hpp"
 #include "combat/death/LethalTeamRescueSystem.hpp"
 #include "combat/death/LethalSpiritResistanceSystem.hpp"
+#include "progression/death/LegacyAndScarSystem.hpp"
 #include "combat/modes/pve/PveWaveNarrativeSupport.hpp"
 
 #include "combat/EnemyCombatQueue.hpp"
@@ -2120,6 +2121,18 @@ void MonsterPveMode::run(
             return;
         }
 
+        std::string highestEnemyName = "Vague ennemie";
+        int highestEnemyLevel = 0;
+        for (int ei = 0; ei < wave.getActiveEnemyCount(); ++ei)
+        {
+            const Monster& activeEnemy = wave.getActiveEnemy(ei);
+            if (!activeEnemy.isDead() && activeEnemy.getLevel() >= highestEnemyLevel)
+            {
+                highestEnemyLevel = activeEnemy.getLevel();
+                highestEnemyName = activeEnemy.getName();
+            }
+        }
+
         if (DifficultyRules::isPermanentDeath(difficulty, deathRule))
         {
             if (!recruitedAllies.empty() || !reserveRecruitedAllies.empty())
@@ -2137,6 +2150,11 @@ void MonsterPveMode::run(
             }
             if (tryFirstLethalSpiritResistanceAndDisplay(player, random, "pve_standard"))
             {
+                std::vector<std::string> scarLines;
+                if (LegacyAndScarSystem::maybeRecordScar(player, ScarTrigger::LethalSpiritSurvival, highestEnemyLevel, highestEnemyName, scarLines))
+                {
+                    MessageScreen::show("CICATRICE DU SEUIL", "combat.pve.scar.lethal_threshold", scarLines, false);
+                }
                 return;
             }
             if (BlessingSystem::tryTriggerLethalSurvival(player))
@@ -2144,6 +2162,7 @@ void MonsterPveMode::run(
                 DeathPenaltySystem::displayLethalSurvivalAnomaly();
                 return;
             }
+            LegacyAndScarSystem::recordLastFatalContext(player, "Chute en combat PvE", highestEnemyName, "Combat sur le terrain");
             player.recordDeath();
             DeathPenaltySystem::displayLethalDeathCorruption();
             return;
@@ -2177,6 +2196,13 @@ void MonsterPveMode::run(
         );
 
         DeathPenaltySystem::displayNonLethalDeathPenalty(deathPenalty);
+        {
+            std::vector<std::string> scarLines;
+            if (LegacyAndScarSystem::maybeRecordScar(player, ScarTrigger::NonLethalDefeat, highestEnemyLevel, highestEnemyName, scarLines))
+            {
+                MessageScreen::show("CICATRICE DE COMBAT", "combat.pve.scar.non_lethal", scarLines, false);
+            }
+        }
         resolvePlayerInfirmaryTransferAfterNonLethalDeath(
             player,
             difficulty,
@@ -2642,6 +2668,18 @@ bool MonsterPveMode::runExplorationWave(
             return false;
         }
 
+        std::string highestEnemyName = "Embuscade d'exploration";
+        int highestEnemyLevel = 0;
+        for (int ei = 0; ei < wave.getActiveEnemyCount(); ++ei)
+        {
+            const Monster& activeEnemy = wave.getActiveEnemy(ei);
+            if (!activeEnemy.isDead() && activeEnemy.getLevel() >= highestEnemyLevel)
+            {
+                highestEnemyLevel = activeEnemy.getLevel();
+                highestEnemyName = activeEnemy.getName();
+            }
+        }
+
         if (DifficultyRules::isPermanentDeath(difficulty, deathRule))
         {
             if (!recruitedAllies.empty() || !reserveRecruitedAllies.empty())
@@ -2656,6 +2694,11 @@ bool MonsterPveMode::runExplorationWave(
             }
             if (tryFirstLethalSpiritResistanceAndDisplay(player, random, "exploration_wave"))
             {
+                std::vector<std::string> scarLines;
+                if (LegacyAndScarSystem::maybeRecordScar(player, ScarTrigger::LethalSpiritSurvival, highestEnemyLevel, highestEnemyName, scarLines))
+                {
+                    MessageScreen::show("CICATRICE DU SEUIL", "exploration.wave.scar.lethal_threshold", scarLines, false);
+                }
                 return false;
             }
             if (BlessingSystem::tryTriggerLethalSurvival(player))
@@ -2663,6 +2706,7 @@ bool MonsterPveMode::runExplorationWave(
                 DeathPenaltySystem::displayLethalSurvivalAnomaly();
                 return false;
             }
+            LegacyAndScarSystem::recordLastFatalContext(player, "Chute en exploration", highestEnemyName, "Vague d'exploration");
             player.recordDeath();
             DeathPenaltySystem::displayLethalDeathCorruption();
             return false;
@@ -2696,6 +2740,13 @@ bool MonsterPveMode::runExplorationWave(
         );
 
         DeathPenaltySystem::displayNonLethalDeathPenalty(deathPenalty);
+        {
+            std::vector<std::string> scarLines;
+            if (LegacyAndScarSystem::maybeRecordScar(player, ScarTrigger::NonLethalDefeat, highestEnemyLevel, highestEnemyName, scarLines))
+            {
+                MessageScreen::show("CICATRICE DE COMBAT", "combat.pve.scar.non_lethal", scarLines, false);
+            }
+        }
         resolvePlayerInfirmaryTransferAfterNonLethalDeath(
             player,
             difficulty,

@@ -8,6 +8,13 @@
 #include <string>
 #include <vector>
 
+enum class ConsolePauseMode
+{
+    Normal,
+    Fast,
+    Instant
+};
+
 class Console
 {
 public:
@@ -15,9 +22,15 @@ public:
     // FR: configureTerminalEncoding prépare l'encodage UTF-8 et le mode terminal virtuel ANSI quand c'est possible.
     static void configureTerminalEncoding();
 
-    // EN: Returns true when stdout is an interactive terminal safe for ANSI styling (disabled in GUI mode, pipes, NO_COLOR, and captureLines).
-    // FR: Renvoie vrai quand stdout est un terminal interactif sûr pour le style ANSI (désactivé en mode IG, tubes, NO_COLOR et captureLines).
+    // EN: Returns true when stdout is an interactive terminal safe for ANSI styling (disabled in GUI mode, pipes, NO_COLOR, user toggle, and captureLines).
+    // FR: Renvoie vrai quand stdout est un terminal interactif sûr pour le style ANSI (désactivé en mode IG, tubes, NO_COLOR, réglage joueur et captureLines).
     static bool isAnsiStylingEnabled();
+    static void setAnsiColorUserEnabled(bool enabled);
+    static bool isAnsiColorUserEnabled();
+
+    static void setPauseMode(ConsolePauseMode mode);
+    static ConsolePauseMode getPauseMode();
+    static std::string getPauseModeLabel();
 
     // EN: printLine writes one UTF-8 terminal line through the central console layer.
     // FR: printLine écrit une ligne terminal UTF-8 via le socle console central.

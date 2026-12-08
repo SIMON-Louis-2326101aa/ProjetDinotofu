@@ -26,7 +26,10 @@ int main()
     const std::string currentVersion = VersionInfo::currentVersion();
     const std::string checkpointVersion = VersionInfo::importantSaveUpdateVersion();
     assert(VersionInfo::compare(currentVersion, checkpointVersion) >= 0);
-    assert(checkpointVersion == "3.58.00");
+    assert(checkpointVersion == "3.61.03");
+    assert(VersionInfo::importantSaveUpdateReason().find("V3.61.03") != std::string::npos);
+    assert(VersionInfo::requiresImportantSaveUpdate("3.61.00"));
+    assert(VersionInfo::requiresImportantSaveUpdate("3.61.02"));
     assert(VersionInfo::requiresImportantSaveUpdate("3.50.08"));
     assert(VersionInfo::requiresImportantSaveUpdate("3.49.93"));
     assert(VersionInfo::requiresImportantSaveUpdate("2.99.99"));
@@ -96,16 +99,22 @@ int main()
     assert(recentCharacter.getInventory().getConsumableCount() == recentConsumablesBefore);
     assert(recentCharacter.getInventory().getMaterialCount() == recentMaterialsBefore);
     bool foundMaterialTransition = false;
+    bool foundDndTransition = false;
     for (const std::string& line : recentChanges)
     {
         if (line.find("Transition magie matérielle") != std::string::npos)
         {
             foundMaterialTransition = true;
         }
+        if (line.find("Transition D&D 2014") != std::string::npos)
+        {
+            foundDndTransition = true;
+        }
         assert(line.find("ajouté") == std::string::npos);
         assert(line.find("restaurées") == std::string::npos);
     }
     assert(foundMaterialTransition);
+    assert(foundDndTransition);
     assert(recentCharacter.getLastAdaptedVersion() == VersionInfo::currentVersion());
 
     fs::remove_all("assets/saves");

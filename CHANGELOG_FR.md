@@ -1,5 +1,116 @@
 # Journal des modifications Dinotofu   
 
+## V3.61.03 — Plafond de spawn à 15, bonus/malus des 26 races et 14 classes, tirage interactif, armes lourdes FOR 12+ et fiche Stats enrichie   
+
+- **Plafond strict de départ à 15 (`DndSystem::SPAWN_STAT_CAP = 15`, plancher `3`)** : aucune statistique ne peut dépasser **15** au spawn niveau 1 (même après bonus raciaux et de classe) afin d'éviter les personnages trop forts dès la création ; il faut ensuite progresser pour monter vers le cap initial de 19 puis +5 tous les 15 niveaux.   
+- **Bonus ET malus sur les 26 races et les 14 archétypes de classes (`DndSystem`)** :   
+  - Chaque race (hors Humain polyvalent sans malus) et chaque archétype de classe applique désormais de vrais bonus **et** contreparties cohérentes.   
+  - Deux profils raciaux extrêmes assumés : **Squelette lettré** (`+6 INT`, `-2` sur les 5 autres stats) et **Slime éveillé** (`+6 CON`, `-2` sur les 5 autres stats), toujours bornés entre 3 et 15 au départ.   
+- **Tirage initial interactif dans `AttributeMenu`** : au premier passage dans `Attributs`, le joueur reçoit ses 6 jets `4d6` équilibrés et choisit entre **placement libre** (assigner chaque valeur à FOR/DEX/CON/INT/SAG/CHA comme sur fiche D&D) ou **tri automatique par classe** avant application des bonus/malus de race et de classe.   
+- **Prérequis FOR 12+ sur les armes lourdes (`DndSystem::heavyWeaponAccuracyPenalty`)** : manier une arme lourde (grande hache, marteau lourd) avec moins de 12 en Force applique `-1` en précision au corps-à-corps, avec avertissement lisible dans `Attributs`.   
+- **Fiche courte `Personnage -> Stats` enrichie (`Game.cpp`)** : affiche désormais d'un coup d'œil la **CA D&D 2014**, les 6 attributs effectifs (`FOR/DEX/CON/INT/SAG/CHA`), le bonus de toucher mêlée, les points à répartir et les éventuelles classes bonus niv. 50 / niv. 100.   
+- **Point de sauvegarde important aligné sur `V3.61.03` (`VersionInfo` & `Player::applyHeavyVersionAdaptation`)** : le jalon de sauvegarde de sécurité non écrasante, son motif affiché dans `CharacterMenu` et le récapitulatif d'adaptation D&D 2014 sont mis à jour en **`V3.61.03`** (schéma **26** conservé).   
+- **Validation** : `DndAndCrossTrainingSystemTest` et `ImportantSaveCheckpointTest` enrichis (**130 / 130 PASS**), builds Terminal (`output/Dinotofu`, 0 dépendance Qt6) et Qt6 (`output/DinotofuGUI`) validés avec 0 warning. Schéma **26**, checkpoint important **V3.61.03** et catalogue de titres **V3.57.02** validés.   
+
+---   
+
+## V3.61.02 — Prérequis FOR/CON des armures lourdes (malus DEX) et symétrie des jets d'attaque ennemis contre la CA joueur   
+
+- **Prérequis Force / Constitution des armures moyennes et lourdes (`DndSystem` & `AttributeMenu`)** :   
+  - Inspiré du prérequis de Force D&D 2014 sur les armures lourdes (adapté avec la Constitution en alternative crédible) : porter une armure moyenne (`Mailles`) sans **FOR 11 ou CON 12** impose `-1` en DEX effective ; porter une armure lourde (`Plaques`) sans **FOR 13 ou CON 14** (ou **FOR 15 / CON 16** pour les harnois très lourds) impose `-2` à `-3` en DEX effective, affectant précision et fuite.   
+  - La DEX effective et l'avertissement d'exigence d'armure s'affichent clairement dans `Personnage -> Attributs`.   
+- **Symétrie complète : jets d'attaque ennemis contre la CA D&D 2014 du joueur (`CombatAttack` & `DndSystem::resolveEnemyAttackCheck`)** :   
+  - Les attaques de monstres et boss résolvent désormais un vrai jet `d20 + bonus d'attaque` (avec Avantage/Désavantage selon les états et l'hésitation psychologique) contre la **Classe d'Armure du joueur**.   
+  - Une attaque ennemie bloquée par l'armure ou esquivée par les réflexes affiche un retour RP clair et peut déclencher une riposte si une posture défensive est active ; une attaque désespérée d'un adversaire acculé gagne +12 % de dégâts mais ouvre sa garde.   
+- **Validation** : `DndAndCrossTrainingSystemTest` enrichi (**130 / 130 PASS**), builds Terminal (`output/Dinotofu`, 0 dépendance Qt6) et Qt6 (`output/DinotofuGUI`) validés avec 0 warning. Schéma **26**, checkpoint important **V3.61.00** et catalogue de titres **V3.57.02** inchangés.   
+
+---   
+
+## V3.61.01 — Classe d'Armure D&D 2014, CON temporaire d'armure, courbe ennemie accessible/technique, prévention pré-boss et adaptation live   
+
+- **Classe d'Armure (CA) D&D 2014 & Constitution temporaire d'armure (`DndSystem` & `AttributeMenu`)** :   
+  - Calcul de la **CA joueur D&D 2014** selon l'armure équipée (sans armure `10 + DEX`, légère `base + DEX`, moyenne `base + min(2, DEX)`, lourde `base` fixe, `+2` en posture défensive) affiché directement dans le menu `Attributs`.   
+  - Les armures portées et en état octroient désormais un **bonus temporaire de Constitution** (+1 à +4 selon la catégorie/protection) comptant dans la Constitution effective pour mieux encaisser les impacts physiques (`DamageSystem`).   
+- **Courbe ennemie équilibrée entre créatures accessibles et menaces techniques (`DndSystem`)** :   
+  - Les créatures ordinaires/lentes (slimes, plantes, zombies, bêtes massives) conservent une CA plus douce même à haut niveau pour que les matériaux de craft restent toujours accessibles en solo, tandis que les adversaires cuirassés, agiles, élites et boss conservent une CA exigeante (23+ à haut niveau) nécessitant DEX, entraves, affaiblissements ou jeu de groupe.   
+  - Les boss s'alignent désormais sur le niveau conseillé officiel de `BossCatalog::getRecommendedLevel` et la maîtrise d'attaque du joueur progresse proprement jusqu'au niveau 255 pour qu'aucun boss ne soit mathématiquement impossible.   
+- **Prévention tactique RP avant entrée en arène de boss (`BossPveRulesAndConsequences`)** :   
+  - L'écran d'analyse avant confirmation de combat de boss prévient désormais de façon RP (sans spoiler de CA brute) si ta précision actuelle risque d'être en écart critique ou hors de portée frontale, afin de préparer entraves, magie, alliés ou entraînement avant d'entrer.   
+- **Adaptation live des boss & retour Avantage/Désavantage décisif (`BossPveMode` & `CombatAttack`)** :   
+  - `BossPveMode::run` suit désormais en direct les actions réellement observées du joueur (`ObservedCombatMemory`) et déclenche une adaptation RP du boss après 2–3 répétitions vues (soins, gardes, sorts ou assauts frontaux).   
+  - `CombatAttack` signale de façon lisible lorsqu'un **Avantage** sauve un coup qui aurait raté ou lorsqu'un **Désavantage** fait dévier une attaque qui aurait pu passer.   
+- **Validation** : `DndAndCrossTrainingSystemTest` enrichi (**130 / 130 PASS**), builds Terminal (`output/Dinotofu`, 0 dépendance Qt6) et Qt6 (`output/DinotofuGUI`) validés avec 0 warning. Schéma **26**, checkpoint important **V3.61.00** et catalogue de titres **V3.57.02** inchangés.   
+
+---   
+
+## V3.61.00 — Système d'attributs D&D complet, précision/CA ennemis, avantage/désavantage, accès croisé Magie/Mêlée et adaptation non-omnisciente   
+
+- **Système complet des 6 attributs D&D (`DndSystem` & `AttributeMenu` activé dans `Game`)** :   
+  - Activation complète de **Force, Dextérité, Constitution, Intelligence, Sagesse et Charisme** dans le menu `Personnage -> Attributs`, avec tirage initial maison **4d6 équilibré** (si somme des 4 dés >= 15 on retire le plus gros dé, sinon le plus petit) et attribution rétroactive automatique des points pour les anciens personnages.   
+  - **Plafonds et cadence jusqu'au niveau 255** : plafond de départ à **19**, augmentant de **+5 tous les 15 niveaux** (jusqu'à 104 au niveau 255). Gain de points : **+1 / niveau** (niv. 2–14), **+1 tous les 2 niveaux** (niv. 15–49), **+1 tous les 3 niveaux** (niv. 50–99) et **+1 tous les 4 niveaux** (niv. 100–255), plus **1 échange de point tous les 20 niveaux** si souhaité.   
+  - **Classes bonus aux paliers 50 et 100** : choix libre d'une **classe bonus au niveau 50** (ajoutant son identité passive en plus de la classe principale) et révélation automatique d'une **dernière classe bonus au niveau 100** déterminée par le jeu selon les attributs dominants et le vécu réel du personnage.   
+  - **Effets bornés reliés à tout le moteur** : FOR (dégâts mêlée + capacité de portage `CarryLoadSystem`), DEX (**précision au corps-à-corps ET à distance**, critique, fuite `EscapeSystem`), CON (PV max + réduction physique `DamageSystem`), INT (mana max + étude magique), SAG (résistance magique/mentale + soutien aux potions de soin `CombatPotion`), CHA (pression psychologique en combat).   
+- **Jets d'Avantage / Désavantage (`2d20`), stats/CA ennemies évolutives et règle d'écart > 5 (`CombatAttack`)** :   
+  - Chaque monstre et boss dispose d'un seuil défensif (CA) évolutif selon son niveau, sa race/nature et son statut (élite/évolué/boss), pouvant dépasser 23+ à haut niveau, et modifié dynamiquement par les états actifs (`Entrave` -3, `Vulnérabilité` -3, `Affaiblissement` -2, `Givre` -2, `Garde` +2, `Vol` +3 en mêlée).   
+  - **Jets d'Avantage (`2d20`, meilleur retenu) et de Désavantage (`2d20`, moins bon retenu)** appliqués selon le terrain, les états, les serments, l'encombrement ou le manque d'entraînement martial ; un avantage et un désavantage simultanés s'annulent proprement.   
+  - **Règle d'écart de maîtrise avec lecture RP** : si la cible reste hors de portée de **1 à 5 points** au-dessus du meilleur jet possible du joueur, seule une ouverture critique (20 naturel) peut passer ; si l'écart dépasse **5 points**, même un critique ne passe pas en frontal pur — le jeu l'explique de façon RP pour encourager entraves, affaiblissements, stratégie de groupe ou fuite.   
+- **Accès croisé Magie / Corps-à-corps (`CrossTrainingSystem` & `TrainingGroundMenu`)** :   
+  - **Éveil du mana (non-mages)** : parcours mérité en **3 jalons** (expérience de terrain, étude arcanique, composants d'éveil `Poussière arcanique` x2 + `Cierge de veille` x1) accordant `+25` mana max et l'accès réel à l'étude des grimoires (`MagicStudyRules`).   
+  - **Entraînement corps-à-corps (mages purs)** : programme martial de **5 séances** (1/jour, 30 PF/séance) qui lève le Désavantage naturel en mêlée à 3 séances et stabilise la tenue au corps-à-corps à 5 séances.   
+- **Apprentissage adaptatif non-omniscient & combat psychologique (`AdaptiveBossLearningSystem`)** :   
+  - Suivi strictement non-omniscient des habitudes réellement observées (soins répétés, gardes répétées, frappes frontales ou sorts répétés, fuites) déclenchant des ajustements ponctuels après 2–3 répétitions vues, couplé à une évaluation psychologique (Hésitation, Attaque désespérée, Ouverture à la négociation) alimentée par le Charisme, les alliés et les serments.   
+- **Nouveau point de sauvegarde important mis à jour en `V3.61.00`** : déclenche automatiquement la sauvegarde de sécurité non écrasante et le rituel d'adaptation pour les personnages antérieurs afin d'intégrer proprement le tirage et les points d'attributs D&D.   
+- **Validation** : nouveau test unitaire `DndAndCrossTrainingSystemTest` ajouté au runner global (**130 / 130 PASS**), builds Terminal (`output/Dinotofu`, 0 dépendance Qt6) et Qt6 (`output/DinotofuGUI`) validés avec 0 warning. Schéma de sauvegarde **26** et catalogue de titres **V3.57.02 / 419 titres** inchangés.   
+
+---   
+
+## V3.60.01 — Passe qualité globale, suivi des traumatismes, rumeurs de stèles et paramètres de confort   
+
+- **Suivi lent d'apaisement des traumatismes (`LegacyAndScarSystem` & `ChurchServiceMenu` option 15)** : contrairement aux cicatrices physiques profondes qui restent permanentes, le traumatisme `Méfiance d'embuscade` peut désormais être apaisé auprès de Sœur Maëlys en **3 séances espacées d'au moins 2 jours monde** (35 PF ou `Cierge de veille` x1 par séance, jamais gratuit).   
+- **Rumeurs locales automatiques sur les stèles Mortel/Léthal niv. 15+** : lorsqu'un personnage évolue dans une ville où un ancien héros niveau 15+ du même compte est tombé définitivement, une rumeur locale sourcée (`WorldRumorSystem`) apparaît naturellement sans omniscience.   
+- **Factorisation & chemins robustes** : création de `TextUtils` (mise en minuscules UTF-8 française `É->é`, `À->à`, `Œ->œ`, `Ç->ç`, recherche insensible à la casse, échappement JSON) et `AppPaths` (résolution fiable de la racine projet, `assets/`, `saves/` et `logs/` quel que soit le dossier courant de lancement, utilisé par `SaveJsonCodec`, `DeathRecord`, `RuntimeLog` et l'interface Qt6).   
+- **Paramètres de confort terminal (`Console` & `GameSettingsAndGuideMenu`)** : ajout du réglage **Vitesse des pauses** (`normal` / `rapide` / `instantané`) et du bouton **Couleurs terminal (ANSI)** (`activées` / `désactivées`), tout en conservant l'effacement d'écran `system()` uniforme demandé.   
+- **Sortie propre & diagnostics** : remplacement du `std::exit(0)` brutal de `Sauvegarder et quitter` par une requête contrôlée `QuitGameRequest` déroulant proprement la pile dans `Game::run()`, ajout de `RuntimeLog::recordWarning` sur les blocs `catch` critiques d'archivage/suppression et rafraîchissement des anciennes phrases d'aide décalées.   
+- **Validation** : ajout de `CoreUtilitiesAndSettingsTest` et enrichissement de `DeathLegacyAndScarSystemTest` (**129 / 129 PASS**), builds Terminal (`output/Dinotofu`, 0 dépendance Qt6) et Qt6 (`output/DinotofuGUI`) validés avec 0 warning. Schéma de sauvegarde **26**, checkpoint important **V3.58.00** et catalogue de titres **V3.57.02 / 419 titres** inchangés.   
+
+---   
+
+## V3.60.00 — Mort racontée, DeathRecord persistant, héritage Mortel/Léthal, cicatrices anti-farm et Veille contre le seuil   
+
+- **Mort racontée & `DeathRecord` persistant (`DeathRecord.hpp` / `DeathRecord.cpp`)** : lors d'une mort définitive en mode Mortel ou Léthal, le jeu enregistre une fiche JSON persistante (`assets/saves/characters/dead/<compte>__<personnage>__death_record.json`, compatible schéma **26**) contenant cause, adversaire réel, lieu/ville rattachée, niveau, jours survécus, dernier équipement, serments portés et épitaphe, puis affiche un écran **MORT RACONTÉE** avant la clôture du registre.   
+- **Cicatrices et traumatismes bornés anti-farm (`LegacyAndScarSystem`)** : cinq marques vécues (`Marque du seuil`, `Fêlure de géant`, `Entaille mal refermée`, `Méfiance d'embuscade`, `Brûlure de veille`) plafonnées à **3 actives maximum** par personnage. Protection anti-farm stricte : les adversaires trop faibles (`niveau < max(1, niveau joueur - 3)`) ne créent jamais de cicatrice et un délai de **3 jours monde** s'applique entre deux cicatrices ordinaires. Chaque marque apporte un effet borné avec contrepartie réelle reliée à `DamageSystem`, `EscapeSystem` et `CombatPotion`.   
+- **Héritage strictement Mortel / Léthal (`DeathStatisticsMenu` & `LegacyAndScarSystem`)** : les anciens personnages tombés en Mortel/Léthal laissent une stèle dans la ville rattachée. Un futur personnage Mortel/Léthal du même compte peut l'honorer **une seule fois** (anti-duplication persistée) pour recevoir un hommage borné (bourse plafonnée à 60 PF + lettre/note scellée, plus un `Sceau de cire sanctuaire` si `Serment de l'Héritage` ou `Serment de Mémoire` est actif), sans jamais offrir d'équipement de fin de jeu dès le niveau 1.   
+- **Voie narrative méritée de la Bénédiction de survie léthale (`ChurchServiceMenu` — option 14)** : nouvelle option `Veille contre le seuil` chez Père Orwan, jamais achetable en or. Exige niveau 15+, au moins 2 boss vaincus, au moins 1 serment actif sans aucune rupture, une vraie preuve vécue (cicatrice, 5+ quêtes ou 3+ PNJ servis) et les offrandes rituelles (`Note de bénédiction` x1, `Sceau de cire sanctuaire` x1, `Cierge de veille` x2). Conserve intégralement le prix irréversible de `SurvivalAnomaly` en cas de déclenchement.   
+- **Nouveaux écrans d'archives** : activation de `DeathStatisticsMenu` (option 12 du menu Personnage : cicatrices actives, stèles du compte, hommage d'héritage) et ajout de la section `Cicatrices, traumatismes & héritage` dans `CharacterHistoryMenu`.   
+- **Validation** : nouveau test unitaire `DeathLegacyAndScarSystemTest` ajouté au runner global (**128 / 128 PASS**), builds Terminal (`output/Dinotofu`, 0 dépendance Qt6) et Qt6 (`output/DinotofuGUI`) validés avec 0 warning. Schéma de sauvegarde **26**, checkpoint important **V3.58.00** et catalogue de titres **V3.57.02 / 419 titres** inchangés.   
+
+---   
+
+## V3.59.01 — Finitions UX serments, ateliers locaux et réactions de comptoir   
+
+- **Étiquettes explicites dans le menu des serments (`ChurchServiceMenu` & `OathSystem::menuStatusBadge`)** : distinction immédiate entre `[actif]`, `[rompu]`, `[incompatible]` et `[tension]` directement sur la liste des 19 serments avant de cliquer.   
+- **Confirmations de sécurité** : ajout d'une confirmation explicite avant de prêter un serment créant une tension spirituelle et avant toute rupture définitive au registre noir.   
+- **Pont `Serment de la Forge liée` <-> atelier de forge (`ArtisanWorkshopMenu`)** : réparer une arme cohérente avec ta classe sous le `Serment de la Forge liée` applique désormais une remise d'entretien de -5 % et inscrit l'entretien dans `objets_avec_memoire`.   
+- **Aperçu discret de la qualité locale au marché (`ShopMenu`)** : le comptoir unifié de la ville courante affiche désormais les niveaux constatés sur place (Forge, Alchimie, Enchanteur, Relais) sans jamais révéler les villes non visitées.   
+- **Réactions locales aux ruptures de serments** : l'alchimiste réagit à la `Pénitence de cendre froide` et les comptoirs marchands reflètent la froideur locale après un `Aveu public paroissial` dans la ville courante.   
+
+---   
+
+## V3.59.00 — Serments d'église approfondis : incompatibilités, tensions spirituelles, effets bornés et ruptures différenciées   
+
+- Nouveau module central `OathSystem` unifiant le catalogue complet des **19 serments d'église**, leurs effets réels bornés, leurs contreparties, leurs incompatibilités dures, leurs tensions spirituelles et leurs règles de rupture propres.   
+- **Incompatibilités dures vs tensions mineures (`ChurchServiceMenu`)** : Père Orwan refuse désormais toute contradiction frontale active (`Serment du Sang` <-> `Serment du Bouclier`) tant que le contrat opposé n'a pas été rompu proprement au registre. Les tensions mineures (`Ombres franches` <-> `Silence` / `Serment du Roi`, `Silence` <-> `Destin instable`, `Sang` <-> `Flamme gardée`, `Héritage` sans `Mémoire`, `Rivaux` sans `Mémoire`/`Témoin`, ou surcharge à partir de 5 serments actifs) restent autorisées mais sont tracées dans `serments_fragilises` et atténuent légèrement les protections de serment tant que les contrats tiraillent entre eux.   
+- **Quatre familles de prix de rupture à l'église** : rompre un contrat n'applique plus un tarif unique générique. Chaque serment dépend désormais de sa famille : **Pénitence thermique** (`Flamme gardée` : offrande ou cierges + malédiction légère `Pénitence de cendre froide` de 2 jours retirable à l'église), **Offrande de route** (`Pèlerin`, `Ciel ouvert`, `Racines` : don aux relais ou ration de survie + trace de route), **Aveu public paroissial** (`Bouclier`, `Roi`, `Ombres franches`, `Silence`, `Liens` : baisse bornée de réputation locale + avertissement local) et **Tribut de témoin** (autres serments : tribut plus élevé ou composant adapté comme poussière arcanique / métal rouillé + acte scellé au registre noir).   
+- **Effets de gameplay réels, bornés et contreparties** :   
+  - `DamageSystem` : réductions bornées sans immunité gratuite (`Bouclier` -5 % physique, `Racines` -4 % physique, `Flamme gardée` -8 % magique, `Silence` -6 % magique, `Miroir brisé` -5 % magique, `Cicatrices` -4 % sous 50 % PV), contrepartie réelle du `Serment du Sang` (+6 % dégâts reçus) et modulation en cas de tensions spirituelles actives.   
+  - `EscapeSystem` : bonus de fuite bornés (`Ombres franches` +7 %, réduit à +2 % en armure lourde ; `Pèlerin` +5 %) et vraies contreparties (`Bouclier` -4 %, `Roi` -4 %).   
+  - `CombatPotion` : contrepartie du `Serment du Sang` sur les potions de soin (-12 %, minimum 1 PV), soutien de `Flamme gardée` (+6 % hors conflit Sang) et `Cicatrices` (+5 % sous 40 % PV).   
+  - `CityTravelRules` : remise de taxe de voyage pour le `Serment du Pèlerin` (-8 %) et léger surcoût de méfiance (+4 %) si au moins 2 serments ont été rompus au registre.   
+- **Lisibilité en jeu** : nouvel écran `Consulter mes serments, effets et tensions` dans le menu des serments de l'église et mise à jour des descriptions dans `PlayerSkills` pour refléter les effets et contreparties actives.   
+- **Validation** : nouveau test unitaire `OathSystemTest` ajouté au runner global (**127 / 127 PASS**), builds Terminal (`output/Dinotofu`, 0 dépendance Qt6) et Qt6 (`output/DinotofuGUI`) validés avec 0 warning. Schéma de sauvegarde **26**, checkpoint important **V3.58.00** et catalogue de titres **V3.57.02 / 419 titres** inchangés.   
+
+---   
+
 ## V3.58.00 — Qualité locale réelle des artisans/services, ateliers de forge et d'alchimie et identité des 10 villes   
 
 - Nouveau système central `CityArtisanServiceSystem` reliant la qualité locale dynamique (`CityEconomyDynamicsSystem` + pression criminelle locale documentée par `CrimeLocalImpactSystem`) aux quatre grands corps de métier : **forge/réparations**, **enchantement**, **alchimie** et **relais de transport**.   

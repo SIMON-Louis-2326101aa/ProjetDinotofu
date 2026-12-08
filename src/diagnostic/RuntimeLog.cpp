@@ -4,6 +4,7 @@
 // Français : Ce fichier fait partie de Dinotofu. Les identifiants du code sont en anglais, tandis que les textes affichés au joueur peuvent rester en français.
 
 #include "diagnostic/RuntimeLog.hpp"
+#include "core/AppPaths.hpp"
 
 #include <chrono>
 #include <cstdlib>
@@ -44,7 +45,7 @@ namespace
 
     std::filesystem::path logDirectory()
     {
-        return std::filesystem::path("logs");
+        return std::filesystem::path(AppPaths::logsDirectory());
     }
 
     std::filesystem::path latestLogPath()
@@ -97,6 +98,36 @@ void RuntimeLog::recordScreen(
             file << "  - " << line << '\n';
         }
         file << '\n';
+    }
+    catch (...)
+    {
+        // Logging must never crash the game.
+    }
+}
+
+void RuntimeLog::recordWarning(
+    const std::string& category,
+    const std::string& message
+)
+{
+    if (!runtimeLogEnabled())
+    {
+        return;
+    }
+
+    try
+    {
+        std::filesystem::create_directories(logDirectory());
+        const std::filesystem::path path = latestLogPath();
+        ensureHeaderIfNeeded(path);
+
+        std::ofstream file(path, std::ios::app);
+        if (!file)
+        {
+            return;
+        }
+
+        file << '[' << currentTimestamp() << "] [WARN:" << category << "] " << message << '\n';
     }
     catch (...)
     {

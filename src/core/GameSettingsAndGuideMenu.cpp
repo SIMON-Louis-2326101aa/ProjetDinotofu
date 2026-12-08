@@ -24,6 +24,7 @@
 namespace
 {
     using GameUiSupport::makeUtilityItemData;
+    using GameUiSupport::QuitGameRequest;
     using GameUiSupport::ReturnToActivityMenuRequest;
 
     std::string guardianAnswerFor(const std::string& rawText)
@@ -135,7 +136,7 @@ void Game::displayActivityInformation() const
                     "Argent total : " + mainPlayer.getInventory().getWalletTotalLine(),
                     "L'argent vient surtout des combats, quêtes, explorations, reventes et événements.",
                     "Les boutiques peuvent changer leurs stocks après les combats ou selon l'état de la ville.",
-                    "Certains marchés accepteront plus tard du troc ou des objets précis, pas seulement de l'or.",
+                    "Le marché noir et certains comptoirs spéciaux pratiquent déjà le troc ou demandent des composants précis.",
                     "L'économie est volontairement surveillée pour éviter que les événements chanceux détruisent les prix."
                 }
             );
@@ -398,7 +399,7 @@ void Game::openQuickSaveOptionsMenu()
                 {"Progression sauvegardée. Fermeture de Dinotofu."},
                 false
             );
-            std::exit(0);
+            throw QuitGameRequest();
         }
     }
 }
@@ -414,6 +415,7 @@ void Game::openInterfaceSettingsMenu()
         mainPlayer.forceTerminalImagePolicy();
         screen.addLine("Fréquence actuelle des indications : " + mainPlayer.getInterfaceHintFrequencyLabel());
         screen.addLine(std::string("Affichage combat : ") + (mainPlayer.usesConciseCombatDisplay() ? "concis" : "détaillé"));
+        screen.addLine("Vitesse des pauses : " + Console::getPauseModeLabel() + " | Couleurs terminal (ANSI) : " + std::string(Console::isAnsiColorUserEnabled() ? "activées (auto TTY)" : "désactivées"));
         screen.addLine("Images : désactivées en terminal, non activables depuis le terminal.");
         screen.addLine("Règle images : elles seront toujours un supplément visuel. Aucune info ne doit disparaître si elles sont activées en IG.");
         screen.addLine("null : aucune indication volontaire hors inspection ou avertissement vital.");
@@ -440,6 +442,16 @@ void Game::openInterfaceSettingsMenu()
                 : "Réduit les descriptions de combat aux effets importants pour éviter le spam d'informations.",
             true,
             "settings.combat_display");
+        screen.addOption(8,
+            "Vitesse des pauses : " + Console::getPauseModeLabel(),
+            "Cycle entre normal (1s), rapide (0.35s) et instantané (0s) pour les temps d'attente en combat.",
+            true,
+            "settings.pause_speed");
+        screen.addOption(9,
+            std::string("Couleurs terminal (ANSI) : ") + (Console::isAnsiColorUserEnabled() ? "activées" : "désactivées"),
+            "Active ou désactive les couleurs ANSI en terminal (reste automatiquement désactivé hors TTY et en IG).",
+            true,
+            "settings.ansi_colors");
 
         const int choice = TerminalInterface::askMenuChoiceFromOptions(screen, "Choisis un réglage.");
         Console::clear();
@@ -523,6 +535,38 @@ void Game::openInterfaceSettingsMenu()
                  mainPlayer.usesConciseCombatDisplay()
                     ? "Les menus de combat privilégient désormais le nom de l'action et ses effets utiles."
                     : "Les menus de combat affichent de nouveau les explications complètes."}
+            );
+            continue;
+        }
+
+        if (choice == 8)
+        {
+            const ConsolePauseMode current = Console::getPauseMode();
+            const ConsolePauseMode next = (current == ConsolePauseMode::Normal)
+                ? ConsolePauseMode::Fast
+                : (current == ConsolePauseMode::Fast ? ConsolePauseMode::Instant : ConsolePauseMode::Normal);
+            Console::setPauseMode(next);
+            MessageScreen::show(
+                "VITESSE DES PAUSES",
+                "utility.settings.pause_speed.updated",
+                {
+                    "Vitesse des pauses réglée sur : " + Console::getPauseModeLabel() + ".",
+                    "S'applique immédiatement aux pauses de combat et d'événements."
+                }
+            );
+            continue;
+        }
+
+        if (choice == 9)
+        {
+            Console::setAnsiColorUserEnabled(!Console::isAnsiColorUserEnabled());
+            MessageScreen::show(
+                "COULEURS TERMINAL",
+                "utility.settings.ansi_colors.updated",
+                {
+                    std::string("Couleurs ANSI en terminal : ") + (Console::isAnsiColorUserEnabled() ? "activées (si le terminal les supporte)." : "désactivées."),
+                    "L'effacement d'écran reste inchangé."
+                }
             );
             continue;
         }

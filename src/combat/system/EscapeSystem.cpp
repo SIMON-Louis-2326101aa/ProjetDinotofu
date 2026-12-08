@@ -6,8 +6,12 @@
 #include "combat/system/EscapeSystem.hpp"
 #include "combat/system/CombatClassSystem.hpp"
 #include "progression/DifficultyRules.hpp"
+#include "progression/DndSystem.hpp"
+#include "progression/OathSystem.hpp"
+#include "progression/death/LegacyAndScarSystem.hpp"
 
 #include "core/Console.hpp"
+#include "core/TextUtils.hpp"
 #include "interface/menu/common/MessageScreen.hpp"
 #include "item/equipment/EquipmentWeightRules.hpp"
 #include "item/inventory/CarryLoadSystem.hpp"
@@ -21,22 +25,9 @@
 
 namespace
 {
-    std::string normalizeEscapeText(std::string value)
-    {
-        std::transform(value.begin(), value.end(), value.begin(), [](unsigned char c) {
-            return static_cast<char>(std::tolower(c));
-        });
-        return value;
-    }
-
     bool escapeTextContainsAny(const std::string& value, std::initializer_list<const char*> terms)
     {
-        const std::string normalized = normalizeEscapeText(value);
-        for (const char* term : terms)
-        {
-            if (normalized.find(normalizeEscapeText(term)) != std::string::npos) return true;
-        }
-        return false;
+        return TextUtils::containsAny(value, terms);
     }
 }
 
@@ -191,6 +182,13 @@ int EscapeSystem::playerEscapeMobilityModifier(const Player& player)
     if (morphology == "Fine") modifier += 5;
     else if (morphology == "Robuste") modifier -= 4;
 
+    std::vector<std::string> oathNotes;
+    modifier += OathSystem::escapeModifierPercent(player, oathNotes);
+
+    std::vector<std::string> scarNotes;
+    modifier += LegacyAndScarSystem::escapeModifierPercent(player, scarNotes);
+    modifier += DndSystem::escapeDexterityModifierPercent(player);
+
     return modifier;
 }
 
@@ -282,6 +280,20 @@ bool EscapeSystem::playerAttemptsEscape(Player& player, Random& random, Difficul
         lines.push_back("Mobilité / gabarit racial : "
             + std::string(result.mobilityModifierPercent > 0 ? "+" : "")
             + std::to_string(result.mobilityModifierPercent) + "%.");
+    }
+    {
+        std::vector<std::string> oathNotes;
+        OathSystem::escapeModifierPercent(player, oathNotes);
+        for (const std::string& note : oathNotes)
+        {
+            lines.push_back(note);
+        }
+        std::vector<std::string> scarNotes;
+        LegacyAndScarSystem::escapeModifierPercent(player, scarNotes);
+        for (const std::string& note : scarNotes)
+        {
+            lines.push_back(note);
+        }
     }
     if (result.carryLoadModifierPercent != 0)
     {

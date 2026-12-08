@@ -30,6 +30,8 @@
 #include "item/material/Material.hpp"
 #include "quest/Quest.hpp"
 #include "progression/bestiary/BestiaryRuntimeProgress.hpp"
+#include "progression/OathSystem.hpp"
+#include "progression/death/LegacyAndScarSystem.hpp"
 #include "story/StoryCampaign.hpp"
 #include "world/LocalReputationSystem.hpp"
 #include "world/npc/NpcKnowledgeSystem.hpp"
@@ -1341,6 +1343,17 @@ void ChurchServiceMenu::open(Player& player)
         screen.addOption(11, "Lire les légendes de malédiction", "Bibliothèque/archives : donne du contexte sans révéler de chiffres.", true, "shop.church.curse_legends");
         screen.addOption(12, "Parler des cas d'église", "Scènes courtes avec Mira/Lysa, Ronan, le dortoir, Elian ou le vieux seuil.", true, "shop.church.case_dialogues");
         screen.addOption(13, "Prêter serment", "Serments acceptés sous conditions, avec avantages, contraintes et rupture à l’église.", true, "shop.church.oath");
+        screen.addOption(14, "Veille contre le seuil (Bénédiction léthale)", "Voie narrative exigeante et non achetable en or pour mériter une unique Bénédiction de survie léthale.", true, "shop.church.lethal_vigil");
+        const bool traumaActive = LegacyAndScarSystem::hasActiveTrauma(player);
+        screen.addOption(
+            15,
+            "Suivi d'apaisement d'un traumatisme" + std::string(traumaActive ? (" (" + std::to_string(LegacyAndScarSystem::traumaTherapyProgress(player)) + "/" + std::to_string(LegacyAndScarSystem::TRAUMA_THERAPY_SESSIONS_REQUIRED) + ")") : ""),
+            traumaActive
+                ? "Sœur Maëlys suit les traumatismes en 3 séances espacées de 2 jours (35 PF ou Cierge de veille). Ne retire jamais les cicatrices physiques."
+                : "Aucun traumatisme actif à apaiser (les cicatrices physiques restent permanentes).",
+            traumaActive,
+            "shop.church.trauma_therapy"
+        );
 
         const std::vector<PlayerCurse>& curses = player.getActiveCurses();
         for (std::size_t i = 0; i < curses.size(); ++i)
@@ -1386,65 +1399,62 @@ void ChurchServiceMenu::open(Player& player)
             bool oathStay = true;
             while (oathStay)
             {
-                const bool shieldKnown = player.isPassiveSkillUnlocked("church_oath_shield");
-                const bool bloodKnown = player.isPassiveSkillUnlocked("church_oath_blood");
-                const bool hunterKnown = player.isPassiveSkillUnlocked("church_oath_hunter");
-                const bool kingKnown = player.isPassiveSkillUnlocked("church_oath_king");
-                const bool flameKnown = player.isPassiveSkillUnlocked("church_oath_guarded_flame");
-                const bool shadowKnown = player.isPassiveSkillUnlocked("church_oath_shadow");
-                const bool pilgrimKnown = player.isPassiveSkillUnlocked("church_oath_pilgrim");
-                const bool memoryKnown = player.isPassiveSkillUnlocked("church_oath_memory");
-                const bool silenceKnown = player.isPassiveSkillUnlocked("church_oath_silence");
-                const bool skyKnown = player.isPassiveSkillUnlocked("church_oath_open_sky");
-                const bool rootsKnown = player.isPassiveSkillUnlocked("church_oath_roots");
-                const bool mirrorKnown = player.isPassiveSkillUnlocked("church_oath_broken_mirror");
-                const bool witnessKnown = player.isPassiveSkillUnlocked("church_oath_witness");
-                const bool scarsKnown = player.isPassiveSkillUnlocked("church_oath_scars");
-                const bool legacyKnown = player.isPassiveSkillUnlocked("church_oath_legacy");
-                const bool forgeKnown = player.isPassiveSkillUnlocked("church_oath_bound_forge");
-                const bool bondsKnown = player.isPassiveSkillUnlocked("church_oath_bonds");
-                const bool rivalsKnown = player.isPassiveSkillUnlocked("church_oath_rivals");
-                const bool fateKnown = player.isPassiveSkillUnlocked("church_oath_unstable_fate");
                 const int enemyKills = player.getCanonicalJournalCategoryTotal("ennemis_tues");
                 const int pnjServed = player.getCanonicalJournalCategoryTotal("pnj_servis");
                 const int questsDone = player.getCanonicalJournalCategoryTotal("quetes_terminees");
                 const int observedThreats = player.getCanonicalJournalCategoryTotal("observations_combat");
-                const int oathCount = (shieldKnown ? 1 : 0) + (bloodKnown ? 1 : 0) + (hunterKnown ? 1 : 0) + (kingKnown ? 1 : 0)
-                    + (flameKnown ? 1 : 0) + (shadowKnown ? 1 : 0) + (pilgrimKnown ? 1 : 0) + (memoryKnown ? 1 : 0) + (silenceKnown ? 1 : 0)
-                    + (skyKnown ? 1 : 0) + (rootsKnown ? 1 : 0) + (mirrorKnown ? 1 : 0)
-                    + (witnessKnown ? 1 : 0) + (scarsKnown ? 1 : 0) + (legacyKnown ? 1 : 0)
-                    + (forgeKnown ? 1 : 0) + (bondsKnown ? 1 : 0) + (rivalsKnown ? 1 : 0) + (fateKnown ? 1 : 0);
+
+                const int activeOaths = OathSystem::activeOathCount(player);
+                const int brokenOaths = OathSystem::brokenOathCount(player);
+                const int tensionCount = OathSystem::activeSpiritualTensionCount(player);
 
                 MenuScreen oathScreen("SERMENTS D'ÉGLISE", "shop.church.oath.menu");
                 oathScreen.addLine("Père Orwan refuse les serments gratuits : une promesse doit être entendue, méritée, puis portée comme un vrai statut.");
-                oathScreen.addLine("Les serments sont des passifs forts mais contraignants. La rupture se fait à l’église, avec prix et trace.");
-                oathScreen.addLine("Attention : plusieurs serments peuvent entrer en tension. L’église note toutes les promesses cumulées.");
+                oathScreen.addLine("Les serments sont des passifs forts mais contraignants. La rupture se fait à l’église, avec un prix propre à chaque contrat.");
+                oathScreen.addLine(
+                    "Registre personnel : " + std::to_string(activeOaths) + " actif(s) | "
+                    + std::to_string(brokenOaths) + " rompu(s) | "
+                    + std::to_string(tensionCount) + " tension(s) spirituelle(s)."
+                );
+                if (tensionCount > 0)
+                {
+                    oathScreen.addLine("Avertissement : tes tensions actives atténuent légèrement les protections de serment tant que les contrats tiraillent entre eux.");
+                }
+                auto oathBadge = [&](const std::string& id) {
+                    return OathSystem::menuStatusBadge(player, id);
+                };
                 oathScreen.addBackOption();
-                oathScreen.addOption(1, "Serment du Bouclier" + std::string(shieldKnown ? " [déjà prêté]" : ""), "Condition : niveau 3+ ou vraie habitude d'armure. Orientation : protection/alliés, prix moral si tu abandonnes la ligne.", player.getLevel() >= 3 || player.hasPassiveSkill("armor_habit") || player.hasPassiveSkill("steady_guard"), "shop.church.oath.shield");
-                oathScreen.addOption(2, "Serment du Sang" + std::string(bloodKnown ? " [déjà prêté]" : ""), "Condition : niveau 5+ ou maîtrise/pacte sanguin déjà approché. Orientation : dégâts/élan, prix sur soins ou sécurité.", player.getLevel() >= 5 || player.hasPassiveSkill("blood_pact_mastery") || player.hasPassiveSkill("scar_tissue"), "shop.church.oath.blood");
-                oathScreen.addOption(3, "Serment du Chasseur" + std::string(hunterKnown ? " [déjà prêté]" : ""), "Condition : au moins 5 ennemis tués ou vraie lecture des familles. Orientation : piste/familles ennemies, prix si tu frappes sans comprendre.", enemyKills >= 5 || player.hasPassiveSkill("bestiary_family_reader") || player.hasPassiveSkill("ranger_eye"), "shop.church.oath.hunter");
-                oathScreen.addOption(4, "Serment du Roi" + std::string(kingKnown ? " [déjà prêté]" : ""), "Condition : avoir aidé des PNJ ou prouvé une présence de meneur. Orientation : alliés/ordres, prix si tu fuis tes responsabilités.", pnjServed >= 2 || player.hasPassiveSkill("battle_order_mastery") || player.hasPassiveSkill("war_cry_caller"), "shop.church.oath.king");
-                oathScreen.addOption(5, "Serment de la Flamme gardée" + std::string(flameKnown ? " [déjà prêté]" : ""), "Condition : niveau 7+ ou vraie maîtrise du feu/élémentaire. Orientation : chaleur, courage, protection contre brûlure ; prix si tu consumes sans protéger.", player.getLevel() >= 7 || player.hasPassiveSkill("elemental_blade_mastery") || player.hasPassiveSkill("minor_fire_resistance") || player.hasPassiveSkill("infernal_fire_resistance"), "shop.church.oath.guarded_flame");
-                oathScreen.addOption(6, "Serment des Ombres franches" + std::string(shadowKnown ? " [déjà prêté]" : ""), "Condition : niveau 8+ ou vraie habitude de ruse/déplacement. Orientation : discrétion, esquive, angle ; prix si tu trahis la parole donnée.", player.getLevel() >= 8 || player.hasPassiveSkill("shadow_stepper") || player.hasPassiveSkill("rogue_feinter") || player.hasPassiveSkill("trick_image_mastery"), "shop.church.oath.shadow");
-                oathScreen.addOption(7, "Serment du Pèlerin" + std::string(pilgrimKnown ? " [déjà prêté]" : ""), "Condition : avoir voyagé, être inscrit localement ou niveau 4+. Orientation : route, fatigue, villages ; prix si tu refuses toute aide de passage.", player.getWorldDaysElapsed() >= 2 || player.isRegisteredAtCurrentCityGuild() || player.getLevel() >= 4, "shop.church.oath.pilgrim");
-                oathScreen.addOption(8, "Serment de Mémoire" + std::string(memoryKnown ? " [déjà prêté]" : ""), "Condition : niveau 6+ ou quêtes/observations suffisantes. Orientation : traces, rumeurs, héritage moral ; prix si tu mens sur ce qui a été vu.", player.getLevel() >= 6 || questsDone >= 2 || observedThreats >= 3, "shop.church.oath.memory");
-                oathScreen.addOption(9, "Serment du Silence" + std::string(silenceKnown ? " [déjà prêté]" : ""), "Condition : niveau 10+ ou maîtrise de lecture/ruse. Orientation : anti-panique, anti-illusion, concentration ; prix si tu brises le calme pour provoquer inutilement.", player.getLevel() >= 10 || player.hasPassiveSkill("threat_reader") || player.hasPassiveSkill("body_reader") || player.hasPassiveSkill("trick_image_mastery"), "shop.church.oath.silence");
-                oathScreen.addOption(10, "Serment du Ciel ouvert" + std::string(skyKnown ? " [déjà prêté]" : ""), "Condition : niveau 6+, vraie habitude de tir/allonge ou sang des hauteurs. Bonus : mieux gérer Vol ; prix si tu ignores le sol et les alliés.", player.getLevel() >= 6 || player.hasPassiveSkill("ranger_eye") || player.hasPassiveSkill("semi_bird_open_sky") || player.getBowKillProgress() >= 4 || player.getSpearKillProgress() >= 4, "shop.church.oath.open_sky");
-                oathScreen.addOption(11, "Serment des Racines" + std::string(rootsKnown ? " [déjà prêté]" : ""), "Condition : niveau 6+, lecture de terrain ou route prudente. Bonus : contre-entrave ; prix si tu piétines les lieux traversés.", player.getLevel() >= 6 || player.hasPassiveSkill("terrain_reader") || player.hasPassiveSkill("cautious_pathing") || player.hasPassiveSkill("threat_route_planner"), "shop.church.oath.roots");
-                oathScreen.addOption(12, "Serment du Miroir brisé" + std::string(mirrorKnown ? " [déjà prêté]" : ""), "Condition : niveau 9+ ou vraie expérience des illusions. Bonus : lire les faux reflets ; prix si tu refuses la vérité vue.", player.getLevel() >= 9 || player.hasPassiveSkill("trick_image_mastery") || player.hasPassiveSkill("body_reader") || player.hasPassiveSkill("semi_fox_cunning"), "shop.church.oath.broken_mirror");
-                oathScreen.addOption(13, "Serment du Témoin" + std::string(witnessKnown ? " [déjà prêté]" : ""), "Condition : quêtes, observations ou PNJ servis. Bonus : mémoire logique, rumeurs vues, contre-lecture ; prix si tu affirmes sans témoin.", questsDone >= 1 || observedThreats >= 2 || pnjServed >= 1 || player.hasPassiveSkill("church_oath_memory"), "shop.church.oath.witness");
-                oathScreen.addOption(14, "Serment des Cicatrices" + std::string(scarsKnown ? " [déjà prêté]" : ""), "Condition : niveau 8+, vraie survie ou trace déjà portée. Bonus : douleur utile, tenue sous pression ; prix si tu cherches la blessure gratuitement.", player.getLevel() >= 8 || player.hasPassiveSkill("scar_tissue") || player.hasPassiveSkill("church_oath_blood") || player.hasPassiveSkill("church_oath_broken_trace"), "shop.church.oath.scars");
-                oathScreen.addOption(15, "Serment de l'Héritage" + std::string(legacyKnown ? " [déjà prêté]" : ""), "Condition : niveau 12+, mémoire ou trace de rupture. Orientation : Mortel/Léthal, objets avec mémoire, tombes ; prix si tu profanes l'héritage.", player.getLevel() >= 12 || player.hasPassiveSkill("church_oath_memory") || player.hasPassiveSkill("church_oath_broken_trace"), "shop.church.oath.legacy");
-                oathScreen.addOption(16, "Serment de la Forge liée" + std::string(forgeKnown ? " [déjà prêté]" : ""), "Condition : niveau 6+, arme entretenue ou build mémorisé. Bonus : objets avec mémoire, arme cohérente, forge ; prix si tu traites l'équipement comme jetable.", player.getLevel() >= 6 || player.hasPassiveSkill("weapon_care_habit") || player.hasPassiveSkill("loadout_memory") || player.hasPassiveSkill("field_maintenance"), "shop.church.oath.bound_forge");
-                oathScreen.addOption(17, "Serment des Liens" + std::string(bondsKnown ? " [déjà prêté]" : ""), "Condition : niveau 7+, ordres/recrues ou présence de groupe. Bonus : techniques combinées alliées, loyauté, combat psychologique de groupe ; prix si tu brises les liens.", player.getLevel() >= 7 || player.hasPassiveSkill("battle_order_mastery") || player.hasPassiveSkill("war_cry_caller") || player.getCanonicalJournalCategoryTotal("participation_recrues") >= 3, "shop.church.oath.bonds");
-                oathScreen.addOption(18, "Serment des Rivaux" + std::string(rivalsKnown ? " [déjà prêté]" : ""), "Condition : ennemi déjà fui/paniqué, niveau 9+ ou témoin/mémoire. Orientation : traces de rivaux et adversaires récurrents ; prix si tu humilies sans assumer.", player.getLevel() >= 9 || player.getCanonicalJournalCategoryTotal("rivaux_potentiels") >= 1 || player.hasPassiveSkill("church_oath_witness") || player.hasPassiveSkill("church_oath_memory"), "shop.church.oath.rivals");
-                oathScreen.addOption(19, "Serment du Destin instable" + std::string(fateKnown ? " [déjà prêté]" : ""), "Condition : niveau 10+, trace de rupture, mémoire ou cicatrice. Bonus : destin réactif aux actes réels ; prix si tu cherches à forcer l'anomalie.", player.getLevel() >= 10 || player.hasPassiveSkill("church_oath_broken_trace") || player.hasPassiveSkill("church_oath_memory") || player.hasPassiveSkill("church_oath_scars"), "shop.church.oath.unstable_fate");
-                oathScreen.addOption(20, "Rompre un contrat", "Rupture réelle : coûte un rite, désactive le serment choisi, ajoute une trace de registre et garde l'événement en mémoire.", oathCount > 0, "shop.church.oath.break");
+                oathScreen.addOption(1, "Serment du Bouclier" + oathBadge("church_oath_shield"), "Condition : niveau 3+ ou vraie habitude d'armure. Orientation : protection/alliés, prix moral si tu abandonnes la ligne.", player.getLevel() >= 3 || player.hasPassiveSkill("armor_habit") || player.hasPassiveSkill("steady_guard"), "shop.church.oath.shield");
+                oathScreen.addOption(2, "Serment du Sang" + oathBadge("church_oath_blood"), "Condition : niveau 5+ ou maîtrise/pacte sanguin déjà approché. Orientation : dégâts/élan, prix sur soins ou sécurité.", player.getLevel() >= 5 || player.hasPassiveSkill("blood_pact_mastery") || player.hasPassiveSkill("scar_tissue"), "shop.church.oath.blood");
+                oathScreen.addOption(3, "Serment du Chasseur" + oathBadge("church_oath_hunter"), "Condition : au moins 5 ennemis tués ou vraie lecture des familles. Orientation : piste/familles ennemies, prix si tu frappes sans comprendre.", enemyKills >= 5 || player.hasPassiveSkill("bestiary_family_reader") || player.hasPassiveSkill("ranger_eye"), "shop.church.oath.hunter");
+                oathScreen.addOption(4, "Serment du Roi" + oathBadge("church_oath_king"), "Condition : avoir aidé des PNJ ou prouvé une présence de meneur. Orientation : alliés/ordres, prix si tu fuis tes responsabilités.", pnjServed >= 2 || player.hasPassiveSkill("battle_order_mastery") || player.hasPassiveSkill("war_cry_caller"), "shop.church.oath.king");
+                oathScreen.addOption(5, "Serment de la Flamme gardée" + oathBadge("church_oath_guarded_flame"), "Condition : niveau 7+ ou vraie maîtrise du feu/élémentaire. Orientation : chaleur, courage, protection contre brûlure ; prix si tu consumes sans protéger.", player.getLevel() >= 7 || player.hasPassiveSkill("elemental_blade_mastery") || player.hasPassiveSkill("minor_fire_resistance") || player.hasPassiveSkill("infernal_fire_resistance"), "shop.church.oath.guarded_flame");
+                oathScreen.addOption(6, "Serment des Ombres franches" + oathBadge("church_oath_shadow"), "Condition : niveau 8+ ou vraie habitude de ruse/déplacement. Orientation : discrétion, esquive, angle ; prix si tu trahis la parole donnée.", player.getLevel() >= 8 || player.hasPassiveSkill("shadow_stepper") || player.hasPassiveSkill("rogue_feinter") || player.hasPassiveSkill("trick_image_mastery"), "shop.church.oath.shadow");
+                oathScreen.addOption(7, "Serment du Pèlerin" + oathBadge("church_oath_pilgrim"), "Condition : avoir voyagé, être inscrit localement ou niveau 4+. Orientation : route, fatigue, villages ; prix si tu refuses toute aide de passage.", player.getWorldDaysElapsed() >= 2 || player.isRegisteredAtCurrentCityGuild() || player.getLevel() >= 4, "shop.church.oath.pilgrim");
+                oathScreen.addOption(8, "Serment de Mémoire" + oathBadge("church_oath_memory"), "Condition : niveau 6+ ou quêtes/observations suffisantes. Orientation : traces, rumeurs, héritage moral ; prix si tu mens sur ce qui a été vu.", player.getLevel() >= 6 || questsDone >= 2 || observedThreats >= 3, "shop.church.oath.memory");
+                oathScreen.addOption(9, "Serment du Silence" + oathBadge("church_oath_silence"), "Condition : niveau 10+ ou maîtrise de lecture/ruse. Orientation : anti-panique, anti-illusion, concentration ; prix si tu brises le calme pour provoquer inutilement.", player.getLevel() >= 10 || player.hasPassiveSkill("threat_reader") || player.hasPassiveSkill("body_reader") || player.hasPassiveSkill("trick_image_mastery"), "shop.church.oath.silence");
+                oathScreen.addOption(10, "Serment du Ciel ouvert" + oathBadge("church_oath_open_sky"), "Condition : niveau 6+, vraie habitude de tir/allonge ou sang des hauteurs. Bonus : mieux gérer Vol ; prix si tu ignores le sol et les alliés.", player.getLevel() >= 6 || player.hasPassiveSkill("ranger_eye") || player.hasPassiveSkill("semi_bird_open_sky") || player.getBowKillProgress() >= 4 || player.getSpearKillProgress() >= 4, "shop.church.oath.open_sky");
+                oathScreen.addOption(11, "Serment des Racines" + oathBadge("church_oath_roots"), "Condition : niveau 6+, lecture de terrain ou route prudente. Bonus : contre-entrave ; prix si tu piétines les lieux traversés.", player.getLevel() >= 6 || player.hasPassiveSkill("terrain_reader") || player.hasPassiveSkill("cautious_pathing") || player.hasPassiveSkill("threat_route_planner"), "shop.church.oath.roots");
+                oathScreen.addOption(12, "Serment du Miroir brisé" + oathBadge("church_oath_broken_mirror"), "Condition : niveau 9+ ou vraie expérience des illusions. Bonus : lire les faux reflets ; prix si tu refuses la vérité vue.", player.getLevel() >= 9 || player.hasPassiveSkill("trick_image_mastery") || player.hasPassiveSkill("body_reader") || player.hasPassiveSkill("semi_fox_cunning"), "shop.church.oath.broken_mirror");
+                oathScreen.addOption(13, "Serment du Témoin" + oathBadge("church_oath_witness"), "Condition : quêtes, observations ou PNJ servis. Bonus : mémoire logique, rumeurs vues, contre-lecture ; prix si tu affirmes sans témoin.", questsDone >= 1 || observedThreats >= 2 || pnjServed >= 1 || player.hasPassiveSkill("church_oath_memory"), "shop.church.oath.witness");
+                oathScreen.addOption(14, "Serment des Cicatrices" + oathBadge("church_oath_scars"), "Condition : niveau 8+, vraie survie ou trace déjà portée. Bonus : douleur utile, tenue sous pression ; prix si tu cherches la blessure gratuitement.", player.getLevel() >= 8 || player.hasPassiveSkill("scar_tissue") || player.hasPassiveSkill("church_oath_blood") || player.hasPassiveSkill("church_oath_broken_trace"), "shop.church.oath.scars");
+                oathScreen.addOption(15, "Serment de l'Héritage" + oathBadge("church_oath_legacy"), "Condition : niveau 12+, mémoire ou trace de rupture. Orientation : Mortel/Léthal, objets avec mémoire, tombes ; prix si tu profanes l'héritage.", player.getLevel() >= 12 || player.hasPassiveSkill("church_oath_memory") || player.hasPassiveSkill("church_oath_broken_trace"), "shop.church.oath.legacy");
+                oathScreen.addOption(16, "Serment de la Forge liée" + oathBadge("church_oath_bound_forge"), "Condition : niveau 6+, arme entretenue ou build mémorisé. Bonus : objets avec mémoire, arme cohérente, forge ; prix si tu traites l'équipement comme jetable.", player.getLevel() >= 6 || player.hasPassiveSkill("weapon_care_habit") || player.hasPassiveSkill("loadout_memory") || player.hasPassiveSkill("field_maintenance"), "shop.church.oath.bound_forge");
+                oathScreen.addOption(17, "Serment des Liens" + oathBadge("church_oath_bonds"), "Condition : niveau 7+, ordres/recrues ou présence de groupe. Bonus : techniques combinées alliées, loyauté, combat psychologique de groupe ; prix si tu brises les liens.", player.getLevel() >= 7 || player.hasPassiveSkill("battle_order_mastery") || player.hasPassiveSkill("war_cry_caller") || player.getCanonicalJournalCategoryTotal("participation_recrues") >= 3, "shop.church.oath.bonds");
+                oathScreen.addOption(18, "Serment des Rivaux" + oathBadge("church_oath_rivals"), "Condition : ennemi déjà fui/paniqué, niveau 9+ ou témoin/mémoire. Orientation : traces de rivaux et adversaires récurrents ; prix si tu humilies sans assumer.", player.getLevel() >= 9 || player.getCanonicalJournalCategoryTotal("rivaux_potentiels") >= 1 || player.hasPassiveSkill("church_oath_witness") || player.hasPassiveSkill("church_oath_memory"), "shop.church.oath.rivals");
+                oathScreen.addOption(19, "Serment du Destin instable" + oathBadge("church_oath_unstable_fate"), "Condition : niveau 10+, trace de rupture, mémoire ou cicatrice. Bonus : destin réactif aux actes réels ; prix si tu cherches à forcer l'anomalie.", player.getLevel() >= 10 || player.hasPassiveSkill("church_oath_broken_trace") || player.hasPassiveSkill("church_oath_memory") || player.hasPassiveSkill("church_oath_scars"), "shop.church.oath.unstable_fate");
+                oathScreen.addOption(20, "Rompre un contrat", "Rupture réelle : prix et conséquence propres à chaque serment, désactivation immédiate et trace durable au registre.", activeOaths > 0, "shop.church.oath.break");
+                oathScreen.addOption(21, "Consulter mes serments, effets et tensions", "Voir chaque serment actif, ses effets bornés, ses contreparties et les tensions spirituelles en cours.", activeOaths > 0 || brokenOaths > 0, "shop.church.oath.inspect");
 
                 const int oathChoice = TerminalInterface::askMenuChoiceFromOptions(oathScreen, "Choisis un serment, ou 0 pour revenir.");
                 if (oathChoice == 0)
                 {
                     oathStay = false;
+                    continue;
+                }
+                if (oathChoice == 21)
+                {
+                    showShopResult("REGISTRE DES SERMENTS", "shop.church.oath.inspect.view", OathSystem::buildActiveOathStatusLines(player));
                     continue;
                 }
 
@@ -1471,37 +1481,54 @@ void ChurchServiceMenu::open(Player& player)
                         return;
                     }
 
-                    const bool hadBlood = player.hasPassiveSkill("church_oath_blood");
-                    const bool hadShield = player.hasPassiveSkill("church_oath_shield");
-                    const bool hadSilence = player.hasPassiveSkill("church_oath_silence");
-                    const bool hadShadow = player.hasPassiveSkill("church_oath_shadow");
-                    const bool hadMemory = player.hasPassiveSkill("church_oath_memory");
-                    const bool hadLegacy = player.hasPassiveSkill("church_oath_legacy");
-                    const bool hadSilenceForFate = player.hasPassiveSkill("church_oath_silence");
-                    const bool hadRivals = player.hasPassiveSkill("church_oath_rivals");
+                    const OathAcceptanceEvaluation eval = OathSystem::evaluateAcceptance(player, id);
+                    if (!eval.allowed)
+                    {
+                        std::vector<std::string> refuseLines;
+                        refuseLines.push_back("Père Orwan referme son encrier et refuse de graver " + name + ".");
+                        refuseLines.insert(refuseLines.end(), eval.lines.begin(), eval.lines.end());
+                        showShopResult("SERMENT INCOMPATIBLE", "shop.church.oath.incompatible", refuseLines);
+                        return;
+                    }
+
+                    if (eval.hasTension)
+                    {
+                        std::vector<std::string> confirmLines;
+                        confirmLines.push_back("Père Orwan suspend sa plume : " + name + " entre en tension avec tes promesses actuelles.");
+                        confirmLines.insert(confirmLines.end(), eval.lines.begin(), eval.lines.end());
+                        confirmLines.push_back("Veux-tu vraiment graver ce contrat malgré cette tension spirituelle ?");
+                        if (!askShopConfirmation(
+                                "CONFIRMER UN SERMENT EN TENSION",
+                                "shop.church.oath.tension.confirm",
+                                confirmLines,
+                                "Prêter le serment malgré la tension",
+                                "Renoncer pour l'instant",
+                                "shop.church.oath.tension"))
+                        {
+                            showShopResult("SERMENT REPORTÉ", "shop.church.oath.tension.cancel", {
+                                "Père Orwan repose sa plume sans rien inscrire au registre."
+                            });
+                            return;
+                        }
+                    }
+
                     const bool unlocked = player.unlockPassiveSkill(id, name);
                     std::vector<std::string> lines;
                     lines.push_back("Père Orwan ne grave pas une promesse parce qu'elle sonne bien : il cherche une preuve que quelqu'un, quelque part, peut croire à ce serment.");
                     lines.push_back(unlocked ? ("Statut ajouté : " + name + ".") : ("Statut déjà présent : " + name + "."));
-                    if ((id == "church_oath_blood" && hadShield) || (id == "church_oath_shield" && hadBlood))
+                    if (const OathDefinition* def = OathSystem::findById(id))
                     {
-                        lines.push_back("Contradiction surveillée : Sang et Bouclier peuvent cohabiter, mais l'un réclame le prix du corps quand l'autre réclame la tenue de la ligne.");
+                        lines.push_back("Effet réel : " + def->shortEffect);
+                        lines.push_back("Contrepartie : " + def->tradeoff);
+                        lines.push_back("Prix de rupture prévu : " + OathSystem::describeBreakCost(id));
                     }
-                    if ((id == "church_oath_shadow" && hadSilence) || (id == "church_oath_silence" && hadShadow))
+                    if (eval.hasTension)
                     {
-                        lines.push_back("Contradiction surveillée : Ombres franches et Silence se supportent seulement si la ruse ne devient pas provocation gratuite.");
-                    }
-                    if ((id == "church_oath_legacy" && !hadMemory) || (id == "church_oath_memory" && hadLegacy))
-                    {
-                        lines.push_back("Contrat lié : l’héritage sans mémoire est fragile. L’église conserve la trace de ce qui est réellement porté ou seulement revendiqué.");
-                    }
-                    if ((id == "church_oath_rivals" && !hadMemory && !hadRivals) || (id == "church_oath_memory" && hadRivals))
-                    {
-                        lines.push_back("Contrat lié : un rival sans témoin devient seulement une vengeance privée. L'église demandera des traces, pas des noms inventés.");
-                    }
-                    if ((id == "church_oath_unstable_fate" && hadSilenceForFate) || (id == "church_oath_silence" && player.hasPassiveSkill("church_oath_unstable_fate")))
-                    {
-                        lines.push_back("Contradiction surveillée : Silence veut tenir le calme, Destin instable accepte les oscillations. Les deux pourront cohabiter, mais pas sans tension.");
+                        for (const std::string& tensionLine : eval.lines)
+                        {
+                            lines.push_back(tensionLine);
+                        }
+                        player.recordCanonicalEvent("serments_fragilises", "tension:" + id, "Tension spirituelle autour de " + name, 1);
                     }
                     lines.insert(lines.end(), extraLines.begin(), extraLines.end());
                     lines.push_back("Rupture : revenir à l’église pour rompre proprement le contrat, avec prix, témoin et trace.");
@@ -1693,13 +1720,18 @@ void ChurchServiceMenu::open(Player& player)
                     addBreak("church_oath_unstable_fate", "Serment du Destin instable");
 
                     MenuScreen breakScreen("ROMPRE UN CONTRAT", "shop.church.oath.break.menu");
-                    breakScreen.addLine("Frère Calixte sort un registre noir : rompre ne supprime pas l'histoire, ça la déplace dans les traces.");
-                    breakScreen.addLine("Effet : le serment choisi est désactivé et sa rupture reste inscrite dans les registres accessibles aux personnes concernées.");
+                    breakScreen.addLine("Frère Calixte sort un registre noir : chaque serment demande son propre prix de rupture, selon la promesse trahie.");
+                    breakScreen.addLine("Effet : le serment choisi est désactivé, la conséquence de sa famille s'applique immédiatement et sa rupture reste gravée.");
                     breakScreen.addBackOption();
                     for (const OathBreakOption& option : breakOptions)
                     {
-                        const bool active = player.hasPassiveSkill(option.skill);
-                        breakScreen.addOption(option.id, option.name + std::string(active ? " [actif]" : " [déjà inactif]"), "Rompre ce contrat au registre de l'église.", true, "shop.church.oath.break.option");
+                        breakScreen.addOption(
+                            option.id,
+                            option.name + " [actif]",
+                            OathSystem::describeBreakCost(option.skill),
+                            true,
+                            "shop.church.oath.break.option"
+                        );
                     }
                     const int breakChoice = TerminalInterface::askMenuChoiceFromOptions(breakScreen, "Choisis le serment à rompre, ou 0 pour revenir.");
                     if (breakChoice == 0)
@@ -1709,27 +1741,132 @@ void ChurchServiceMenu::open(Player& player)
                     if (breakChoice >= 1 && breakChoice <= static_cast<int>(breakOptions.size()))
                     {
                         const OathBreakOption selected = breakOptions[static_cast<std::size_t>(breakChoice - 1)];
-                        std::vector<std::string> breakLines;
-                        if (!payServiceWithVoucherOrGold(player, "sanctuary_wax_seal", "Sceau de cire sanctuaire", 42, breakLines))
+                        const OathBreakRequirement req = OathSystem::breakRequirementFor(selected.skill);
+                        if (!askShopConfirmation(
+                                "CONFIRMER LA RUPTURE DE SERMENT",
+                                "shop.church.oath.break.confirm",
+                                {
+                                    "Serment visé : " + selected.name + ".",
+                                    "Coût et conséquence : " + OathSystem::describeBreakCost(selected.skill),
+                                    "Attention : une rupture est définitive pour ce personnage et laisse une trace permanente au registre noir."
+                                },
+                                "Rompre définitivement ce serment",
+                                "Annuler et garder le serment",
+                                "shop.church.oath.break"))
                         {
-                            breakLines.push_back("Frère Calixte referme le registre : une rupture propre demande au moins un rite, un témoin ou de quoi payer l'acte.");
+                            continue;
+                        }
+                        std::vector<std::string> breakLines;
+                        bool paid = false;
+                        bool suppliedAlternateMaterial = false;
+
+                        if (!req.alternateMaterialId.empty()
+                            && req.alternateMaterialCount > 0
+                            && player.getInventory().countMaterialById(req.alternateMaterialId) >= req.alternateMaterialCount
+                            && player.getInventory().getEconomyUnits() >= req.reducedGoldWithMaterial)
+                        {
+                            const bool allowMat = InventoryProtection::confirmLockedMaterialUse(
+                                player,
+                                req.alternateMaterialId,
+                                req.alternateMaterialLabel,
+                                "offrir ce matériau pour réduire le coût de rupture de " + selected.name,
+                                "shop.church.oath.break.locked_material"
+                            );
+                            if (allowMat
+                                && player.getInventory().spendEconomyUnits(req.reducedGoldWithMaterial)
+                                && player.getInventory().removeMaterialQuantityById(req.alternateMaterialId, req.alternateMaterialCount))
+                            {
+                                paid = true;
+                                suppliedAlternateMaterial = true;
+                                breakLines.push_back(
+                                    "Offrande acceptée : " + req.alternateMaterialLabel + " x"
+                                    + std::to_string(req.alternateMaterialCount) + " + "
+                                    + Money::formatEconomyUnits(req.reducedGoldWithMaterial) + "."
+                                );
+                            }
+                        }
+
+                        if (!paid)
+                        {
+                            paid = payServiceWithVoucherOrGold(
+                                player,
+                                "sanctuary_wax_seal",
+                                "Sceau de cire sanctuaire",
+                                req.baseGoldCost,
+                                breakLines
+                            );
+                        }
+
+                        if (!paid)
+                        {
+                            breakLines.push_back("Coût requis : " + OathSystem::describeBreakCost(selected.skill));
+                            breakLines.push_back("Frère Calixte referme le registre : une rupture propre demande le prix exact du serment concerné.");
                             showShopResult("RUPTURE REFUSÉE", "shop.church.oath.break.refused", breakLines);
                             continue;
                         }
-                        player.unlockPassiveSkill("church_oath_broken_trace", "Trace de serment rompu");
-                        player.recordCanonicalEvent("serments_rompus", selected.skill, selected.name, 1);
-                        player.recordHistoricalEvent("oath_broken", selected.skill, "Rupture de " + selected.name, false);
-                        player.recordCanonicalEvent("eglise", "rupture_serment", "Le joueur a rompu un serment d'église", 1);
-                        breakLines.push_back("Contrat rompu : " + selected.name + ".");
-                        breakLines.push_back("Effet : le contrat cesse d'agir immédiatement. Il ne peut pas être réactivé depuis le loadout passif.");
-                        breakLines.push_back("Trace : le registre garde le nom du serment, la date, le prix payé et le fait qu'il n'a pas disparu gratuitement.");
-                        breakLines.push_back("Conséquence : la Trace de serment rompu peut être relue par les prêtres, villes, adversaires, compagnons ou héritiers concernés.");
+
+                        OathSystem::applyOathBreakConsequences(player, selected.skill, suppliedAlternateMaterial, breakLines);
                         showShopResult("SERMENT ROMPU", "shop.church.oath.break.done", breakLines);
                     }
                     continue;
                 }
             }
             player.recordCanonicalEvent("eglise", "serment_consulte", "Le joueur a consulté les serments d'église", 1);
+            continue;
+        }
+
+        if (choice == 14)
+        {
+            const LethalBlessingEligibility eval = LegacyAndScarSystem::evaluateLethalBlessingEligibility(player);
+            std::vector<std::string> lines;
+            lines.push_back("Père Orwan baisse la voix : « On n'achète pas un sursis contre la mort. On prouve qu'on a tenu debout et qu'on accepte le prix. »");
+            lines.insert(lines.end(), eval.checklistLines.begin(), eval.checklistLines.end());
+            if (!eval.eligible)
+            {
+                showShopResult("VEILLE CONTRE LE SEUIL", "shop.church.lethal_vigil.requirements", lines);
+                continue;
+            }
+            lines.push_back("Prix réel du sursis : si cette bénédiction te sauve un jour, elle consumera toutes tes bénédictions et ton inventaire, et laissera à vie la Marque de survie interdite.");
+            if (!askShopConfirmation(
+                    "CÉLÉBRER LA VEILLE CONTRE LE SEUIL",
+                    "shop.church.lethal_vigil.confirm",
+                    lines,
+                    "Offrir les preuves et recevoir la bénédiction",
+                    "Renoncer pour l'instant",
+                    "shop.church.lethal_vigil"))
+            {
+                continue;
+            }
+            if (!InventoryProtection::confirmLockedMaterialUse(player, "blessing_note", "Note de bénédiction", "consacrer cette note pour la Veille contre le seuil", "shop.church.lethal_vigil.lock_note")
+                || !InventoryProtection::confirmLockedMaterialUse(player, "sanctuary_wax_seal", "Sceau de cire sanctuaire", "consacrer ce sceau pour la Veille contre le seuil", "shop.church.lethal_vigil.lock_seal")
+                || !InventoryProtection::confirmLockedMaterialUse(player, "sanctuary_candle", "Cierge de veille", "consacrer ces cierges pour la Veille contre le seuil", "shop.church.lethal_vigil.lock_candle"))
+            {
+                showShopResult("VEILLE ANNULÉE", "shop.church.lethal_vigil.locked", {"Les offrandes verrouillées restent dans ton sac."});
+                continue;
+            }
+            std::vector<std::string> grantLines;
+            LegacyAndScarSystem::grantLethalSurvivalVigil(player, grantLines);
+            showLocalServiceResult("VEILLE CONTRE LE SEUIL", "shop.church.lethal_vigil.granted", player, grantLines, 2);
+            continue;
+        }
+
+        if (choice == 15)
+        {
+            if (!LegacyAndScarSystem::canAdvanceTraumaTherapyToday(player))
+            {
+                std::vector<std::string> waitLines;
+                LegacyAndScarSystem::advanceTraumaTherapy(player, waitLines);
+                showShopResult("SUIVI DE TRAUMATISME", "shop.church.trauma_therapy.wait", waitLines);
+                continue;
+            }
+            std::vector<std::string> lines;
+            if (!payServiceWithVoucherOrGold(player, "sanctuary_candle", "Cierge de veille", LegacyAndScarSystem::TRAUMA_THERAPY_GOLD_COST, lines))
+            {
+                showShopResult("SUIVI REFUSÉ", "shop.church.trauma_therapy.failed", lines);
+                continue;
+            }
+            LegacyAndScarSystem::advanceTraumaTherapy(player, lines);
+            showLocalServiceResult("SUIVI DE TRAUMATISME", "shop.church.trauma_therapy.done", player, lines, 1);
             continue;
         }
 

@@ -4,6 +4,7 @@
 #include "save/SaveManager.hpp"
 #include "save/SaveJsonCodec.hpp"
 #include "core/VersionInfo.hpp"
+#include "diagnostic/RuntimeLog.hpp"
 
 #include <cctype>
 #include <filesystem>
@@ -109,8 +110,14 @@ bool SaveManager::movePlayableCharacterToDead(
         std::filesystem::remove(sourcePath);
         return true;
     }
+    catch (const std::exception& ex)
+    {
+        RuntimeLog::recordWarning("SaveManager::movePlayableCharacterToDead", ex.what());
+        return false;
+    }
     catch (...)
     {
+        RuntimeLog::recordWarning("SaveManager::movePlayableCharacterToDead", "Erreur inconnue lors de l'archivage d'un personnage mort.");
         return false;
     }
 }
@@ -131,8 +138,14 @@ bool SaveManager::deletePlayableCharacter(const CharacterSaveSummary& summary)
 
         return std::filesystem::remove(summary.path);
     }
+    catch (const std::exception& ex)
+    {
+        RuntimeLog::recordWarning("SaveManager::deletePlayableCharacter", ex.what());
+        return false;
+    }
     catch (...)
     {
+        RuntimeLog::recordWarning("SaveManager::deletePlayableCharacter", "Erreur inconnue lors de la suppression d'un personnage.");
         return false;
     }
 }

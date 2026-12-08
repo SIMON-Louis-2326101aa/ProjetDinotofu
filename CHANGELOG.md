@@ -1,5 +1,116 @@
 # Dinotofu changelog   
 
+## V3.61.03 — Level-1 spawn cap of 15, bonuses & penalties across all 26 races and 14 class archetypes, interactive roll assignment, heavy weapon STR 12+, and enriched Stats card   
+
+- **Strict level-1 spawn cap of 15 (`DndSystem::SPAWN_STAT_CAP = 15`, floor `3`)**: no attribute can start above **15** at creation even after race and class modifiers, keeping level-1 characters grounded before leveling toward the 19 base cap and +5 every 15 levels.   
+- **Real bonuses AND penalties across all 26 races and 14 class archetypes (`DndSystem`)**:   
+  - Every race (except versatile Humans with 0 penalty) and every class archetype now applies balanced strengths and drawbacks.   
+  - Two distinct extreme racial profiles: **Scholar Skeleton** (`+6 INT`, `-2` to the other 5 stats) and **Awakened Slime** (`+6 CON`, `-2` to the other 5 stats), cleanly bounded within `[3, 15]` at spawn.   
+- **Interactive initial roll in `AttributeMenu`**: on first setup, the player sees their 6 balanced `4d6` rolls and chooses between **free manual placement** across STR/DEX/CON/INT/WIS/CHA or **automatic class-priority sorting**, followed by race and class modifiers.   
+- **Heavy weapon STR 12+ requirement (`DndSystem::heavyWeaponAccuracyPenalty`)**: wielding heavy weapons with less than 12 Strength applies `-1` melee accuracy, with a clear notice in `Attributes`.   
+- **Enriched `Character -> Stats` compact sheet (`Game.cpp`)**: now displays **D&D 2014 Armor Class**, all 6 effective attributes, melee attack bonus, unspent points, and any level 50 / 100 bonus classes at a glance.   
+- **Important save checkpoint aligned on `V3.61.03` (`VersionInfo` & `Player::applyHeavyVersionAdaptation`)**: updated the non-overwriting safety checkpoint, its user-facing reason in `CharacterMenu`, and the D&D 2014 version-adaptation summary to **`V3.61.03`** while preserving schema **26**.   
+- **Validation**: expanded `DndAndCrossTrainingSystemTest` and `ImportantSaveCheckpointTest` (**130 / 130 PASS**), with both Terminal (`output/Dinotofu`, 0 Qt6 dependencies) and Qt6 (`output/DinotofuGUI`) building with 0 warnings. Save schema **26**, important checkpoint **V3.61.03**, and title catalog **V3.57.02** verified.   
+
+---   
+
+## V3.61.02 — Heavy armor STR/CON requirements (DEX penalty) and symmetric enemy attack rolls against player Armor Class   
+
+- **Medium & heavy armor Strength / Constitution requirements (`DndSystem` & `AttributeMenu`)**:   
+  - Inspired by the D&D 2014 heavy armor Strength requirement (with Constitution as a credible alternative): wearing medium armor (`Chainmail`) without **STR 11 or CON 12** applies `-1` effective DEX; wearing heavy armor (`Plate`) without **STR 13 or CON 14** (or **STR 15 / CON 16** for ultra-heavy plate) applies `-2` to `-3` effective DEX, affecting accuracy and escape odds.   
+  - Effective DEX and the armor requirement warning are displayed clearly in `Character -> Attributes`.   
+- **Full symmetry: enemy attack rolls against player D&D 2014 Armor Class (`CombatAttack` & `DndSystem::resolveEnemyAttackCheck`)**:   
+  - Monster and boss strikes now resolve a real `d20 + enemyAttackBonus` check (with Advantage/Disadvantage from active statuses and psychological hesitation) against the player's **Armor Class**.   
+  - Attacks deflected by armor or reflexes show clean RP feedback and can trigger defensive posture counters; cornered desperate enemies deal +12% damage while leaving their guard open.   
+- **Validation**: expanded `DndAndCrossTrainingSystemTest` (**130 / 130 PASS**), with both Terminal (`output/Dinotofu`, 0 Qt6 dependencies) and Qt6 (`output/DinotofuGUI`) building with 0 warnings. Save schema **26**, important checkpoint **V3.61.00**, and title catalog **V3.57.02** unchanged.   
+
+---   
+
+## V3.61.01 — D&D 2014 Armor Class, temporary armor Constitution, balanced enemy AC curve, pre-boss RP warning, and live boss adaptation   
+
+- **D&D 2014 Player Armor Class & temporary armor Constitution (`DndSystem` & `AttributeMenu`)**:   
+  - Added D&D 2014 **player Armor Class** calculation (unarmored `10 + DEX`, light `base + DEX`, medium `base + min(2, DEX)`, heavy fixed `base`, `+2` in defense posture), displayed directly in the `Attributes` screen.   
+  - Equipped, intact armor now grants a **temporary Constitution bonus** (+1 to +4 depending on armor class/protection) feeding into effective Constitution for physical impact mitigation (`DamageSystem`).   
+- **Balanced enemy AC curve between accessible foes and technical threats (`DndSystem`)**:   
+  - Slower/ordinary creatures (slimes, plants, zombies, heavy beasts) keep a gentler AC curve even at high levels so crafting materials stay reachable solo, while armored, agile, elite, and boss threats keep high AC (23+ at high tiers) rewarding DEX, debuffs, magic, or team play.   
+  - Boss AC now calibrates directly against `BossCatalog::getRecommendedLevel`, paired with smooth attack proficiency scaling up to level 255 so no boss becomes mathematically impossible for prepared builds.   
+- **Pre-boss RP readiness warning (`BossPveRulesAndConsequences`)**:   
+  - Before confirming entry into a boss arena, the pre-fight analysis warns in pure RP terms (never spoiling raw AC numbers) if your current accuracy puts you in a critical-only or out-of-reach frontal gap, prompting debuffs, magic, allies, or more training first.   
+- **Live boss adaptation & decisive Advantage/Disadvantage feedback (`BossPveMode` & `CombatAttack`)**:   
+  - `BossPveMode::run` now tracks witnessed player habits live (`ObservedCombatMemory`) and triggers RP boss adaptation after 2–3 observed repetitions (healing, guarding, spellcasting, or frontal strikes).   
+  - `CombatAttack` clearly reports when **Advantage** rescues a strike that would have missed or when **Disadvantage** deflects a hit that would otherwise have landed.   
+- **Validation**: expanded `DndAndCrossTrainingSystemTest` (**130 / 130 PASS**), with both Terminal (`output/Dinotofu`, 0 Qt6 dependencies) and Qt6 (`output/DinotofuGUI`) building with 0 warnings. Save schema **26**, important checkpoint **V3.61.00**, and title catalog **V3.57.02** unchanged.   
+
+---   
+
+## V3.61.00 — Full D&D attribute system, melee/ranged accuracy & enemy AC, advantage/disadvantage, cross-training, and non-omniscient adaptation   
+
+- **Full 6-attribute D&D system (`DndSystem` & `AttributeMenu` activated in `Game`)**:   
+  - Enabled **Strength, Dexterity, Constitution, Intelligence, Wisdom, and Charisma** in `Character -> Attributes`, with the custom balanced **4d6 initial roll** (sum >= 15 drops the highest die; sum < 15 drops the lowest die) and automatic retroactive point synchronization for older characters.   
+  - **Stat caps & point cadence up to level 255**: base cap **19**, increasing by **+5 every 15 levels** (up to 104 at level 255). Point gain cadence: **+1/level** (lv 2–14), **+1 every 2 levels** (lv 15–49), **+1 every 3 levels** (lv 50–99), and **+1 every 4 levels** (lv 100–255), plus **1 optional attribute swap every 20 levels**.   
+  - **Level 50 & Level 100 bonus classes**: player-chosen **bonus class at level 50** (granting its base identity passive alongside the primary class) and game-chosen **final bonus class at level 100** derived from the character's dominant attributes and lived profile.   
+  - **Bounded hooks across the engine**: STR (melee damage + carry capacity in `CarryLoadSystem`), DEX (**melee AND ranged precision**, crit, escape in `EscapeSystem`), CON (max HP + physical mitigation in `DamageSystem`), INT (max mana + magical literacy), WIS (magical/mental mitigation + healing potion boost in `CombatPotion`), CHA (psychological pressure in combat).   
+- **Advantage / Disadvantage (`2d20`), scaling enemy AC, and > 5 reach-gap RP rule (`CombatAttack`)**:   
+  - Monsters and bosses now compute a scaling defensive threshold (AC) based on level, nature, elite/evolved/boss rank (reaching 23+ on high-tier foes), dynamically shifted by active statuses (`Entanglement` -3, `Vulnerability` -3, `Weakening` -2, `Frost` -2, `Defense Posture` +2, `Flight` +3 vs melee).   
+  - **Advantage (`2d20`, keep highest) and Disadvantage (`2d20`, keep lowest)** apply from statuses, oaths, carry load, flight, and untrained pure-mage melee; opposing modifiers cleanly cancel to normal.   
+  - **Reach-gap RP rule**: when a foe stands **1–5 points** above the player's max possible roll, only a critical opening (nat 20) can connect; when the gap exceeds **5 points**, even a natural 20 cannot brute-force a frontal hit — explained strictly in RP terms to encourage debuffs, group tactics, or retreat.   
+- **Magic / Melee cross-training (`CrossTrainingSystem` & `TrainingGroundMenu`)**:   
+  - **Mana Awakening (non-mages)**: earned 3-milestone path (field experience, arcane study, components `Arcane Dust` x2 + `Vigil Candle` x1) unlocking `+25` max mana and grimoire study (`MagicStudyRules`).   
+  - **Pure-mage melee training**: 5-session martial program (1/day, 30 PF/session) lifting natural melee Disadvantage at 3 sessions and completing cross-trained melee stability at 5 sessions.   
+- **Non-omniscient adaptive learning & psychological combat (`AdaptiveBossLearningSystem`)**:   
+  - Tracks only actions actually witnessed in combat (repeated healing, guarding, frontal strikes, spellcasting, or escapes) and triggers bounded counter-adjustments after 2–3 observed repetitions, paired with psychological combat stances (Hesitant, Desperate, Open to Negotiation) driven by Charisma, allies, and oaths.   
+- **Important save checkpoint updated to `V3.61.00`**: automatically triggers the non-overwriting safety backup and adaptation ritual for older saves so existing characters cleanly receive their D&D attribute setup.   
+- **Validation**: added `DndAndCrossTrainingSystemTest` to the global test suite (**130 / 130 PASS**), with both Terminal (`output/Dinotofu`, 0 Qt6 dependencies) and Qt6 (`output/DinotofuGUI`) building with 0 warnings. Save schema **26** and title catalog **V3.57.02 / 419 titles** unchanged.   
+
+---   
+
+## V3.60.01 — Code quality pass, trauma therapy, local tomb rumors, and terminal comfort settings   
+
+- **Spaced trauma therapy (`LegacyAndScarSystem` & `ChurchServiceMenu` option 15)**: unlike deep physical scars which remain permanent, the `Ambush Dread` trauma can now be gradually soothed with Sister Maëlys across **3 sessions spaced at least 2 world days apart** (35 PF or 1 `Vigil Candle` per session, never free).   
+- **Automatic local rumors for fallen Mortal/Lethal heroes (level 15+)**: visiting a city where a level 15+ permanent-death character from the same account fell now seeds a non-omniscient local tavern rumor in `WorldRumorSystem`.   
+- **Shared utilities & cwd-independent paths**: added `TextUtils` (UTF-8 French lowercase normalization, case-insensitive matching, JSON escaping) and `AppPaths` (reliable project root, `assets/`, `saves/`, and `logs/` resolution regardless of working directory, wired into `SaveJsonCodec`, `DeathRecord`, `RuntimeLog`, and Qt6 screens).   
+- **Terminal comfort settings (`Console` & `GameSettingsAndGuideMenu`)**: added **Pause speed** (`normal` / `fast` / `instant`) and **Terminal ANSI colors** (`enabled` / `disabled`) toggles while keeping the uniform `system()` screen clearing behavior intact.   
+- **Clean shutdown & diagnostics**: replaced brutal `std::exit(0)` in `Save and Quit` with a clean `QuitGameRequest` caught in `Game::run()`, added `RuntimeLog::recordWarning` in critical archive/delete `catch` blocks, and refreshed outdated in-game help text.   
+- **Validation**: added `CoreUtilitiesAndSettingsTest` and expanded `DeathLegacyAndScarSystemTest` (**129 / 129 PASS**), with both Terminal (`output/Dinotofu`, 0 Qt6 dependencies) and Qt6 (`output/DinotofuGUI`) building with 0 warnings. Save schema **26**, important checkpoint **V3.58.00**, and title catalog **V3.57.02 / 419 titles** unchanged.   
+
+---   
+
+## V3.60.00 — Narrated death, persistent DeathRecord, Mortal/Lethal legacy, anti-farm scars, and earned Lethal Survival Vigil   
+
+- **Narrated death & persistent `DeathRecord` (`DeathRecord.hpp` / `DeathRecord.cpp`)**: on permanent death in Mortal or Lethal mode, the game writes a persistent JSON record (`assets/saves/characters/dead/<account>__<character>__death_record.json`, save schema **26** compatible) storing cause, actual killer, city/location, level, days survived, last equipment, active oaths, and epitaph, then presents a dedicated **NARRATED DEATH** screen before closing the living registry.   
+- **Anti-farm bounded scars & trauma (`LegacyAndScarSystem`)**: five lived combat marks (`Threshold Mark`, `Giant's Fracture`, `Unhealed Seam`, `Ambush Dread`, `Vigil Burn`) capped at **3 active max** per character. Strict anti-farm guards block weak opponents (`level < max(1, playerLevel - 3)`) and enforce a **3-world-day cooldown** between ordinary scars. Every scar applies a bounded effect paired with a real tradeoff wired into `DamageSystem`, `EscapeSystem`, and `CombatPotion`.   
+- **Mortal / Lethal tomb legacy (`DeathStatisticsMenu` & `LegacyAndScarSystem`)**: fallen Mortal/Lethal characters leave a memorial stele tied to their city. A later Mortal/Lethal character on the same account can honor it **once** (persisted anti-duplication) for a bounded tribute (gold capped at 60 PF + sealed blessing note, plus 1 `Sanctuary Wax Seal` when carrying `Oath of Legacy` or `Oath of Memory`), never handing out endgame gear to level-1 characters.   
+- **Earned narrative route for the Lethal Survival Blessing (`ChurchServiceMenu` — option 14)**: added Father Orwan's `Vigil Against the Threshold`, never sold for gold. Requires level 15+, at least 2 defeated bosses, at least 1 active oath with 0 broken oaths, lived proof (scar, 5+ quests, or 3+ NPCs served), and ritual offerings (`Blessing Note` x1, `Sanctuary Wax Seal` x1, `Vigil Candle` x2). Fully preserves the irreversible cost of `SurvivalAnomaly` when triggered.   
+- **New archival screens**: activated `DeathStatisticsMenu` (option 12 in the Character menu for active scars, account death steles, and tomb legacy claims) and added `Scars, trauma & legacy` to `CharacterHistoryMenu`.   
+- **Validation**: added `DeathLegacyAndScarSystemTest` to the global test suite (**128 / 128 PASS**), with both Terminal (`output/Dinotofu`, 0 Qt6 dependencies) and Qt6 (`output/DinotofuGUI`) building with 0 warnings. Save schema **26**, important checkpoint **V3.58.00**, and title catalog **V3.57.02 / 419 titles** unchanged.   
+
+---   
+
+## V3.59.01 — Oath UX polish, local workshop bridge, and counter reactions   
+
+- **Explicit oath list badges (`ChurchServiceMenu` & `OathSystem::menuStatusBadge`)**: immediately differentiates `[actif]`, `[rompu]`, `[incompatible]`, and `[tension]` across all 19 oaths before selection.   
+- **Safety confirmations**: added explicit confirmation prompts before swearing an oath that introduces spiritual tension and before permanently breaking an oath in the black ledger.   
+- **`Oath of the Bound Forge` <-> Blacksmith workshop bridge (`ArtisanWorkshopMenu`)**: repairing a class-coherent weapon under `Oath of the Bound Forge` grants a -5% maintenance discount and records the upkeep in `objets_avec_memoire`.   
+- **Local shop quality overview (`ShopMenu`)**: the current city's unified shop menu displays observed local tiers (Blacksmith, Alchemy, Enchanter, Transport Relay) without revealing unvisited cities.   
+- **Local reactions to broken oaths**: alchemists comment on `Cold Ash Penance` and local merchant counters react coolly to a `Public Parish Confession` in the current city.   
+
+---   
+
+## V3.59.00 — Deepened Church Oaths: hard incompatibilities, spiritual tensions, bounded tradeoffs, and oath-specific breaking rules   
+
+- Added central `OathSystem` module unifying all **19 church oaths**, their bounded active gameplay effects, real tradeoffs, hard incompatibilities, spiritual tensions, and oath-specific breaking rules.   
+- **Hard incompatibilities vs minor tensions (`ChurchServiceMenu`)**: Father Orwan now refuses direct active contradictions (`Oath of Blood` <-> `Oath of the Shield`) until the opposing contract is formally broken in the registry. Minor tensions (`Candid Shadows` <-> `Silence` / `Oath of the King`, `Silence` <-> `Unstable Fate`, `Blood` <-> `Guarded Flame`, `Legacy` without `Memory`, `Rivals` without `Memory`/`Witness`, or carrying 5+ active oaths) remain allowed but are recorded in `serments_fragilises` and mildly dampen defensive oath bonuses while active.   
+- **Four oath-specific breaking-price families**: breaking a contract at church no longer uses one flat generic cost. Each oath now follows its family: **Thermal Penance** (`Guarded Flame`: offering/candles + mild 2-day `Cold Ash Penance` curse removable at church), **Road Offering** (`Pilgrim`, `Open Sky`, `Roots`: relay donation or survival ration + road record), **Public Parish Confession** (`Shield`, `King`, `Candid Shadows`, `Silence`, `Bonds`: bounded local reputation drop + local warning), and **Witness Tribute** (remaining oaths: higher tribute or tailored material such as arcane dust / rusted metal + sealed witness act in the black ledger).   
+- **Real bounded gameplay effects & tradeoffs**:   
+  - `DamageSystem`: bounded mitigation with zero free 100% immunity (`Shield` -5% physical, `Roots` -4% physical, `Guarded Flame` -8% magical, `Silence` -6% magical, `Broken Mirror` -5% magical, `Scars` -4% at <= 50% HP), real `Oath of Blood` tradeoff (+6% incoming damage), and defensive dampening when spiritual tensions are active.   
+  - `EscapeSystem`: bounded escape bonuses (`Candid Shadows` +7%, reduced to +2% in heavy armor; `Pilgrim` +5%) and real tradeoffs (`Shield` -4%, `King` -4%).   
+  - `CombatPotion`: `Oath of Blood` healing potion penalty (-12%, min 1 HP), `Guarded Flame` recovery support (+6% when not conflicting with Blood), and `Scars` low-HP stabilization (+5% at <= 40% HP).   
+  - `CityTravelRules`: `Oath of the Pilgrim` inter-city travel tax discount (-8%) and mild relay distrust surcharge (+4%) when 2+ oaths have been broken.   
+- **In-game clarity**: added an active oaths & spiritual tensions inspection view in the church oath menu and updated passive descriptions in `PlayerSkills` to reflect active effects and tradeoffs.   
+- **Validation**: added `OathSystemTest` to the global test suite (**127 / 127 PASS**), with both Terminal (`output/Dinotofu`, 0 Qt6 dependencies) and Qt6 (`output/DinotofuGUI`) building with 0 warnings. Save schema **26**, important checkpoint **V3.58.00**, and title catalog **V3.57.02 / 419 titles** unchanged.   
+
+---   
+
 ## V3.58.00 — Real local artisan/service quality, blacksmith & alchemist workshops, and 10-city regional identity   
 
 - Added `CityArtisanServiceSystem` to connect dynamic local service quality (`CityEconomyDynamicsSystem` + documented local crime pressure from `CrimeLocalImpactSystem`) to all four core artisan/service tracks: **blacksmithing/repairs**, **enchanting**, **alchemy**, and **transport relays**.   

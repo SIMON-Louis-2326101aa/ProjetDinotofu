@@ -15,7 +15,11 @@
 
 #include "item/consumable/Consumable.hpp"
 #include "item/consumable/ConsumableType.hpp"
+#include "progression/OathSystem.hpp"
+#include "progression/DndSystem.hpp"
+#include "progression/death/LegacyAndScarSystem.hpp"
 
+#include <algorithm>
 #include <iostream>
 #include <string>
 #include <vector>
@@ -56,18 +60,37 @@ bool CombatPotion::executeHealingPotion(
 
         int hpBefore = player->getHp();
         const int announcedHeal = potion.getHealingAmountForMaxHp(player->getMaxHp());
-        player->heal(announcedHeal);
+        std::vector<std::string> oathNotes;
+        const int oathHealModifier = OathSystem::healingPotionModifierPercent(*player, oathNotes);
+        std::vector<std::string> scarNotes;
+        const int scarHealModifier = LegacyAndScarSystem::healingModifierPercent(*player, scarNotes);
+        const int wisdomHealBonus = DndSystem::healingWisdomBonusPercent(*player);
+        const int totalHealModifier = std::clamp(oathHealModifier + scarHealModifier + wisdomHealBonus, -25, 20);
+        const int effectiveHeal = announcedHeal > 0
+            ? std::max(1, announcedHeal * (100 + totalHealModifier) / 100)
+            : 0;
+        player->heal(effectiveHeal);
         ThreatSystem::markSelfHealingAction(*player);
+
+        std::vector<std::string> healLines = {
+            player->getName() + " utilise : " + potion.getName() + ".",
+            "Soin annoncé : " + potion.getPowerDisplayText() + "."
+        };
+        for (const std::string& note : oathNotes)
+        {
+            healLines.push_back(note);
+        }
+        for (const std::string& note : scarNotes)
+        {
+            healLines.push_back(note);
+        }
+        healLines.push_back("Soin réel : +" + std::to_string(player->getHp() - hpBefore) + " PV.");
+        healLines.push_back("PV : " + std::to_string(hpBefore) + " -> " + std::to_string(player->getHp()) + "/" + std::to_string(player->getMaxHp()) + ".");
 
         MessageScreen::show(
             "POTION DE SOIN",
             "combat.potion.healing.result.player",
-            {
-                player->getName() + " utilise : " + potion.getName() + ".",
-                "Soin annoncé : " + potion.getPowerDisplayText() + ".",
-                "Soin réel : +" + std::to_string(player->getHp() - hpBefore) + " PV.",
-                "PV : " + std::to_string(hpBefore) + " -> " + std::to_string(player->getHp()) + "/" + std::to_string(player->getMaxHp()) + "."
-            }
+            healLines
         );
 
         return true;

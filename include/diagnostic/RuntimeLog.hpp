@@ -18,6 +18,11 @@ public:
         const std::vector<std::string>& lines
     );
 
+    static void recordWarning(
+        const std::string& category,
+        const std::string& message
+    );
+
     static std::string currentLogPath();
 };
 

@@ -16,6 +16,7 @@
 #include "item/consumable/ConsumableCatalog.hpp"
 #include "item/material/MaterialCatalog.hpp"
 #include "progression/DifficultyRules.hpp"
+#include "progression/DndSystem.hpp"
 #include "progression/Level.hpp"
 #include "progression/TitleCatalog.hpp"
 #include "progression/TitleProgressSystem.hpp"
@@ -1414,7 +1415,8 @@ void Player::setLoadedAttributes(const DndAttributes& loadedAttributes, int load
 
 bool Player::spendAttributePoint(int attributeChoice)
 {
-    if (unspentAttributePoints <= 0)
+    std::string refusalReason;
+    if (!DndSystem::canIncreaseAttribute(*this, attributeChoice, refusalReason))
     {
         return false;
     }
@@ -1425,6 +1427,12 @@ bool Player::spendAttributePoint(int attributeChoice)
     }
 
     unspentAttributePoints--;
+    recordCanonicalEvent(
+        "attributs_dnd",
+        "points_depenses",
+        "Point d'attribut dépensé en " + DndAttributes::getChoiceName(attributeChoice),
+        1
+    );
 
     if (attributeChoice == 1)
     {

@@ -11,7 +11,9 @@
 #include "combat/system/CombatClassSystem.hpp"
 #include "combat/system/DefensePostureSystem.hpp"
 #include "combat/action/SpecialCombatEffects.hpp"
+#include "combat/ai/AdaptiveBossLearningSystem.hpp"
 #include "combat/profile/MonsterBehaviorProfile.hpp"
+#include "progression/DndSystem.hpp"
 #include "entity/Player.hpp"
 #include "entity/Boss.hpp"
 #include "entity/Monster.hpp"
@@ -696,6 +698,104 @@ void CombatAttack::executeBoostedAttack(
     Player* attackingPlayerIdentity = dynamic_cast<Player*>(&attacker);
     Monster* attackingMonster = dynamic_cast<Monster*>(&attacker);
 
+    Player* defendingPlayerIdentity = dynamic_cast<Player*>(&defender);
+    if (defendingPlayerIdentity != nullptr
+        && (attackingMonster != nullptr || dynamic_cast<Boss*>(&attacker) != nullptr))
+    {
+        const bool attackerIsBoss = dynamic_cast<Boss*>(&attacker) != nullptr;
+        const PsychologicalCombatAssessment psych = AdaptiveBossLearningSystem::assessEnemyPsychology(
+            *defendingPlayerIdentity,
+            attacker,
+            0,
+            attackerIsBoss
+        );
+        const PlayerAttackCheckResult enemyCheck = DndSystem::resolveEnemyAttackCheck(
+            attacker,
+            *defendingPlayerIdentity,
+            random,
+            psych.enemyHasDisadvantage
+        );
+        if (enemyCheck.outcome == AttackCheckOutcome::Miss)
+        {
+            std::vector<std::string> parryLines = enemyCheck.rpLines;
+            if (!psych.rpLine.empty())
+            {
+                parryLines.push_back(psych.rpLine);
+            }
+            MessageScreen::show("ASSAUT DÉVIÉ", "combat.attack.dnd.enemy_missed_ac", parryLines, false);
+            DefensePostureSystem::tryCounterAfterMiss(defender, attacker, random);
+            return;
+        }
+        if (enemyCheck.outcome == AttackCheckOutcome::CriticalHit)
+        {
+            critical = true;
+        }
+        if (psych.enemyDesperateDamageBoost)
+        {
+            rawDamage = std::max(1, rawDamage * 112 / 100);
+        }
+    }
+
+    std::vector<std::string> dndHitNotes;
+    if (attackingPlayerIdentity != nullptr
+        && (dynamic_cast<Monster*>(&defender) != nullptr || dynamic_cast<Boss*>(&defender) != nullptr))
+    {
+        bool meleeStrike = true;
+        if (attackingPlayerIdentity->hasEquippedWeapon())
+        {
+            meleeStrike = attackingPlayerIdentity->getEquippedWeapon().getType() != WeaponType::Bow;
+        }
+        const bool defenderIsBoss = dynamic_cast<Boss*>(&defender) != nullptr;
+        const PsychologicalCombatAssessment psych = AdaptiveBossLearningSystem::assessEnemyPsychology(
+            *attackingPlayerIdentity,
+            defender,
+            0,
+            defenderIsBoss
+        );
+        const PlayerAttackCheckResult dndCheck = DndSystem::resolvePlayerAttackCheck(
+            *attackingPlayerIdentity,
+            defender,
+            random,
+            meleeStrike,
+            false,
+            false,
+            psych.enemyAcDelta
+        );
+        if (dndCheck.outcome == AttackCheckOutcome::OutOfReach
+            || dndCheck.outcome == AttackCheckOutcome::QuasiImpossibleMiss)
+        {
+            std::vector<std::string> reachLines = dndCheck.rpLines;
+            if (!psych.rpLine.empty())
+            {
+                reachLines.push_back(psych.rpLine);
+            }
+            MessageScreen::show(
+                dndCheck.outcome == AttackCheckOutcome::OutOfReach ? "ÉCART DE MAÎTRISE" : "GARDE PRESQUE IMPÉNÉTRABLE",
+                dndCheck.outcome == AttackCheckOutcome::OutOfReach ? "combat.attack.dnd.out_of_reach" : "combat.attack.dnd.quasi_impossible",
+                reachLines,
+                false
+            );
+            DefensePostureSystem::tryCounterAfterMiss(defender, attacker, random);
+            return;
+        }
+        if (dndCheck.outcome == AttackCheckOutcome::Miss)
+        {
+            std::vector<std::string> missLines = dndCheck.rpLines;
+            missLines.push_back(defender.getName() + " dévie ou esquive l'assaut de " + attacker.getName() + ".");
+            MessageScreen::show("ATTAQUE DÉVIÉE", "combat.attack.dnd.miss", missLines, false);
+            DefensePostureSystem::tryCounterAfterMiss(defender, attacker, random);
+            return;
+        }
+        if (dndCheck.outcome == AttackCheckOutcome::CriticalHit)
+        {
+            critical = true;
+        }
+        if (dndCheck.advantageSavedHit || (dndCheck.outcome == AttackCheckOutcome::CriticalHit && dndCheck.gapAboveMaxRoll > 0))
+        {
+            dndHitNotes = dndCheck.rpLines;
+        }
+    }
+
     if (attackingPlayerIdentity != nullptr
         && attackingPlayerIdentity->hasEquippedWeapon())
     {
@@ -727,11 +827,21 @@ void CombatAttack::executeBoostedAttack(
     }
 
     std::ostringstream preparationBuffer;
+    for (const std::string& hitNote : dndHitNotes)
+    {
+        preparationBuffer << hitNote << std::endl;
+    }
 
     if (attackingPlayerIdentity != nullptr)
     {
         int damagePercent = CombatClassSystem::getOutgoingDamagePercent(attacker);
         int flatBonus = CombatClassSystem::getOutgoingFlatBonus(attacker);
+        const bool isMeleeWeapon = !attackingPlayerIdentity->hasEquippedWeapon()
+            || attackingPlayerIdentity->getEquippedWeapon().getType() != WeaponType::Bow;
+        if (isMeleeWeapon)
+        {
+            flatBonus += DndSystem::meleeStrengthBonusDamage(*attackingPlayerIdentity);
+        }
         const std::string attackerMorphology = attackingPlayerIdentity->getBodyMorphology();
         if (attackingPlayerIdentity->hasEquippedWeapon())
         {

@@ -6,6 +6,10 @@
 #include "combat/system/DamageSystem.hpp"
 #include "combat/profile/MonsterBehaviorProfile.hpp"
 #include "combat/system/CombatClassSystem.hpp"
+#include "core/TextUtils.hpp"
+#include "progression/OathSystem.hpp"
+#include "progression/DndSystem.hpp"
+#include "progression/death/LegacyAndScarSystem.hpp"
 
 #include "entity/Player.hpp"
 #include "entity/Monster.hpp"
@@ -19,18 +23,9 @@
 
 namespace
 {
-    std::string normalizeEquipmentEffectText(std::string value)
-    {
-        for (char& character : value)
-        {
-            character = static_cast<char>(std::tolower(static_cast<unsigned char>(character)));
-        }
-        return value;
-    }
-
     bool equipmentNameContains(const std::string& text, const std::string& needle)
     {
-        return normalizeEquipmentEffectText(text).find(normalizeEquipmentEffectText(needle)) != std::string::npos;
+        return TextUtils::containsInsensitive(text, needle);
     }
 
     int applyNaturalDamageModifier(
@@ -228,6 +223,44 @@ DamageReport DamageSystem::calculateReceivedDamage(Entity& defender, int rawDama
                 || defendingPlayer->getRace() == CharacterRace::Fairy)
             {
                 classReductionPercentage += 5;
+            }
+            classReductionPercentage += DndSystem::magicalReductionWisdomPercent(*defendingPlayer);
+        }
+
+        if (nature == DamageNature::Physical)
+        {
+            classReductionPercentage += DndSystem::physicalReductionConstitutionPercent(*defendingPlayer);
+        }
+
+        if (remainingDamage > 0)
+        {
+            std::vector<std::string> oathNotes;
+            const int oathModifier = OathSystem::damageModifierPercent(*defendingPlayer, nature, oathNotes);
+            if (oathModifier != 0)
+            {
+                remainingDamage = applyNaturalDamageModifier(rapport, remainingDamage, oathModifier, "");
+                for (const std::string& note : oathNotes)
+                {
+                    rapport.naturalAffinityLines.push_back(note);
+                }
+            }
+            else if (!oathNotes.empty())
+            {
+                for (const std::string& note : oathNotes)
+                {
+                    rapport.naturalAffinityLines.push_back(note);
+                }
+            }
+
+            std::vector<std::string> scarNotes;
+            const int scarModifier = LegacyAndScarSystem::damageModifierPercent(*defendingPlayer, nature, rawDamage, scarNotes);
+            if (scarModifier != 0)
+            {
+                remainingDamage = applyNaturalDamageModifier(rapport, remainingDamage, scarModifier, "");
+            }
+            for (const std::string& note : scarNotes)
+            {
+                rapport.naturalAffinityLines.push_back(note);
             }
         }
     }

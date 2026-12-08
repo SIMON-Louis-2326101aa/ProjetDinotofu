@@ -8,6 +8,7 @@
 #include "interface/TerminalInterface.hpp"
 #include "interface/menu/common/MessageScreen.hpp"
 #include "interface/model/MenuScreen.hpp"
+#include "progression/death/LegacyAndScarSystem.hpp"
 #include "world/rumor/WorldRumorSystem.hpp"
 
 #include <algorithm>
@@ -148,6 +149,7 @@ void CharacterHistoryMenu::open(const Player& player)
         screen.addOption(7, "Échanges donnés", "Argent, objets et matériaux réellement transférés vers d'autres personnages.", true, "character_history.exchange_given");
         screen.addOption(8, "Échanges reçus", "Argent, objets et matériaux réellement reçus d'autres personnages.", true, "character_history.exchange_received");
         screen.addOption(9, "Rumeurs & légendes", "Rumeurs sourcées, crédibilité, confirmations et contradictions sans transformer le folklore en vérité automatique.", true, "character_history.rumors");
+        screen.addOption(10, "Cicatrices, traumatismes & héritage", "Marques vécues en combat, effets bornés et stèles d'héritage honorées.", true, "character_history.scars_legacy");
         screen.addBackOption("Retour", "character_history.back");
 
         const int choice = TerminalInterface::askMenuChoiceFromOptions(screen, "Choix invalide. Choisis une section affichée.");
@@ -162,5 +164,24 @@ void CharacterHistoryMenu::open(const Player& player)
         else if (choice == 7) showCanonicalCategory(player, "echanges_donnes", "ÉCHANGES DONNÉS");
         else if (choice == 8) showCanonicalCategory(player, "echanges_recus", "ÉCHANGES REÇUS");
         else if (choice == 9) showWorldRumors(player);
+        else if (choice == 10)
+        {
+            std::vector<std::string> lines = LegacyAndScarSystem::buildScarStatusLines(player);
+            lines.push_back("");
+            int legacyCount = 0;
+            for (const PlayerJournalRecord& rec : player.getCanonicalJournalRecords())
+            {
+                if (rec.category == "heritage" && rec.count > 0)
+                {
+                    lines.push_back("Héritage : " + rec.label + " (jour " + std::to_string(std::max(1, rec.lastDay + 1)) + ").");
+                    ++legacyCount;
+                }
+            }
+            if (legacyCount == 0)
+            {
+                lines.push_back("Héritage : aucune stèle d'héritage honorée sur ce personnage.");
+            }
+            MessageScreen::show("CICATRICES & HÉRITAGE", "character_history.scars_legacy.view", lines);
+        }
     }
 }

@@ -15,6 +15,7 @@
 #include "item/consumable/Consumable.hpp"
 #include "item/consumable/ConsumableType.hpp"
 #include "item/weapon/Weapon.hpp"
+#include "progression/OathSystem.hpp"
 #include "world/City.hpp"
 #include "world/CityArtisanServiceSystem.hpp"
 
@@ -57,9 +58,15 @@ namespace
             const int targetDur = targetDurabilityForCap(weapon.getMaxDurability(), profile.repairCapPercent);
             const bool repairable = !weapon.isIndestructible() && weapon.getMaxDurability() > 0 && weapon.getDurability() < targetDur;
             const int missing = repairable ? (targetDur - weapon.getDurability()) : 0;
-            const int price = repairable
+            const int basePrice = repairable
                 ? CityArtisanServiceSystem::computeBlacksmithRepairPrice(
                     profile, missing, weapon.getMaxDurability(), weapon.getValue(), false, isAutomaton)
+                : 0;
+            const int forgeOathDiscount = repairable
+                ? OathSystem::boundForgeRepairDiscountPercent(player, weapon.getType(), weapon.getName())
+                : 0;
+            const int price = repairable
+                ? std::max(1, basePrice * (100 - forgeOathDiscount) / 100)
                 : 0;
             if (repairable) ++repairableCount;
 
@@ -105,19 +112,27 @@ namespace
         const int missing = targetDur - weapon->getDurability();
         if (missing <= 0) return;
 
-        const int price = CityArtisanServiceSystem::computeBlacksmithRepairPrice(
+        const int basePrice = CityArtisanServiceSystem::computeBlacksmithRepairPrice(
             profile, missing, weapon->getMaxDurability(), weapon->getValue(), false, isAutomaton);
+        const int forgeOathDiscount = OathSystem::boundForgeRepairDiscountPercent(player, weapon->getType(), weapon->getName());
+        const int price = std::max(1, basePrice * (100 - forgeOathDiscount) / 100);
+
+        std::vector<std::string> confirmLines = {
+            "Arme : " + weapon->getName(),
+            "Durabilité : " + std::to_string(weapon->getDurability()) + "/" + std::to_string(weapon->getMaxDurability())
+                + " -> " + std::to_string(targetDur) + "/" + std::to_string(weapon->getMaxDurability()),
+            "Coût de forge : " + Money::formatEconomyUnits(price),
+            profile.summaryLine
+        };
+        if (forgeOathDiscount > 0)
+        {
+            confirmLines.push_back("Serment de la Forge liée : remise d'entretien cohérent (-" + std::to_string(forgeOathDiscount) + "%) appliquée.");
+        }
 
         if (!askShopConfirmation(
                 "CONFIRMER LA RÉPARATION",
                 "shop.blacksmith.repair_weapon.confirm",
-                {
-                    "Arme : " + weapon->getName(),
-                    "Durabilité : " + std::to_string(weapon->getDurability()) + "/" + std::to_string(weapon->getMaxDurability())
-                        + " -> " + std::to_string(targetDur) + "/" + std::to_string(weapon->getMaxDurability()),
-                    "Coût de forge : " + Money::formatEconomyUnits(price),
-                    profile.summaryLine
-                },
+                confirmLines,
                 "Faire réparer",
                 "Annuler",
                 "shop.blacksmith.repair_weapon"))
@@ -136,15 +151,24 @@ namespace
 
         weapon->repair(missing);
         player.recordCanonicalEvent("reparations_forge_locale", player.getCurrentCityId(), "Réparation d'arme à " + currentCityDisplayName(player), 1);
+        std::vector<std::string> doneLines = {
+            "Le forgeron de " + currentCityDisplayName(player) + " remet " + weapon->getName() + " en état.",
+            "Nouvelle durabilité : " + std::to_string(weapon->getDurability()) + "/" + std::to_string(weapon->getMaxDurability()) + ".",
+            "Coût payé : " + Money::formatEconomyUnits(price) + "."
+        };
+        if (forgeOathDiscount > 0)
+        {
+            const std::string subjectId = weapon->getPersistentId().empty()
+                ? "arme_entretenue:" + weapon->getName()
+                : weapon->getPersistentId();
+            player.recordCanonicalEvent("objets_avec_memoire", subjectId, weapon->getName() + " entretenue sous le Serment de la Forge liée", 1);
+            doneLines.push_back("Serment de la Forge liée : cet entretien soigné est inscrit dans la mémoire de l'arme.");
+        }
         showLocalServiceResult(
             "ARME RÉPARÉE",
             "shop.blacksmith.repair_weapon.done",
             player,
-            {
-                "Le forgeron de " + currentCityDisplayName(player) + " remet " + weapon->getName() + " en état.",
-                "Nouvelle durabilité : " + std::to_string(weapon->getDurability()) + "/" + std::to_string(weapon->getMaxDurability()) + ".",
-                "Coût payé : " + Money::formatEconomyUnits(price) + "."
-            },
+            doneLines,
             1
         );
     }
@@ -472,6 +496,10 @@ void ArtisanWorkshopMenu::openAlchemist(Player& player)
 
         MenuScreen screen("COMPTOIR D'ALCHIMIE — " + currentCityDisplayName(player), "shop.alchemist.workshop");
         screen.addLine(profile.summaryLine);
+        if (player.hasActiveCurse("oath_break_thermal_penance"))
+        {
+            screen.addLine("Remarque de l'alchimiste : « Tu portes la cendre froide d'une flamme rompue. Mes fioles apaisent le corps, mais seul un rite d'église ou le temps lèvera cette pénitence. »");
+        }
         screen.addLine("Formule signature : " + profile.signatureName + " (soin " + std::to_string(signaturePower) + "% PV).");
         screen.addLine("Ingrédient local accepté : " + profile.signatureIngredientLabel + " (possédé : x"
             + std::to_string(player.getInventory().countMaterialById(profile.signatureIngredientId)) + ").");

@@ -662,8 +662,16 @@ void Console::configureTerminalEncoding()
     }
 }
 
+bool ansiColorUserEnabled = true;
+ConsolePauseMode activePauseMode = ConsolePauseMode::Normal;
+
 bool Console::isAnsiStylingEnabled()
 {
+    if (!ansiColorUserEnabled)
+    {
+        return false;
+    }
+
     if (activeCaptureDepth > 0)
     {
         return false;
@@ -697,6 +705,37 @@ bool Console::isAnsiStylingEnabled()
 
     return true;
 #endif
+}
+
+void Console::setAnsiColorUserEnabled(bool enabled)
+{
+    ansiColorUserEnabled = enabled;
+}
+
+bool Console::isAnsiColorUserEnabled()
+{
+    return ansiColorUserEnabled;
+}
+
+void Console::setPauseMode(ConsolePauseMode mode)
+{
+    activePauseMode = mode;
+}
+
+ConsolePauseMode Console::getPauseMode()
+{
+    return activePauseMode;
+}
+
+std::string Console::getPauseModeLabel()
+{
+    switch (activePauseMode)
+    {
+        case ConsolePauseMode::Fast: return "rapide";
+        case ConsolePauseMode::Instant: return "instantané";
+        case ConsolePauseMode::Normal:
+        default: return "normal";
+    }
 }
 
 // EN: clear declares or implements a focused behavior used by this module.
@@ -812,6 +851,15 @@ void Console::clear()
 // FR: pauseSeconds déclare ou implémente un comportement précis utilisé par ce module.
 void Console::pauseSeconds(int seconds)
 {
+    if (seconds <= 0 || activePauseMode == ConsolePauseMode::Instant)
+    {
+        return;
+    }
+    if (activePauseMode == ConsolePauseMode::Fast)
+    {
+        std::this_thread::sleep_for(std::chrono::milliseconds(seconds * 350));
+        return;
+    }
     std::this_thread::sleep_for(std::chrono::seconds(seconds));
 }
 

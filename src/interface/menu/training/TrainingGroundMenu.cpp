@@ -5,6 +5,8 @@
 
 #include "interface/menu/training/TrainingGroundMenu.hpp"
 #include "economy/Money.hpp"
+#include "interface/menu/inventory/InventoryProtection.hpp"
+#include "progression/CrossTrainingSystem.hpp"
 #include "progression/TechniqueProgressionRules.hpp"
 
 #include "entity/Player.hpp"
@@ -222,6 +224,24 @@ bool TrainingGroundMenu::open(Player& player)
             "training.ground.skills",
             makeTrainingData(player, "Voir mes compétences", "Consultation gratuite.", "Gratuit")
         );
+        const ManaAwakeningStatus manaStatus = CrossTrainingSystem::evaluateManaAwakening(player);
+        screen.addOption(
+            7,
+            "Éveil du mana (accès magie pour non-mages)" + std::string(manaStatus.awakened ? " [accompli]" : (manaStatus.naturallyMagical ? " [affinité naturelle]" : "")),
+            "Épreuve en 3 jalons (terrain, étude arcanique, composants) pour éveiller son mana (+25 mana max et étude de grimoires).",
+            !manaStatus.naturallyMagical && !manaStatus.awakened,
+            "training.ground.mana_awakening",
+            makeTrainingData(player, "Éveil du mana", "Accès croisé magie mérité par les actes.", manaStatus.readyToAwaken ? "Prêt" : "Jalons requis", manaStatus.readyToAwaken)
+        );
+        const MeleeCrossTrainingStatus meleeStatus = CrossTrainingSystem::evaluateMeleeCrossTraining(player);
+        screen.addOption(
+            8,
+            "Entraînement corps-à-corps pour mage pur (" + std::to_string(meleeStatus.sessionsDone) + "/" + std::to_string(meleeStatus.sessionsRequired) + ")",
+            "Programme martial de 5 séances (30 PF/séance, 1/jour) : lève le Désavantage en mêlée à 3 séances et stabilise les coups à 5.",
+            meleeStatus.pureMage && !meleeStatus.completed,
+            "training.ground.melee_cross",
+            makeTrainingData(player, "Entraînement mêlée (mage pur)", "Accès croisé corps-à-corps progressif.", meleeStatus.canTrainToday ? Money::formatEconomyUnits(CrossTrainingSystem::MELEE_TRAINING_SESSION_GOLD_COST) : "Suivi", meleeStatus.canTrainToday)
+        );
 
         const int choice = TerminalInterface::askMenuChoiceFromOptions(screen, "Choisis une séance affichée.");
 
@@ -233,6 +253,40 @@ bool TrainingGroundMenu::open(Player& player)
         if (choice == 6)
         {
             player.displaySkillProgress();
+            continue;
+        }
+
+        if (choice == 7)
+        {
+            std::vector<std::string> lines;
+            if (!manaStatus.readyToAwaken)
+            {
+                CrossTrainingSystem::performManaAwakeningRitual(player, lines);
+                showTrainingResult("ÉVEIL DU MANA", "training.ground.mana_awakening.status", lines);
+                continue;
+            }
+            if (!InventoryProtection::confirmLockedMaterialUse(player, "arcane_dust", "Poussière arcanique", "accomplir le rituel d'éveil du mana", "training.ground.mana_awakening.lock_dust")
+                || !InventoryProtection::confirmLockedMaterialUse(player, "sanctuary_candle", "Cierge de veille", "accomplir le rituel d'éveil du mana", "training.ground.mana_awakening.lock_candle"))
+            {
+                showTrainingResult("RITUEL ANNULÉ", "training.ground.mana_awakening.locked", {"Les composants verrouillés restent dans ton sac."});
+                continue;
+            }
+            if (CrossTrainingSystem::performManaAwakeningRitual(player, lines))
+            {
+                changed = true;
+            }
+            showTrainingResult("ÉVEIL DU MANA", "training.ground.mana_awakening.done", lines);
+            continue;
+        }
+
+        if (choice == 8)
+        {
+            std::vector<std::string> lines;
+            if (CrossTrainingSystem::performMeleeCrossTrainingSession(player, lines))
+            {
+                changed = true;
+            }
+            showTrainingResult("ENTRAÎNEMENT MÊLÉE (MAGE PUR)", "training.ground.melee_cross.done", lines);
             continue;
         }
 

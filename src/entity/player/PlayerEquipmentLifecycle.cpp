@@ -374,6 +374,8 @@ std::vector<std::string> Player::applyHeavyVersionAdaptation(DifficultyMode diff
     const bool needsLegacyStarterRepairs = VersionInfo::compare(previousVersion, "3.50.33") < 0;
     const bool needsMaterialMagicTransition = VersionInfo::compare(VersionInfo::currentVersion(), "3.51.15") >= 0
         && VersionInfo::compare(previousVersion, "3.51.15") < 0;
+    const bool needsDndSystemTransition = VersionInfo::compare(VersionInfo::currentVersion(), "3.61.03") >= 0
+        && VersionInfo::compare(previousVersion, "3.61.03") < 0;
 
     // Historical starter-kit repairs belong to the old V3.50.33 transition only.
     // A modern character crossing V3.51.15 must not receive free replacement gear or potions
@@ -456,6 +458,12 @@ std::vector<std::string> Player::applyHeavyVersionAdaptation(DifficultyMode diff
         changes.push_back("Les minerais déjà possédés utilisent désormais leur qualité comme durée de canalisation ; aucune unité n'est dissoute pendant la migration.");
         changes.push_back("Grimoires et parchemins conservés : leurs nouveaux prérequis de niveau, mana, connaissances et langue seront vérifiés seulement lors de l'étude ou de l'utilisation.");
         changes.push_back("Recettes matérielles et Sacrifice matériel sont activés par les nouvelles règles sans modifier rétroactivement l'inventaire.");
+    }
+
+    if (needsDndSystemTransition)
+    {
+        changes.push_back("Transition D&D 2014 (V3.61) : équipement, niveaux, serments et progression sont conservés tels quels.");
+        changes.push_back("Ouvre Personnage -> Attributs pour effectuer le tirage initial 4d6, appliquer les bonus/malus de race et de classe et récupérer tes points rétroactifs.");
     }
 
     if (changes.empty())

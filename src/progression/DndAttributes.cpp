@@ -145,22 +145,22 @@ std::string DndAttributes::getChoiceDescription(int choice)
     switch (choice)
     {
         case 1:
-            return "Augmente légèrement les dégâts de base.";
+            return "Renforce les dégâts au corps-à-corps et la capacité de portage.";
 
         case 2:
-            return "Augmente légèrement le critique. Influence aussi les réflexes, l'initiative et la fuite.";
+            return "Augmente la précision au corps-à-corps et à distance, le critique, les réflexes et la fuite.";
 
         case 3:
-            return "Augmente les PV maximum.";
+            return "Augmente les PV maximum et la résistance aux impacts physiques.";
 
         case 4:
-            return "Prépare la magie, les analyses et certaines évolutions.";
+            return "Augmente le mana maximum, la maîtrise arcanique et l'étude de grimoires.";
 
         case 5:
-            return "Prépare les soins, protections, perception et résistances mentales.";
+            return "Renforce la résistance magique/mentale, les soins reçus et la lecture des failles.";
 
         case 6:
-            return "Prépare les invocations, pactes, dialogues et interactions sociales.";
+            return "Influence la pression psychologique en combat, l'autorité de groupe et les interactions sociales.";
 
         default:
             return "Aucune description.";

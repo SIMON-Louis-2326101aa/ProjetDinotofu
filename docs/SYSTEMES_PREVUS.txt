@@ -10,10 +10,10 @@ Les fonctionnalités déjà terminées appartiennent à CHANGELOG.md / CHANGELOG
 -----------
 - Terminal : mode jouable et référence fonctionnelle.
 - Interface graphique : nouvelle application desktop native Qt6 (`make gui` -> `output/DinotofuGUI`), en cours de développement ; l'ancien prototype HTML/JS a été retiré ; elle ne doit jamais masquer une information indispensable disponible dans le terminal.
-- Version de consolidation actuelle : V3.58.00.
+- Version de consolidation actuelle : V3.61.03.
 - Schéma de sauvegarde : 26.
 - V3.56.00 : les offres de quête distinguent désormais lieu accessible / chance réduite de trouvaille / lieu exact inaccessible, avec confirmation ou blocage selon le cas. Les contrats inter-ville versent seulement une prime logistique unique et plafonnée : aucun voyage gratuit illimité, détour ou retour remboursé.
-- Checkpoint important : V3.58.00.
+- Checkpoint important : V3.61.00.
 - Les systèmes de monnaie physique, mana, trois voies magiques, matériaux élémentaires, Sacrifice matériel, grimoires/parchemins à prérequis, mémoire/rumeurs sourcées, rivaux persistants, réputation locale, serments persistants, objets identifiés/mémoire, techniques combinées de base et progression 1-255 possèdent déjà un moteur actif.
 - V3.51.62 : `WorldRumorSystem` fournit une couche générique de rumeurs/légendes pour n’importe quel sujet (faction, ville, monstre, personnage) avec source, crédibilité, niveau de preuve, confirmations et contradictions. Une rumeur reste distincte d’un fait confirmé ; la fiche historique expose « Rumeurs & légendes » sans omniscience.
 - L'inventaire possède maintenant Épinglé / Verrouillé / Suivi. Favori est réservé aux munitions utilisées par le mode automatique dédié. Munitions et matériaux restent réglés sur « Toujours demander » par défaut ; les automatismes restent optionnels.
@@ -209,35 +209,17 @@ PRIORITÉ 4 — COMBAT, CLAN ET COMPAGNONS
 - Première résistance spirituelle en mort définitive : après échec du secours normal, un personnage dispose une seule fois dans toute sa vie d'une séquence de 3 pastilles de volonté contre 3 échecs. Chaque jet est un d20, réussite sur 13+, soit environ 31,7 % de chance globale de refuser de lâcher prise. La tentative est consommée qu'elle réussisse ou échoue et ne revient jamais à la seconde mort. Une réussite ramène à 1 PV sans créer de clear personnel. La bénédiction de survie léthale reste un recours séparé et encore plus exceptionnel après l'échec de cette résistance.
 - V3.51.18 : amitié/motivation des recrues ajoutée. L'amitié vient de faits vécus ; objectif commun ou amitié forte peuvent exceptionnellement supprimer le salaire. Continuer à relier cette relation aux dialogues sans en faire une statistique farmable facilement.
 - V3.51.26 : les techniques combinées commencent à utiliser une expérience commune réellement vécue : journées de combat partagées et ordres coordonnés uniques par jour, relation réelle, réussite/échec/raté partiel et maîtrise. Les deux tours sont consommés même en cas d'échec. Continuer avec davantage de signatures de duo et adaptation aux boss après stabilisation.
-- Approfondir certains mini-boss rivaux : cicatrices, contre-jeu appris et retours crédibles, toujours avec une source logique de mémoire/rumeur.
-- Ajouter l'apprentissage adaptatif seulement à certains boss et sur des comportements précis ; ne jamais donner une omniscience générale aux boss.
-- Approfondir le combat psychologique : peur, hésitation, reddition, attaque désespérée, loyauté, pression de groupe et négociation.
-- Développer les classes évolutives selon la façon de jouer comme un vrai système central, sans multiplier des évolutions gratuites.
-- Règle d’accès croisé : un personnage non-mage / sans mana ne peut pas lancer de magie tant qu’il n’a pas éveillé son mana via une quête difficile dédiée.
-- Règle d’accès croisé : un mage pur ne devient pas convenable au corps-à-corps par simple changement d’arme ; il doit passer par de vrais entraînements importants et persistants.
-- La voie distance reste volontairement plus mixte : profils physiques et magiques peuvent y progresser avec une difficulté globalement unifiée.
-- Ces accès doivent être prouvés par des faits de jeu (quête/entraînement), jamais accordés gratuitement depuis un menu de classe.
+- V3.61.00 : système complet d'attributs D&D (`DndSystem`, `AttributeMenu`, caps 19 +5/15 niv., cadence 1/2/3/4, échange/20 niv., jet 4d6 équilibré, classes bonus niv. 50/100), jets Avantage/Désavantage (`2d20`), stats/CA ennemis évolutives + règle écart >5 RP, accès croisé Magie (Éveil du mana 3 jalons) / Corps-à-corps (5 séances mage pur) dans `CrossTrainingSystem`, et apprentissage adaptatif non-omniscient + combat psychologique dans `AdaptiveBossLearningSystem`. RESTE : playtester les seuils de CA/précision et relier encore plus d'interactions de rivaux/boss spécifiques.
 
-PRIORITÉ 5 — MORT, HÉRITAGE ET CONSÉQUENCES LONGUES
----------------------------------------------------
-- Enrichir la « mort racontée », surtout en Mortel/Léthal : cause, lieu, adversaire, traces et souvenir final crédible.
-- Ajouter un DeathRecord persistant quand cette narration sera branchée à la vraie mort du personnage.
-- Développer l'héritage uniquement en Mortel/Léthal : tombe, arme transmise, lettre, rumeur, trace de boss, objet avec mémoire.
-- Continuer les cicatrices / traumatismes avec effets réels mesurés selon gravité, sans encourager le joueur à se blesser pour farmer un bonus.
-- Continuer le Destin instable uniquement à partir de traces réellement vécues ; pas de bonus ni de connaissance magique omnisciente.
+PRIORITÉ 5 — MORT, HÉRITAGE ET CONSÉQUENCES LONGUES (BASE V3.60.00 LIVRÉE — RESTE PLAYTEST/DESTIN)
+---------------------------------------------------------------------------------------------------
+- V3.60.00 : mort racontée + `DeathRecord` JSON persistant par compte (schéma 26 conservé), héritage unique et borné strictement en Mortel/Léthal (`DeathStatisticsMenu`), cicatrices/traumatismes anti-farm (plafond 3, filtre niveau adversaire, cooldown 3 jours, effets bornés reliés à `DamageSystem`/`EscapeSystem`/`CombatPotion`), et voie narrative exigeante `Veille contre le seuil` pour la Bénédiction de survie léthale.
+- RESTE : playtester la fréquence des cicatrices/hommages en partie longue et continuer le Destin instable uniquement à partir de traces réellement vécues (sans bonus ni connaissance magique omnisciente).
 
-PRIORITÉ 6 — SERMENTS À APPROFONDIR
------------------------------------
-Le moteur de serments persistants et la rupture à l'église existent déjà. Restent surtout leurs effets/contreparties propres.
-- Flamme gardée : feu/protection avec prix réel.
-- Ombres franches : ruse/morale, jamais camouflage gratuit universel.
-- Pèlerin : voyage/villages avec contraintes de route.
-- Mémoire : interactions avec mémoire du monde sans omniscience.
-- Silence : anti-panique/anti-illusion partiel, jamais immunité générale.
-- Ciel ouvert, Racines, Miroir brisé : contre-jeux partiels à Vol/Entrave/Illusions, jamais immunités gratuites.
-- Témoin, Cicatrices, Héritage, Forge liée, Liens, Rivaux, Destin instable : approfondir leurs effets et contradictions.
-- Donner à chaque rupture un prix cohérent : don, confession, réparation, témoin, perte temporaire, quête ou conséquence sociale selon le serment.
-- Surveiller les contradictions : Sang/Bouclier, Ombres/Silence, Héritage/Mémoire, etc.
+PRIORITÉ 6 — SERMENTS APPROFONDIS (BASE V3.59.00 LIVRÉE — RESTE PLAYTEST/DIALOGUES)
+---------------------------------------------------------------------------------
+- V3.59.00 : `OathSystem` relie désormais les 19 serments à des effets/contreparties bornés (`DamageSystem`, `EscapeSystem`, `CombatPotion`, `CityTravelRules`), des incompatibilités dures (`Sang` <-> `Bouclier`), des tensions spirituelles (`serments_fragilises` avec atténuation défensive) et 4 familles de prix de rupture à l'église (Pénitence thermique, Offrande de route, Aveu public paroissial, Tribut de témoin).
+- RESTE : playtester les pourcentages/coûts en partie réelle et relier davantage de réactions de PNJ spécifiques aux traces de serment rompu lors des futures passes narratives.
 
 PRIORITÉ 7 — QUÊTES, REGISTRES ET STATISTIQUES
 ----------------------------------------------

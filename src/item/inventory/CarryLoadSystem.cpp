@@ -3,6 +3,7 @@
 #include "entity/Player.hpp"
 #include "item/Inventory.hpp"
 #include "item/equipment/EquipmentWeightRules.hpp"
+#include "progression/DndSystem.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -257,8 +258,7 @@ int CarryLoadSystem::capacity(const Player& player)
     if (isPureMageClass(player)) percent -= 10;
     percent = std::clamp(percent, 55, 150);
 
-    const int strength = player.getAttributes().getStrength();
-    const int strengthBonus = std::clamp((strength - 10) / 3, -2, 6);
+    const int strengthBonus = DndSystem::carryCapacityStrengthBonus(player);
     return std::max(20, (base * percent + 50) / 100 + strengthBonus);
 }
 

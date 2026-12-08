@@ -1,6 +1,7 @@
 #include "progression/magic/MagicStudyRules.hpp"
 
 #include "entity/Player.hpp"
+#include "progression/CrossTrainingSystem.hpp"
 #include "progression/TechniqueProgressionRules.hpp"
 #include "progression/language/LanguageSystem.hpp"
 
@@ -50,7 +51,8 @@ namespace
 
     bool hasSpecializedMagicPath(const Player& player)
     {
-        return player.getMagicChannelingStyleLabel() != "Réserve mineure";
+        return player.getMagicChannelingStyleLabel() != "Réserve mineure"
+            || CrossTrainingSystem::hasAwakenedMana(player);
     }
 }
 

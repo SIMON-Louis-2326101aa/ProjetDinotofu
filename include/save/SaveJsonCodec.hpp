@@ -5,6 +5,7 @@
 #define DINOTOFU_SAVE_JSON_CODEC_HPP
 
 #include "character/CharacterRace.hpp"
+#include "core/AppPaths.hpp"
 #include "item/armor/Armor.hpp"
 #include "item/armor/ArmorType.hpp"
 #include "item/consumable/Consumable.hpp"
@@ -21,7 +22,7 @@ namespace SaveJsonCodec
 {
     // EN: Root directory holding accounts, playable/dead characters, bestiary, and exports.
     // FR: Dossier racine contenant les comptes, personnages vivants/morts, bestiaire et exports.
-    inline const std::string SAVE_ROOT = "assets/saves";
+    inline const std::string SAVE_ROOT = AppPaths::savesRoot();
 
     // EN: Escapes quotes and backslashes before writing a string into a JSON field.
     // FR: Échappe les guillemets et antislashs avant d'écrire une chaîne dans un champ JSON.

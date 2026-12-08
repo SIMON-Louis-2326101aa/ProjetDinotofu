@@ -3,6 +3,7 @@
 
 #include "InDevelopmentScreen.hpp"
 #include "../TerminalHandoff.hpp"
+#include "core/AppPaths.hpp"
 
 #include <QFrame>
 #include <QHBoxLayout>
@@ -30,7 +31,7 @@ InDevelopmentScreen::InDevelopmentScreen(
 
     auto* logoLabel = new QLabel(card);
     logoLabel->setAlignment(Qt::AlignCenter);
-    QPixmap logo("assets/branding/dinotofu_site_logo_512.png");
+    QPixmap logo(QString::fromStdString(AppPaths::assetsPath("branding/dinotofu_site_logo_512.png")));
     if (!logo.isNull())
     {
         logoLabel->setPixmap(

@@ -2,6 +2,7 @@
 // FR: AccountScreen.cpp liste les comptes sauvegardés et permet d'en créer, importer ou ouvrir un dans l'interface Qt.
 
 #include "AccountScreen.hpp"
+#include "core/AppPaths.hpp"
 #include "../dialogs/AccountNameDialog.hpp"
 #include "../dialogs/MessageDialog.hpp"
 #include "../screens/AccountActionScreen.hpp"
@@ -74,7 +75,7 @@ AccountScreen::AccountScreen(QWidget* parent)
         QString packagePath = QFileDialog::getExistingDirectory(
             this,
             "Sélectionner le compte extrait",
-            "assets/saves",
+            QString::fromStdString(AppPaths::savesRoot()),
             QFileDialog::ShowDirsOnly
         );
 

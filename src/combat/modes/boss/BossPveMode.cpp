@@ -13,6 +13,7 @@
 #include "combat/ally/RecruitedAllyAftermathSystem.hpp"
 #include "combat/death/LethalTeamRescueSystem.hpp"
 #include "combat/death/LethalSpiritResistanceSystem.hpp"
+#include "combat/ai/AdaptiveBossLearningSystem.hpp"
 
 #include "core/Console.hpp"
 #include "economy/Money.hpp"
@@ -24,6 +25,7 @@
 #include "progression/DifficultyRules.hpp"
 #include "progression/death/DeathPenaltyResult.hpp"
 #include "progression/death/DeathPenaltySystem.hpp"
+#include "progression/death/LegacyAndScarSystem.hpp"
 #include "progression/bestiary/BestiaryRuntimeProgress.hpp"
 #include "progression/blessing/BlessingSystem.hpp"
 #include "combat/loot/LootGenerator.hpp"
@@ -805,6 +807,7 @@ void BossPveMode::run(
     };
 
     player1.beginChallengeCombatTracking();
+    ObservedCombatMemory bossObservedMemory;
 
     while (!player1.isDead() && !boss.isDead())
     {
@@ -907,6 +910,9 @@ void BossPveMode::run(
                 }
                 else
                 {
+                    const int playerHpBeforeTurn = player1.getHp();
+                    const int playerManaBeforeTurn = player1.getMana();
+                    const int bossHpBeforeTurn = boss.getHp();
                     turnFinished = TurnManager::playHumanTurn(
                         player1,
                         boss,
@@ -914,6 +920,44 @@ void BossPveMode::run(
                         BOSS_POTION_HEAL_AMOUNT,
                         BOSS_POTION_DAMAGE_BONUS
                     );
+                    if (turnFinished && !boss.isDead())
+                    {
+                        std::string adaptationLine;
+                        if (player1.getHp() > playerHpBeforeTurn)
+                        {
+                            adaptationLine = AdaptiveBossLearningSystem::observePlayerAction(
+                                bossObservedMemory, boss.getName(), ObservedPlayerHabit::HealingPotion);
+                        }
+                        else if (player1.isInDefensePosture())
+                        {
+                            adaptationLine = AdaptiveBossLearningSystem::observePlayerAction(
+                                bossObservedMemory, boss.getName(), ObservedPlayerHabit::DefensePosture);
+                        }
+                        else if (player1.getMana() < playerManaBeforeTurn)
+                        {
+                            adaptationLine = AdaptiveBossLearningSystem::observePlayerAction(
+                                bossObservedMemory, boss.getName(), ObservedPlayerHabit::MagicCast);
+                        }
+                        else if (boss.getHp() < bossHpBeforeTurn)
+                        {
+                            adaptationLine = AdaptiveBossLearningSystem::observePlayerAction(
+                                bossObservedMemory, boss.getName(), ObservedPlayerHabit::DirectMeleeStrike);
+                        }
+
+                        if (!adaptationLine.empty())
+                        {
+                            if (bossObservedMemory.learnedAcBonusThisTurn > 0)
+                            {
+                                boss.startDefensePosture(8, 2, "Adaptation tactique");
+                            }
+                            showBossPveLines(
+                                "ADAPTATION DU BOSS",
+                                "boss.pve.adaptive_learning",
+                                {adaptationLine},
+                                false
+                            );
+                        }
+                    }
                     if (turnFinished && employerPlayerStartsBossInReserve)
                     {
                         employerPlayerActedAfterReserveStart = true;
@@ -1172,6 +1216,11 @@ void BossPveMode::run(
             }
             if (tryBossFirstLethalSpiritResistance(player1, random, lethalContext))
             {
+                std::vector<std::string> scarLines;
+                if (LegacyAndScarSystem::maybeRecordScar(player1, ScarTrigger::LethalSpiritSurvival, player1.getLevel(), boss.getName(), scarLines))
+                {
+                    MessageScreen::show("CICATRICE DU SEUIL", "combat.boss.scar.lethal_threshold", scarLines, false);
+                }
                 return;
             }
             if (BlessingSystem::tryTriggerLethalSurvival(player1))
@@ -1179,6 +1228,7 @@ void BossPveMode::run(
                 DeathPenaltySystem::displayLethalSurvivalAnomaly();
                 return;
             }
+            LegacyAndScarSystem::recordLastFatalContext(player1, "Chute face à un boss", boss.getName(), "Arène de boss : " + boss.getName());
             player1.recordDeath();
             DeathPenaltySystem::displayLethalDeathCorruption();
             return;
@@ -1212,6 +1262,13 @@ void BossPveMode::run(
         }
 
         player1.recordDeath();
+        {
+            std::vector<std::string> scarLines;
+            if (LegacyAndScarSystem::maybeRecordScar(player1, ScarTrigger::BossTrauma, player1.getLevel(), boss.getName(), scarLines))
+            {
+                MessageScreen::show("CICATRICE DE BOSS", "combat.boss.scar.trauma", scarLines, false);
+            }
+        }
         DeathPenaltyResult deathPenalty = DeathPenaltySystem::applyNonLethalDeathPenalty(
             player1,
             difficulty,

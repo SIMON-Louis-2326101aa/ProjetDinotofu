@@ -9,6 +9,7 @@
 #include "interface/menu/common/MessageScreen.hpp"
 #include "item/equipment/EquipmentWeightRules.hpp"
 #include "progression/DifficultyRules.hpp"
+#include "progression/DndSystem.hpp"
 #include "progression/Level.hpp"
 #include "progression/TitleProgressSystem.hpp"
 
@@ -444,15 +445,46 @@ void Player::levelUp()
     maxDamage += 2;
     criticalDamage += 3;
 
+    const int gainedAttrPoints = DndSystem::pointsGrantedOnLevelUp(level);
+    unspentAttributePoints += gainedAttrPoints;
+
+    std::vector<std::string> levelUpLines = {
+        name + " monte au niveau " + std::to_string(level) + " !",
+        "Ses PV maximum augmentent, mais ses blessures ne disparaissent pas gratuitement.",
+        "PV conservés au même pourcentage : " + std::to_string(hp) + "/" + std::to_string(maxHp) + "."
+    };
+    if (gainedAttrPoints > 0)
+    {
+        levelUpLines.push_back(
+            "Attributs D&D : +" + std::to_string(gainedAttrPoints)
+            + " point à répartir (total dispo : " + std::to_string(unspentAttributePoints)
+            + ", plafond actuel : " + std::to_string(DndSystem::maxStatForLevel(level)) + ")."
+        );
+    }
+    if (level % DndSystem::CAP_STEP_LEVELS == 0)
+    {
+        levelUpLines.push_back(
+            "Palier de maîtrise : le plafond de chaque attribut augmente de +5 (nouveau max : "
+            + std::to_string(DndSystem::maxStatForLevel(level)) + ")."
+        );
+    }
+    if (level % DndSystem::SWAP_INTERVAL_LEVELS == 0)
+    {
+        levelUpLines.push_back("Palier 20 : +1 crédit d'échange d'attribut (1 point transférable si voulu dans Attributs).");
+    }
+    if (level == 50)
+    {
+        levelUpLines.push_back("Palier niveau 50 : une classe bonus est maintenant disponible à choisir dans le menu Attributs !");
+    }
+    if (level >= 100 && !DndSystem::hasLevel100BonusClass(*this))
+    {
+        DndSystem::maybeGrantLevel100BonusClass(*this, levelUpLines);
+    }
+
     MessageScreen::show(
         "NIVEAU SUPÉRIEUR",
         "player.level.up",
-        {
-            name + " monte au niveau " + std::to_string(level) + " !",
-            "Ses PV maximum augmentent, mais ses blessures ne disparaissent pas gratuitement.",
-            "PV conservés au même pourcentage : " + std::to_string(hp) + "/" + std::to_string(maxHp) + ".",
-            "Les attributs avancés dorment encore dans les registres du personnage."
-        },
+        levelUpLines,
         false
     );
 

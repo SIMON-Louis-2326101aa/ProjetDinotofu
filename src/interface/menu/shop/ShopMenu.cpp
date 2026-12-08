@@ -38,6 +38,7 @@
 #include "item/material/Material.hpp"
 #include "quest/Quest.hpp"
 #include "progression/bestiary/BestiaryRuntimeProgress.hpp"
+#include "progression/OathSystem.hpp"
 #include "story/StoryCampaign.hpp"
 #include "world/LocalReputationSystem.hpp"
 #include "world/CityProfileSystem.hpp"
@@ -2253,25 +2254,38 @@ void ShopMenu::open(Player& player)
 
     while (true)
     {
+        const BlacksmithServiceProfile bsProfile = CityArtisanServiceSystem::blacksmithProfileForPlayer(player);
+        const AlchemistServiceProfile alchProfile = CityArtisanServiceSystem::alchemistProfileForPlayer(player);
+        const EnchanterServiceProfile enchProfile = CityArtisanServiceSystem::enchanterProfileForPlayer(player);
+        const TransportServiceProfile transProfile = CityArtisanServiceSystem::transportProfileForPlayer(player);
+
         MenuScreen screen("BOUTIQUES ET COMPTOIRS", "shop.unified.menu");
         screen.addLine("Accès unique : plus de doublon entre comptoirs regroupés et liste complète.");
-        screen.addLine("Choisis une catégorie rapide ou ouvre la liste complète si tu veux tout vérifier.");
-        screen.addLine("Tu n'as plus besoin de retrouver le PNJ exact pour accéder au bon type de service.");
+        screen.addLine(
+            "Qualité locale constatée ici : Forge " + bsProfile.tierLabel + " (" + std::to_string(bsProfile.qualityScore) + "/100)"
+            + " | Alchimie " + alchProfile.tierLabel + " (" + std::to_string(alchProfile.qualityScore) + "/100)"
+            + " | Enchanteur " + enchProfile.tierLabel + " (" + std::to_string(enchProfile.qualityScore) + "/100)"
+            + " | Relais " + transProfile.tierLabel + " (" + std::to_string(transProfile.qualityScore) + "/100)."
+        );
+        if (OathSystem::hasLocalPublicOathBreak(player))
+        {
+            screen.addLine("Ambiance au comptoir : ton aveu public de rupture au registre paroissial circule en ville ; les marchands restent plus froids.");
+        }
         screen.addBackOption("Retour", "shop.unified.back");
         screen.addOption(1, "Liste complète", "Toutes les boutiques disponibles, avec horaires, stocks et services.", true, "shop.unified.full_list");
         screen.addOption(2, "Potions / consommables", "Soins fixes, soins en %, rage, garde, antidotes, fioles et rations.", true, "shop.unified.consumable");
         screen.addOption(3, "Armes", "Armes simples, armes de progression et comparaisons.", true, "shop.unified.weapon");
         screen.addOption(4, "Armures", "Protections, survie et pièces défensives.", true, "shop.unified.armor");
-        screen.addOption(5, "Forge / réparations", "Réparations, kits, matériaux d'atelier et services de forgeron.", true, "shop.unified.blacksmith");
+        screen.addOption(5, "Forge / réparations [" + bsProfile.tierLabel + "]", "Réparations (max " + std::to_string(bsProfile.repairCapPercent) + "%), kits, matériaux d'atelier et services de forgeron.", true, "shop.unified.blacksmith");
         screen.addOption(6, "Matériaux / composants", "Matériaux de base, composants rares et ressources de terrain.", true, "shop.unified.materials");
-        screen.addOption(7, "Plantes / alchimie", "Plantes, recettes, potions avancées et variantes proportionnelles.", true, "shop.unified.alchemy");
+        screen.addOption(7, "Plantes / alchimie [" + alchProfile.tierLabel + "]", "Plantes, recettes, formules locales et potions avancées.", true, "shop.unified.alchemy");
         screen.addOption(8, "Bibliothèque / infos", "Livres, renseignements, dossiers et savoirs achetables.", true, "shop.unified.library");
-        screen.addOption(9, "Transport / voyage", "Rations de route, trajets et services de déplacement.", true, "shop.unified.transport");
+        screen.addOption(9, "Transport / voyage [" + transProfile.tierLabel + "]", "Rations de route, trajets et services de déplacement.", true, "shop.unified.transport");
         screen.addOption(10, "Auberge", "Repos, chambres, repas et services d'auberge.", true, "shop.unified.lodging");
         screen.addOption(11, "Marché noir", "Comptoir risqué, troc et marchandises moins officielles.", true, "shop.unified.black_market");
         screen.addOption(12, "Église / soins", "Soins, bénédictions, malédictions et services religieux.", true, "shop.unified.church");
         screen.addOption(13, "Services de ville", "Papiers, services municipaux, petites démarches et demandes locales.", true, "shop.unified.city_service");
-        screen.addOption(14, "Enchantements", "Améliorations magiques, effets spéciaux et services d'enchanteur.", true, "shop.unified.enchanter");
+        screen.addOption(14, "Enchantements [" + enchProfile.tierLabel + "]", "Améliorations magiques, effets spéciaux et services d'enchanteur.", true, "shop.unified.enchanter");
         screen.addOption(15, "Matériaux de monstres", "Pièces de monstres, revente spécialisée et composants de chasse.", true, "shop.unified.monster_materials");
 
         const int choice = TerminalInterface::askMenuChoiceFromOptions(screen, "Choisis une catégorie de boutique.");

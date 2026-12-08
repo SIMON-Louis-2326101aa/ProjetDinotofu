@@ -3,6 +3,7 @@
 #include "entity/Player.hpp"
 #include "combat/MagicMaterialRules.hpp"
 #include "item/weapon/WeaponType.hpp"
+#include "progression/CrossTrainingSystem.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -55,7 +56,11 @@ int Player::getMaxMana() const
     }
 
     // Everyone has a tiny internal reserve: enough for scrolls/ritual interactions, not sustained spellcasting.
-    return std::max(15, 20 + level + mentalBonus);
+    // Non-mages who complete the mana awakening ritual unlock a real workable mana pool.
+    const int awakeningBonus = CrossTrainingSystem::hasAwakenedMana(*this)
+        ? CrossTrainingSystem::MANA_AWAKENING_BONUS_MAX_MANA
+        : 0;
+    return std::max(15, 20 + level + mentalBonus + awakeningBonus);
 }
 
 int Player::getMana() const

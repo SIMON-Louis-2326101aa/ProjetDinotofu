@@ -8,6 +8,7 @@
 #include "world/LocalReputationSystem.hpp"
 #include "world/CityProfileSystem.hpp"
 #include "world/CityArtisanServiceSystem.hpp"
+#include "progression/OathSystem.hpp"
 
 #include "boss/BossCatalog.hpp"
 
@@ -147,7 +148,9 @@ int CityTravelRules::getTravelTaxCopper(const Player& player, const City& destin
         player.hasCityVaultInCity(destination.getId())
     );
     const TransportServiceProfile originRelay = CityArtisanServiceSystem::transportProfileForPlayer(player);
-    return std::max(1, baseTax * (100 + originRelay.travelTaxModifierPercent) / 100);
+    const int oathTaxModifier = OathSystem::travelTaxModifierPercent(player);
+    const int combinedModifier = std::clamp(originRelay.travelTaxModifierPercent + oathTaxModifier, -30, 35);
+    return std::max(1, baseTax * (100 + combinedModifier) / 100);
 }
 
 int CityTravelRules::getRouteDiscoveryLimit(int distanceKm)

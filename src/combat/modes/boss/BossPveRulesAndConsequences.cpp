@@ -14,6 +14,7 @@
 #include "interface/model/MenuScreen.hpp"
 #include "item/equipment/EquipmentWeightRules.hpp"
 #include "progression/DifficultyRules.hpp"
+#include "progression/DndSystem.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -695,6 +696,11 @@ namespace
         else
         {
             screen.addLine("Palier conseillé atteint ou dépassé : le risque réel dépend encore de l'équipement, des potions, de la difficulté et de ta stratégie.");
+        }
+
+        for (const std::string& readinessLine : DndSystem::buildBossReadinessWarningLines(player, boss))
+        {
+            screen.addLine(readinessLine);
         }
 
         if (DifficultyRules::isPermanentDeath(difficulty, deathRule))

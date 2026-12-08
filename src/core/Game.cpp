@@ -26,7 +26,11 @@
 #include "economy/shop/ShopTransactionSystem.hpp"
 #include "interface/menu/shop/ShopMenu.hpp"
 #include "interface/menu/progression/AttributeMenu.hpp"
+#include "interface/menu/progression/DeathStatisticsMenu.hpp"
 #include "interface/menu/progression/StatisticsMenu.hpp"
+#include "progression/death/LegacyAndScarSystem.hpp"
+#include "progression/DndSystem.hpp"
+#include "progression/statistics/DeathRecord.hpp"
 #include "interface/menu/quest/QuestMenu.hpp"
 #include "interface/menu/quest/QuestDeadlineSupport.hpp"
 #include "interface/menu/InventoryMenu.hpp"
@@ -516,6 +520,7 @@ void Game::run()
     }
 
     configurePartyMode();
+    LegacyAndScarSystem::syncLocalTombRumorsForCity(mainPlayer, accountName);
 
     bool sessionOpen = true;
     while (sessionOpen)
@@ -540,6 +545,10 @@ void Game::run()
                 },
                 false
             );
+        }
+        catch (const QuitGameRequest&)
+        {
+            sessionOpen = false;
         }
     }
 }
@@ -1010,7 +1019,29 @@ void Game::launchSelectedMode()
 
         if (mainPlayer.isDead() && DifficultyRules::isPermanentDeath(selectedDifficulty, selectedDeathRule))
         {
+            std::string fatalCause;
+            std::string fatalKiller;
+            std::string fatalLocation;
+            LegacyAndScarSystem::extractLastFatalContext(mainPlayer, fatalCause, fatalKiller, fatalLocation);
+            const DeathRecordData deathRecord = DeathRecord::buildFromPlayer(
+                mainPlayer,
+                accountName,
+                selectedDifficulty,
+                selectedDeathRule,
+                fatalCause,
+                fatalKiller,
+                fatalLocation
+            );
+            DeathRecord::saveForAccount(deathRecord);
+
             saveCurrentProgress("Mort définitive");
+
+            MessageScreen::show(
+                "MORT RACONTÉE",
+                "death.narrated.final",
+                DeathRecord::buildNarratedDeathLines(deathRecord),
+                false
+            );
 
             if (SaveManager::movePlayableCharacterToDead(accountName, mainPlayer.getName()))
             {
@@ -1187,6 +1218,14 @@ void Game::openQuickCharacterMenu(bool inventoryAvailable)
             "utility.character.stats_compact",
             makeUtilityItemData(mainPlayer, "inspect", "Stats", "Fiche compacte immédiatement lisible.")
         );
+        screen.addOption(
+            12,
+            "Archives des morts, Cicatrices & Héritage",
+            "Consulter tes cicatrices actives, les morts racontées du compte et honorer une tombe en Mortel/Léthal.",
+            true,
+            "utility.character.death_legacy",
+            makeUtilityItemData(mainPlayer, "inspect", "Cicatrices & Héritage", "Archives des morts et stèles d'héritage.")
+        );
 
         const int choice = TerminalInterface::askMenuChoiceFromOptions(screen, "Choisis une option personnage.");
         Console::clear();
@@ -1240,8 +1279,8 @@ void Game::openQuickCharacterMenu(bool inventoryAvailable)
         }
         if (choice == 7)
         {
-            AttributeMenu::displayLockedDevelopmentMessage();
-            Console::waitForEnter();
+            AttributeMenu::open(mainPlayer);
+            saveCurrentProgress("Gestion des attributs D&D");
             Console::clear();
             continue;
         }
@@ -1283,12 +1322,38 @@ void Game::openQuickCharacterMenu(bool inventoryAvailable)
                 ? mainPlayer.getEquippedArmor().getDamageReduction()
                 : 0;
 
+            const DndAttributes& attrs = mainPlayer.getAttributes();
+            std::string bonusClassesLine = "Classes bonus : aucune";
+            if (DndSystem::hasLevel50BonusClass(mainPlayer) || DndSystem::hasLevel100BonusClass(mainPlayer))
+            {
+                bonusClassesLine = "Classes bonus : ";
+                if (DndSystem::hasLevel50BonusClass(mainPlayer))
+                {
+                    bonusClassesLine += "Niv.50 " + DndSystem::level50BonusClassName(mainPlayer);
+                }
+                if (DndSystem::hasLevel100BonusClass(mainPlayer))
+                {
+                    if (DndSystem::hasLevel50BonusClass(mainPlayer)) bonusClassesLine += " | ";
+                    bonusClassesLine += "Niv.100 " + DndSystem::level100BonusClassName(mainPlayer);
+                }
+            }
+
             MessageScreen::show(
                 "STATS",
                 "utility.character.stats_compact.detail",
                 {
                     "Nom : " + mainPlayer.getName(),
                     "Race : " + mainPlayer.getRaceText() + " | Classe : " + mainPlayer.getType() + " | Niveau : " + std::to_string(mainPlayer.getLevel()),
+                    bonusClassesLine,
+                    "Attributs D&D : FOR " + std::to_string(attrs.getStrength())
+                        + " | DEX " + std::to_string(DndSystem::effectiveDexterity(mainPlayer))
+                        + " | CON " + std::to_string(DndSystem::effectiveConstitution(mainPlayer))
+                        + " | INT " + std::to_string(attrs.getIntelligence())
+                        + " | SAG " + std::to_string(attrs.getWisdom())
+                        + " | CHA " + std::to_string(attrs.getCharisma()),
+                    "Classe d'Armure (CA D&D 2014) : " + std::to_string(DndSystem::playerArmorClass(mainPlayer))
+                        + " | Toucher mêlée : +" + std::to_string(DndSystem::playerAttackBonus(mainPlayer, true))
+                        + " | Points à répartir : " + std::to_string(mainPlayer.getUnspentAttributePoints()),
                     "Date actuelle : " + mainPlayer.formatWorldDateLine(),
                     "Moment actuel : " + mainPlayer.formatWorldDayPartLine(),
                     "Argent réel : " + mainPlayer.getInventory().getWalletLine(),
@@ -1306,6 +1371,13 @@ void Game::openQuickCharacterMenu(bool inventoryAvailable)
                 },
                 false
             );
+            continue;
+        }
+        if (choice == 12)
+        {
+            DeathStatisticsMenu::open(mainPlayer, accountName, selectedDifficulty, selectedDeathRule);
+            saveCurrentProgress("Consultation cicatrices et héritage");
+            Console::clear();
             continue;
         }
     }
