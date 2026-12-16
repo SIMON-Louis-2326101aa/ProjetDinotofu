@@ -38,6 +38,9 @@ else
 fi
 
 PARALLEL_DIR="$(mktemp -d /tmp/dinotofu_tests.XXXXXX)"
+TEST_CACHE_DIR="${TMPDIR:-/tmp}/dinotofu_tests_cache_$(id -u)"
+mkdir -p "$TEST_CACHE_DIR"
+
 cleanup() {
     local pid
     while read -r pid; do
@@ -49,11 +52,44 @@ cleanup() {
 trap cleanup EXIT
 
 declare -A TEST_PIDS
-MAX_BG_TESTS="${DINOTOFU_TEST_JOBS:-8}"
+DEFAULT_JOBS="$(nproc 2>/dev/null || echo 8)"
+MAX_BG_TESTS="${DINOTOFU_TEST_JOBS:-$DEFAULT_JOBS}"
 throttle_bg_tests() {
     while (( $(jobs -pr | wc -l) >= MAX_BG_TESTS )); do
         wait -n || true
     done
+}
+
+test_bin_is_fresh() {
+    local bin="$1"
+    local dep="$2"
+    local key_file="$3"
+    local expected_key="$4"
+    local src="$5"
+    shift 5
+    local extra_link=("$@")
+
+    [[ -x "$bin" && -f "$key_file" && -f "$dep" ]] || return 1
+    [[ "$(cat "$key_file" 2>/dev/null || true)" == "$expected_key" ]] || return 1
+    [[ "$bin" -nt "$src" ]] || return 1
+
+    local item
+    for item in "${extra_link[@]}"; do
+        if [[ "$item" != -* && -e "$item" ]]; then
+            [[ "$bin" -nt "$item" ]] || return 1
+        fi
+    done
+
+    # Verify all tracked header dependencies from the .d file
+    local dep_paths
+    dep_paths="$(sed -e 's/^[^:]*://' -e 's/\\$//' "$dep" | tr ' \t' '\n' | sed '/^$/d')"
+    local h
+    while IFS= read -r h; do
+        if [[ -e "$h" && "$h" -nt "$bin" ]]; then
+            return 1
+        fi
+    done <<< "$dep_paths"
+    return 0
 }
 
 run_bg_test() {
@@ -62,15 +98,26 @@ run_bg_test() {
     local src="$2"
     shift 2
     local extra_link=("$@")
-    local bin="$PARALLEL_DIR/${test_id}.bin"
+    local bin="$TEST_CACHE_DIR/${test_id}.bin"
+    local dep="$TEST_CACHE_DIR/${test_id}.d"
+    local key_file="$TEST_CACHE_DIR/${test_id}.key"
+    local cache_key="${TEST_ROOT_DIR}|${TEST_CXX}|${CXX_STD_FLAG}|${src}|${extra_link[*]}|${TEST_LDFLAGS[*]}"
     local log="$PARALLEL_DIR/${test_id}.log"
     local run_dir="$PARALLEL_DIR/run_${test_id}"
     mkdir -p "$run_dir"
 
     (
-        if ! "${TEST_CXX_CMD[@]}" "$CXX_STD_FLAG" -Wall -Wextra -Iinclude "$src" "${extra_link[@]}" "${TEST_LDFLAGS[@]}" -o "$bin" >"$log" 2>&1; then
-            echo "COMPILE_ERROR" > "$PARALLEL_DIR/${test_id}.status"
-            exit 1
+        if ! test_bin_is_fresh "$bin" "$dep" "$key_file" "$cache_key" "$src" "${extra_link[@]}"; then
+            local tmp_bin="$TEST_CACHE_DIR/${test_id}.tmp.$$"
+            local tmp_dep="$TEST_CACHE_DIR/${test_id}.d.tmp.$$"
+            if ! "${TEST_CXX_CMD[@]}" "$CXX_STD_FLAG" -Wall -Wextra -Iinclude -MMD -MP -MF "$tmp_dep" "$src" "${extra_link[@]}" "${TEST_LDFLAGS[@]}" -o "$tmp_bin" >"$log" 2>&1; then
+                rm -f "$tmp_bin" "$tmp_dep"
+                echo "COMPILE_ERROR" > "$PARALLEL_DIR/${test_id}.status"
+                exit 1
+            fi
+            mv -f "$tmp_bin" "$bin"
+            mv -f "$tmp_dep" "$dep"
+            printf '%s' "$cache_key" > "$key_file"
         fi
         if ! ( cd "$run_dir" && "$bin" </dev/null >"$log" 2>&1 ); then
             echo "RUN_ERROR" > "$PARALLEL_DIR/${test_id}.status"
@@ -233,6 +280,8 @@ run_bg_test "oath_system" "tests/OathSystemTest.cpp" "$PROJECT_OBJECTS"
 run_bg_test "death_legacy_scar" "tests/DeathLegacyAndScarSystemTest.cpp" "$PROJECT_OBJECTS"
 run_bg_test "core_utils_settings" "tests/CoreUtilitiesAndSettingsTest.cpp" "$PROJECT_OBJECTS"
 run_bg_test "dnd_cross_training" "tests/DndAndCrossTrainingSystemTest.cpp" "$PROJECT_OBJECTS"
+run_bg_test "clan_hq_tiers45_mastery" "tests/ClanHeadquartersTiers45AndMasteryTest.cpp" "$PROJECT_OBJECTS"
+run_bg_test "home_romance_expansion" "tests/HomeRomanceAndExpansionTest.cpp" "$PROJECT_OBJECTS"
 
 VERSION="$(bash ./scripts/get_version.sh)"
 [[ -n "$VERSION" ]] || fail "version introuvable"
@@ -1001,7 +1050,9 @@ wait_bg_test "core_utils_settings" "test TextUtils, AppPaths et paramètres de c
 ! grep -q 'std::exit(0);' src/core/GameSettingsAndGuideMenu.cpp || fail "std::exit(0) brutal encore présent dans GameSettingsAndGuideMenu.cpp"
 grep -q 'QuitGameRequest' src/core/Game.cpp || fail "QuitGameRequest non géré proprement dans Game.cpp"
 grep -q 'advanceTraumaTherapy' src/interface/menu/shop/ChurchServiceMenu.cpp || fail "suivi d'apaisement des traumatismes non relié à l'église"
-pass "TextUtils UTF-8, AppPaths, paramètres pauses/couleurs, sortie propre QuitGameRequest, suivi traumatisme et rumeurs de stèles validés"
+grep -q 'UiLocalizationSystem::openLanguageSelector' src/save/menu/AccountMenu.cpp || fail "sélecteur de langue d'entrée non relié à AccountMenu"
+grep -q 'UiLocalizationSystem::translate' src/interface/TerminalInterface.cpp || fail "traduction centrale non reliée à TerminalInterface"
+pass "TextUtils UTF-8, AppPaths, paramètres pauses/couleurs, sortie propre QuitGameRequest, suivi traumatisme, rumeurs de stèles et socle multilingue d'entrée validés"
 wait_bg_test "dnd_cross_training" "test système D&D, précision/CA ennemis, avantage/désavantage, accès croisé et adaptation non-omnisciente en échec"
 grep -q 'AttributeMenu::open(mainPlayer)' src/core/Game.cpp || fail "AttributeMenu non activé dans Game.cpp"
 grep -q 'DndSystem::resolvePlayerAttackCheck' src/combat/action/CombatAttack.cpp || fail "jet d'attaque D&D / précision DEX / écart >5 non relié à CombatAttack"
@@ -1011,5 +1062,16 @@ grep -q 'DndSystem::buildBossReadinessWarningLines' src/combat/modes/boss/BossPv
 grep -q 'AdaptiveBossLearningSystem::observePlayerAction' src/combat/modes/boss/BossPveMode.cpp || fail "adaptation live du boss non reliée à BossPveMode"
 grep -q 'DndSystem::resolveEnemyAttackCheck' src/combat/action/CombatAttack.cpp || fail "symétrie jet d'attaque ennemi vs CA joueur absente de CombatAttack"
 pass "système D&D (6 attributs, caps, 4d6, CA 2014 + CON armure + prérequis FOR/CON, symétrie CA joueur, avantage/désavantage, CA ennemis, écart >5 RP, prévention boss, classes bonus 50/100), accès croisé et adaptation live boss validés"
+wait_bg_test "clan_hq_tiers45_mastery" "test maîtrises organiques d'action, armes distance DEX/FOR et QG de clan paliers 4-5 en échec"
+grep -q 'ActionMasterySystem::recordPractice' src/combat/action/CombatAttack.cpp || fail "maîtrises organiques non reliées à CombatAttack"
+grep -q 'DndSystem::evaluateRangedWeaponProfile' src/combat/action/CombatAttack.cpp || fail "profil custom DEX/FOR des armes à distance non relié à CombatAttack"
+grep -q 'ClanAlchemistSystem::craftRecipe' src/interface/menu/quest/QuestClanHeadquartersMenu.cpp || fail "alchimiste de clan non relié au menu QG"
+grep -q 'ClanHeadquartersSystem::resolveRivalry' src/interface/menu/quest/QuestClanHeadquartersMenu.cpp || fail "rivalités de clans télégraphiées non reliées au menu QG"
+pass "maîtrises organiques par pratique, armes distance DEX/FOR et QG de clan complet (paliers 4-5, alchimiste, mentorat forge II, modules, spécialisation, Bar II, rivalités) validés"
+wait_bg_test "home_romance_expansion" "test Parade réflexe, posture arc, nuit D&D, spécialités recrues/convois et maison/cohabitation/mariage PNJ en échec"
+grep -q 'HomeLifeAndRomanceSystem::completeMarriageProposal' src/interface/menu/quest/QuestWorldMenuSupport.cpp || fail "quête Bague de Lien et mariage PNJ non reliés au menu Maison"
+grep -q 'HomeLifeAndRomanceSystem::setClosestAllyResident' src/interface/menu/quest/QuestWorldMenuSupport.cpp || fail "cohabitation bornée allié proche non reliée au menu Maison"
+grep -q 'ClanHeadquartersSystem::dispatchIntercityConvoy' src/interface/menu/quest/QuestClanHeadquartersMenu.cpp || fail "convois inter-villes de clan non reliés au menu QG"
+pass "Parade réflexe, affinités innées, posture arc, visibilité nocturne D&D, convois/spécialités recrues QG et foyer complet (cohabitation bornée, orientations PNJ, Bague de Lien, mariage et revenus foyer) validés"
 
 echo "Tous les tests Dinotofu sont passés."

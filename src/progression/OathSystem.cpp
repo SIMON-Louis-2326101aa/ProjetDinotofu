@@ -6,6 +6,7 @@
 #include "progression/OathSystem.hpp"
 
 #include "combat/system/CombatClassSystem.hpp"
+#include "core/CanonicalJournalUtils.hpp"
 #include "economy/Money.hpp"
 #include "entity/Player.hpp"
 #include "item/equipment/EquipmentWeightRules.hpp"
@@ -56,15 +57,7 @@ namespace
 
     int canonicalCategoryKeyTotal(const Player& player, const std::string& category, const std::string& key)
     {
-        int total = 0;
-        for (const PlayerJournalRecord& record : player.getCanonicalJournalRecords())
-        {
-            if (record.category == category && record.key == key && record.count > 0)
-            {
-                total += record.count;
-            }
-        }
-        return total;
+        return std::max(0, CanonicalJournalUtils::recordCount(player, category, key));
     }
 
     bool isWearingHeavyArmor(const Player& player)

@@ -7,8 +7,23 @@
 #ifndef INCLUDE_COMBAT_ROLE_COMBATROLESYSTEM_HPP
 #define INCLUDE_COMBAT_ROLE_COMBATROLESYSTEM_HPP
 
-#include "combat/role/CombatRole.hpp"
 #include "entity/Entity.hpp"
+
+#include <string>
+
+enum class CombatRole
+{
+    Tank,
+    Healer,
+    DamageDealer,
+    Assassin,
+    Summoner,
+    Support,
+    Hybrid,
+    Unknown
+};
+
+std::string combatRoleToText(CombatRole role);
 
 class CombatRoleSystem
 {

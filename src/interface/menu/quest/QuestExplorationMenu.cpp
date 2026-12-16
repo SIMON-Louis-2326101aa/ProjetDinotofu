@@ -12,6 +12,7 @@
 #include "interface/menu/quest/QuestClientNavigationSupport.hpp"
 #include "interface/menu/quest/QuestStorySupport.hpp"
 #include "interface/menu/quest/QuestPresentationSupport.hpp"
+#include "progression/ActionMasterySystem.hpp"
 #include "progression/DndSystem.hpp"
 
 #include "adventure/flavor/ExplorationBiomeFlavor.hpp"
@@ -3159,6 +3160,8 @@ namespace
                     );
                 }
                 recordBiomeFieldObservation(biome, ExplorationBiomeFlavor::environmentalObservation(biome.name));
+                const std::string obsMasteryNote = ActionMasterySystem::recordPractice(player, ActionMasteryKind::DetailObservation, 1);
+                if (!obsMasteryNote.empty()) lines.push_back(obsMasteryNote);
                 appendExplorationQuestProgressLine(player, biome, 2, lines, "L'observation prudente fait progresser le journal");
                 showExplorationNotice("OBSERVATION", "exploration.event.hazard.observe", lines);
                 return;
@@ -3167,18 +3170,31 @@ namespace
             if (choice == 2)
             {
                 const int wisdomBonus = DndSystem::wisdomExplorationVigilanceBonusPercent(player);
-                int successChance = std::clamp(62 + intensity.carefulBonus * 4 + wisdomBonus, 20, 95);
+                const int trapBonus = ActionMasterySystem::trapSenseAvoidanceBonusPercent(player);
+                const int forageBonus = ActionMasterySystem::wildernessForagingBonusPercent(player);
+                int successChance = std::clamp(62 + intensity.carefulBonus * 4 + wisdomBonus + trapBonus / 2, 20, 96);
                 if (random.between(1, 100) <= successChance)
                 {
                     std::vector<std::string> rewardLines = {
-                        wisdomBonus >= 3
-                            ? "Ta vigilance (Sagesse) lit le piège naturel avant qu'il ne claque : tu récupères sans réveiller toute la zone."
+                        (wisdomBonus >= 3 || trapBonus >= 8)
+                            ? "Ta vigilance (Sagesse / Sixième sens des pièges) lit le piège naturel avant qu'il ne claque : tu récupères sans réveiller toute la zone."
                             : "Tu récupères sans réveiller toute la zone.",
                         addExplorationMaterial(player, biome.commonMaterialId, applyExplorationQuantityBonus(1, intensity), chooseExplorationQuality(random, true))
                     };
-                    if (random.between(1, 100) <= 28)
+                    if (random.between(1, 100) <= std::min(65, 28 + forageBonus))
                     {
                         rewardLines.push_back(addExplorationMaterial(player, biome.rareMaterialId, 1, chooseExplorationQuality(random, true)));
+                    }
+                    const std::string detailMasteryNote = ActionMasterySystem::recordPractice(player, ActionMasteryKind::DetailObservation, 1);
+                    if (!detailMasteryNote.empty()) rewardLines.push_back(detailMasteryNote);
+                    const std::string trapNote = ActionMasterySystem::recordPractice(player, ActionMasteryKind::TrapSense, 1);
+                    if (!trapNote.empty()) rewardLines.push_back(trapNote);
+                    const std::string forageNote = ActionMasterySystem::recordPractice(player, ActionMasteryKind::WildernessForaging, 1);
+                    if (!forageNote.empty()) rewardLines.push_back(forageNote);
+                    if (player.getCurrentDayPartName() == "Nuit")
+                    {
+                        const std::string nightNote = ActionMasterySystem::recordPractice(player, ActionMasteryKind::NightInstinct, 1);
+                        if (!nightNote.empty()) rewardLines.push_back(nightNote);
                     }
                     appendExplorationQuestProgressLine(player, biome, 2, rewardLines, "Le terrain récupéré proprement fait progresser le journal");
                     showExplorationNotice("RÉCUPÉRATION RÉUSSIE", "exploration.event.hazard.collect_success", rewardLines);

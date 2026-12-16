@@ -15,6 +15,7 @@
 
 #include "item/consumable/Consumable.hpp"
 #include "item/consumable/ConsumableType.hpp"
+#include "progression/ActionMasterySystem.hpp"
 #include "progression/OathSystem.hpp"
 #include "progression/DndSystem.hpp"
 #include "progression/death/LegacyAndScarSystem.hpp"
@@ -65,17 +66,27 @@ bool CombatPotion::executeHealingPotion(
         std::vector<std::string> scarNotes;
         const int scarHealModifier = LegacyAndScarSystem::healingModifierPercent(*player, scarNotes);
         const int wisdomHealBonus = DndSystem::healingWisdomBonusPercent(*player);
-        const int totalHealModifier = std::clamp(oathHealModifier + scarHealModifier + wisdomHealBonus, -25, 20);
+        const int firstAidBonus = ActionMasterySystem::fieldFirstAidHealBonusPercent(*player);
+        const int totalHealModifier = std::clamp(oathHealModifier + scarHealModifier + wisdomHealBonus + firstAidBonus, -25, 35);
         const int effectiveHeal = announcedHeal > 0
             ? std::max(1, announcedHeal * (100 + totalHealModifier) / 100)
             : 0;
         player->heal(effectiveHeal);
+        const std::string firstAidMsg = ActionMasterySystem::recordPractice(*player, ActionMasteryKind::FieldFirstAid, 1);
         ThreatSystem::markSelfHealingAction(*player);
 
         std::vector<std::string> healLines = {
             player->getName() + " utilise : " + potion.getName() + ".",
             "Soin annoncé : " + potion.getPowerDisplayText() + "."
         };
+        if (firstAidBonus > 0)
+        {
+            healLines.push_back("Premiers secours de terrain : +" + std::to_string(firstAidBonus) + "% d'efficacité.");
+        }
+        if (!firstAidMsg.empty())
+        {
+            healLines.push_back(firstAidMsg);
+        }
         for (const std::string& note : oathNotes)
         {
             healLines.push_back(note);

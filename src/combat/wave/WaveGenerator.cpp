@@ -5,7 +5,6 @@
 
 #include "combat/wave/WaveGenerator.hpp"
 
-#include "combat/wave/WaveRules.hpp"
 #include "entity/MonsterCatalog.hpp"
 #include "progression/DifficultyRules.hpp"
 
@@ -13,6 +12,20 @@
 
 namespace
 {
+    constexpr int MIN_WAVE_SIZE = 2;
+    constexpr int MAX_WAVE_SIZE = 10;
+
+    int waveSizeForPlayerLevel(int playerLevel)
+    {
+        const int size = MIN_WAVE_SIZE + (playerLevel / 2);
+        return std::clamp(size, MIN_WAVE_SIZE, MAX_WAVE_SIZE);
+    }
+
+    int monsterLevelForPlayerLevel(int playerLevel, int variation)
+    {
+        return std::clamp(playerLevel + variation, 1, 99);
+    }
+
     // EN: evolvedMonsterChanceForPlayerLevel declares or implements a focused behavior used by this module.
     // FR: evolvedMonsterChanceForPlayerLevel déclare ou implémente un comportement précis utilisé par ce module.
     int evolvedMonsterChanceForPlayerLevel(int playerLevel)
@@ -118,7 +131,7 @@ EnemyCombatQueue WaveGenerator::createWaveForPlayer(
 {
     EnemyCombatQueue wave;
 
-    int waveSize = WaveRules::getWaveSizeForPlayerLevel(player.getLevel());
+    int waveSize = waveSizeForPlayerLevel(player.getLevel());
 
     for (int i = 0; i < waveSize; ++i)
     {
@@ -137,7 +150,7 @@ EnemyCombatQueue WaveGenerator::createWaveForPlayer(
         }
         int levelVariation = random.between(-allowedVariation, allowedVariation);
 
-        int monsterLevel = WaveRules::getMonsterLevelForPlayerLevel(
+        int monsterLevel = monsterLevelForPlayerLevel(
             player.getLevel(),
             levelVariation
         );

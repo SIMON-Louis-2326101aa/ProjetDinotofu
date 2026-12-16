@@ -11,6 +11,7 @@
 #include "entity/Player.hpp"
 #include "interface/menu/common/MessageScreen.hpp"
 #include "interface/GuiDebugExporter.hpp"
+#include "interface/TerminalColorizer.hpp"
 #include "interface/TerminalInterface.hpp"
 #include "interface/model/CombatStateSnapshot.hpp"
 
@@ -24,6 +25,8 @@ void CombatDisplay::displayCombatResult(
 {
     const Player* p1 = dynamic_cast<const Player*>(&combattant1);
     const Player* p2 = dynamic_cast<const Player*>(&combattant2);
+    if (p1 == nullptr) TerminalColorizer::registerEnemyName(combattant1.getName());
+    if (p2 == nullptr) TerminalColorizer::registerEnemyName(combattant2.getName());
     const bool concise = (p1 != nullptr && p1->usesConciseCombatDisplay())
         || (p2 != nullptr && p2->usesConciseCombatDisplay())
         || TerminalInterface::isConciseCombatDisplay();
@@ -157,6 +160,21 @@ GuiCombatStateSnapshot CombatDisplay::buildWavePartySnapshot(
 
 void CombatDisplay::displayCombatState(const GuiCombatStateSnapshot& snapshot, bool waitAndClear)
 {
+    for (const GuiCombatUnitSnapshot& unit : snapshot.playerUnits)
+    {
+        TerminalColorizer::registerAllyName(unit.name);
+    }
+    std::vector<std::string> enemies;
+    enemies.reserve(snapshot.enemyUnits.size());
+    for (const GuiCombatUnitSnapshot& unit : snapshot.enemyUnits)
+    {
+        enemies.push_back(unit.name);
+    }
+    if (!enemies.empty())
+    {
+        TerminalColorizer::setEnemyNames(enemies);
+    }
+
     GuiDebugExporter::exportCombat(snapshot);
 
     MessageScreen::show(

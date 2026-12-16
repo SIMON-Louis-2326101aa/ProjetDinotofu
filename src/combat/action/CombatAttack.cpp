@@ -13,6 +13,7 @@
 #include "combat/action/SpecialCombatEffects.hpp"
 #include "combat/ai/AdaptiveBossLearningSystem.hpp"
 #include "combat/profile/MonsterBehaviorProfile.hpp"
+#include "progression/ActionMasterySystem.hpp"
 #include "progression/DndSystem.hpp"
 #include "entity/Player.hpp"
 #include "entity/Boss.hpp"
@@ -20,6 +21,7 @@
 #include "item/weapon/WeaponType.hpp"
 #include "item/inventory/CarryLoadSystem.hpp"
 #include "story/HestiaSoulArtifactSystem.hpp"
+#include "interface/TerminalColorizer.hpp"
 #include "interface/menu/common/MessageScreen.hpp"
 
 #include <iostream>
@@ -399,6 +401,15 @@ void CombatAttack::executeBoostedAttack(
     int damageBonus
 )
 {
+    if (dynamic_cast<Player*>(&attacker) == nullptr)
+    {
+        TerminalColorizer::registerEnemyName(attacker.getName());
+    }
+    if (dynamic_cast<Player*>(&defender) == nullptr)
+    {
+        TerminalColorizer::registerEnemyName(defender.getName());
+    }
+
     attacker.processStatusTickAtTurnStart();
     if (attacker.isDead())
     {
@@ -723,9 +734,35 @@ void CombatAttack::executeBoostedAttack(
             {
                 parryLines.push_back(psych.rpLine);
             }
+            const std::string dodgeNote = ActionMasterySystem::recordPractice(
+                *defendingPlayerIdentity,
+                defendingPlayerIdentity->isInDefensePosture()
+                    ? ActionMasteryKind::ReflexParry
+                    : ActionMasteryKind::AcrobaticEvasion,
+                1
+            );
+            if (!dodgeNote.empty())
+            {
+                parryLines.push_back(dodgeNote);
+            }
             MessageScreen::show("ASSAUT DÉVIÉ", "combat.attack.dnd.enemy_missed_ac", parryLines, false);
             DefensePostureSystem::tryCounterAfterMiss(defender, attacker, random);
             return;
+        }
+        if (rawDamage >= std::max(6, defendingPlayerIdentity->getMaxHp() / 10))
+        {
+            ActionMasterySystem::recordPractice(*defendingPlayerIdentity, ActionMasteryKind::BattlefieldGrit, 1);
+        }
+        const bool incomingMagical = DndSystem::isArcaneAttackActive()
+            || textContainsAny(attacker.getName(), {"mage", "sorc", "liche", "élémentaire", "elementaire", "démon", "demon", "spectre", "arcan"});
+        if (incomingMagical)
+        {
+            const int wardPct = ActionMasterySystem::spellwardMagicReductionPercent(*defendingPlayerIdentity);
+            if (wardPct > 0)
+            {
+                rawDamage = std::max(1, rawDamage * (100 - wardPct) / 100);
+            }
+            ActionMasterySystem::recordPractice(*defendingPlayerIdentity, ActionMasteryKind::SpellwardInstinct, 1);
         }
         if (enemyCheck.outcome == AttackCheckOutcome::CriticalHit)
         {
@@ -798,7 +835,72 @@ void CombatAttack::executeBoostedAttack(
         }
         if (dndCheck.advantageSavedHit || (dndCheck.outcome == AttackCheckOutcome::CriticalHit && dndCheck.gapAboveMaxRoll > 0))
         {
-            dndHitNotes = dndCheck.rpLines;
+            dndHitNotes.insert(dndHitNotes.end(), dndCheck.rpLines.begin(), dndCheck.rpLines.end());
+        }
+        if (DndSystem::isArcaneAttackActive())
+        {
+            const std::string arcaneNote = ActionMasterySystem::recordPractice(
+                *attackingPlayerIdentity,
+                ActionMasteryKind::ArcaneFocus,
+                1
+            );
+            if (!arcaneNote.empty()) dndHitNotes.push_back(arcaneNote);
+        }
+        else if (!meleeStrike)
+        {
+            const std::string aimNote = ActionMasterySystem::recordPractice(
+                *attackingPlayerIdentity,
+                ActionMasteryKind::InstinctiveAim,
+                1
+            );
+            if (!aimNote.empty()) dndHitNotes.push_back(aimNote);
+        }
+        else if (attackingPlayerIdentity->hasEquippedWeapon()
+            && (attackingPlayerIdentity->getEquippedWeapon().getType() == WeaponType::Axe
+                || textContainsAny(attackingPlayerIdentity->getEquippedWeapon().getName(), {"lourd", "deux mains", "marteau", "espadon", "hallebarde", "massue"})))
+        {
+            const int heavyBonus = ActionMasterySystem::heavyWeaponMomentumDamageBonus(*attackingPlayerIdentity);
+            if (heavyBonus > 0)
+            {
+                rawDamage += heavyBonus;
+                dndHitNotes.push_back("Élan d'arme lourde : +" + std::to_string(heavyBonus) + " dégâts.");
+            }
+            const std::string heavyNote = ActionMasterySystem::recordPractice(
+                *attackingPlayerIdentity,
+                ActionMasteryKind::HeavyWeaponMomentum,
+                1
+            );
+            if (!heavyNote.empty()) dndHitNotes.push_back(heavyNote);
+        }
+
+        if (allyFlankingAdvantage)
+        {
+            const int flankBonus = ActionMasterySystem::tacticalFlankingAllyDamageBonus(*attackingPlayerIdentity, activeAllies);
+            if (flankBonus > 0)
+            {
+                rawDamage += flankBonus;
+                dndHitNotes.push_back("Lecture de tenaille : +" + std::to_string(flankBonus) + " dégâts avec tes alliés.");
+            }
+            const std::string flankNote = ActionMasterySystem::recordPractice(
+                *attackingPlayerIdentity,
+                ActionMasteryKind::TacticalFlanking,
+                1
+            );
+            if (!flankNote.empty()) dndHitNotes.push_back(flankNote);
+        }
+
+        const int anatomyCritBonus = ActionMasterySystem::monsterAnatomyCritBonusPercent(*attackingPlayerIdentity);
+        if (!critical && anatomyCritBonus > 0 && random.between(1, 100) <= anatomyCritBonus)
+        {
+            critical = true;
+            dndHitNotes.push_back("Lecture anatomique : faille repérée sur " + defender.getName() + " (coup critique !).");
+        }
+        ActionMasterySystem::recordPractice(*attackingPlayerIdentity, ActionMasteryKind::MonsterAnatomyReading, 1);
+        ActionMasterySystem::recordPractice(*attackingPlayerIdentity, ActionMasteryKind::QuickFootwork, 1);
+        if (attackingPlayerIdentity->getCurrentDayPartName() == "Nuit")
+        {
+            const std::string nightNote = ActionMasterySystem::recordPractice(*attackingPlayerIdentity, ActionMasteryKind::NightInstinct, 1);
+            if (!nightNote.empty()) dndHitNotes.push_back(nightNote);
         }
     }
 
@@ -851,6 +953,14 @@ void CombatAttack::executeBoostedAttack(
         else if (isMeleeWeapon)
         {
             flatBonus += DndSystem::meleeStrengthBonusDamage(*attackingPlayerIdentity);
+        }
+        else if (attackingPlayerIdentity->hasEquippedWeapon())
+        {
+            const RangedWeaponCombatProfile rangedProfile = DndSystem::evaluateRangedWeaponProfile(
+                *attackingPlayerIdentity,
+                attackingPlayerIdentity->getEquippedWeapon()
+            );
+            flatBonus += rangedProfile.bonusDamage;
         }
         const std::string attackerMorphology = attackingPlayerIdentity->getBodyMorphology();
         if (attackingPlayerIdentity->hasEquippedWeapon())

@@ -1,6 +1,7 @@
 #include "combat/ally/RecruitedAllyCombatRoster.hpp"
 #include "story/HestiaCompanionSystem.hpp"
 
+#include "core/CanonicalJournalUtils.hpp"
 #include "entity/Player.hpp"
 #include "entity/player/PlayerHistoryTypes.hpp"
 #include "combat/ally/RecruitedAllyConditionSystem.hpp"
@@ -13,65 +14,19 @@
 
 namespace
 {
+    using CanonicalJournalUtils::intField;
+    using CanonicalJournalUtils::stableHash;
+    using CanonicalJournalUtils::stringField;
+
     int journalCount(const Player& player, const std::string& category, const std::string& key)
     {
-        for (const PlayerJournalRecord& record : player.getCanonicalJournalRecords())
-        {
-            if (record.category == category && record.key == key)
-            {
-                return record.count;
-            }
-        }
-        return 0;
+        return CanonicalJournalUtils::recordCount(player, category, key);
     }
 
     std::string journalLabel(const Player& player, const std::string& category, const std::string& key, const std::string& fallback = "")
     {
-        for (const PlayerJournalRecord& record : player.getCanonicalJournalRecords())
-        {
-            if (record.category == category && record.key == key)
-            {
-                return record.label.empty() ? fallback : record.label;
-            }
-        }
-        return fallback;
-    }
-
-    std::string stringField(const std::string& label, const std::string& fieldName, const std::string& fallback)
-    {
-        const std::string marker = fieldName + "=";
-        const std::size_t pos = label.find(marker);
-        if (pos == std::string::npos) return fallback;
-        const std::size_t start = pos + marker.size();
-        std::size_t end = label.find(" | ", start);
-        if (end == std::string::npos) end = label.size();
-        if (end <= start) return fallback;
-        return label.substr(start, end - start);
-    }
-
-    int intField(const std::string& label, const std::string& fieldName, int fallback)
-    {
-        const std::string marker = fieldName + "=";
-        const std::size_t pos = label.find(marker);
-        if (pos == std::string::npos) return fallback;
-        std::size_t start = pos + marker.size();
-        std::size_t end = start;
-        if (end < label.size() && label[end] == '-') ++end;
-        while (end < label.size() && std::isdigit(static_cast<unsigned char>(label[end]))) ++end;
-        if (end <= start) return fallback;
-        try { return std::stoi(label.substr(start, end - start)); }
-        catch (...) { return fallback; }
-    }
-
-    unsigned int stableHash(const std::string& seed)
-    {
-        unsigned int hash = 2166136261u;
-        for (unsigned char c : seed)
-        {
-            hash ^= c;
-            hash *= 16777619u;
-        }
-        return hash;
+        const std::string label = CanonicalJournalUtils::recordLabel(player, category, key, fallback);
+        return label.empty() ? fallback : label;
     }
 
     int initialHealthPercent(const std::string& recruitName)

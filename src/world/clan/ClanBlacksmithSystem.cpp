@@ -1,6 +1,7 @@
 #include "world/clan/ClanBlacksmithSystem.hpp"
 
 #include "character/RandomNameGenerator.hpp"
+#include "core/CanonicalJournalUtils.hpp"
 #include "core/Random.hpp"
 #include "entity/Player.hpp"
 #include "item/Inventory.hpp"
@@ -15,35 +16,9 @@
 
 namespace
 {
-    int recordCount(const Player& player, const std::string& category, const std::string& key)
-    {
-        for (const PlayerJournalRecord& record : player.getCanonicalJournalRecords())
-        {
-            if (record.category == category && record.key == key) return record.count;
-        }
-        return 0;
-    }
-
-    const PlayerJournalRecord* findRecord(const Player& player, const std::string& category, const std::string& key)
-    {
-        for (const PlayerJournalRecord& record : player.getCanonicalJournalRecords())
-        {
-            if (record.category == category && record.key == key) return &record;
-        }
-        return nullptr;
-    }
-
-    std::string stringField(const std::string& label, const std::string& fieldName, const std::string& fallback)
-    {
-        const std::string marker = fieldName + "=";
-        const std::size_t position = label.find(marker);
-        if (position == std::string::npos) return fallback;
-        const std::size_t start = position + marker.size();
-        std::size_t end = label.find(" | ", start);
-        if (end == std::string::npos) end = label.size();
-        if (end <= start) return fallback;
-        return label.substr(start, end - start);
-    }
+    using CanonicalJournalUtils::findRecord;
+    using CanonicalJournalUtils::recordCount;
+    using CanonicalJournalUtils::stringField;
 
     ClanBlacksmithSpecialization specializationFromId(const std::string& id)
     {
@@ -174,13 +149,22 @@ namespace
         }
         if (armor && material.first.empty())
         {
-            quote.reason = "L'atelier de forge niveau 1 ne sait pas restaurer correctement une armure magique. Il faudra un artisan ou un module plus spécialisé.";
-            return quote;
+            if (hq.forgeWorkshopLevel >= 2 && smith.skillLevel >= 3)
+            {
+                quote.materialId = "arcane_dust";
+                quote.materialLabel = "Poussière arcanique";
+            }
+            else
+            {
+                quote.reason = "L'atelier de forge niveau 1 ne sait pas restaurer correctement une armure magique. Il faudra un atelier de forge niveau 2 ou un artisan plus spécialisé.";
+                return quote;
+            }
         }
 
         int effectiveRepairCap = smith.repairCapPercent;
-        if (!armor && smith.specialization == ClanBlacksmithSpecialization::Weapons) effectiveRepairCap = std::min(95, effectiveRepairCap + 5);
-        if (armor && smith.specialization == ClanBlacksmithSpecialization::Armor) effectiveRepairCap = std::min(95, effectiveRepairCap + 5);
+        const int maxCap = hq.forgeWorkshopLevel >= 2 ? 98 : 95;
+        if (!armor && smith.specialization == ClanBlacksmithSpecialization::Weapons) effectiveRepairCap = std::min(maxCap, effectiveRepairCap + 5);
+        if (armor && smith.specialization == ClanBlacksmithSpecialization::Armor) effectiveRepairCap = std::min(maxCap, effectiveRepairCap + 5);
 
         quote.targetDurability = std::max(1, maxDurability * effectiveRepairCap / 100);
         if (durability >= quote.targetDurability)
@@ -196,8 +180,9 @@ namespace
 
         quote.baseCostCopper = 25 + static_cast<long long>(quote.durabilityRestored) * 2;
         quote.friendDiscountPercent = smith.friendDiscountPercent;
+        const int maxDiscount = (hq.forgeWorkshopLevel >= 2 || hq.clanSpecialization == ClanSpecialization::ArtisanCircle) ? 24 : 13;
         if (smith.specialization == ClanBlacksmithSpecialization::Maintenance)
-            quote.friendDiscountPercent = std::min(13, quote.friendDiscountPercent + 3);
+            quote.friendDiscountPercent = std::min(maxDiscount, quote.friendDiscountPercent + 3);
         quote.costCopper = std::max<long long>(1, (quote.baseCostCopper * (100 - quote.friendDiscountPercent) + 99) / 100);
 
         if (player.getInventory().countMaterialById(quote.materialId) < quote.materialQuantity)
@@ -226,7 +211,10 @@ namespace
     void recordCompletedRepair(Player& player, const ClanBlacksmithRepairQuote& quote, int previousSkill)
     {
         const ClanBlacksmithStatus before = ClanBlacksmithSystem::statusFor(player);
-        const int gainedXp = artisanXpForRepair(quote);
+        const ClanHeadquartersStatus hq = ClanHeadquartersSystem::statusFor(player);
+        int gainedXp = artisanXpForRepair(quote);
+        if (before.apprenticeHired) gainedXp += 2;
+        if (hq.clanSpecialization == ClanSpecialization::ArtisanCircle) gainedXp = gainedXp * 120 / 100;
         player.recordCanonicalEvent(
             "clan_hq_blacksmith_jobs",
             before.name,
@@ -378,12 +366,30 @@ ClanBlacksmithStatus ClanBlacksmithSystem::statusFor(const Player& player)
     if (hire == nullptr || hire->count <= 0) return status;
 
     status.hired = true;
+    status.forgeWorkshopLevel = hq.forgeWorkshopLevel;
     status.name = stringField(hire->label, "name", "Forgeron du clan");
     status.experience = std::max(0, recordCount(player, "clan_hq_blacksmith_xp", status.name));
     status.jobsCompleted = std::max(0, recordCount(player, "clan_hq_blacksmith_jobs", status.name));
     status.skillLevel = skillLevelFromExperience(status.experience);
     status.repairCapPercent = repairCapPercentForSkill(status.skillLevel);
+    if (hq.forgeWorkshopLevel >= 2)
+    {
+        status.repairCapPercent = std::min(98, status.repairCapPercent + 6);
+    }
     status.friendDiscountPercent = friendDiscountPercentForSkill(status.skillLevel);
+    if (const PlayerJournalRecord* apprentice = findRecord(player, "clan_hq_blacksmith_apprentice", "active"))
+    {
+        if (apprentice->count > 0)
+        {
+            status.apprenticeHired = true;
+            status.apprenticeName = stringField(apprentice->label, "name", "Apprenti forgeron");
+            status.friendDiscountPercent = std::min(22, status.friendDiscountPercent + 4);
+        }
+    }
+    if (hq.clanSpecialization == ClanSpecialization::ArtisanCircle)
+    {
+        status.friendDiscountPercent = std::min(24, status.friendDiscountPercent + 4);
+    }
     if (const PlayerJournalRecord* specialization = findRecord(player, "clan_hq_blacksmith_specializations", status.name))
         status.specialization = specializationFromId(stringField(specialization->label, "specialization", "none"));
     status.specializationLabel = specializationLabel(status.specialization);
@@ -570,5 +576,60 @@ bool ClanBlacksmithSystem::repairArmor(Player& player, int armorIndex, ClanBlack
         + ". Prix payé : " + std::to_string(result.costCopper) + " PC"
         + (result.friendDiscountPercent > 0 ? " après remise clan de " + std::to_string(result.friendDiscountPercent) + "%" : "") + "."
         + (after.skillLevel > previousSkill ? " Son expérience lui fait atteindre le niveau d'artisan " + std::to_string(after.skillLevel) + "." : "");
+    return true;
+}
+
+bool ClanBlacksmithSystem::canHireApprentice(const Player& player, std::string& reason)
+{
+    const ClanHeadquartersStatus hq = ClanHeadquartersSystem::statusFor(player);
+    const ClanBlacksmithStatus smith = statusFor(player);
+    if (!hq.built || hq.forgeWorkshopLevel < 2)
+    {
+        reason = "Le mentorat d'un apprenti forgeron demande un atelier de forge niveau 2.";
+        return false;
+    }
+    if (!smith.hired || smith.skillLevel < 3)
+    {
+        reason = "Ton forgeron maître doit être recruté et niveau artisan 3 minimum pour former un apprenti.";
+        return false;
+    }
+    if (smith.apprenticeHired)
+    {
+        reason = smith.apprenticeName + " est déjà en formation sous le mentorat de " + smith.name + ".";
+        return false;
+    }
+    if (player.getCurrentCityId() != hq.cityId)
+    {
+        reason = "Le mentorat se met en place dans la ville du QG.";
+        return false;
+    }
+    if (player.getInventory().getTotalCopper() < ApprenticeHireCostCopper)
+    {
+        reason = "Fonds insuffisants pour installer un second poste d'apprenti forgeron.";
+        return false;
+    }
+    reason = smith.name + " est prêt à former un apprenti forgeron sur le second poste.";
+    return true;
+}
+
+bool ClanBlacksmithSystem::hireApprentice(Player& player, std::string& reason)
+{
+    if (!canHireApprentice(player, reason)) return false;
+    if (!player.getInventory().spendCopper(ApprenticeHireCostCopper))
+    {
+        reason = "Paiement du second poste de forge refusé.";
+        return false;
+    }
+    const ClanBlacksmithStatus smith = statusFor(player);
+    Random random(stableSeed(player.getName() + "|" + smith.name + "|clan_blacksmith_apprentice"));
+    const std::string apprenticeName = RandomNameGenerator::generateAnyName(random);
+    player.recordCanonicalEvent(
+        "clan_hq_blacksmith_apprentice",
+        "active",
+        "name=" + apprenticeName + " | mentor=" + smith.name + " | hired_day=" + std::to_string(player.getWorldDaysElapsed()),
+        1
+    );
+    reason = apprenticeName + " rejoint la forge niveau 2 comme apprenti sous le mentorat de " + smith.name
+        + " (+4% remise clan et progression d'atelier accélérée).";
     return true;
 }

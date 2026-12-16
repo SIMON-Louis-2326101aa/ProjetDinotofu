@@ -1,5 +1,133 @@
 # Dinotofu changelog   
 
+## V3.67.00 — True continuous RGB HP gradient (60% orange / 30% red), deep UI localization (+ `es.lang`, English-anchored `Language` setting), and Origins environmental traits across all 26 races   
+
+- **Continuous 24-bit TrueColor RGB HP gradient (`TerminalColorizer`)**:   
+  - Smooth linear RGB interpolation (`\033[1;38;2;R;G;Bm`) for `XX/YY PV` and `PV : XX/YY`: **bright green** at 100% → **orange** at 60% → **bright red** at 30% → **deep red** at 0%.   
+- **Deep UI localization (`UiLocalizationSystem`, `Console`, `MenuFrame`, `AccountMenu`, `GameSettingsAndGuideMenu`)**:   
+  - Extended automatic translation to prompts (`Choice:`, `Press Enter...`, `[Locked]`), multi-segment `" | "` status lines, combat, home, HQ, and adventurer menus, plus a ready-to-use **Spanish `assets/lang/es.lang`** pack.   
+  - **`Language` setting and selector kept in English by default** regardless of active language so players can always navigate back to their preferred language.   
+- **Origins environmental traits across all 26 races (`RaceCatalog`, `ElementalAffinitySystem`, `DndSystem`, `InitiativeSystem`)**:   
+  - Context-aware racial modifiers based on time of day and city/biome (Vampire sun discomfort vs night edge, Semi-Lizard aquatic agility vs frost slowdown, Dwarf/Kobold/Automaton underground mastery, Elf/Fairy/Kitsune forest affinity, Semi-Wolf cold/forest, Semi-Bird open air vs enclosed tunnels, Awakened Slime wet vs frost, fiery-blood heat affinity) plus elemental affinities for the 5 semi-civilized monster races.   
+
+---   
+
+## V3.66.01 — Dynamic HP color gradient, monster family enemy detection, Cobaye ally color, full gameplay wiring for all 18 masteries, and `template.lang` extractor   
+
+- **Refined semantic ANSI coloring (`TerminalColorizer`)**:   
+  - **Dynamic HP ratio gradient** (`XX/YY PV` and `PV : XX/YY`): **bright green** (100%–50%), **amber-orange** (49%–15%), **bright red** (14%–0%).   
+  - **Automatic hostile monster phrase highlighting** (`Slime ...`, `Loup ...`, `Gobelin ...`, `Bandit ...`, etc.) in **enemy red** while avoiding false positives on playable race lines (`Race :` / `Origine :`) and player/ally names.   
+  - **`Cobaye` & `Jean-Michel Test`** always treated as **friendly allies** (sky blue) and excluded from enemy registration.   
+- **Complete live gameplay hooks for the remaining 7 organic masteries**:   
+  - `CombatAttack.cpp`: *Heavy Weapon Momentum*, *Tactical Flanking*, *Monster Anatomy Reading*, *Spellward Instinct*, *Quick Footwork*, and *Night Instinct*.   
+  - `QuestExplorationMenu.cpp`: *Trap Sense* and *Wilderness Foraging*.   
+  - `PlayerCombatAttack.cpp` & `DamageSystem.cpp`: *Artisan Eye* (weapon/armor durability preservation).   
+- **External localization tooling**: added `scripts/extract_lang_template.py` and generated `assets/lang/template.lang` (excluded automatically from playable language list in `UiLocalizationSystem`).   
+
+---   
+
+## V3.66.00 — Fast cached test runner, 120+/infinite adventurer recruitment pool with class/race/gender criteria, social ON/OFF preferences (~10% stubborn NPCs), and 18 organic passive masteries   
+
+- **Faster automated test suite (`scripts/test_project.sh`)**:   
+  - Added a persistent out-of-repo binary cache (`/tmp/dinotofu_tests_cache_<uid>`) with full header dependency tracking (`-MMD -MP -MF`) and automatic CPU core parallelism, skipping recompilation/relinking for unchanged tests.   
+- **Per-character social preferences (`AdventurerRecruitPoolSystem`, `GameSettingsAndGuideMenu`, `QuestWorldMenuSupport`, `QuestTeamMenu`)**:   
+  - New persistent toggles (zero save-schema bump): **Romance Search (`ON` / `OFF`)** and **Team Status (`Open` / `Recruiting only` / `Seeking team` / `Solo`)**, editable in `Settings` (options 12–13) and directly inside City Encounters and Team menus.   
+  - **Realistic ~10% stubborn NPCs**: toggling OFF stops unsolicited pitches except from the ~10% bold/stubborn characters who still try their luck anyway.   
+- **120+ named & infinite procedural adventurer pool (`AdventurerRecruitPoolSystem`, `QuestTeamMenu`)**:   
+  - **120 named adventurers** across all **10 cities** plus **infinite persistent procedural encounters** (`proc_adv_<city>_<n>`), wired directly into the real recruit roster (`pnj_recrutables_retenus`).   
+  - **Non-omniscient team criteria**: **class/archetype synergy**, **racial preferences/prejudices**, and **rare (~8%) gender bias**.   
+- **Expanded organic passive masteries from 7 to 18 (`ActionMasterySystem`, `CombatPotion`, `InitiativeSystem`, `DndSystem`)**:   
+  - Added **11 new practice-grown & spawn-affinity masteries**: *Heavy Weapon Momentum*, *Quick Footwork*, *Field First Aid*, *Wilderness Foraging*, *Night Instinct*, *Tactical Flanking*, *Spellward Instinct*, *Trap Sense*, *Artisan Eye*, *Crowd Diplomacy*, and *Monster Anatomy Reading*, plus **Rank 5 signature perks** across all 18 masteries.   
+
+---   
+
+## V3.65.00 — Semantic terminal keyword/entity coloring, 100% `CanonicalJournalUtils` migration, 120+/infinite procedural romance with racial preferences, pre-home courtship, and divorce   
+
+- **100% `CanonicalJournalUtils` migration completed**:   
+  - Removed all remaining 15 local duplicates of `findRecord`, `stringField`, `intField`, `boolField`, and `stableHash` across combat, quest, story, biome, rumor, and world trade systems.   
+- **Semantic ANSI terminal coloring (`TerminalColorizer`, `TerminalInterface`, `Console`, `CombatDisplay`, `CombatAttack`, `GameSettingsAndGuideMenu`)**:   
+  - Safe TTY-only inline highlighting (automatically disabled outside interactive TTYs, in GUI mode, under `NO_COLOR`, or when colors are turned off) preserving normal and dark-red combat backgrounds:   
+    - **Heal / `+PV` / Advantage** in bright green; **Damage / `-PV`** in bright red; **Critical / Disadvantage** in amber-orange; **Defense / Parry / `CA`** in steel blue; **Mana / `PM`** in violet; **Coins (`PC`/`PF`/`PE`/`PO`/`PP`) & `XP`** in gold.   
+    - **Dynamic entity highlighting**: **Player name** (customizable in `Settings` option 11 across 7 colors, **Bright Cyan by default**, persisted in `assets/saves/global_preferences.json`), **Allies / Hestia / co-op** in sky blue, **Enemies / Bosses** in crimson red.   
+- **Expanded living romance & cohabitation (`HomeLifeAndRomanceSystem`, `QuestWorldMenuSupport`, `Game`)**:   
+  - **120 named accessible NPCs** spread across all **10 real cities** (10 signature NPCs + 110 seeded local residents) **plus infinite persistent procedural encounters** (`Meet a new face in town`, reconstructed deterministically from `proc_npc_<city>_<n>` with zero save-schema bump).   
+  - **Realistic racial preference / prejudice rules**: every NPC has a race from Dinotofu's 26 races and a non-omnisciently discovered stance (`Open to all`, `Same race only`, `Kindred peoples only`, or `Specific racial distrust`).   
+  - **Pre-home city courtship**: accessible right from the City Hub (`option 92`, paginated list) so players can meet, court, and forge the Ring of Bond before buying a home (only moving in together on marriage requires owning a home).   
+  - **Full couple lifecycle**: confirmed **voluntary separation / divorce** from Home (cleanly resetting the Ring Quest cycle for future unions) plus a **spouse mourning epilogue** integrated into Mortal/Lethal narrated death.   
+
+---   
+
+## V3.64.01 — Ctrl+D / Ctrl+C fixes, unused file cleanup, tiny-module merges, and performance factorization   
+
+- **Terminal input robustness (`Console`, `Game`, `main`)**:   
+  - **Fixed the infinite `Ctrl+D` (EOF) spam loop**: properly resets both `std::cin` and C `stdin` (`std::clearerr(stdin)`) on interactive TTYs with a single non-spamming prompt, plus an EOF spin-guard (`Console::ExitRequested`) for detached or closed streams.   
+  - **Clean `Ctrl+C` confirmation (`SIGINT` on POSIX / `SetConsoleCtrlHandler` on Windows)**: intercepts interruption cleanly, prompts `(o/N)` before quitting, auto-saves when a character is loaded, resumes seamlessly on `N`, and exits cleanly on double `Ctrl+C`.   
+- **Dead file cleanup & tiny-module (`< 100` lines) consolidation**:   
+  - Deleted the 6 unused empty `[]` JSON files in `assets/config/` (`armors`, `boss`, `consumables`, `materials`, `monsters`, `weapons`).   
+  - Deleted 12 unused C++ files (`include/economy/Shop.hpp`, `PlayerStatistics.hpp/.cpp`, `BestiaryCategory.hpp`, `EntityIdentityState.hpp`, `KnowledgeLevel.hpp`, and the 6 empty `TODO` stub headers).   
+  - Merged 7 single-caller micro-modules into their logical parents (`SystemCallManager -> CheatManager`, `WaveRules -> WaveGenerator`, `DifficultyProfile -> DifficultyRules`, `CombatRole -> CombatRoleSystem`, `InitiativeRoll/Queue/Rules -> InitiativeSystem`, `PlayerLanguageKnowledge -> PlayerProgressionAndDisplay`, `Blessing/BlessingInventory/SurvivalAnomaly -> BlessingSystem.cpp`).   
+- **Factorization & performance (`Player`, `CanonicalJournalUtils`, `TerminalInterface`)**:   
+  - Added a non-persisted **O(1) lookup index** on `Player::canonicalJournalRecords` (save schema **26** unchanged) plus a shared `include/core/CanonicalJournalUtils.hpp` helper adopted across 8 core systems (`ActionMastery`, `ClanHeadquarters`, `ClanAlchemist`, `ClanBlacksmith`, `HomeLifeAndRomance`, `CrossTraining`, `LegacyAndScar`, `OathSystem`).   
+  - Guarded the unconditional `MenuScreen` copy in `TerminalInterface::renderMenuScreen()` behind `GuiDebugExporter::isEnabled()`.   
+- **Test & tooling robustness**:   
+  - Fixed `DisplayVerbositySystemTest` to explicitly test both FR and EN modes independently of the host `LANG` environment (`LANG=en_US.UTF-8` or `LANG=fr_FR.UTF-8`).   
+  - Added `Ctrl+C` confirmation and EOF anti-spam unit tests in `CoreUtilitiesAndSettingsTest`.   
+  - Updated `scripts/bump_version.py` so `assets/branding/branding_manifest.json` keeps its `notes` version string synchronized automatically.   
+
+---   
+
+## V3.64.00 — Entry-point multilingual foundation (OS detection, FR/EN selector, extensible `.lang` packs) and `.gitignore` cleanup   
+
+- **Extensible UI localization foundation (`UiLocalizationSystem`, `TerminalInterface`, `AccountMenu`, `GameSettingsAndGuideMenu`)**:   
+  - **Automatic OS language detection** on first launch (`fr*` -> French, English or any other locale -> English by default).   
+  - **Explicit FR / EN selector before account selection** on first launch, and adjustable anytime from the account entry screen (`AccountMenu` option 51) or `Settings` (option 10).   
+  - **Global local preference independent from characters**, saved to `assets/saves/global_preferences.json` (save schema **26** unchanged).   
+  - **Central automatic UI translation** inside `TerminalInterface` (built-in FR -> EN table covering entry screens, main menus, D&D attributes, Clan HQ, and Home) plus **plug-and-play external `assets/lang/<code>.lang` packs** (template `assets/lang/en.lang` included) so any new language can be added without recompiling.   
+- **`.gitignore` cleanup**: removed the dedicated `reprise_chat_dinotofu_*.txt` rule (local `tmp/` directory remains ignored).   
+- **Validation**: expanded `CoreUtilitiesAndSettingsTest` (**132 / 132 PASS**), with both Terminal (`output/Dinotofu`, 0 Qt6 dependencies) and Qt6 (`output/DinotofuGUI`) building with 0 warnings. Save schema **26**, important checkpoint **V3.61.03**, and title catalog **V3.57.02** unchanged.   
+
+---   
+
+## V3.63.00 — Home life, bounded cohabitation, realistic NPC orientations, Ring of Bond quest, full NPC marriage, Reflex Parry, bow draw stance, night D&D rules, and clan convoys   
+
+- **7th organic action mastery & innate starter affinities (`ActionMasterySystem`)**:   
+  - Added **Reflex Parry** (`ReflexParry`: `+1` to `+3` defense-posture AC and counter-reading, growing organically when parrying enemy attacks).   
+  - **Innate race/class starting ranks**: specific origins start at rank 1–2 on their signature action right at level 1 (e.g., Counter Goblin on *Counter Bargaining*, Semi-Cat/Fairy on *Acrobatic Evasion*, Scholar Skeleton on *Arcane Focus*, Aasimar/Kitsune on *Eye for Detail*, Dwarf/Awakened Slime on *Battlefield Grit*, Duelist/Warrior on *Reflex Parry*).   
+- **Bow draw stance & night visibility D&D rules (`DndSystem`, `AttributeMenu`)**:   
+  - Toggle freely in `Attributes` (option 10) between **Power Draw** (`-DEX/4` precision / `+STR/2` bowstring tension) and **Precise Aim** (full DEX accuracy, lighter weak-spot damage).   
+  - **Night & darkvision**: during night (`Nuit`), races with innate night vision gain `+1` accuracy and `+4%` escape, while ranged shots without darkvision or light suffer `-1` accuracy.   
+- **HQ resident field specialties & intercity clan convoys (`ClanHeadquartersSystem` & `QuestClanHeadquartersMenu`)**:   
+  - Train resident recruits into **Scout**, **Logistics Porter**, or **Guard Breaker** via the HQ Training Hall / Library.   
+  - Dispatch **intercity clan convoys** from the Logistics Depot (`400` copper investment, 5-day cooldown, real road-incident risk mitigated by Scouts and clan specializations).   
+- **Player home, bounded cohabitation, realistic NPC orientations & full NPC marriage (`HomeLifeAndRomanceSystem`, `PlayerHomeSystem`, `QuestWorldMenuSupport`)**:   
+  - **Realistic NPC romantic orientations**: 10 city-anchored living NPCs (realistic heterosexual majority plus homosexual, bisexual, and pansexual / non-binary-open variety) matched against the player's visual presentation and discovered non-omnisciently through shared time (incompatibility preserves respectful friendship).   
+  - **Artisan Ring of Bond quest**: build affinity (`3`), gather real materials & pay `1,200` copper to forge/set the ring, optional church blessing (`1` vigil candle or `250` copper), then propose marriage.   
+  - **Bounded cohabitation**: at most **1 closest ally** (recruited ally), **Hestia**, and **1 NPC spouse** as main residents; a coop player guest requires at least **3 shared missions**.   
+  - **Daily domestic life**: 1 home-cooked meal/day (`~20%` missing HP, no combat buff) plus capped spouse trade income stored in the household chest (`900` copper cap, no bonus factory).   
+- **Validation**: added `HomeRomanceAndExpansionTest` to the global suite (**132 / 132 PASS**), with both Terminal (`output/Dinotofu`, 0 Qt6 dependencies) and Qt6 (`output/DinotofuGUI`) building with 0 warnings. Save schema **26**, important checkpoint **V3.61.03**, and title catalog **V3.57.02** unchanged.   
+
+---   
+
+## V3.62.00 — Practice-grown action masteries, custom DEX/STR ranged mechanics, and complete Clan HQ (tiers 4–5, artisans, specialized modules, clan specialization, and rivalries)   
+
+- **Organic practice-grown action masteries (`ActionMasterySystem`)**:   
+  - 6 progressive passives (ranks **0 to 5**, subtle early on and genuinely impactful at high rank) that unlock and improve automatically by performing matching actions: **Eye for Detail** (vigilance/ambush detection up to `+16%`, capable of compensating even very low WIS), **Acrobatic Evasion** (up to `+4` dodge AC outside encumbering heavy armor and `+15%` escape), **Instinctive Aim** (`+4` ranged accuracy and `+4` weak-spot damage), **Counter Bargaining** (up to `-5%` buy / `+5%` sell compensating low CHA), **Arcane Focus** (`+4` spell channeling and `+4` spell damage), and **Battlefield Grit** (`+5%` physical mitigation).   
+  - Automatically records real practice across combat (`CombatAttack`), exploration (`QuestExplorationMenu`), shops (`ShopTransactionSystem`), and HQ facilities, with live progress shown in `Character -> Attributes`.   
+- **Custom `DEX + STR` ranged weapon profiles (`DndSystem::evaluateRangedWeaponProfile` & `CombatAttack`)**:   
+  - **Bows (string tension)**: combines **STR** draw power (`+STR/2`) with **DEX** weak-spot targeting, trading a small precision penalty (`-DEX/4` under heavy tension, or `-1` with STR < 10 on heavy bows).   
+  - **Crossbows (mechanical)**: zero draw-strength penalty, pure **DEX** weak-spot damage.   
+  - **Thrown weapons / slings / javelins**: balanced **STR** propulsion + **DEX** angle mix.   
+  - Fixed a subtle `dndHitNotes` overwrite in `CombatAttack` when ally flanking and decisive advantage triggered together.   
+- **Complete Clan HQ — tiers 1 to 5 (`ClanHeadquartersSystem`, `ClanBlacksmithSystem`, `ClanAlchemistSystem`, `QuestClanHeadquartersMenu`)**:   
+  - **Structural tiers 4 and 5 (Clan Bastion)**: up to **12 beds / 13 module slots** at tier 4 and **15 beds / 17 module slots** at tier 5, gated by real structural, artisan, and clan-specialization prerequisites.   
+  - **Upgraded core modules**: Quest Board tiers **3 & 4** (rank C & B contracts still bounded by resident ranks), Mission Chest tiers **2 & 3** (`8,000` / `20,000` copper), **customizable Bar II** (4 themes), **Comfort II** (11-day celebration cooldown), and **Forge II** (repair cap up to 98%, magical armor repairs, and **apprentice blacksmith mentoring**).   
+  - **5 new playable specialized modules**: **Alchemy Workshop** (`ClanAlchemistSystem`, persistent skill 1–5 alchemist with specializations and real material-backed potion crafting), **Clan Infirmary** (daily paid care without erasing permanent scars), **Arcane Library** (daily study advancing `Eye for Detail` & `Arcane Focus`), **Training Hall** (daily drills advancing martial masteries and pure-mage melee cross-training), and **Logistics Depot** (`+15%` mission chest share + discounted survival rations).   
+  - **Global clan specialization (from HQ tier 3+)**: *Expedition Company*, *Merchant Guild*, *Artisan Circle*, or *Watch Order*, each pairing focused strengths with real tradeoffs.   
+  - **Rare, telegraphed clan rivalries**: warned 5 days before escalation, bounded by a 21-day cooldown, and resolvable via Negotiation (CHA), Contract Contest, or Prepared Defense without free HQ destruction.   
+- **Validation**: added `ClanHeadquartersTiers45AndMasteryTest` to the global test suite (**131 / 131 PASS**), with both Terminal (`output/Dinotofu`, 0 Qt6 dependencies) and Qt6 (`output/DinotofuGUI`) building with 0 warnings. Save schema **26**, important checkpoint **V3.61.03**, and title catalog **V3.57.02** unchanged.   
+
+---   
+
 ## V3.61.04 — Live ally flanking/psychology, ranged detection, INT/WIS spell scaling, CHA shops, WIS exploration, creation 4d6 roll, inverted extreme races, and activated statistics modules   
 
 - **Live ally count & tactical flanking Advantage (`DndSystem::CombatPartyContextGuard`, `CombatAttack`, `BossPveMode`, `MonsterPveMode`, `MonsterPveCoopMode`)**:   

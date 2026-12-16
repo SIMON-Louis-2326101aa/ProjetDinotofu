@@ -4,6 +4,7 @@
 #include "interface/menu/common/MenuFrame.hpp"
 
 #include "core/Console.hpp"
+#include "core/UiLocalizationSystem.hpp"
 
 #include <iostream>
 
@@ -64,13 +65,14 @@ void MenuFrame::option(int number, const std::string& label)
 
 void MenuFrame::lockedOption(int number, const std::string& label)
 {
+    const std::string lockedTag = UiLocalizationSystem::translate("[Verrouillé]");
     if (Console::isAnsiStylingEnabled())
     {
-        std::cout << "\033[90m[" << number << "] [Verrouillé] " << label << fgReset() << std::endl;
+        std::cout << "\033[90m[" << number << "] " << lockedTag << " " << label << fgReset() << std::endl;
         return;
     }
 
-    std::cout << number << " : [Verrouillé] " << label << std::endl;
+    std::cout << number << " : " << lockedTag << " " << label << std::endl;
 }
 
 void MenuFrame::hint(const std::string& text)
@@ -91,14 +93,15 @@ void MenuFrame::backOption(const std::string& label)
 
 void MenuFrame::prompt()
 {
+    const std::string promptLabel = UiLocalizationSystem::translate("Réponse : ");
     std::cout << std::endl;
     if (Console::isAnsiStylingEnabled())
     {
-        std::cout << "\033[1;92mRéponse : " << fgReset() << std::flush;
+        std::cout << "\033[1;92m" << promptLabel << fgReset() << std::flush;
         return;
     }
 
-    std::cout << "Réponse : ";
+    std::cout << promptLabel;
 }
 
 void MenuFrame::end()

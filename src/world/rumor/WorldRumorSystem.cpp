@@ -1,5 +1,6 @@
 #include "world/rumor/WorldRumorSystem.hpp"
 
+#include "core/CanonicalJournalUtils.hpp"
 #include "entity/Player.hpp"
 
 #include <algorithm>
@@ -7,40 +8,9 @@
 
 namespace
 {
-    int intField(const std::string& label, const std::string& fieldName, int fallback)
-    {
-        const std::string marker = fieldName + "=";
-        const std::size_t pos = label.find(marker);
-        if (pos == std::string::npos) return fallback;
-        std::size_t start = pos + marker.size();
-        std::size_t end = start;
-        if (end < label.size() && label[end] == '-') ++end;
-        while (end < label.size() && std::isdigit(static_cast<unsigned char>(label[end]))) ++end;
-        if (end <= start) return fallback;
-        try { return std::stoi(label.substr(start, end - start)); }
-        catch (...) { return fallback; }
-    }
-
-    std::string stringField(const std::string& label, const std::string& fieldName, const std::string& fallback)
-    {
-        const std::string marker = fieldName + "=";
-        const std::size_t pos = label.find(marker);
-        if (pos == std::string::npos) return fallback;
-        const std::size_t start = pos + marker.size();
-        std::size_t end = label.find(" | ", start);
-        if (end == std::string::npos) end = label.size();
-        if (end <= start) return fallback;
-        return label.substr(start, end - start);
-    }
-
-    const PlayerJournalRecord* findRecord(const Player& player, const std::string& category, const std::string& key)
-    {
-        for (const PlayerJournalRecord& record : player.getCanonicalJournalRecords())
-        {
-            if (record.category == category && record.key == key) return &record;
-        }
-        return nullptr;
-    }
+    using CanonicalJournalUtils::findRecord;
+    using CanonicalJournalUtils::intField;
+    using CanonicalJournalUtils::stringField;
 }
 
 std::string WorldRumorSystem::sourceTypeId(WorldRumorSourceType sourceType)

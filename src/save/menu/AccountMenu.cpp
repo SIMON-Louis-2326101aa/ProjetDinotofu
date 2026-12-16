@@ -6,6 +6,7 @@
 // Description : Gère les menus de sélection, création et suppression des comptes locaux.
 
 #include "save/menu/AccountMenu.hpp"
+#include "core/UiLocalizationSystem.hpp"
 
 #include "core/Console.hpp"
 #include "interface/TerminalInterface.hpp"
@@ -148,6 +149,12 @@ namespace
 
 std::string AccountMenu::open()
 {
+    UiLocalizationSystem::initializeFromGlobalPreferences();
+    if (!UiLocalizationSystem::hasUserChosenLanguage())
+    {
+        UiLocalizationSystem::openLanguageSelector(true);
+    }
+
     while (true)
     {
         std::vector<AccountSaveSummary> accounts = SaveManager::listAccounts();
@@ -173,6 +180,14 @@ std::string AccountMenu::open()
             "save.accounts.import",
             makeAccountMenuItem("import", "Importer", "Importer un compte portable.", "Dossier requis", "Dossier exporté", "assets/saves/import_accounts/", true)
         );
+        accountListScreen.addOption(
+            51,
+            "Language: " + UiLocalizationSystem::currentLanguageDisplayName(),
+            "Change global display language before account selection (FR / EN / assets/lang/*.lang).",
+            true,
+            "save.accounts.language",
+            makeAccountMenuItem("language", "Language", "Change global display language.", UiLocalizationSystem::currentLanguageDisplayName())
+        );
 
         for (int i = 0; i < static_cast<int>(accounts.size()); i++)
         {
@@ -188,8 +203,15 @@ std::string AccountMenu::open()
 
         int choice = TerminalInterface::askMenuChoiceFromOptions(
             accountListScreen,
-            "Veuillez choisir un compte affiché, 0 pour créer, ou 50 pour importer."
+            "Veuillez choisir un compte affiché, 0 pour créer, 50 pour importer, ou 51 pour la langue."
         );
+
+        if (choice == 51)
+        {
+            Console::clear();
+            UiLocalizationSystem::openLanguageSelector(false);
+            continue;
+        }
 
         if (choice == 50)
         {

@@ -1,4 +1,5 @@
 #include "adventure/content/BiomeLivingContentCatalog.hpp"
+#include "core/CanonicalJournalUtils.hpp"
 #include <cstdint>
 #include <unordered_map>
 
@@ -249,16 +250,7 @@ const std::unordered_map<std::string, BiomeLivingContentProfile>& profiles()
     return values;
 }
 
-std::uint32_t stableHash(const std::string& text)
-{
-    std::uint32_t value = 2166136261u;
-    for (unsigned char c : text)
-    {
-        value ^= c;
-        value *= 16777619u;
-    }
-    return value;
-}
+using CanonicalJournalUtils::stableHash;
 }
 
 bool BiomeLivingContentCatalog::hasProfile(const std::string& biomeName)

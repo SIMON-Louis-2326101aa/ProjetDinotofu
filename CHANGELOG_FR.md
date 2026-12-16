@@ -1,5 +1,135 @@
 # Journal des modifications Dinotofu   
 
+## V3.67.00 — Dégradé continu RGB des PV (60 % orange / 30 % rouge), traduction UI approfondie (+ pack `es.lang`, paramètre `Language` fixe en anglais) et traits environnementaux Origins (26 races)   
+
+- **Vrai dégradé continu RGB 24-bit sur les PV (`TerminalColorizer`)** :   
+  - Interpolation linéaire continue (`\033[1;38;2;R;G;Bm`) sur les ratios `XX/YY PV` et `PV : XX/YY` : **vert vif** à 100 % → **orange** à 60 % → **rouge vif** à 30 % → **rouge sombre** à 0 %.   
+- **Traduction UI approfondie (`UiLocalizationSystem`, `Console`, `MenuFrame`, `AccountMenu`, `GameSettingsAndGuideMenu`)** :   
+  - Traduction étendue aux prompts (`Réponse : `, `Appuie sur Entrée...`, `[Verrouillé]`), aux lignes multi-segments séparées par `" | "`, aux menus de combat, de foyer, de QG et d'aventuriers, plus ajout d'un **pack espagnol `assets/lang/es.lang`** prêt à l'emploi.   
+  - **Paramètre `Language` toujours conservé en anglais de base** dans le sélecteur et dans `Paramètres`, afin de pouvoir retrouver le changement de langue quelle que soit la langue active.   
+- **Traits environnementaux Origins sur les 26 races (`RaceCatalog`, `ElementalAffinitySystem`, `DndSystem`, `InitiativeSystem`)** :   
+  - Modificateurs contextuels selon la race, le moment de la journée et la ville/biome : Vampire (gêne solaire en plein jour à découvert / bonus nocturne), Elfe noir (pénombre/galeries), Semi-lézard (aisance eau/canaux, ralenti par le givre), Nain/Kobold/Automate (maîtrise souterraine), Elfe/Fée/Kitsune (affinité sylvestre), Semi-loup (froid/forêt), Semi-oiseau (plein air vs confiné), Slime éveillé (milieu humide vs givre), sang ardent (zones chaudes).   
+  - Affinités élémentaires complétées pour les 5 races monstres semi-civilisées (*Squelette lettré*, *Automate de forge*, *Slime éveillé*, *Kobold mineur*, *Gobelin de comptoir*).   
+
+---   
+
+## V3.66.01 — Dégradé PV (vert/orange/rouge), détection des familles de monstres, Cobaye en allié, branchement complet des 18 maîtrises et générateur `template.lang`   
+
+- **Coloration ANSI affinée (`TerminalColorizer`)** :   
+  - **Dégradé dynamique sur les PV** (`XX/YY PV` et `PV : XX/YY`) : **vert vif** de 100 % à 50 %, **orange** de 49 % à 15 %, **rouge vif** de 14 % à 0 %.   
+  - **Détection automatique des familles de monstres** (`Slime ...`, `Loup ...`, `Gobelin ...`, `Bandit ...`, `Squelette ...`, etc.) en **rouge ennemi** même hors écran d'état de combat (sans jamais toucher les lignes de races jouables `Race :` / `Origine :` ni les noms joueur/alliés).   
+  - **`Cobaye` et `Jean-Michel Test`** reconnus en permanence comme **alliés** (bleu ciel) et protégés contre toute coloration en ennemi.   
+- **Branchement gameplay actif des 7 dernières maîtrises organiques** :   
+  - `CombatAttack.cpp` : *Élan d'arme lourde*, *Lecture de tenaille*, *Lecture anatomique* (chance de critique), *Instinct anti-magie* (réduction dégâts magiques), *Jeu de jambes* et *Instinct nocturne* (pratique nocturne).   
+  - `QuestExplorationMenu.cpp` : *Sixième sens des pièges* et *Cueillette & pistage* (détection des dangers + bonus de récolte rare).   
+  - `PlayerCombatAttack.cpp` & `DamageSystem.cpp` : *Œil d'artisan* (chance d'épargner l'usure de durabilité d'arme et d'armure + pratique passive).   
+- **Outil de traduction externe** : ajout de `scripts/extract_lang_template.py` et génération de `assets/lang/template.lang` (2 271 libellés extraits, ignoré automatiquement dans la liste des langues jouables par `UiLocalizationSystem`).   
+
+---   
+
+## V3.66.00 — Cache rapide des tests, réseau d'aventuriers 120+/infini avec critères classe/race/genre, préférences sociales ON/OFF (~10 % PNJ têtus) et 18 maîtrises organiques passives   
+
+- **Accélération de la suite de tests (`scripts/test_project.sh`)** :   
+  - Ajout d'un cache persistant isolé hors repo (`/tmp/dinotofu_tests_cache_<uid>`) avec suivi complet des dépendances d'en-têtes (`-MMD -MP -MF`) et détection automatique du nombre de cœurs : les tests dont les sources et la librairie n'ont pas changé s'exécutent directement sans recompilation/relink inutile.   
+- **Préférences sociales du personnage (`AdventurerRecruitPoolSystem`, `GameSettingsAndGuideMenu`, `QuestWorldMenuSupport`, `QuestTeamMenu`)** :   
+  - Nouveaux réglages persistants (sans bumper le schéma **26**) : **Recherche de couple (`ON` / `OFF`)** et **Statut d'équipe (`Ouvert` / `Recrutement uniquement` / `Recherche d'équipe` / `Solo`)**, modifiables dans `Paramètres` (options 12–13) ainsi que directement dans les menus Rencontres et Équipe.   
+  - **Comportement réaliste** : quand un canal est fermé, les approches reloues disparaissent, sauf pour **~10 % de PNJ têtus / culottés** qui tentent quand même leur chance au cas où.   
+- **Réseau d'aventuriers 120+ & procédural infini (`AdventurerRecruitPoolSystem`, `QuestTeamMenu`)** :   
+  - **120 aventuriers nommés** répartis sur les **10 villes** + **génération procédurale illimitée** (`Chercher un nouvel aventurier en taverne`, profils persistants reconstruits depuis `proc_adv_<ville>_<n>`).   
+  - **Critères de recrutement non omniscients** : affinité/synergie de **classe/archétype** (~48 % ont une exigence de rôle ou une méfiance), **préférences/préjugés raciaux** (~42 %), et **rares biais de genre** (~8 % macho/exigeant un chef précis). Les aventuriers compatibles rejoignent directement `pnj_recrutables_retenus` dans le système d'équipe réel.   
+- **Maîtrises organiques passives étendues de 7 à 18 (`ActionMasterySystem`, `CombatPotion`, `InitiativeSystem`, `DndSystem`, `HomeLifeAndRomanceSystem`)** :   
+  - Ajout de **11 nouvelles maîtrises gagnables passivement ou dès le spawn** selon la race/classe : *Élan d'arme lourde*, *Jeu de jambes*, *Premiers secours de terrain*, *Cueillette & pistage*, *Instinct nocturne*, *Lecture de tenaille*, *Instinct anti-magie*, *Sixième sens des pièges*, *Œil d'artisan*, *Aisance sociale* et *Lecture anatomique*.   
+  - **Affinités innées au départ enrichies** sur les 26 races et toutes les familles de classes, plus **effets signatures au rang 5** pour chacune des 18 maîtrises.   
+
+---   
+
+## V3.65.00 — Coloration ANSI sémantique (mots-clés, chiffres, noms joueur/alliés/ennemis), migration complète `CanonicalJournalUtils`, romance 120+ PNJ & procédural infini avec règles raciales et divorce   
+
+- **Migration `CanonicalJournalUtils` finalisée à 100 %** :   
+  - Suppression des 15 derniers fichiers dupliquant localement `findRecord`, `stringField`, `intField`, `boolField` ou `stableHash` (`RecruitedAllyCombatRoster`, `RecruitedAllyConditionSystem`, `EmployerTeamDisciplineSystem`, `EmployerTeamRosterSystem`, `WorldRumorSystem`, `Biome*`, `CityTrade*`, `IntercityQuestSystem`, `QuestSecondPhaseSystem`, `HestiaMissingPersonQuestSystem`, `BountyTradeTransitSystem`).   
+- **Coloration ANSI sémantique en terminal (`TerminalColorizer`, `TerminalInterface`, `Console`, `CombatDisplay`, `CombatAttack`, `GameSettingsAndGuideMenu`)** :   
+  - Coloration lisible et automatique sur TTY réel (désactivée automatiquement hors TTY, en mode IG, sous `NO_COLOR` ou si les couleurs ANSI sont coupées) sans casser le fond sombre/combat :   
+    - **Soin / `+PV` / Avantage** en vert vif ; **Dégâts / `-PV`** en rouge vif ; **Critiques / Désavantage** en orange ; **Défense / Parade / `CA`** en bleu acier ; **Mana / `PM`** en violet ; **Monnaies (`PC`/`PF`/`PE`/`PO`/`PP`) & `XP`** en or.   
+    - **Noms d'entités mis en valeur** : **Joueur** (couleur personnalisable dans `Paramètres` option 11 parmi 7 teintes, **Cyan vif par défaut**, persistée dans `assets/saves/global_preferences.json`), **Alliés / Hestia / coop** en bleu ciel, **Ennemis / Boss** en rouge vif.   
+- **Monde romantique étendu (`HomeLifeAndRomanceSystem`, `QuestWorldMenuSupport`, `Game`)** :   
+  - **120 PNJ nommés accessibles** répartis sur les **10 villes réelles** (10 figures signatures + 110 habitants locaux déterministes) **+ rencontres procédurales illimitées** (`Rencontrer un nouveau visage en ville`, profils persistants reconstruits depuis `proc_npc_<ville>_<n>` sans bumper le schéma de sauvegarde).   
+  - **Conditions raciales réalistes** : chaque PNJ possède une vraie race issue des 26 races de Dinotofu et une posture découverte de façon non omnisciente (`Ouvert à tous`, `Même peuple uniquement`, `Peuples proches uniquement`, ou `Préjugés envers 1–2 races précises`).   
+  - **Rencontres & cour dès le hub de ville avant achat de maison** (`openCityHubMenu` option 92, liste paginée, quête de la Bague de Lien lançable/forgeable avant l'achat de maison ; seul l'emménagement au mariage exige un foyer).   
+  - **Cycle complet du couple** : **séparation / divorce volontaire** confirmé depuis « Chez toi » (réinitialisant proprement la quête de Bague pour une éventuelle future union) + **épilogue de deuil du conjoint** intégré à la mort racontée en Mortel/Léthal.   
+
+---   
+
+## V3.64.01 — Correctifs Ctrl+D / Ctrl+C, nettoyage des fichiers inutilisés, fusion de micro-modules et factorisation perf   
+
+- **Robustesse des saisies terminal (`Console`, `Game`, `main`)** :   
+  - **Correction du bug de spam infini sur `Ctrl+D` (EOF)** : réinitialisation complète de `std::cin` et de `stdin` (`std::clearerr(stdin)`) sur terminal interactif avec message unique clair, plus garde anti-boucle EOF sur flux fermé ou redirigé (`Console::ExitRequested`).   
+  - **Confirmation propre sur `Ctrl+C` (`SIGINT` POSIX / `SetConsoleCtrlHandler` Windows)** : interception sûre demandant confirmation `(o/N)` avant fermeture propre, sauvegarde automatique si un personnage est chargé, reprise fluide sur `N`, et sortie rapide assumée sur double `Ctrl+C`.   
+- **Nettoyage des fichiers morts et fusion des micro-modules (`< 100` lignes)** :   
+  - Suppression des 6 fichiers JSON vides `[]` inutilisés dans `assets/config/` (`armors`, `boss`, `consumables`, `materials`, `monsters`, `weapons`).   
+  - Suppression de 12 fichiers C++ inutilisés (`include/economy/Shop.hpp`, `PlayerStatistics.hpp/.cpp`, `BestiaryCategory.hpp`, `EntityIdentityState.hpp`, `KnowledgeLevel.hpp` et les 6 en-têtes `TODO` vides).   
+  - Fusion de 7 micro-modules à appelant unique dans leurs modules parents (`SystemCallManager -> CheatManager`, `WaveRules -> WaveGenerator`, `DifficultyProfile -> DifficultyRules`, `CombatRole -> CombatRoleSystem`, `InitiativeRoll/Queue/Rules -> InitiativeSystem`, `PlayerLanguageKnowledge -> PlayerProgressionAndDisplay`, `Blessing/BlessingInventory/SurvivalAnomaly -> BlessingSystem.cpp`).   
+- **Factorisation et performances (`Player`, `CanonicalJournalUtils`, `TerminalInterface`)** :   
+  - Ajout d'un **index mémoire O(1)** non persisté sur `Player::canonicalJournalRecords` (schéma de sauvegarde **26** inchangé) + utilitaire commun `include/core/CanonicalJournalUtils.hpp` branché sur 8 systèmes clés (`ActionMastery`, `ClanHeadquarters`, `ClanAlchemist`, `ClanBlacksmith`, `HomeLifeAndRomance`, `CrossTraining`, `LegacyAndScar`, `OathSystem`).   
+  - Suppression de la copie systématique de `MenuScreen` dans `TerminalInterface::renderMenuScreen()` lorsque `GuiDebugExporter` est inactif.   
+- **Qualité des tests et outillage** :   
+  - `DisplayVerbositySystemTest` fixé explicitement sur FR puis vérifié aussi en EN afin de passer indépendamment de la locale système (`LANG=en_US.UTF-8` ou `LANG=fr_FR.UTF-8`).   
+  - Ajout des tests unitaires `Ctrl+C` (reprise et sortie) et anti-spam EOF dans `CoreUtilitiesAndSettingsTest`.   
+  - Synchronisation automatique du champ `notes` de `assets/branding/branding_manifest.json` dans `scripts/bump_version.py`.   
+
+---   
+
+## V3.64.00 — Socle multilingue d'entrée de jeu (détection OS, sélecteur FR/EN, packs `.lang` extensibles) et nettoyage `.gitignore`   
+
+- **Socle multilingue extensible (`UiLocalizationSystem`, `TerminalInterface`, `AccountMenu`, `GameSettingsAndGuideMenu`)** :   
+  - **Détection automatique de la langue système** au premier lancement (`fr*` -> Français, anglais ou toute autre locale -> English par défaut).   
+  - **Sélecteur explicite FR / EN avant la sélection des comptes** au premier lancement, puis modifiable à tout moment depuis l'écran d'entrée (`AccountMenu` option 51) et depuis `Paramètres` (option 10).   
+  - **Préférence globale locale hors personnage** persistée dans `assets/saves/global_preferences.json` (schéma de sauvegarde **26** inchangé).   
+  - **Traduction automatique centrale** dans `TerminalInterface` (dictionnaire intégré FR -> EN pour l'entrée, les menus principaux, les attributs D&D, le QG de clan et le foyer) + **support de packs externes `assets/lang/<code>.lang`** (modèle `assets/lang/en.lang` fourni) permettant d'ajouter n'importe quelle nouvelle langue (`es.lang`, `de.lang`, etc.) sans recompiler.   
+- **Nettoyage `.gitignore`** : retrait de la règle dédiée `reprise_chat_dinotofu_*.txt` (le dossier local `tmp/` reste ignoré).   
+- **Validation** : `CoreUtilitiesAndSettingsTest` enrichi (**132 / 132 PASS**), builds Terminal (`output/Dinotofu`, 0 dépendance Qt6) et Qt6 (`output/DinotofuGUI`) validés avec 0 warning. Schéma **26**, checkpoint important **V3.61.03** et catalogue de titres **V3.57.02** inchangés.   
+
+---   
+
+## V3.63.00 — Maison, cohabitation bornée, orientations PNJ réalistes, quête de la Bague de Lien, mariage complet, Parade réflexe, posture d'arc, nuit D&D et convois de clan   
+
+- **7e maîtrise organique & affinités innées de départ (`ActionMasterySystem`)** :   
+  - Ajout de **Parade réflexe** (`ReflexParry` : `+1` à `+3` CA en posture défensive et lecture de contre-attaque, progressant en parant les assauts ennemis).   
+  - **Affinités innées de race/classe dès le niveau 1** : certaines origines démarrent directement au rang 1–2 sur une action signature (ex. Gobelin de comptoir sur *Flair de comptoir*, Semi-chat/Fée sur *Esquive acrobatique*, Squelette lettré sur *Focalisation arcanique*, Aasimar/Kitsune sur *Œil du détail*, Nain/Slime éveillé sur *Endurance de terrain*, Duelliste/Guerrier sur *Parade réflexe*).   
+- **Posture de tir à l'arc & visibilité nocturne D&D (`DndSystem`, `AttributeMenu`)** :   
+  - Bascule libre dans `Attributs` (option 10) entre **Tir tendu** (compromis `-DEX/4` précision / `+FOR/2` tension de corde) et **Tir précis** (pleine visée DEX, dégâts de points faibles plus légers).   
+  - **Nuit & vision nocturne** : la nuit (`getCurrentDayPartName() == "Nuit"`), les races dotées de vision nocturne (`RaceCatalog::hasInnateNightVision`) gagnent `+1` précision et `+4 %` fuite, tandis que les tirs à distance sans vision nocturne ni cierge/source lumineuse subissent `-1` précision.   
+- **Spécialités de recrues du QG & convois inter-villes de clan (`ClanHeadquartersSystem` & `QuestClanHeadquartersMenu`)** :   
+  - Formation de spécialités de terrain pour les résidents du QG (**Éclaireur**, **Porteur logistique**, **Brise-garde**) depuis la Salle d'entraînement / Bibliothèque.   
+  - **Convois inter-villes de clan** depuis le module Logistique (`400 PC` de cargaison, délai 5 jours, escorte résidente obligatoire, risque réel d'incident de route atténué par les Éclaireurs et spécialisations de clan).   
+- **Maison principale, cohabitation bornée, orientations PNJ réalistes & mariage complet (`HomeLifeAndRomanceSystem`, `PlayerHomeSystem`, `QuestWorldMenuSupport`)** :   
+  - **Orientations romantiques réalistes des PNJ** : catalogue de 10 PNJ vivants ancrés dans les villes (majorité hétérosexuelle + vraie variété homosexuelle, bisexuelle et pansexuelle / ouverte aux présentations non-binaires), reliées à la présentation visuelle du joueur et découvertes **sans omniscience** au fil des moments partagés (un refus reste une amitié respectueuse).   
+  - **Quête artisanale de la Bague de Lien** : proximité préalable (`3` moments), collecte de matériaux (`Métal x6`, `Poussière arcanique x2`, `Argile x4` + `1 200 PC`), sertissage chez l'artisan, bénédiction d'église facultative (`Cierge de veille` ou `250 PC`) puis demande officielle.   
+  - **Cohabitation strictement bornée** : au maximum **1 allié le plus proche** (recrue engagée), **Hestia** et **1 conjoint PNJ** comme résidents principaux ; invité joueur autorisé seulement après au moins **3 missions partagées**.   
+  - **Vie quotidienne du foyer** : 1 repas maison chaud par jour (`~20 %` PV, sans buff de combat permanent) et petits revenus d'activité du conjoint accumulés dans le coffre domestique (plafonné à `900 PC`, sans usine à bonus).   
+- **Validation** : nouveau test unitaire `HomeRomanceAndExpansionTest` ajouté au runner global (**132 / 132 PASS**), builds Terminal (`output/Dinotofu`, 0 dépendance Qt6) et Qt6 (`output/DinotofuGUI`) validés avec 0 warning. Schéma **26**, checkpoint important **V3.61.03** et catalogue de titres **V3.57.02** inchangés.   
+
+---   
+
+## V3.62.00 — Maîtrises organiques d'action par la pratique, armes à distance mixtes DEX/FOR et QG de Clan complet (paliers 4–5, artisans, modules, spécialisation et rivalités)   
+
+- **Maîtrises organiques d'action par la pratique (`ActionMasterySystem`)** :   
+  - 6 passifs progressifs (rangs **0 à 5**, discrets au début puis réellement déterminants) qui se débloquent et montent automatiquement à force de pratiquer ces actions : **Œil du détail** (vigilance/embuscades/obstacles, jusqu'à `+16 %` permettant de compenser même une SAG très faible), **Esquive acrobatique** (jusqu'à `+4` CA d'esquive hors armure lourde gênante et `+15 %` fuite), **Tir instinctif** (`+4` précision distance et `+4` dégâts points faibles), **Flair de comptoir** (jusqu'à `-5 %` achat / `+5 %` revente compensant un CHA bas), **Focalisation arcanique** (`+4` canalisation et `+4` dégâts de sort) et **Endurance de terrain** (`+5 %` réduction physique).   
+  - Pratique enregistrée naturellement en combat (`CombatAttack`), exploration (`QuestExplorationMenu`), boutiques (`ShopTransactionSystem`) et modules du QG, avec suivi détaillé dans `Personnage -> Attributs`.   
+- **Profils custom `DEX + FOR` pour les armes à distance (`DndSystem::evaluateRangedWeaponProfile` & `CombatAttack`)** :   
+  - **Arcs (tension de corde)** : dégâts combinant **FOR** (traction `+FOR/2`) et **DEX** (points faibles), avec compromis de précision en tir tendu (`-DEX/4` à haute tension, ou `-1` si FOR < 10 sur un arc fort).   
+  - **Arbalètes (mécanisme)** : aucun malus de tension musculaire, dégâts portés par les points faibles **DEX**.   
+  - **Armes de lancer / frondes / javelots** : mix équilibré propulsion **FOR** + angle **DEX**.   
+  - Correction d'un écrasement de notes RP (`dndHitNotes`) dans `CombatAttack` lorsque prise en tenaille et avantage décisif se déclenchaient ensemble.   
+- **QG de Clan complet — paliers 1 à 5 (`ClanHeadquartersSystem`, `ClanBlacksmithSystem`, `ClanAlchemistSystem`, `QuestClanHeadquartersMenu`)** :   
+  - **Paliers structurels 4 et 5 (Bastion de Clan)** : jusqu'à **12 lits / 13 modules** au niveau 4 et **15 lits / 17 modules** au niveau 5, chacun verrouillé derrière de vrais prérequis (tableaux, lits, ateliers et spécialisation de clan).   
+  - **Modules existants étendus** : Tableaux de quêtes niveaux **3 et 4** (contrats rang C et B bornés par le rang réel des résidents), Caisse de missions niveaux **2 et 3** (`8 000` / `20 000 PC`), **Bar II personnalisable** (4 ambiances : *Taverne chaleureuse*, *Comptoir tactique*, *Cercle d'artisans*, *Refuge discret*), **Confort II** (délai des fêtes ramené à 11 jours) et **Forge II** (plafond de réparation jusqu'à 98 %, armures magiques prises en charge et **mentorat d'un apprenti forgeron**).   
+  - **5 nouveaux modules spécialisés jouables** : **Atelier d'Alchimie** (`ClanAlchemistSystem`, artisan persistant niv. 1–5 avec spécialisations et préparation de potions/antidotes/élixirs à partir de vrais matériaux), **Infirmerie du clan** (soins quotidiens ciblés sans effacer les cicatrices permanentes), **Bibliothèque arcanique** (étude quotidienne pour `Œil du détail` et `Focalisation arcanique`), **Salle d'entraînement** (exercices martiaux quotidiens pour les maîtrises organiques et l'entraînement mêlée des mages) et **Logistique & entrepôt** (`+15 %` part caisse + rations de survie à tarif de clan).   
+  - **Spécialisation globale du clan (dès QG niv. 3)** : *Compagnie d'Expédition*, *Guilde Marchande*, *Cercle d'Artisans* ou *Ordre de Veille*, chacune avec bonus ciblé et contrepartie réelle.   
+  - **Rivalités de clans rares et télégraphiées** : prévenues 5 jours avant escalade, espacées d'au moins 21 jours et résolubles par négociation (CHA), défi de contrats ou défense préparée sans jamais détruire gratuitement le QG.   
+- **Validation** : nouveau test unitaire `ClanHeadquartersTiers45AndMasteryTest` ajouté au runner global (**131 / 131 PASS**), builds Terminal (`output/Dinotofu`, 0 dépendance Qt6) et Qt6 (`output/DinotofuGUI`) validés avec 0 warning. Schéma **26**, checkpoint important **V3.61.03** et catalogue de titres **V3.57.02** inchangés.   
+
+---   
+
 ## V3.61.04 — Alliés/flanquement D&D, détection distance, sorts INT/SAG, CHA boutiques, SAG exploration, tirage 4d6 à la création, races extrêmes inversées et statistiques activées   
 
 - **Prise en tenaille et psychologie d'équipe réelle (`DndSystem::CombatPartyContextGuard`, `CombatAttack`, `BossPveMode`, `MonsterPveMode`, `MonsterPveCoopMode`)** :   

@@ -6,8 +6,10 @@
 #include "interface/TerminalInterface.hpp"
 
 #include "core/Console.hpp"
+#include "core/UiLocalizationSystem.hpp"
 #include "interface/menu/common/MenuFrame.hpp"
 #include "interface/GuiDebugExporter.hpp"
+#include "interface/TerminalColorizer.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -93,18 +95,19 @@ namespace
 
     void renderOptionLine(const MenuOption& option, const std::string& screenId)
     {
+        const std::string translatedLabel = UiLocalizationSystem::translate(option.getLabel());
         if (!option.isEnabled())
         {
-            MenuFrame::lockedOption(option.getNumber(), option.getLabel());
+            MenuFrame::lockedOption(option.getNumber(), translatedLabel);
         }
         else
         {
-            MenuFrame::option(option.getNumber(), option.getLabel());
+            MenuFrame::option(option.getNumber(), TerminalColorizer::colorize(translatedLabel));
         }
 
         if (shouldShowHintForOption(option, screenId))
         {
-            MenuFrame::hint(option.getHint());
+            MenuFrame::hint(UiLocalizationSystem::translate(option.getHint()));
         }
 
         // FR: espace visuel entre deux choix (plus compact quand les indications sont sur null).
@@ -149,21 +152,27 @@ void TerminalInterface::renderMenuScreen(const MenuScreen& screen, bool showProm
     // "Continuer" au lieu d'un écran lecture seule sans action. Cela évite les
     // blocages du type validation de session solo / reprise de partie / résultats.
     // EN: display screens followed by waitForEnter need an explicit GUI continue action.
-    MenuScreen guiScreen = screen;
-    if (!showPrompt &&
-        screen.getInputMode() == "choice" &&
-        screen.getOptions().empty())
+    if (GuiDebugExporter::isEnabled())
     {
-        guiScreen.setContinueInput("Appuie sur Entrée pour continuer.");
+        if (!showPrompt &&
+            screen.getInputMode() == "choice" &&
+            screen.getOptions().empty())
+        {
+            MenuScreen guiScreen = screen;
+            guiScreen.setContinueInput("Appuie sur Entrée pour continuer.");
+            GuiDebugExporter::exportMenu(guiScreen);
+        }
+        else
+        {
+            GuiDebugExporter::exportMenu(screen);
+        }
     }
 
-    GuiDebugExporter::exportMenu(guiScreen);
-
-    MenuFrame::title(screen.getTitle());
+    MenuFrame::title(UiLocalizationSystem::translate(screen.getTitle()));
 
     for (const std::string& subtitle : screen.getSubtitles())
     {
-        MenuFrame::subtitle(subtitle);
+        MenuFrame::subtitle(UiLocalizationSystem::translate(subtitle));
     }
 
     if (!screen.getSubtitles().empty() && (!screen.getLines().empty() || !screen.getOptions().empty()))
@@ -173,7 +182,7 @@ void TerminalInterface::renderMenuScreen(const MenuScreen& screen, bool showProm
 
     for (const std::string& line : screen.getLines())
     {
-        std::cout << line << std::endl;
+        std::cout << TerminalColorizer::colorize(UiLocalizationSystem::translate(line)) << std::endl;
     }
 
     if (!screen.getLines().empty() && !screen.getOptions().empty())
@@ -197,7 +206,7 @@ void TerminalInterface::renderMenuScreen(const MenuScreen& screen, bool showProm
     if (!utilityOptions.empty())
     {
         MenuFrame::separator();
-        MenuFrame::subtitle("Accès rapides hors combat");
+        MenuFrame::subtitle(UiLocalizationSystem::translate("Accès rapides hors combat"));
         for (const MenuOption& option : utilityOptions)
         {
             renderOptionLine(option, screen.getScreenId());
@@ -237,11 +246,11 @@ void TerminalInterface::renderMenuScreen(const MenuScreen& screen, bool showProm
         MenuFrame::separator();
         for (const std::string& line : screen.getFooterLines())
         {
-            std::cout << line << std::endl;
+            std::cout << TerminalColorizer::colorize(UiLocalizationSystem::translate(line)) << std::endl;
         }
         for (const std::string& line : contextualFooter)
         {
-            MenuFrame::hint(line);
+            MenuFrame::hint(UiLocalizationSystem::translate(line));
         }
     }
 

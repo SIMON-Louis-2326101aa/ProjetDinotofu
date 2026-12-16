@@ -9,6 +9,22 @@
 #include <algorithm>
 #include <cctype>
 
+std::string combatRoleToText(CombatRole role)
+{
+    switch (role)
+    {
+        case CombatRole::Tank: return "Tank";
+        case CombatRole::Healer: return "Soigneur";
+        case CombatRole::DamageDealer: return "DPS";
+        case CombatRole::Assassin: return "Assassin";
+        case CombatRole::Summoner: return "Invocateur";
+        case CombatRole::Support: return "Support";
+        case CombatRole::Hybrid: return "Hybride";
+        case CombatRole::Unknown:
+        default: return "Inconnu";
+    }
+}
+
 namespace
 {
     std::string toLower(std::string value)

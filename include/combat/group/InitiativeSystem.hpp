@@ -4,16 +4,53 @@
 #ifndef INCLUDE_COMBAT_GROUP_INITIATIVESYSTEM_HPP
 #define INCLUDE_COMBAT_GROUP_INITIATIVESYSTEM_HPP
 
-#include "combat/initiative/InitiativeQueue.hpp"
-
 #include <string>
 #include <vector>
 
 class Boss;
 class EnemyCombatQueue;
+class Monster;
 class Player;
 class Random;
 class Summon;
+
+enum class InitiativeSide
+{
+    Players,
+    Enemies
+};
+
+struct InitiativeRoll
+{
+    std::string id;
+    std::string label;
+    InitiativeSide side = InitiativeSide::Players;
+    int slotIndex = -1;
+    int baseScore = 0;
+    int dieRoll = 0;
+    int totalScore = 0;
+};
+
+class InitiativeQueue
+{
+private:
+    std::vector<InitiativeRoll> entries;
+
+public:
+    void clear();
+    void add(const InitiativeRoll& entry);
+    void rollAndSort(Random& random);
+    const std::vector<InitiativeRoll>& getEntries() const;
+};
+
+class InitiativeRules
+{
+public:
+    static int playerBaseScore(const Player& player);
+    static int monsterBaseScore(const Monster& monster);
+    static int bossBaseScore(const Boss& boss);
+    static int summonBaseScore(const Player& owner, const Summon& summon);
+};
 
 class InitiativeSystem
 {

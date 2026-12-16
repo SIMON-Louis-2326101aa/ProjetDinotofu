@@ -5,6 +5,7 @@
 
 #include "progression/CrossTrainingSystem.hpp"
 
+#include "core/CanonicalJournalUtils.hpp"
 #include "core/TextUtils.hpp"
 #include "economy/Money.hpp"
 #include "entity/Player.hpp"
@@ -18,28 +19,12 @@ namespace
 {
     int canonicalTotal(const Player& player, const std::string& category, const std::string& key)
     {
-        int total = 0;
-        for (const PlayerJournalRecord& record : player.getCanonicalJournalRecords())
-        {
-            if (record.category == category && record.key == key && record.count > 0)
-            {
-                total += record.count;
-            }
-        }
-        return total;
+        return std::max(0, CanonicalJournalUtils::recordCount(player, category, key));
     }
 
     int canonicalLastDay(const Player& player, const std::string& category, const std::string& key)
     {
-        int latest = -10000;
-        for (const PlayerJournalRecord& record : player.getCanonicalJournalRecords())
-        {
-            if (record.category == category && record.key == key && record.count > 0)
-            {
-                latest = std::max(latest, record.lastDay);
-            }
-        }
-        return latest;
+        return CanonicalJournalUtils::recordLastDay(player, category, key, -10000);
     }
 }
 

@@ -12,6 +12,7 @@
 #include "combat/ally/RecruitedAllyConditionSystem.hpp"
 #include "combat/ally/RecruitedAllyAspirationSystem.hpp"
 #include "combat/group/TeamLeadershipSystem.hpp"
+#include "combat/group/AdventurerRecruitPoolSystem.hpp"
 #include "combat/group/TeamEmploymentSystem.hpp"
 #include "combat/group/TeamEmploymentMissionSystem.hpp"
 #include "combat/group/TeamEmploymentOfferSystem.hpp"
@@ -3085,6 +3086,91 @@ void dismissRecruitMenu(Player& player)
     MessageScreen::show("RECRUE RENVOYÉE", "team.dismiss.done", {recruit.name + " quitte le groupe.", "Le registre historique garde une trace, mais cette recrue ne compte plus dans les places actives."}, false);
 }
 
+void openAdventurerNetworkMenu(Player& player)
+{
+    const std::string cityId = player.getCurrentCityId().empty() ? "valebrume" : player.getCurrentCityId();
+    std::size_t page = 0;
+    constexpr std::size_t pageSize = 8;
+
+    while (true)
+    {
+        const std::vector<AdventurerCandidateProfile> pool = AdventurerRecruitPoolSystem::allAccessibleAdventurersInCity(player, cityId);
+        const std::size_t totalPages = std::max<std::size_t>(1, (pool.size() + pageSize - 1) / pageSize);
+        if (page >= totalPages) page = totalPages - 1;
+
+        const std::size_t startIdx = page * pageSize;
+        const std::size_t endIdx = std::min(pool.size(), startIdx + pageSize);
+
+        MenuScreen screen("RÉSEAU D'AVENTURIERS — " + currentCityName(player), "team.adventurer_network.menu");
+        screen.addSubtitle("Page " + std::to_string(page + 1) + "/" + std::to_string(totalPages)
+            + " | " + std::to_string(pool.size()) + " profil(s) dans cette ville (120+ au monde + rencontres infinies)");
+        screen.addLine("Statut d'équipe actif : " + AdventurerRecruitPoolSystem::teamRecruitmentModeLabel(AdventurerRecruitPoolSystem::teamRecruitmentMode(player)) + ".");
+        screen.addLine("Chaque aventurier a ses propres critères de classe, de race (et de rares préjugés), découverts en discutant.");
+        screen.addBackOption("Retour", "team.adventurer_network.back");
+
+        for (std::size_t i = startIdx; i < endIdx; ++i)
+        {
+            const AdventurerCandidateProfile& adv = pool[i];
+            const std::string tag = adv.procedural ? " [rencontré]" : "";
+            screen.addOption(
+                static_cast<int>(i - startIdx + 1),
+                adv.name + tag + " — " + adv.className + " (" + characterRaceToText(adv.race) + ", niv. ~" + std::to_string(adv.estimatedLevel) + ")",
+                "Salaire estimé : " + Money::formatCopper(adv.weeklySalaryCopper) + "/sem. | Proposer de rejoindre tes profils retenus.",
+                true,
+                "team.adventurer_network.pick." + adv.id
+            );
+        }
+
+        if (totalPages > 1)
+        {
+            if (page > 0) screen.addOption(81, "Page précédente", "Voir les profils précédents.", true, "team.adventurer_network.prev");
+            if (page + 1 < totalPages) screen.addOption(82, "Page suivante", "Voir d'autres aventuriers de cette ville.", true, "team.adventurer_network.next");
+        }
+        screen.addOption(85, "Chercher un nouvel aventurier en taverne", "Génère un nouvel aventurier persistant disponible dans cette ville (illimité).", true, "team.adventurer_network.meet_new");
+        screen.addOption(86, "Changer le statut d'équipe", "Cycle : Ouvert / Recrutement uniquement / Cherche équipe / Solo.", true, "team.adventurer_network.toggle_mode");
+
+        const int choice = TerminalInterface::askMenuChoiceFromOptions(screen, "Choix invalide.");
+        Console::clear();
+        if (choice == 0) return;
+        if (choice == 81 && page > 0) { --page; continue; }
+        if (choice == 82 && page + 1 < totalPages) { ++page; continue; }
+        if (choice == 85)
+        {
+            AdventurerCandidateProfile met;
+            std::vector<std::string> lines;
+            if (AdventurerRecruitPoolSystem::meetNewProceduralAdventurer(player, cityId, met, lines))
+            {
+                page = (AdventurerRecruitPoolSystem::allAccessibleAdventurersInCity(player, cityId).size() - 1) / pageSize;
+                MessageScreen::show("NOUVEL AVENTURIER", "team.adventurer_network.meet_new.done", lines, false);
+            }
+            continue;
+        }
+        if (choice == 86)
+        {
+            const TeamRecruitmentMode current = AdventurerRecruitPoolSystem::teamRecruitmentMode(player);
+            TeamRecruitmentMode next = TeamRecruitmentMode::OpenBoth;
+            if (current == TeamRecruitmentMode::OpenBoth) next = TeamRecruitmentMode::RecruitingOnly;
+            else if (current == TeamRecruitmentMode::RecruitingOnly) next = TeamRecruitmentMode::SeekingTeamOnly;
+            else if (current == TeamRecruitmentMode::SeekingTeamOnly) next = TeamRecruitmentMode::SoloOnly;
+            AdventurerRecruitPoolSystem::setTeamRecruitmentMode(player, next);
+            MessageScreen::show("STATUT D'ÉQUIPE", "team.adventurer_network.mode.done",
+                {"Statut d'équipe réglé sur : " + AdventurerRecruitPoolSystem::teamRecruitmentModeLabel(next) + "."}, false);
+            continue;
+        }
+        if (choice >= 1 && choice <= static_cast<int>(endIdx - startIdx))
+        {
+            const AdventurerCandidateProfile& chosen = pool[startIdx + static_cast<std::size_t>(choice - 1)];
+            std::vector<std::string> lines;
+            std::string reason;
+            if (!AdventurerRecruitPoolSystem::attemptRetainCandidate(player, chosen.id, lines, reason))
+            {
+                if (lines.empty()) lines.push_back(reason);
+            }
+            MessageScreen::show(chosen.name, "team.adventurer_network.result", lines, false);
+        }
+    }
+}
+
 
 void QuestMenu::openTeamMenu(Player& player)
 {
@@ -3109,6 +3195,7 @@ void QuestMenu::openTeamMenu(Player& player)
         }
         screen.addLine("Rang de groupe : " + recruitRankNameFromIndex(computeTeamRankIndex(player, recruits)) + " | moyenne " + formatRankAverage(computeTeamAverageRankIndex(player, recruits)) + " | test guilde : " + std::string(guildGroupTestPassed(player) ? "validé" : "à faire") + ".");
         screen.addLine("Ligne active : joueur + " + std::to_string(equippedRecruitCount(player)) + "/" + std::to_string(RecruitedAllyCombatRoster::MaxActiveRecruitsWithPlayer) + " recrue(s), hors invocations. Réserve : autres recrues engagées du groupe.");
+        screen.addLine("Statut d'équipe : " + AdventurerRecruitPoolSystem::teamRecruitmentModeLabel(AdventurerRecruitPoolSystem::teamRecruitmentMode(player)) + ".");
         screen.addBackOption("Retour", "team.quick.back");
         screen.addOption(1, "Inspection rapide de l'équipe", "Nom, rang, niveau estimé, part, salaire et quête personnelle.", true, "team.quick.inspect");
         screen.addOption(2, "Parts de récompense", "Prévisualise les plafonds : le joueur garde la plus grosse part.", true, "team.quick.reward_shares");
@@ -3127,6 +3214,7 @@ void QuestMenu::openTeamMenu(Player& player)
         screen.addOption(15, "Engager un profil retenu", "Transforme un profil retenu en vraie recrue après ses conditions éventuelles.", true, "team.quick.engage");
         screen.addOption(16, "Équipe employeuse / contrat", employment.active ? "Voir chef, rôle, salaire, échéance et possibilité de démissionner." : "Aucun contrat externe actif ; les propositions devront venir d'un PNJ/une organisation.", true, "team.quick.employment");
         screen.addOption(17, "QG du clan", "Construire et gérer l'unique QG : membres conservés, lits et petites missions autonomes.", true, "team.quick.clan_hq");
+        screen.addOption(18, "Réseau d'aventuriers locaux (120+ & illimité)", "Rencontrer des aventuriers par ville avec leurs critères de classe, de race et de groupe.", true, "team.quick.adventurer_network");
 
         const int choice = TerminalInterface::askMenuChoiceFromOptions(screen, "Choisis une option d'équipe.");
         Console::clear();
@@ -3199,6 +3287,10 @@ void QuestMenu::openTeamMenu(Player& player)
         else if (choice == 17)
         {
             QuestClanHeadquartersMenu::open(player);
+        }
+        else if (choice == 18)
+        {
+            openAdventurerNetworkMenu(player);
         }
     }
 }

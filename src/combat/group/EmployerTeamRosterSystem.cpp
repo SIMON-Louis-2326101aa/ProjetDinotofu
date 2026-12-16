@@ -2,6 +2,7 @@
 
 #include "combat/group/TeamEmploymentSystem.hpp"
 #include "combat/group/EmployerTeamDisciplineSystem.hpp"
+#include "core/CanonicalJournalUtils.hpp"
 #include "entity/Player.hpp"
 
 #include <algorithm>
@@ -17,15 +18,14 @@ namespace
     constexpr const char* ProgressCategory = "team_employer_roster_progress";
     constexpr const char* HistoryCategory = "team_employer_roster_history";
 
-    unsigned int stableHash(const std::string& seed)
+    using CanonicalJournalUtils::boolField;
+    using CanonicalJournalUtils::findRecord;
+    using CanonicalJournalUtils::intField;
+    using CanonicalJournalUtils::stableHash;
+
+    std::string field(const std::string& label, const std::string& name, const std::string& fallback = "")
     {
-        unsigned int hash = 2166136261u;
-        for (unsigned char c : seed)
-        {
-            hash ^= c;
-            hash *= 16777619u;
-        }
-        return hash;
+        return CanonicalJournalUtils::stringField(label, name, fallback);
     }
 
     int rankIndexFromLevel(int level)
@@ -39,51 +39,9 @@ namespace
         return 0;
     }
 
-    std::string field(const std::string& label, const std::string& name, const std::string& fallback = "")
-    {
-        const std::string marker = name + "=";
-        const std::size_t pos = label.find(marker);
-        if (pos == std::string::npos) return fallback;
-        const std::size_t start = pos + marker.size();
-        std::size_t end = label.find(" | ", start);
-        if (end == std::string::npos) end = label.size();
-        if (end <= start) return fallback;
-        return label.substr(start, end - start);
-    }
-
-    int intField(const std::string& label, const std::string& name, int fallback)
-    {
-        try
-        {
-            return std::stoi(field(label, name, std::to_string(fallback)));
-        }
-        catch (...)
-        {
-            return fallback;
-        }
-    }
-
-    bool boolField(const std::string& label, const std::string& name, bool fallback)
-    {
-        const std::string value = field(label, name, fallback ? "1" : "0");
-        return value == "1" || value == "true" || value == "yes";
-    }
-
     std::string contractMemberKey(const TeamEmploymentContract& contract, const std::string& memberId)
     {
         return contract.contractId + ":" + memberId;
-    }
-
-    const PlayerJournalRecord* findRecord(const Player& player, const std::string& category, const std::string& key)
-    {
-        for (const PlayerJournalRecord& record : player.getCanonicalJournalRecords())
-        {
-            if (record.category == category && record.key == key)
-            {
-                return &record;
-            }
-        }
-        return nullptr;
     }
 
     std::string memberLabel(const EmployerTeamMember& member)

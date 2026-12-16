@@ -20,6 +20,7 @@
 
 #include <chrono>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 class Random;
@@ -402,6 +403,9 @@ private:
     std::vector<PlayerExplorationCooldown> explorationSceneCooldowns;
     std::vector<PlayerPersistentCounter> shopPromotionPurchaseCounters;
     std::vector<PlayerJournalRecord> canonicalJournalRecords;
+    std::unordered_map<std::string, std::size_t> canonicalJournalIndex;
+    std::unordered_map<std::string, std::size_t> canonicalJournalScopedIndex;
+    void rebuildCanonicalJournalIndex();
     std::vector<PlayerHistoricalEvent> historicalEvents;
     std::vector<PlayerRivalRecord> rivalRecords;
     std::vector<NpcKnownFact> npcKnownFacts;
@@ -775,6 +779,8 @@ public:
 
     void recordCanonicalEvent(const std::string& category, const std::string& key, const std::string& label, int amount = 1);
     const std::vector<PlayerJournalRecord>& getCanonicalJournalRecords() const;
+    const PlayerJournalRecord* findCanonicalJournalRecord(const std::string& category, const std::string& key, const std::string& locationId = "") const;
+    int getCanonicalJournalRecordCount(const std::string& category, const std::string& key, const std::string& locationId = "") const;
     std::vector<PlayerJournalRecord> getTopCanonicalJournalRecords(const std::string& category, int limit = 3) const;
     int getCanonicalJournalCategoryTotal(const std::string& category) const;
     void recordEnemyEncounter(const std::string& enemyName, int amount = 1);

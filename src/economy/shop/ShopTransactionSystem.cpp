@@ -9,6 +9,7 @@
 #include "progression/language/LanguageSystem.hpp"
 #include "progression/TechniqueProgressionRules.hpp"
 #include "progression/magic/MagicStudyRules.hpp"
+#include "progression/ActionMasterySystem.hpp"
 #include "progression/DndSystem.hpp"
 
 #include "economy/shop/ShopPriceRules.hpp"
@@ -1190,6 +1191,7 @@ bool ShopTransactionSystem::buyItem(
     applyMagicLearningEffect(player, item);
 
     player.recordCanonicalEvent("achats_boutique", item.getId(), item.getName(), 1);
+    ActionMasterySystem::recordPractice(player, ActionMasteryKind::CounterBargaining, 1);
     return true;
 }
 
@@ -1390,6 +1392,7 @@ bool ShopTransactionSystem::sellInventoryEntryQuantity(
     player.getInventory().earnEconomyUnits(totalSellPrice);
     player.refreshCurrencyTitles();
     player.recordCanonicalEvent("ventes_boutique", soldMaterial.getId(), soldName, quantity);
+    ActionMasterySystem::recordPractice(player, ActionMasteryKind::CounterBargaining, 1);
 
     return true;
 }
@@ -1496,6 +1499,7 @@ bool ShopTransactionSystem::sellInventoryEntry(
     player.getInventory().earnEconomyUnits(finalSellPrice);
     player.refreshCurrencyTitles();
     player.recordCanonicalEvent("ventes_boutique", soldName, soldName, 1);
+    ActionMasterySystem::recordPractice(player, ActionMasteryKind::CounterBargaining, 1);
 
     return true;
 }

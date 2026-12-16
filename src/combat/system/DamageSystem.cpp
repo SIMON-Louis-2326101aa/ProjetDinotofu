@@ -7,6 +7,7 @@
 #include "combat/profile/MonsterBehaviorProfile.hpp"
 #include "combat/system/CombatClassSystem.hpp"
 #include "core/TextUtils.hpp"
+#include "progression/ActionMasterySystem.hpp"
 #include "progression/OathSystem.hpp"
 #include "progression/DndSystem.hpp"
 #include "progression/death/LegacyAndScarSystem.hpp"
@@ -151,7 +152,14 @@ DamageReport DamageSystem::calculateReceivedDamage(Entity& defender, int rawDama
 
                 if (!defendingPlayer->hasIndestructibleEquipment())
                 {
-                    armor->loseDurability(1);
+                    const int artisanSavePct = ActionMasterySystem::artisanEyeDurabilitySavePercent(*defendingPlayer);
+                    const bool sparedArmorWear = artisanSavePct > 0
+                        && ((static_cast<unsigned int>(rawDamage * 31 + armor->getDurability() * 17) % 100u) < static_cast<unsigned int>(artisanSavePct));
+                    if (!sparedArmorWear)
+                    {
+                        armor->loseDurability(1);
+                    }
+                    ActionMasterySystem::recordPractice(*defendingPlayer, ActionMasteryKind::ArtisanEye, 1);
 
                     if ((equipmentNameContains(armorName, "harnais d'écailles") || equipmentNameContains(armorName, "écailles polies"))
                         && rawDamage >= 30

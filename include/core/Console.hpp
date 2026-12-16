@@ -4,6 +4,7 @@
 #ifndef INCLUDE_CORE_CONSOLE_HPP
 #define INCLUDE_CORE_CONSOLE_HPP
 
+#include <exception>
 #include <functional>
 #include <string>
 #include <vector>
@@ -18,9 +19,18 @@ enum class ConsolePauseMode
 class Console
 {
 public:
+    struct ExitRequested final : public std::exception
+    {
+        const char* what() const noexcept override { return "console_exit_requested"; }
+    };
+
     // EN: configureTerminalEncoding prepares UTF-8 console I/O and ANSI virtual terminal mode when supported.
     // FR: configureTerminalEncoding prépare l'encodage UTF-8 et le mode terminal virtuel ANSI quand c'est possible.
     static void configureTerminalEncoding();
+    static void installInterruptHandler();
+    static bool isInterruptPending();
+    static void requestInterruptForTest();
+    static void clearInterruptForTest();
 
     // EN: Returns true when stdout is an interactive terminal safe for ANSI styling (disabled in GUI mode, pipes, NO_COLOR, user toggle, and captureLines).
     // FR: Renvoie vrai quand stdout est un terminal interactif sûr pour le style ANSI (désactivé en mode IG, tubes, NO_COLOR, réglage joueur et captureLines).

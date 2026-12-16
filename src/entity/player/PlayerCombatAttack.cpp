@@ -9,6 +9,7 @@
 #include "item/armor/ArmorCatalog.hpp"
 #include "item/consumable/ConsumableCatalog.hpp"
 #include "item/material/MaterialCatalog.hpp"
+#include "progression/ActionMasterySystem.hpp"
 #include "progression/DifficultyRules.hpp"
 #include "progression/Level.hpp"
 #include "progression/TitleCatalog.hpp"
@@ -296,7 +297,13 @@ int Player::attack(Random& random, bool& dodged, bool& critical, int damageBonus
     if (equippedWeapon != nullptr && !indestructibleEquipmentEnabled)
     {
         // A bow/crossbow used as an improvised club suffers far more than a normal shot.
-        equippedWeapon->loseDurability(bowWithoutAmmo ? 5 : 1);
+        const int artisanSavePct = ActionMasterySystem::artisanEyeDurabilitySavePercent(*this);
+        const bool sparedWear = !bowWithoutAmmo && artisanSavePct > 0 && random.between(1, 100) <= artisanSavePct;
+        if (!sparedWear)
+        {
+            equippedWeapon->loseDurability(bowWithoutAmmo ? 5 : 1);
+        }
+        ActionMasterySystem::recordPractice(*this, ActionMasteryKind::ArtisanEye, 1);
         if (bowWithoutAmmo)
         {
             MessageScreen::show(

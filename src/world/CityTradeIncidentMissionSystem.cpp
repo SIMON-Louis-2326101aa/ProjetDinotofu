@@ -1,4 +1,5 @@
 #include "world/CityTradeIncidentMissionSystem.hpp"
+#include "core/CanonicalJournalUtils.hpp"
 
 #include "entity/Player.hpp"
 #include "quest/QuestLog.hpp"
@@ -10,16 +11,7 @@
 
 namespace
 {
-    std::uint32_t stableHash(const std::string& text)
-    {
-        std::uint32_t hash = 2166136261u;
-        for (unsigned char c : text)
-        {
-            hash ^= c;
-            hash *= 16777619u;
-        }
-        return hash;
-    }
+    using CanonicalJournalUtils::stableHash;
 
     std::vector<ShopType> incidentGoods()
     {

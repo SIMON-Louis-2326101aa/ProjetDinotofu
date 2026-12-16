@@ -5,6 +5,7 @@
 // Description: Playable race catalog, racial starting bonuses and future trade modifiers.
 
 #include "character/RaceCatalog.hpp"
+#include "core/TextUtils.hpp"
 
 #include "interface/menu/common/MessageScreen.hpp"
 
@@ -905,4 +906,139 @@ int RaceCatalog::getMerchantSalePricePercentage(CharacterRace race)
     if (race == CharacterRace::MinerKobold) return 95;
     if (race == CharacterRace::Human || race == CharacterRace::Halfling || race == CharacterRace::SemiFox || race == CharacterRace::CounterGoblin) return 105;
     return 100;
+}
+
+RaceOriginsEnvironmentEffect RaceCatalog::evaluateEnvironmentalModifiers(
+    CharacterRace race,
+    const std::string& dayPartName,
+    const std::string& locationOrBiome
+)
+{
+    RaceOriginsEnvironmentEffect eff;
+    const std::string dayLow = TextUtils::toLowerUtf8(dayPartName);
+    const std::string locLow = TextUtils::toLowerUtf8(locationOrBiome);
+
+    const bool isNight = dayLow.find("nuit") != std::string::npos;
+    const bool isMiddaySun = dayLow.find("midi") != std::string::npos
+        || dayLow.find("après-midi") != std::string::npos
+        || dayLow.find("apres-midi") != std::string::npos;
+
+    const bool isUnderground = TextUtils::containsAny(locLow, {"karak", "mine", "caverne", "galerie", "souterrain", "crypte", "umbra"});
+    const bool isWetOrAquatic = TextUtils::containsAny(locLow, {"palentopia", "port_lanterne", "port-lanterne", "oasis", "marais", "rivière", "riviere", "canal", "lac", "côte", "cote"});
+    const bool isColdOrFrost = TextUtils::containsAny(locLow, {"lys_de_givre", "givre", "neige", "glace", "montagne", "toundra"});
+    const bool isForest = TextUtils::containsAny(locLow, {"fleche_lymerie", "lymerie", "forêt", "foret", "bois", "clairière", "clairiere", "verger"});
+    const bool isHotOrVolcanic = TextUtils::containsAny(locLow, {"pyrite", "désert", "desert", "volcan", "forge", "cendre"});
+
+    // 1. Vampire: solar discomfort in bright open day, strong night edge
+    if (race == CharacterRace::Vampire)
+    {
+        if (isNight)
+        {
+            eff.accuracyDelta += 1;
+            eff.initiativeDelta += 1;
+            eff.escapeBonusPercent += 4;
+            eff.activeNote = "Origins (Vampire — Nuit) : +1 précision, +1 initiative, +4 % esquive/fuite nocturne.";
+        }
+        else if (isMiddaySun && !isUnderground)
+        {
+            eff.accuracyDelta -= 1;
+            eff.initiativeDelta -= 1;
+            eff.activeNote = "Origins (Vampire — Soleil direct) : -1 précision et -1 initiative en plein jour à découvert.";
+        }
+    }
+    // 2. DarkElf / Demon: nocturnal edge & underground/heat ease
+    else if (race == CharacterRace::DarkElf)
+    {
+        if (isNight || isUnderground)
+        {
+            eff.accuracyDelta += 1;
+            eff.escapeBonusPercent += 4;
+            eff.activeNote = "Origins (Elfe noir — Pénombre) : +1 précision et +4 % esquive dans l'ombre ou sous terre.";
+        }
+    }
+    else if (race == CharacterRace::Demon || race == CharacterRace::Tiefling || race == CharacterRace::HalfDragon)
+    {
+        if (isHotOrVolcanic)
+        {
+            eff.accuracyDelta += 1;
+            eff.explorationVigilanceBonusPercent += 5;
+            eff.activeNote = "Origins (Sang ardent) : +1 précision et +5 % vigilance en zone chaude ou volcanique.";
+        }
+    }
+    // 3. SemiLizard: aquatic/canal agility, sluggish in bitter cold
+    else if (race == CharacterRace::SemiLizard)
+    {
+        if (isWetOrAquatic)
+        {
+            eff.accuracyDelta += 1;
+            eff.escapeBonusPercent += 6;
+            eff.explorationVigilanceBonusPercent += 6;
+            eff.activeNote = "Origins (Semi-lézard — Eau/Canaux) : +1 précision, +6 % fuite et +6 % vigilance en terrain humide.";
+        }
+        else if (isColdOrFrost)
+        {
+            eff.initiativeDelta -= 1;
+            eff.activeNote = "Origins (Semi-lézard — Grand froid) : -1 initiative dans le givre.";
+        }
+    }
+    // 4. Dwarf / MinerKobold / ForgeAutomaton: underground mastery
+    else if (race == CharacterRace::Dwarf || race == CharacterRace::MinerKobold || race == CharacterRace::ForgeAutomaton)
+    {
+        if (isUnderground)
+        {
+            eff.accuracyDelta += 1;
+            eff.explorationVigilanceBonusPercent += 8;
+            eff.activeNote = "Origins (Peuple des galeries) : +1 précision et +8 % vigilance/pièges sous terre.";
+        }
+    }
+    // 5. Elf / Fairy / Kitsune: sylvan affinity
+    else if (race == CharacterRace::Elf || race == CharacterRace::Fairy || race == CharacterRace::Kitsune)
+    {
+        if (isForest)
+        {
+            eff.escapeBonusPercent += 5;
+            eff.explorationVigilanceBonusPercent += 6;
+            eff.activeNote = "Origins (Affinité sylvestre) : +5 % esquive/fuite et +6 % vigilance en forêt.";
+        }
+    }
+    // 6. SemiWolf: thrives in cold & forest
+    else if (race == CharacterRace::SemiWolf)
+    {
+        if (isColdOrFrost || isForest)
+        {
+            eff.initiativeDelta += 1;
+            eff.explorationVigilanceBonusPercent += 5;
+            eff.activeNote = "Origins (Semi-loup — Piste sauvage) : +1 initiative et +5 % vigilance en forêt ou en froid.";
+        }
+    }
+    // 7. SemiBird: open skies / altitude edge, slightly cramped underground
+    else if (race == CharacterRace::SemiBird)
+    {
+        if (!isUnderground)
+        {
+            eff.initiativeDelta += 1;
+            eff.activeNote = "Origins (Semi-oiseau — Ciel ouvert) : +1 initiative en plein air.";
+        }
+        else
+        {
+            eff.escapeBonusPercent -= 3;
+            eff.activeNote = "Origins (Semi-oiseau — Espace confiné) : -3 % fuite en galerie fermée.";
+        }
+    }
+    // 8. AwakenedSlime: moist/underground adaptability, stiff in frost
+    else if (race == CharacterRace::AwakenedSlime)
+    {
+        if (isWetOrAquatic || isUnderground)
+        {
+            eff.escapeBonusPercent += 5;
+            eff.activeNote = "Origins (Slime éveillé — Milieu humide) : +5 % esquive/glisse en terrain humide ou souterrain.";
+        }
+        else if (isColdOrFrost)
+        {
+            eff.initiativeDelta -= 1;
+            eff.activeNote = "Origins (Slime éveillé — Givre) : -1 initiative par froid intense.";
+        }
+    }
+
+    return eff;
 }

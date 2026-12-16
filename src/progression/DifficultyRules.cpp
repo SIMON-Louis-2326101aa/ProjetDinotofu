@@ -4,10 +4,104 @@
 // Français : Ce fichier prépare les règles d'équilibrage dépendantes de la difficulté.
 
 #include "progression/DifficultyRules.hpp"
-#include "progression/difficulty/DifficultyProfile.hpp"
 #include "progression/DeathRuleRules.hpp"
 
 #include <algorithm>
+
+namespace
+{
+    struct DifficultyProfile
+    {
+        int playerEscapeChanceModifier;
+        int monsterHealthPercentage;
+        int monsterDamagePercentage;
+        int evolvedMonsterChanceModifier;
+
+        int playerPveEscapeDefeatedRewardPercentage;
+        int playerPveEscapeDamagedAliveRewardPercentage;
+        int victoryExperienceRewardPercentage;
+        int victoryEconomyRewardPercentage;
+
+        int lootChancePercentage;
+        int lootQuantityBonusChance;
+
+        int nonLethalDeathInventoryLossPercentage;
+        int nonLethalDeathEconomyLossPercentage;
+        int nonLethalDeathExperienceLossPercentage;
+        int nonLethalRespawnHealthPercentage;
+
+        // Physical starter purse. Denominations matter socially; do not flatten this into PF.
+        int starterIronCoins;
+        int starterCopperCoins;
+        int starterHealingPotionBonus;
+        int starterDamagePotionBonus;
+        int starterWeaponDurabilityLoss;
+        int starterArmorDurabilityLoss;
+
+        int deathEquipmentDurabilityLossPercentage;
+        int deathEquipmentForcedBreakChance;
+        int deathEquipmentIrreparableChance;
+        int deathWeaponTheftChance;
+        int deathArmorTheftChance;
+
+        static DifficultyProfile forMode(DifficultyMode difficulty)
+        {
+            switch (difficulty)
+            {
+                case DifficultyMode::Easy:
+                    return {
+                        15, 90, 90, -6,
+                        90, 35, 90, 110,
+                        75, 35,
+                        10, 10, 5, 75,
+                        8, 15, 1, 0, 0, 0,
+                        35, 10, 5, 2, 1
+                    };
+
+                case DifficultyMode::Hard:
+                    return {
+                        -8, 112, 115, 3,
+                        35, 20, 115, 90,
+                        55, 15,
+                        20, 20, 15, 30,
+                        4, 0, -1, -1, 20, 25,
+                        55, 25, 12, 5, 3
+                    };
+
+                case DifficultyMode::Nightmare:
+                    return {
+                        -15, 125, 130, 11,
+                        25, 10, 130, 75,
+                        45, 8,
+                        25, 25, 20, 10,
+                        3, 0, -2, -1, 30, 35,
+                        65, 30, 18, 7, 5
+                    };
+
+                case DifficultyMode::Lethal:
+                    return {
+                        -18, 135, 140, 14,
+                        25, 10, 150, 65,
+                        40, 0,
+                        0, 0, 0, 1,
+                        2, 5, -2, -1, 35, 45,
+                        100, 40, 25, 9, 7
+                    };
+
+                case DifficultyMode::Normal:
+                default:
+                    return {
+                        0, 100, 100, 0,
+                        50, 25, 100, 100,
+                        65, 25,
+                        15, 15, 10, 50,
+                        5, 15, 0, 0, 0, 0,
+                        50, 20, 10, 4, 2
+                    };
+            }
+        }
+    };
+}
 
 // EN: getPlayerPveEscapeDefeatedRewardPercentage declares or implements a focused behavior used by this module.
 // FR: getPlayerPveEscapeDefeatedRewardPercentage déclare ou implémente un comportement précis utilisé par ce module.

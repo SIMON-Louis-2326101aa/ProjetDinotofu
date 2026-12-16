@@ -345,8 +345,15 @@ int main(int argc, char* argv[])
 
     Console::useNormalTheme();
 
-    Game jeu;
-    jeu.run();
+    try
+    {
+        Game jeu;
+        jeu.run();
+    }
+    catch (const Console::ExitRequested&)
+    {
+        return 0;
+    }
 
     return 0;
 }

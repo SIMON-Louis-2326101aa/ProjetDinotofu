@@ -1,20 +1,12 @@
 #include "adventure/content/BiomeAmbientEventSystem.hpp"
+#include "core/CanonicalJournalUtils.hpp"
 #include "adventure/content/BiomeLivingContentCatalog.hpp"
 
 #include <cstdint>
 
 namespace
 {
-std::uint32_t stableHash(const std::string& text)
-{
-    std::uint32_t value = 2166136261u;
-    for (unsigned char c : text)
-    {
-        value ^= c;
-        value *= 16777619u;
-    }
-    return value;
-}
+using CanonicalJournalUtils::stableHash;
 }
 
 std::string BiomeAmbientEventSystem::journalKey(const std::string& biomeName, int worldDay, const std::string& eventId)

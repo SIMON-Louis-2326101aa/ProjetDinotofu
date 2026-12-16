@@ -2,8 +2,10 @@
 // FR: Console.cpp implémente les E/S terminal UTF-8, les thèmes ANSI sur TTY réel, le pont d'entrée IG et la capture de sortie.
 
 #include "core/Console.hpp"
+#include "core/UiLocalizationSystem.hpp"
 
 #include "interface/GuiDebugExporter.hpp"
+#include "interface/TerminalColorizer.hpp"
 
 #include <cstdlib>
 #include <chrono>
@@ -18,6 +20,8 @@
 #include <fstream>
 #include <vector>
 #include <cctype>
+#include <cerrno>
+#include <csignal>
 #include <cstdio>
 #include <ctime>
 #include <clocale>
@@ -44,9 +48,122 @@ namespace
     ConsoleTheme activeConsoleTheme = ConsoleTheme::Normal;
     int activeCaptureDepth = 0;
     bool exitResetHookRegistered = false;
+    bool interruptHandlerInstalled = false;
+    volatile std::sig_atomic_t pendingInterruptFlag = 0;
+    int consecutiveNonTtyEofs = 0;
+    int consecutiveRapidTtyEofs = 0;
+    std::chrono::steady_clock::time_point lastTtyEofTime{};
+    std::streambuf* const originalCinBuffer = std::cin.rdbuf();
 #if defined(_WIN32)
     bool windowsAnsiVirtualTerminalEnabled = false;
 #endif
+
+#if defined(_WIN32)
+    bool isWindowsConsoleHandle(HANDLE handle);
+    bool readUtf8LineFromWindowsConsole(std::string& line);
+
+    BOOL WINAPI handleWindowsCtrlEvent(DWORD ctrlType)
+    {
+        if (ctrlType == CTRL_C_EVENT || ctrlType == CTRL_BREAK_EVENT)
+        {
+            pendingInterruptFlag = 1;
+            return TRUE;
+        }
+        return FALSE;
+    }
+#else
+    void handlePosixSigInt(int)
+    {
+        pendingInterruptFlag = 1;
+    }
+#endif
+
+    bool isUsingInteractiveStdin()
+    {
+        if (std::cin.rdbuf() != originalCinBuffer)
+        {
+            return false;
+        }
+#if defined(_WIN32)
+        return isWindowsConsoleHandle(GetStdHandle(STD_INPUT_HANDLE));
+#else
+        return isatty(STDIN_FILENO) != 0;
+#endif
+    }
+
+    void resetStdinErrorState()
+    {
+        std::cin.clear();
+        if (std::cin.rdbuf() == originalCinBuffer)
+        {
+            std::clearerr(stdin);
+        }
+    }
+
+    bool isYesConfirmation(std::string answer)
+    {
+        answer.erase(answer.begin(), std::find_if(answer.begin(), answer.end(), [](unsigned char c) {
+            return !std::isspace(c);
+        }));
+        while (!answer.empty() && std::isspace(static_cast<unsigned char>(answer.back())))
+        {
+            answer.pop_back();
+        }
+        std::transform(answer.begin(), answer.end(), answer.begin(), [](unsigned char c) {
+            return static_cast<char>(std::tolower(c));
+        });
+        return answer == "o" || answer == "oui" || answer == "y" || answer == "yes" || answer == "q" || answer == "quit";
+    }
+
+    bool confirmQuitOnInterrupt()
+    {
+        pendingInterruptFlag = 0;
+        resetStdinErrorState();
+
+        std::cout << "\n\n[Ctrl+C] Interruption détectée. Quitter Dinotofu ? (o/N) : " << std::flush;
+
+        std::string answer;
+        bool readOk = false;
+#if defined(_WIN32)
+        if (std::cin.rdbuf() == originalCinBuffer && isWindowsConsoleHandle(GetStdHandle(STD_INPUT_HANDLE)))
+        {
+            readOk = readUtf8LineFromWindowsConsole(answer);
+        }
+        else
+        {
+            readOk = static_cast<bool>(std::getline(std::cin, answer));
+        }
+#else
+        readOk = static_cast<bool>(std::getline(std::cin, answer));
+#endif
+
+        if (pendingInterruptFlag != 0)
+        {
+            pendingInterruptFlag = 0;
+            std::cout << "\nFermeture propre demandée (double Ctrl+C).\n" << std::flush;
+            return true;
+        }
+
+        if (!readOk)
+        {
+            resetStdinErrorState();
+            return true;
+        }
+
+        if (!answer.empty() && answer.back() == '\r')
+        {
+            answer.pop_back();
+        }
+
+        if (isYesConfirmation(answer))
+        {
+            std::cout << "Fermeture propre de Dinotofu...\n" << std::flush;
+            return true;
+        }
+
+        std::cout << "Reprise de la partie.\n> " << std::flush;
+        return false;
+    }
 
     void resetConsoleAttributesOnExit()
     {
@@ -271,6 +388,10 @@ namespace
 
             if (readCount == 0)
             {
+                if (pendingInterruptFlag != 0)
+                {
+                    return false;
+                }
                 continue;
             }
 
@@ -660,6 +781,42 @@ void Console::configureTerminalEncoding()
         exitResetHookRegistered = true;
         std::atexit(resetConsoleAttributesOnExit);
     }
+
+    installInterruptHandler();
+}
+
+void Console::installInterruptHandler()
+{
+    if (interruptHandlerInstalled)
+    {
+        return;
+    }
+    interruptHandlerInstalled = true;
+
+#if defined(_WIN32)
+    SetConsoleCtrlHandler(handleWindowsCtrlEvent, TRUE);
+#else
+    struct sigaction sa {};
+    sa.sa_handler = handlePosixSigInt;
+    sigemptyset(&sa.sa_mask);
+    sa.sa_flags = 0; // Explicitly omit SA_RESTART so blocking reads return promptly on Ctrl+C.
+    sigaction(SIGINT, &sa, nullptr);
+#endif
+}
+
+bool Console::isInterruptPending()
+{
+    return pendingInterruptFlag != 0;
+}
+
+void Console::requestInterruptForTest()
+{
+    pendingInterruptFlag = 1;
+}
+
+void Console::clearInterruptForTest()
+{
+    pendingInterruptFlag = 0;
 }
 
 bool ansiColorUserEnabled = true;
@@ -742,7 +899,7 @@ std::string Console::getPauseModeLabel()
 // FR: clear déclare ou implémente un comportement précis utilisé par ce module.
 void Console::printLine(const std::string& text)
 {
-    std::cout << text << std::endl;
+    std::cout << TerminalColorizer::colorize(UiLocalizationSystem::translate(text)) << std::endl;
 }
 
 void Console::useNormalTheme()
@@ -906,35 +1063,115 @@ bool Console::readLine(std::string& line, bool trimLeadingWhitespace)
         return true;
     }
 
-#if defined(_WIN32)
-    if (readUtf8LineFromWindowsConsole(line))
+    while (true)
     {
+        if (pendingInterruptFlag != 0)
+        {
+            if (confirmQuitOnInterrupt())
+            {
+                throw ExitRequested();
+            }
+            continue;
+        }
+
+#if defined(_WIN32)
+        if (std::cin.rdbuf() == originalCinBuffer && isWindowsConsoleHandle(GetStdHandle(STD_INPUT_HANDLE)))
+        {
+            if (readUtf8LineFromWindowsConsole(line))
+            {
+                consecutiveNonTtyEofs = 0;
+                consecutiveRapidTtyEofs = 0;
+                if (trimLeadingWhitespace)
+                {
+                    trimLeadingWhitespaceInPlace(line);
+                }
+                return true;
+            }
+            if (pendingInterruptFlag != 0)
+            {
+                if (confirmQuitOnInterrupt())
+                {
+                    throw ExitRequested();
+                }
+                continue;
+            }
+        }
+#endif
+
+        // EN: Always read a full line so pressing Enter on an empty line never blocks silently.
+        // FR: Lit toujours une ligne complète pour éviter qu'un appui sur Entrée vide ne bloque silencieusement.
+        errno = 0;
+        if (!std::getline(std::cin, line))
+        {
+            const int savedErrno = errno;
+            if (pendingInterruptFlag != 0)
+            {
+                if (confirmQuitOnInterrupt())
+                {
+                    throw ExitRequested();
+                }
+                continue;
+            }
+
+            // FR: Sur un vrai terminal interactif, Ctrl+D marque EOF sur stdin ET std::cin.
+            // Il faut réinitialiser les deux (std::cin.clear + clearerr(stdin)) pour éviter
+            // la boucle infinie de spam EOF.
+            if (isUsingInteractiveStdin())
+            {
+                resetStdinErrorState();
+                if (savedErrno == EIO || savedErrno == EBADF)
+                {
+                    throw ExitRequested();
+                }
+
+                const auto now = std::chrono::steady_clock::now();
+                if (lastTtyEofTime.time_since_epoch().count() != 0
+                    && std::chrono::duration_cast<std::chrono::milliseconds>(now - lastTtyEofTime).count() < 25)
+                {
+                    ++consecutiveRapidTtyEofs;
+                }
+                else
+                {
+                    consecutiveRapidTtyEofs = 1;
+                }
+                lastTtyEofTime = now;
+
+                if (consecutiveRapidTtyEofs >= 4)
+                {
+                    throw ExitRequested();
+                }
+
+                std::cout << "\n[Ctrl+D] Fin de saisie ignorée. Utilise 0 / retour pour revenir ou Ctrl+C pour quitter proprement.\n> " << std::flush;
+                continue;
+            }
+
+            // FR: Entrée redirigée / pipe fermé : tolère quelques EOF pour les tests unitaires,
+            // mais coupe proprement avant toute boucle infinie de spam.
+            resetStdinErrorState();
+            ++consecutiveNonTtyEofs;
+            if (consecutiveNonTtyEofs >= 6)
+            {
+                consecutiveNonTtyEofs = 0;
+                throw ExitRequested();
+            }
+            return false;
+        }
+
+        consecutiveNonTtyEofs = 0;
+        consecutiveRapidTtyEofs = 0;
+
+        if (!line.empty() && line.back() == '\r')
+        {
+            line.pop_back();
+        }
+
         if (trimLeadingWhitespace)
         {
             trimLeadingWhitespaceInPlace(line);
         }
+
         return true;
     }
-#endif
-
-    // EN: Always read a full line so pressing Enter on an empty line never blocks silently.
-    // FR: Lit toujours une ligne complète pour éviter qu'un appui sur Entrée vide ne bloque silencieusement.
-    if (!std::getline(std::cin, line))
-    {
-        return false;
-    }
-
-    if (!line.empty() && line.back() == '\r')
-    {
-        line.pop_back();
-    }
-
-    if (trimLeadingWhitespace)
-    {
-        trimLeadingWhitespaceInPlace(line);
-    }
-
-    return true;
 }
 
 // EN: waitForEnter declares or implements a focused behavior used by this module.
@@ -950,11 +1187,31 @@ void Console::waitForEnter()
     flushAvailableInputBuffer();
 
     std::cout << std::endl;
-    std::cout << "Appuie sur Entrée pour continuer...";
+    std::cout << UiLocalizationSystem::translate("Appuie sur Entrée pour continuer...");
     std::cout.flush();
 
     std::string ligne;
-    readLine(ligne, false);
+    if (!guiInputModeEnabled() && !isUsingInteractiveStdin())
+    {
+        if (pendingInterruptFlag != 0)
+        {
+            if (confirmQuitOnInterrupt())
+            {
+                throw ExitRequested();
+            }
+        }
+        else if (!tryReadGuiInputLine(ligne))
+        {
+            if (!std::getline(std::cin, ligne))
+            {
+                resetStdinErrorState();
+            }
+        }
+    }
+    else
+    {
+        readLine(ligne, false);
+    }
 
     flushAvailableInputBuffer();
 

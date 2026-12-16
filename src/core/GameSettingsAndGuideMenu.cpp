@@ -6,10 +6,13 @@
 
 #include "character/RaceCatalog.hpp"
 #include "cheat/CheatManager.hpp"
+#include "combat/group/AdventurerRecruitPoolSystem.hpp"
 #include "core/Console.hpp"
+#include "core/UiLocalizationSystem.hpp"
 #include "core/Random.hpp"
 #include "core/VersionInfo.hpp"
 #include "diagnostic/RuntimeLog.hpp"
+#include "interface/TerminalColorizer.hpp"
 #include "interface/TerminalInterface.hpp"
 #include "interface/menu/common/MessageScreen.hpp"
 #include "interface/model/MenuScreen.hpp"
@@ -416,6 +419,9 @@ void Game::openInterfaceSettingsMenu()
         screen.addLine("Fréquence actuelle des indications : " + mainPlayer.getInterfaceHintFrequencyLabel());
         screen.addLine(std::string("Affichage combat : ") + (mainPlayer.usesConciseCombatDisplay() ? "concis" : "détaillé"));
         screen.addLine("Vitesse des pauses : " + Console::getPauseModeLabel() + " | Couleurs terminal (ANSI) : " + std::string(Console::isAnsiColorUserEnabled() ? "activées (auto TTY)" : "désactivées"));
+        screen.addLine("Couleur du nom joueur : " + TerminalColorizer::currentPlayerColorLabel() + " | Aperçu : " + mainPlayer.getName() + " (+25 PV soin, 18 dégâts, CA 16, Hestia).");
+        screen.addLine("Recherche couple : " + AdventurerRecruitPoolSystem::romanceSearchModeLabel(AdventurerRecruitPoolSystem::romanceSearchMode(mainPlayer))
+            + " | Statut équipe : " + AdventurerRecruitPoolSystem::teamRecruitmentModeLabel(AdventurerRecruitPoolSystem::teamRecruitmentMode(mainPlayer)));
         screen.addLine("Images : désactivées en terminal, non activables depuis le terminal.");
         screen.addLine("Règle images : elles seront toujours un supplément visuel. Aucune info ne doit disparaître si elles sont activées en IG.");
         screen.addLine("null : aucune indication volontaire hors inspection ou avertissement vital.");
@@ -452,6 +458,26 @@ void Game::openInterfaceSettingsMenu()
             "Active ou désactive les couleurs ANSI en terminal (reste automatiquement désactivé hors TTY et en IG).",
             true,
             "settings.ansi_colors");
+        screen.addOption(10,
+            "Language: " + UiLocalizationSystem::currentLanguageDisplayName(),
+            "Global local display language (FR, EN, or external assets/lang/<code>.lang packs).",
+            true,
+            "settings.language");
+        screen.addOption(11,
+            "Couleur du nom joueur : " + TerminalColorizer::currentPlayerColorLabel(),
+            "Personnalise la couleur de ton nom en terminal (soins=vert, dégâts=rouge, défense=bleu, alliés=bleu ciel, ennemis=rouge).",
+            true,
+            "settings.player_color");
+        screen.addOption(12,
+            "Recherche de couple : " + AdventurerRecruitPoolSystem::romanceSearchModeLabel(AdventurerRecruitPoolSystem::romanceSearchMode(mainPlayer)),
+            "Active ou coupe les sollicitations romantiques (environ 10 % de PNJ têtus peuvent quand même tenter leur chance).",
+            true,
+            "settings.romance_mode");
+        screen.addOption(13,
+            "Statut d'équipe : " + AdventurerRecruitPoolSystem::teamRecruitmentModeLabel(AdventurerRecruitPoolSystem::teamRecruitmentMode(mainPlayer)),
+            "Choisis entre Ouvert, Recrutement uniquement, Cherche une équipe ou Solo (sauf ~10 % d'aventuriers têtus).",
+            true,
+            "settings.team_mode");
 
         const int choice = TerminalInterface::askMenuChoiceFromOptions(screen, "Choisis un réglage.");
         Console::clear();
@@ -567,6 +593,91 @@ void Game::openInterfaceSettingsMenu()
                     std::string("Couleurs ANSI en terminal : ") + (Console::isAnsiColorUserEnabled() ? "activées (si le terminal les supporte)." : "désactivées."),
                     "L'effacement d'écran reste inchangé."
                 }
+            );
+            continue;
+        }
+
+        if (choice == 10)
+        {
+            UiLocalizationSystem::openLanguageSelector(false);
+            continue;
+        }
+
+        if (choice == 11)
+        {
+            const std::vector<PlayerColorOption>& colors = TerminalColorizer::availablePlayerColors();
+            MenuScreen colorScreen("COULEUR DU NOM JOUEUR", "utility.settings.player_color");
+            colorScreen.addSubtitle("Couleur par défaut : Cyan vif (modifiable à tout moment)");
+            colorScreen.addLine("Aperçu actuel : " + mainPlayer.getName() + " inflige 24 dégâts, soigne +18 PV et monte à CA 17 aux côtés de Hestia.");
+            colorScreen.addLine("Mots-clés colorés automatiquement : Soin/+PV (vert), Dégâts/-PV (rouge), Critique (orange), Défense/CA (bleu), Mana (violet), Or/XP (jaune).");
+            colorScreen.addBackOption();
+            for (std::size_t idx = 0; idx < colors.size(); ++idx)
+            {
+                const bool active = (colors[idx].id == TerminalColorizer::currentPlayerColorId());
+                colorScreen.addOption(
+                    static_cast<int>(idx + 1),
+                    colors[idx].label + (active ? " [actif]" : ""),
+                    "Applique cette couleur au nom de " + mainPlayer.getName() + " dans tout le terminal.",
+                    true,
+                    "settings.player_color." + colors[idx].id
+                );
+            }
+            const int colorChoice = TerminalInterface::askMenuChoiceFromOptions(colorScreen, "Choisis une couleur.");
+            Console::clear();
+            if (colorChoice >= 1 && colorChoice <= static_cast<int>(colors.size()))
+            {
+                TerminalColorizer::setPlayerColorId(colors[static_cast<std::size_t>(colorChoice - 1)].id, true);
+                MessageScreen::show(
+                    "COULEUR DU NOM JOUEUR",
+                    "utility.settings.player_color.saved",
+                    {
+                        "Nouvelle couleur enregistrée : " + TerminalColorizer::currentPlayerColorLabel() + ".",
+                        "Aperçu : " + mainPlayer.getName() + " est prêt pour le prochain combat (+20 PV, 15 dégâts, CA 16)."
+                    },
+                    false
+                );
+            }
+            continue;
+        }
+
+        if (choice == 12)
+        {
+            const RomanceSearchMode current = AdventurerRecruitPoolSystem::romanceSearchMode(mainPlayer);
+            const RomanceSearchMode next = (current == RomanceSearchMode::Open) ? RomanceSearchMode::Closed : RomanceSearchMode::Open;
+            AdventurerRecruitPoolSystem::setRomanceSearchMode(mainPlayer, next);
+            saveCurrentProgress("Préférence romance");
+            MessageScreen::show(
+                "RECHERCHE DE COUPLE",
+                "utility.settings.romance_mode.updated",
+                {
+                    "Statut romance réglé sur : " + AdventurerRecruitPoolSystem::romanceSearchModeLabel(next) + ".",
+                    next == RomanceSearchMode::Closed
+                        ? "Les PNJ éviteront les avances inutiles, sauf ~10 % de personnalités têtues qui tenteront quand même leur chance."
+                        : "Les rencontres romantiques restent librement ouvertes dans toutes les villes."
+                },
+                false
+            );
+            continue;
+        }
+
+        if (choice == 13)
+        {
+            const TeamRecruitmentMode current = AdventurerRecruitPoolSystem::teamRecruitmentMode(mainPlayer);
+            TeamRecruitmentMode next = TeamRecruitmentMode::OpenBoth;
+            if (current == TeamRecruitmentMode::OpenBoth) next = TeamRecruitmentMode::RecruitingOnly;
+            else if (current == TeamRecruitmentMode::RecruitingOnly) next = TeamRecruitmentMode::SeekingTeamOnly;
+            else if (current == TeamRecruitmentMode::SeekingTeamOnly) next = TeamRecruitmentMode::SoloOnly;
+            else next = TeamRecruitmentMode::OpenBoth;
+            AdventurerRecruitPoolSystem::setTeamRecruitmentMode(mainPlayer, next);
+            saveCurrentProgress("Statut équipe");
+            MessageScreen::show(
+                "STATUT D'ÉQUIPE",
+                "utility.settings.team_mode.updated",
+                {
+                    "Statut d'équipe réglé sur : " + AdventurerRecruitPoolSystem::teamRecruitmentModeLabel(next) + ".",
+                    "Seuls ~10 % des aventuriers les plus têtus oseront t'aborder hors de ton réglage."
+                },
+                false
             );
             continue;
         }

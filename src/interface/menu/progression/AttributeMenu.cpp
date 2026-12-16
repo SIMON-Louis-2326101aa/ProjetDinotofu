@@ -11,6 +11,7 @@
 #include "interface/TerminalInterface.hpp"
 #include "interface/menu/common/MessageScreen.hpp"
 #include "interface/model/MenuScreen.hpp"
+#include "progression/ActionMasterySystem.hpp"
 #include "progression/DndAttributes.hpp"
 #include "progression/DndSystem.hpp"
 
@@ -44,6 +45,18 @@ namespace
         for (const std::string& line : DndSystem::buildAttributeSummaryLines(player))
         {
             screen.addLine(line);
+        }
+        if (player.hasEquippedWeapon() && DndSystem::isRangedWeapon(player.getEquippedWeapon()))
+        {
+            const RangedWeaponCombatProfile rangedProfile = DndSystem::evaluateRangedWeaponProfile(player, player.getEquippedWeapon());
+            if (!rangedProfile.rpSummary.empty())
+            {
+                screen.addLine(rangedProfile.rpSummary);
+            }
+        }
+        for (const std::string& masteryLine : ActionMasterySystem::buildSummaryLines(player))
+        {
+            screen.addLine(masteryLine);
         }
         screen.addBackOption("Retour", "attributes.back");
 
@@ -104,6 +117,15 @@ namespace
             "Choisie automatiquement par le jeu à partir de tes attributs dominants et de ton vécu.",
             canClaim100,
             "attributes.bonus_class_100"
+        );
+
+        const BowDrawStance bowStance = DndSystem::bowDrawStanceFor(player);
+        screen.addOption(
+            10,
+            "Posture de tir à l'arc : " + std::string(bowStance == BowDrawStance::PreciseAim ? "Tir précis" : "Tir tendu"),
+            DndSystem::bowDrawStanceLabel(bowStance) + " (cliquer pour basculer).",
+            true,
+            "attributes.bow_stance"
         );
 
         return screen;
@@ -305,6 +327,18 @@ void AttributeMenu::open(Player& player)
                 lines.push_back("Palier niveau 100 non atteint ou classe bonus déjà révélée.");
             }
             MessageScreen::show("CLASSE BONUS NIVEAU 100", "attributes.bonus100.result", lines);
+            continue;
+        }
+
+        if (choice == 10)
+        {
+            const BowDrawStance nextStance = DndSystem::bowDrawStanceFor(player) == BowDrawStance::PowerDraw
+                ? BowDrawStance::PreciseAim
+                : BowDrawStance::PowerDraw;
+            DndSystem::setBowDrawStance(player, nextStance);
+            MessageScreen::show("POSTURE DE TIR", "attributes.bow_stance.done", {
+                "Nouvelle posture d'arc : " + DndSystem::bowDrawStanceLabel(nextStance) + "."
+            });
             continue;
         }
 

@@ -5,6 +5,7 @@
 
 #include "progression/death/LegacyAndScarSystem.hpp"
 
+#include "core/CanonicalJournalUtils.hpp"
 #include "economy/Money.hpp"
 #include "entity/Player.hpp"
 #include "item/material/MaterialCatalog.hpp"
@@ -21,40 +22,17 @@ namespace
 {
     bool isTraumaHealed(const Player& player, const std::string& traumaId)
     {
-        for (const PlayerJournalRecord& record : player.getCanonicalJournalRecords())
-        {
-            if (record.category == "traumatismes_apaises" && record.key == traumaId && record.count > 0)
-            {
-                return true;
-            }
-        }
-        return false;
+        return CanonicalJournalUtils::recordCount(player, "traumatismes_apaises", traumaId) > 0;
     }
 
     int traumaTherapySessionsDone(const Player& player, const std::string& traumaId)
     {
-        int total = 0;
-        for (const PlayerJournalRecord& record : player.getCanonicalJournalRecords())
-        {
-            if (record.category == "suivi_traumatisme" && record.key == traumaId && record.count > 0)
-            {
-                total += record.count;
-            }
-        }
-        return total;
+        return std::max(0, CanonicalJournalUtils::recordCount(player, "suivi_traumatisme", traumaId));
     }
 
     int traumaTherapyLastDay(const Player& player, const std::string& traumaId)
     {
-        int latest = -10000;
-        for (const PlayerJournalRecord& record : player.getCanonicalJournalRecords())
-        {
-            if (record.category == "suivi_traumatisme" && record.key == traumaId && record.count > 0)
-            {
-                latest = std::max(latest, record.lastDay);
-            }
-        }
-        return latest;
+        return CanonicalJournalUtils::recordLastDay(player, "suivi_traumatisme", traumaId, -10000);
     }
 
     bool hasCanonicalScarKey(const Player& player, const std::string& scarId)

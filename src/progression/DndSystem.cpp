@@ -6,6 +6,7 @@
 #include "progression/DndSystem.hpp"
 
 #include "boss/BossCatalog.hpp"
+#include "character/RaceCatalog.hpp"
 #include "class_system/ClassCatalog.hpp"
 #include "class_system/ClassPowerPackSystem.hpp"
 #include "combat/system/CombatClassSystem.hpp"
@@ -17,6 +18,7 @@
 #include "entity/Player.hpp"
 #include "item/equipment/EquipmentWeightRules.hpp"
 #include "item/inventory/CarryLoadSystem.hpp"
+#include "progression/ActionMasterySystem.hpp"
 #include "progression/CrossTrainingSystem.hpp"
 
 #include <algorithm>
@@ -600,6 +602,15 @@ int DndSystem::playerAttackBonus(const Player& player, bool meleeAttack)
         }
         bonus -= heavyWeaponAccuracyPenalty(player);
     }
+    else
+    {
+        if (player.hasEquippedWeapon())
+        {
+            const RangedWeaponCombatProfile rangedProfile = evaluateRangedWeaponProfile(player, player.getEquippedWeapon());
+            bonus += rangedProfile.accuracyAdjustment;
+        }
+        bonus += ActionMasterySystem::instinctiveAimAccuracyBonus(player);
+    }
 
     if (player.hasEquippedWeapon())
     {
@@ -613,6 +624,18 @@ int DndSystem::playerAttackBonus(const Player& player, bool meleeAttack)
     if (player.getCanonicalJournalCategoryTotal("observations_combat") >= 3)
     {
         bonus += 1;
+    }
+
+    bonus += nightVisibilityAccuracyModifier(player, meleeAttack);
+    const RaceOriginsEnvironmentEffect originsEnv = RaceCatalog::evaluateEnvironmentalModifiers(
+        player.getRace(),
+        player.getCurrentDayPartName(),
+        player.getCurrentCityId()
+    );
+    // Avoid double-counting night accuracy when nightVisibilityAccuracyModifier already granted +1.
+    if (!(player.getCurrentDayPartName() == "Nuit" && RaceCatalog::hasInnateNightVision(player.getRace()) && originsEnv.accuracyDelta > 0))
+    {
+        bonus += originsEnv.accuracyDelta;
     }
 
     return bonus;
@@ -987,8 +1010,10 @@ int DndSystem::playerArmorClass(const Player& player)
 
     if (player.isInDefensePosture())
     {
-        ac += 2;
+        ac += 2 + ActionMasterySystem::reflexParryDefenseArmorClassBonus(player);
     }
+
+    ac += ActionMasterySystem::acrobaticEvasionArmorClassBonus(player);
 
     return std::max(6, ac);
 }
@@ -1057,14 +1082,139 @@ bool DndSystem::isArcaneAttackActive()
 
 bool DndSystem::isRangedWeapon(const Weapon& weapon)
 {
-    if (weapon.getType() == WeaponType::Bow)
-    {
-        return true;
-    }
+    return rangedWeaponStyle(weapon) != RangedWeaponStyle::None;
+}
+
+RangedWeaponStyle DndSystem::rangedWeaponStyle(const Weapon& weapon)
+{
     const std::string lower = TextUtils::toLowerUtf8(weapon.getName());
-    return TextUtils::containsAny(lower, {
-        "arc", "arbal", "fronde", "javelot", "lancer", "shuriken", "sarbacane", "pistole"
-    });
+    if (TextUtils::containsAny(lower, {"arbal", "pistole"}))
+    {
+        return RangedWeaponStyle::CrossbowMechanical;
+    }
+    if (TextUtils::containsAny(lower, {"fronde", "javelot", "lancer", "shuriken", "sarbacane"}))
+    {
+        return RangedWeaponStyle::ThrownHybrid;
+    }
+    if (weapon.getType() == WeaponType::Bow || TextUtils::containsAny(lower, {"arc"}))
+    {
+        return RangedWeaponStyle::BowTension;
+    }
+    return RangedWeaponStyle::None;
+}
+
+BowDrawStance DndSystem::bowDrawStanceFor(const Player& player)
+{
+    const std::string lbl = canonicalKeyLabel(player, "posture_tir", "mode");
+    if (lbl == "precise_aim") return BowDrawStance::PreciseAim;
+    return BowDrawStance::PowerDraw;
+}
+
+void DndSystem::setBowDrawStance(Player& player, BowDrawStance stance)
+{
+    player.recordCanonicalEvent(
+        "posture_tir",
+        "mode",
+        stance == BowDrawStance::PreciseAim ? "precise_aim" : "power_draw",
+        1
+    );
+}
+
+std::string DndSystem::bowDrawStanceLabel(BowDrawStance stance)
+{
+    return stance == BowDrawStance::PreciseAim
+        ? "Tir précis (visée DEX pure, dégâts modérés)"
+        : "Tir tendu (compromis -DEX/4 précision / +FOR/2 tension de corde)";
+}
+
+int DndSystem::nightVisibilityAccuracyModifier(const Player& player, bool meleeAttack)
+{
+    if (player.getCurrentDayPartName() != "Nuit") return 0;
+    if (RaceCatalog::hasInnateNightVision(player.getRace()))
+    {
+        return 1;
+    }
+    if (!meleeAttack && player.getInventory().countMaterialById("sanctuary_candle") <= 0)
+    {
+        const int mitigation = ActionMasterySystem::nightInstinctPenaltyMitigation(player);
+        return std::min(0, -1 + mitigation);
+    }
+    return 0;
+}
+
+int DndSystem::nightVisibilityEscapeBonusPercent(const Player& player)
+{
+    if (player.getCurrentDayPartName() == "Nuit" && RaceCatalog::hasInnateNightVision(player.getRace()))
+    {
+        return 4;
+    }
+    return 0;
+}
+
+RangedWeaponCombatProfile DndSystem::evaluateRangedWeaponProfile(const Player& player, const Weapon& weapon)
+{
+    RangedWeaponCombatProfile profile;
+    profile.style = rangedWeaponStyle(weapon);
+    if (profile.style == RangedWeaponStyle::None)
+    {
+        return profile;
+    }
+
+    const int str = player.getAttributes().getStrength();
+    const int dex = effectiveDexterity(player);
+    const int strMod = attributeModifier(str);
+    const int dexMod = attributeModifier(dex);
+    const int masteryWeakpoint = ActionMasterySystem::instinctiveAimWeakpointDamageBonus(player);
+
+    if (profile.style == RangedWeaponStyle::BowTension)
+    {
+        const BowDrawStance stance = bowDrawStanceFor(player);
+        if (stance == BowDrawStance::PreciseAim)
+        {
+            const int weakpointDamage = std::clamp(std::max(0, dexMod / 3) + masteryWeakpoint, 0, 10);
+            profile.bonusDamage = weakpointDamage;
+            profile.accuracyAdjustment = (str < 10 && weapon.getMaxDamageBonus() >= 12) ? -1 : 0;
+            profile.rpSummary = "Arc [Tir précis] : pleine visée DEX, dégâts points faibles +" + std::to_string(profile.bonusDamage) + ".";
+            return profile;
+        }
+        // Custom bow tension rule: drawing hard uses STR (+FOR/2 damage) + DEX weakpoint,
+        // trading a small fraction of precision (-DEX/4) when drawing heavy tension, or -1 if STR < 10 on a heavy bow.
+        const int tensionDamage = std::clamp(strMod / 2, -1, 10);
+        const int weakpointDamage = std::clamp(dexMod / 3, 0, 6);
+        profile.bonusDamage = std::clamp(tensionDamage + weakpointDamage + masteryWeakpoint, -1, 16);
+
+        int accShift = 0;
+        if (strMod >= 2 && dexMod >= 4)
+        {
+            accShift -= std::min(3, dexMod / 4);
+        }
+        if (str < 10 && weapon.getMaxDamageBonus() >= 12)
+        {
+            accShift -= 1;
+        }
+        profile.accuracyAdjustment = accShift;
+        profile.rpSummary = "Arc [Tir tendu FOR+DEX] : dégâts "
+            + std::string(profile.bonusDamage >= 0 ? "+" : "") + std::to_string(profile.bonusDamage)
+            + (profile.accuracyAdjustment < 0 ? (", compromis tension " + std::to_string(profile.accuracyAdjustment) + " précision.") : ".");
+        return profile;
+    }
+
+    if (profile.style == RangedWeaponStyle::CrossbowMechanical)
+    {
+        // Mechanical crossbow: no draw-strength penalty, pure DEX weakpoint precision.
+        profile.bonusDamage = std::clamp(std::max(0, dexMod / 2) + masteryWeakpoint, 0, 14);
+        profile.accuracyAdjustment = 0;
+        profile.rpSummary = "Arbalète (mécanisme + points faibles DEX) : dégâts +"
+            + std::to_string(profile.bonusDamage) + ".";
+        return profile;
+    }
+
+    // Thrown / sling / javelin: balanced STR propulsion + DEX angle.
+    profile.bonusDamage = std::clamp((strMod + dexMod) / 3 + masteryWeakpoint, -1, 14);
+    profile.accuracyAdjustment = 0;
+    profile.rpSummary = "Arme de lancer (propulsion FOR + angle DEX) : dégâts "
+        + std::string(profile.bonusDamage >= 0 ? "+" : "") + std::to_string(profile.bonusDamage) + ".";
+    return profile;
 }
 
 int DndSystem::meleeStrengthBonusDamage(const Player& player)
@@ -1080,7 +1230,7 @@ int DndSystem::arcaneSpellBonusDamage(const Player& player)
         player.getAttributes().getWisdom()
     );
     const int mod = attributeModifier(bestMental);
-    return std::clamp(mod / 2, -2, 16);
+    return std::clamp(mod / 2 + ActionMasterySystem::arcaneFocusDamageBonus(player), -2, 18);
 }
 
 int DndSystem::arcaneAttackBonus(const Player& player)
@@ -1091,7 +1241,7 @@ int DndSystem::arcaneAttackBonus(const Player& player)
         player.getAttributes().getIntelligence(),
         player.getAttributes().getWisdom()
     );
-    int bonus = proficiency + attributeModifier(bestMental);
+    int bonus = proficiency + attributeModifier(bestMental) + ActionMasterySystem::arcaneFocusAttackBonus(player);
     if (player.hasEquippedWeapon())
     {
         const Weapon weapon = player.getEquippedWeapon();
@@ -1116,13 +1266,24 @@ int DndSystem::carryCapacityStrengthBonus(const Player& player)
 int DndSystem::escapeDexterityModifierPercent(const Player& player)
 {
     const int mod = attributeModifier(effectiveDexterity(player));
-    return std::clamp(mod, -8, 10);
+    const RaceOriginsEnvironmentEffect originsEnv = RaceCatalog::evaluateEnvironmentalModifiers(
+        player.getRace(),
+        player.getCurrentDayPartName(),
+        player.getCurrentCityId()
+    );
+    return std::clamp(
+        mod + ActionMasterySystem::acrobaticEvasionEscapeBonusPercent(player)
+            + nightVisibilityEscapeBonusPercent(player)
+            + originsEnv.escapeBonusPercent,
+        -10,
+        28
+    );
 }
 
 int DndSystem::physicalReductionConstitutionPercent(const Player& player)
 {
     const int mod = attributeModifier(effectiveConstitution(player));
-    return std::clamp(mod / 2, 0, 10);
+    return std::clamp(mod / 2 + ActionMasterySystem::battlefieldGritPhysicalReductionPercent(player), 0, 14);
 }
 
 int DndSystem::magicalReductionWisdomPercent(const Player& player)
@@ -1146,19 +1307,27 @@ int DndSystem::charismaPressureBonus(const Player& player)
 int DndSystem::charismaShopBuyModifierPercent(const Player& player)
 {
     const int delta = (player.getAttributes().getCharisma() - 10) / 3;
-    return std::clamp(-delta, -5, 5);
+    const int masteryDiscount = ActionMasterySystem::counterBargainingBuyDiscountPercent(player);
+    return std::clamp(-delta - masteryDiscount, -8, 5);
 }
 
 int DndSystem::charismaShopSellModifierPercent(const Player& player)
 {
     const int delta = (player.getAttributes().getCharisma() - 10) / 3;
-    return std::clamp(delta, -5, 5);
+    const int masteryBonus = ActionMasterySystem::counterBargainingSellBonusPercent(player);
+    return std::clamp(delta + masteryBonus, -5, 8);
 }
 
 int DndSystem::wisdomExplorationVigilanceBonusPercent(const Player& player)
 {
     const int delta = (player.getAttributes().getWisdom() - 10) / 2;
-    return std::clamp(delta, -6, 12);
+    const int masteryBonus = ActionMasterySystem::detailObservationVigilanceBonusPercent(player);
+    const RaceOriginsEnvironmentEffect originsEnv = RaceCatalog::evaluateEnvironmentalModifiers(
+        player.getRace(),
+        player.getCurrentDayPartName(),
+        player.getCurrentCityId()
+    );
+    return std::clamp(delta + masteryBonus + originsEnv.explorationVigilanceBonusPercent, -6, 30);
 }
 
 bool DndSystem::hasLevel50BonusClass(const Player& player)

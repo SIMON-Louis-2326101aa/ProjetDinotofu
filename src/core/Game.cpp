@@ -31,6 +31,7 @@
 #include "progression/death/LegacyAndScarSystem.hpp"
 #include "progression/DndSystem.hpp"
 #include "progression/statistics/DeathRecord.hpp"
+#include "world/home/HomeLifeAndRomanceSystem.hpp"
 #include "interface/menu/quest/QuestMenu.hpp"
 #include "interface/menu/quest/QuestDeadlineSupport.hpp"
 #include "interface/menu/InventoryMenu.hpp"
@@ -38,6 +39,7 @@
 #include "interface/menu/inventory/InventoryProtection.hpp"
 #include "interface/menu/PostCombatMenu.hpp"
 #include "interface/menu/training/TrainingGroundMenu.hpp"
+#include "interface/TerminalColorizer.hpp"
 #include "interface/TerminalInterface.hpp"
 #include "interface/model/MenuScreen.hpp"
 #include "interface/menu/common/MessageScreen.hpp"
@@ -521,6 +523,15 @@ void Game::run()
     }
 
     configurePartyMode();
+    TerminalColorizer::setPlayerName(mainPlayer.getName());
+    {
+        std::vector<std::string> activeAllies;
+        for (const Player& member : partyPlayers)
+        {
+            activeAllies.push_back(member.getName());
+        }
+        TerminalColorizer::setAllyNames(activeAllies);
+    }
     LegacyAndScarSystem::syncLocalTombRumorsForCity(mainPlayer, accountName);
 
     bool sessionOpen = true;
@@ -549,6 +560,14 @@ void Game::run()
         }
         catch (const QuitGameRequest&)
         {
+            sessionOpen = false;
+        }
+        catch (const Console::ExitRequested&)
+        {
+            if (!accountName.empty() && !mainPlayer.getName().empty())
+            {
+                saveCurrentProgress("Sortie demandée");
+            }
             sessionOpen = false;
         }
     }
@@ -1037,10 +1056,17 @@ void Game::launchSelectedMode()
 
             saveCurrentProgress("Mort définitive");
 
+            std::vector<std::string> deathLines = DeathRecord::buildNarratedDeathLines(deathRecord);
+            const std::string spouseEpilogue = HomeLifeAndRomanceSystem::buildSpouseMourningEpilogue(mainPlayer);
+            if (!spouseEpilogue.empty())
+            {
+                deathLines.push_back("");
+                deathLines.push_back(spouseEpilogue);
+            }
             MessageScreen::show(
                 "MORT RACONTÉE",
                 "death.narrated.final",
-                DeathRecord::buildNarratedDeathLines(deathRecord),
+                deathLines,
                 false
             );
 

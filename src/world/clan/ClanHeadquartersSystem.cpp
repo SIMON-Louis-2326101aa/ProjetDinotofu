@@ -1,9 +1,15 @@
 #include "world/clan/ClanHeadquartersSystem.hpp"
 
 #include "combat/ally/RecruitedAllyCombatRoster.hpp"
+#include "core/CanonicalJournalUtils.hpp"
 #include "entity/Player.hpp"
 #include "item/Inventory.hpp"
+#include "item/material/MaterialCatalog.hpp"
+#include "progression/ActionMasterySystem.hpp"
+#include "progression/CrossTrainingSystem.hpp"
+#include "progression/DndSystem.hpp"
 #include "quest/GuildQuestAccessPolicy.hpp"
+#include "world/clan/ClanBlacksmithSystem.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -11,54 +17,11 @@
 
 namespace
 {
-    int recordCount(const Player& player, const std::string& category, const std::string& key)
-    {
-        for (const PlayerJournalRecord& record : player.getCanonicalJournalRecords())
-        {
-            if (record.category == category && record.key == key) return record.count;
-        }
-        return 0;
-    }
-
-    const PlayerJournalRecord* findRecord(const Player& player, const std::string& category, const std::string& key)
-    {
-        for (const PlayerJournalRecord& record : player.getCanonicalJournalRecords())
-        {
-            if (record.category == category && record.key == key) return &record;
-        }
-        return nullptr;
-    }
-
-    int intField(const std::string& label, const std::string& fieldName, int fallback)
-    {
-        const std::string marker = fieldName + "=";
-        const std::size_t position = label.find(marker);
-        if (position == std::string::npos) return fallback;
-        std::size_t start = position + marker.size();
-        std::size_t end = start;
-        if (end < label.size() && label[end] == '-') ++end;
-        while (end < label.size() && std::isdigit(static_cast<unsigned char>(label[end]))) ++end;
-        if (end <= start) return fallback;
-        try { return std::stoi(label.substr(start, end - start)); }
-        catch (...) { return fallback; }
-    }
-
-    std::string stringField(const std::string& label, const std::string& fieldName, const std::string& fallback)
-    {
-        const std::string marker = fieldName + "=";
-        const std::size_t position = label.find(marker);
-        if (position == std::string::npos) return fallback;
-        const std::size_t start = position + marker.size();
-        std::size_t end = label.find(" | ", start);
-        if (end == std::string::npos) end = label.size();
-        if (end <= start) return fallback;
-        return label.substr(start, end - start);
-    }
-
-    bool boolField(const std::string& label, const std::string& fieldName, bool fallback)
-    {
-        return intField(label, fieldName, fallback ? 1 : 0) != 0;
-    }
+    using CanonicalJournalUtils::boolField;
+    using CanonicalJournalUtils::findRecord;
+    using CanonicalJournalUtils::intField;
+    using CanonicalJournalUtils::recordCount;
+    using CanonicalJournalUtils::stringField;
 
     ClanHeadquartersUpgradeKind upgradeKindFromId(const std::string& id)
     {
@@ -69,6 +32,11 @@ namespace
         if (id == "common_room_bar") return ClanHeadquartersUpgradeKind::CommonRoomBar;
         if (id == "comfort_decor") return ClanHeadquartersUpgradeKind::ComfortDecor;
         if (id == "forge_workshop") return ClanHeadquartersUpgradeKind::ForgeWorkshop;
+        if (id == "alchemy_workshop") return ClanHeadquartersUpgradeKind::AlchemyWorkshop;
+        if (id == "infirmary_module") return ClanHeadquartersUpgradeKind::InfirmaryModule;
+        if (id == "arcane_library") return ClanHeadquartersUpgradeKind::ArcaneLibrary;
+        if (id == "training_hall") return ClanHeadquartersUpgradeKind::TrainingHall;
+        if (id == "logistics_depot") return ClanHeadquartersUpgradeKind::LogisticsDepot;
         return ClanHeadquartersUpgradeKind::None;
     }
 
@@ -83,9 +51,58 @@ namespace
             case ClanHeadquartersUpgradeKind::CommonRoomBar: return "common_room_bar";
             case ClanHeadquartersUpgradeKind::ComfortDecor: return "comfort_decor";
             case ClanHeadquartersUpgradeKind::ForgeWorkshop: return "forge_workshop";
+            case ClanHeadquartersUpgradeKind::AlchemyWorkshop: return "alchemy_workshop";
+            case ClanHeadquartersUpgradeKind::InfirmaryModule: return "infirmary_module";
+            case ClanHeadquartersUpgradeKind::ArcaneLibrary: return "arcane_library";
+            case ClanHeadquartersUpgradeKind::TrainingHall: return "training_hall";
+            case ClanHeadquartersUpgradeKind::LogisticsDepot: return "logistics_depot";
             case ClanHeadquartersUpgradeKind::None: break;
         }
         return "none";
+    }
+
+    ClanSpecialization clanSpecializationFromId(const std::string& id)
+    {
+        if (id == "expedition_company") return ClanSpecialization::ExpeditionCompany;
+        if (id == "merchant_guild") return ClanSpecialization::MerchantGuild;
+        if (id == "artisan_circle") return ClanSpecialization::ArtisanCircle;
+        if (id == "watch_order") return ClanSpecialization::WatchOrder;
+        return ClanSpecialization::None;
+    }
+
+    std::string clanSpecializationId(ClanSpecialization spec)
+    {
+        switch (spec)
+        {
+            case ClanSpecialization::ExpeditionCompany: return "expedition_company";
+            case ClanSpecialization::MerchantGuild: return "merchant_guild";
+            case ClanSpecialization::ArtisanCircle: return "artisan_circle";
+            case ClanSpecialization::WatchOrder: return "watch_order";
+            case ClanSpecialization::None: break;
+        }
+        return "none";
+    }
+
+    ClanBarTheme barThemeFromId(const std::string& id)
+    {
+        if (id == "warm_tavern") return ClanBarTheme::WarmTavern;
+        if (id == "tactical_counter") return ClanBarTheme::TacticalCounter;
+        if (id == "artisan_lounge") return ClanBarTheme::ArtisanLounge;
+        if (id == "quiet_refuge") return ClanBarTheme::QuietRefuge;
+        return ClanBarTheme::Default;
+    }
+
+    std::string barThemeId(ClanBarTheme theme)
+    {
+        switch (theme)
+        {
+            case ClanBarTheme::WarmTavern: return "warm_tavern";
+            case ClanBarTheme::TacticalCounter: return "tactical_counter";
+            case ClanBarTheme::ArtisanLounge: return "artisan_lounge";
+            case ClanBarTheme::QuietRefuge: return "quiet_refuge";
+            case ClanBarTheme::Default: break;
+        }
+        return "default";
     }
 
     bool hasNamedClan(const Player& player)
@@ -263,6 +280,41 @@ std::vector<ClanHeadquartersMaterialRequirement> ClanHeadquartersSystem::upgrade
                 {"worn_leather_piece", "Soufflets, tabliers et protections", 14},
                 {"salted_rope_knot", "Cordages de levage et de manutention", 8}
             };
+        case ClanHeadquartersUpgradeKind::AlchemyWorkshop:
+            return {
+                {"sun_dried_clay", "Fourneaux et paillasses réfractaires", 22},
+                {"rusted_metal_fragment", "Supports d'alambic et grilles", 24},
+                {"worn_leather_piece", "Gants épais et étanchéité", 12},
+                {"arcane_dust", "Poussière arcanique de calibrage", 4}
+            };
+        case ClanHeadquartersUpgradeKind::InfirmaryModule:
+            return {
+                {"sun_dried_clay", "Cloisons propres et dallage", 20},
+                {"rusted_metal_fragment", "Armoires et supports médicaux", 18},
+                {"worn_leather_piece", "Couchettes et sangles de soin", 22},
+                {"bitter_healing_leaf", "Réserve initiale de plantes médicinales", 8}
+            };
+        case ClanHeadquartersUpgradeKind::ArcaneLibrary:
+            return {
+                {"sun_dried_clay", "Rayonnages et maçonnerie sèche", 20},
+                {"rusted_metal_fragment", "Ferrures et lutrins de lecture", 18},
+                {"worn_leather_piece", "Reliures et protections de manuscrits", 22},
+                {"arcane_dust", "Encre stabilisatrice d'étude", 4}
+            };
+        case ClanHeadquartersUpgradeKind::TrainingHall:
+            return {
+                {"sun_dried_clay", "Sol stabilisé et cloisons renforcées", 24},
+                {"rusted_metal_fragment", "Râteliers, poids et armatures", 32},
+                {"worn_leather_piece", "Mannequins rembourrés et protections", 24},
+                {"salted_rope_knot", "Cordages de traction et suspension", 14}
+            };
+        case ClanHeadquartersUpgradeKind::LogisticsDepot:
+            return {
+                {"sun_dried_clay", "Aire de stockage et murets secs", 18},
+                {"rusted_metal_fragment", "Cerclages, caisses et verrous", 26},
+                {"worn_leather_piece", "Bâches et sacoches de convoi", 18},
+                {"salted_rope_knot", "Cordages de chargement", 16}
+            };
         case ClanHeadquartersUpgradeKind::None:
             break;
     }
@@ -271,13 +323,81 @@ std::vector<ClanHeadquartersMaterialRequirement> ClanHeadquartersSystem::upgrade
 
 std::vector<ClanHeadquartersMaterialRequirement> ClanHeadquartersSystem::upgradeMaterials(const Player& player, ClanHeadquartersUpgradeKind kind)
 {
-    if (kind == ClanHeadquartersUpgradeKind::BuildingExpansion && statusFor(player).buildingLevel == 2)
+    const ClanHeadquartersStatus st = statusFor(player);
+    if (kind == ClanHeadquartersUpgradeKind::BuildingExpansion)
+    {
+        if (st.buildingLevel == 2)
+        {
+            return {
+                {"sun_dried_clay", "Argile rouge séchée", 120},
+                {"rusted_metal_fragment", "Métal pour charpente, renforts et nouvelles ailes", 100},
+                {"worn_leather_piece", "Cuir / garnitures / isolations", 50},
+                {"salted_rope_knot", "Cordages de chantier lourds", 36}
+            };
+        }
+        if (st.buildingLevel == 3)
+        {
+            return {
+                {"sun_dried_clay", "Maçonnerie de bastion niveau 4", 180},
+                {"rusted_metal_fragment", "Armatures et poutrelles de renfort", 150},
+                {"worn_leather_piece", "Isolations et garnitures d'ailes", 75},
+                {"salted_rope_knot", "Cordages de levage lourds", 55}
+            };
+        }
+        if (st.buildingLevel == 4)
+        {
+            return {
+                {"sun_dried_clay", "Grand ouvrage de pierre et argile (niv. 5)", 260},
+                {"rusted_metal_fragment", "Charpente métallique complète (niv. 5)", 220},
+                {"worn_leather_piece", "Aménagements complets de bastion", 110},
+                {"salted_rope_knot", "Échafaudages et cordages lourds", 80}
+            };
+        }
+    }
+    if (kind == ClanHeadquartersUpgradeKind::QuestBoard && st.questBoardLevel >= 2)
+    {
+        const int mult = st.questBoardLevel >= 3 ? 3 : 2;
+        return {
+            {"sun_dried_clay", "Maçonnerie de grand tableau", 10 * mult},
+            {"rusted_metal_fragment", "Ferrures et panneaux scellés", 16 * mult},
+            {"worn_leather_piece", "Registres et reliures de contrats", 10 * mult},
+            {"salted_rope_knot", "Attaches et suspensions", 6 * mult}
+        };
+    }
+    if (kind == ClanHeadquartersUpgradeKind::MissionChest && st.missionChestLevel >= 1)
+    {
+        const int mult = st.missionChestLevel >= 2 ? 3 : 2;
+        return {
+            {"sun_dried_clay", "Voûte renforcée de trésorerie", 12 * mult},
+            {"rusted_metal_fragment", "Blindage et serrures renforcées", 26 * mult},
+            {"worn_leather_piece", "Registres comptables", 8 * mult}
+        };
+    }
+    if (kind == ClanHeadquartersUpgradeKind::CommonRoomBar && st.commonRoomBarLevel >= 1)
     {
         return {
-            {"sun_dried_clay", "Argile rouge séchée", 120},
-            {"rusted_metal_fragment", "Métal pour charpente, renforts et nouvelles ailes", 100},
-            {"worn_leather_piece", "Cuir / garnitures / isolations", 50},
-            {"salted_rope_knot", "Cordages de chantier lourds", 36}
+            {"sun_dried_clay", "Grande cheminée et salle commune II", 28},
+            {"rusted_metal_fragment", "Fûts cerclés et lustres de salle", 32},
+            {"worn_leather_piece", "Banquettes et tentures personnalisables", 28},
+            {"salted_rope_knot", "Suspensions et cordages", 12}
+        };
+    }
+    if (kind == ClanHeadquartersUpgradeKind::ComfortDecor && st.comfortDecorLevel >= 1)
+    {
+        return {
+            {"sun_dried_clay", "Enduits et finitions soignées", 18},
+            {"rusted_metal_fragment", "Luminaires et supports forgés", 16},
+            {"worn_leather_piece", "Literie supérieure et tapisseries", 30},
+            {"salted_rope_knot", "Cordages et tentures", 14}
+        };
+    }
+    if (kind == ClanHeadquartersUpgradeKind::ForgeWorkshop && st.forgeWorkshopLevel >= 1)
+    {
+        return {
+            {"sun_dried_clay", "Double foyer réfractaire (Forge II)", 42},
+            {"rusted_metal_fragment", "Seconde enclume et outillage de maître", 70},
+            {"worn_leather_piece", "Doubles soufflets et tabliers renforcés", 24},
+            {"arcane_dust", "Poussière de trempe fine", 4}
         };
     }
     return upgradeMaterials(kind);
@@ -294,6 +414,11 @@ long long ClanHeadquartersSystem::upgradeCostCopper(ClanHeadquartersUpgradeKind 
         case ClanHeadquartersUpgradeKind::CommonRoomBar: return CommonRoomBarLevel1CostCopper;
         case ClanHeadquartersUpgradeKind::ComfortDecor: return ComfortDecorLevel1CostCopper;
         case ClanHeadquartersUpgradeKind::ForgeWorkshop: return ForgeWorkshopLevel1CostCopper;
+        case ClanHeadquartersUpgradeKind::AlchemyWorkshop: return AlchemyWorkshopCostCopper;
+        case ClanHeadquartersUpgradeKind::InfirmaryModule: return InfirmaryModuleCostCopper;
+        case ClanHeadquartersUpgradeKind::ArcaneLibrary: return ArcaneLibraryCostCopper;
+        case ClanHeadquartersUpgradeKind::TrainingHall: return TrainingHallCostCopper;
+        case ClanHeadquartersUpgradeKind::LogisticsDepot: return LogisticsDepotCostCopper;
         case ClanHeadquartersUpgradeKind::None: break;
     }
     return 0;
@@ -301,8 +426,29 @@ long long ClanHeadquartersSystem::upgradeCostCopper(ClanHeadquartersUpgradeKind 
 
 long long ClanHeadquartersSystem::upgradeCostCopper(const Player& player, ClanHeadquartersUpgradeKind kind)
 {
-    if (kind == ClanHeadquartersUpgradeKind::BuildingExpansion && statusFor(player).buildingLevel == 2)
-        return BuildingLevel3CostCopper;
+    const ClanHeadquartersStatus st = statusFor(player);
+    if (kind == ClanHeadquartersUpgradeKind::BuildingExpansion)
+    {
+        if (st.buildingLevel == 2) return BuildingLevel3CostCopper;
+        if (st.buildingLevel == 3) return BuildingLevel4CostCopper;
+        if (st.buildingLevel == 4) return BuildingLevel5CostCopper;
+    }
+    if (kind == ClanHeadquartersUpgradeKind::QuestBoard)
+    {
+        if (st.questBoardLevel == 2) return QuestBoardLevel3CostCopper;
+        if (st.questBoardLevel == 3) return QuestBoardLevel4CostCopper;
+    }
+    if (kind == ClanHeadquartersUpgradeKind::MissionChest)
+    {
+        if (st.missionChestLevel == 1) return MissionChestLevel2CostCopper;
+        if (st.missionChestLevel == 2) return MissionChestLevel3CostCopper;
+    }
+    if (kind == ClanHeadquartersUpgradeKind::CommonRoomBar && st.commonRoomBarLevel == 1)
+        return CommonRoomBarLevel2CostCopper;
+    if (kind == ClanHeadquartersUpgradeKind::ComfortDecor && st.comfortDecorLevel == 1)
+        return ComfortDecorLevel2CostCopper;
+    if (kind == ClanHeadquartersUpgradeKind::ForgeWorkshop && st.forgeWorkshopLevel == 1)
+        return ForgeWorkshopLevel2CostCopper;
     return upgradeCostCopper(kind);
 }
 
@@ -317,6 +463,11 @@ int ClanHeadquartersSystem::upgradeDurationDays(ClanHeadquartersUpgradeKind kind
         case ClanHeadquartersUpgradeKind::CommonRoomBar: return CommonRoomBarLevel1Days;
         case ClanHeadquartersUpgradeKind::ComfortDecor: return ComfortDecorLevel1Days;
         case ClanHeadquartersUpgradeKind::ForgeWorkshop: return ForgeWorkshopLevel1Days;
+        case ClanHeadquartersUpgradeKind::AlchemyWorkshop: return AlchemyWorkshopDays;
+        case ClanHeadquartersUpgradeKind::InfirmaryModule: return InfirmaryModuleDays;
+        case ClanHeadquartersUpgradeKind::ArcaneLibrary: return ArcaneLibraryDays;
+        case ClanHeadquartersUpgradeKind::TrainingHall: return TrainingHallDays;
+        case ClanHeadquartersUpgradeKind::LogisticsDepot: return LogisticsDepotDays;
         case ClanHeadquartersUpgradeKind::None: break;
     }
     return 0;
@@ -324,8 +475,29 @@ int ClanHeadquartersSystem::upgradeDurationDays(ClanHeadquartersUpgradeKind kind
 
 int ClanHeadquartersSystem::upgradeDurationDays(const Player& player, ClanHeadquartersUpgradeKind kind)
 {
-    if (kind == ClanHeadquartersUpgradeKind::BuildingExpansion && statusFor(player).buildingLevel == 2)
-        return BuildingLevel3Days;
+    const ClanHeadquartersStatus st = statusFor(player);
+    if (kind == ClanHeadquartersUpgradeKind::BuildingExpansion)
+    {
+        if (st.buildingLevel == 2) return BuildingLevel3Days;
+        if (st.buildingLevel == 3) return BuildingLevel4Days;
+        if (st.buildingLevel == 4) return BuildingLevel5Days;
+    }
+    if (kind == ClanHeadquartersUpgradeKind::QuestBoard)
+    {
+        if (st.questBoardLevel == 2) return QuestBoardLevel3Days;
+        if (st.questBoardLevel == 3) return QuestBoardLevel4Days;
+    }
+    if (kind == ClanHeadquartersUpgradeKind::MissionChest)
+    {
+        if (st.missionChestLevel == 1) return MissionChestLevel2Days;
+        if (st.missionChestLevel == 2) return MissionChestLevel3Days;
+    }
+    if (kind == ClanHeadquartersUpgradeKind::CommonRoomBar && st.commonRoomBarLevel == 1)
+        return CommonRoomBarLevel2Days;
+    if (kind == ClanHeadquartersUpgradeKind::ComfortDecor && st.comfortDecorLevel == 1)
+        return ComfortDecorLevel2Days;
+    if (kind == ClanHeadquartersUpgradeKind::ForgeWorkshop && st.forgeWorkshopLevel == 1)
+        return ForgeWorkshopLevel2Days;
     return upgradeDurationDays(kind);
 }
 
@@ -335,11 +507,16 @@ std::string ClanHeadquartersSystem::upgradeDisplayName(ClanHeadquartersUpgradeKi
     {
         case ClanHeadquartersUpgradeKind::BuildingExpansion: return "Agrandissement général du QG";
         case ClanHeadquartersUpgradeKind::ExtraBed: return "Nouvelle chambre / lit de recrue";
-        case ClanHeadquartersUpgradeKind::QuestBoard: return "Tableau de quêtes niveau 2";
+        case ClanHeadquartersUpgradeKind::QuestBoard: return "Amélioration du tableau de quêtes";
         case ClanHeadquartersUpgradeKind::MissionChest: return "Caisse de missions du clan";
         case ClanHeadquartersUpgradeKind::CommonRoomBar: return "Bar / salle commune du clan";
-        case ClanHeadquartersUpgradeKind::ComfortDecor: return "Confort & décoration du QG niveau 1";
-        case ClanHeadquartersUpgradeKind::ForgeWorkshop: return "Atelier de forge du clan niveau 1";
+        case ClanHeadquartersUpgradeKind::ComfortDecor: return "Confort & décoration du QG";
+        case ClanHeadquartersUpgradeKind::ForgeWorkshop: return "Atelier de forge du clan";
+        case ClanHeadquartersUpgradeKind::AlchemyWorkshop: return "Atelier d'alchimie du clan";
+        case ClanHeadquartersUpgradeKind::InfirmaryModule: return "Infirmerie du clan";
+        case ClanHeadquartersUpgradeKind::ArcaneLibrary: return "Bibliothèque arcanique & tactique";
+        case ClanHeadquartersUpgradeKind::TrainingHall: return "Salle d'entraînement du clan";
+        case ClanHeadquartersUpgradeKind::LogisticsDepot: return "Logistique & entrepôt du clan";
         case ClanHeadquartersUpgradeKind::None: break;
     }
     return "Aucune amélioration";
@@ -364,7 +541,17 @@ ClanHeadquartersStatus ClanHeadquartersSystem::statusFor(const Player& player)
         status.cityId = stringField(built->label, "city", status.cityId.empty() ? built->locationId : status.cityId);
         status.buildingLevel = std::clamp(1 + player.getCanonicalJournalCategoryTotal("clan_hq_building_expansions"), 1, MaxBuildingLevel);
         status.bedCapacity = BaseBedCapacity + player.getCanonicalJournalCategoryTotal("clan_hq_extra_beds");
-        if (status.buildingLevel >= 3)
+        if (status.buildingLevel >= 5)
+        {
+            status.maxBedCapacity = BuildingLevel5MaxBeds;
+            status.moduleCapacity = BuildingLevel5ModuleCapacity;
+        }
+        else if (status.buildingLevel >= 4)
+        {
+            status.maxBedCapacity = BuildingLevel4MaxBeds;
+            status.moduleCapacity = BuildingLevel4ModuleCapacity;
+        }
+        else if (status.buildingLevel >= 3)
         {
             status.maxBedCapacity = BuildingLevel3MaxBeds;
             status.moduleCapacity = BuildingLevel3ModuleCapacity;
@@ -384,14 +571,48 @@ ClanHeadquartersStatus ClanHeadquartersSystem::statusFor(const Player& player)
         status.commonRoomBarLevel = player.getCanonicalJournalCategoryTotal("clan_hq_common_room_bar_upgrades");
         status.comfortDecorLevel = player.getCanonicalJournalCategoryTotal("clan_hq_comfort_decor_upgrades");
         status.forgeWorkshopLevel = player.getCanonicalJournalCategoryTotal("clan_hq_forge_workshop_upgrades");
-        status.missionChestCapacityCopper = status.missionChestLevel > 0 ? MissionChestLevel1CapacityCopper : 0;
+        status.alchemyWorkshopLevel = player.getCanonicalJournalCategoryTotal("clan_hq_alchemy_workshop_upgrades");
+        status.infirmaryLevel = player.getCanonicalJournalCategoryTotal("clan_hq_infirmary_upgrades");
+        status.arcaneLibraryLevel = player.getCanonicalJournalCategoryTotal("clan_hq_arcane_library_upgrades");
+        status.trainingHallLevel = player.getCanonicalJournalCategoryTotal("clan_hq_training_hall_upgrades");
+        status.logisticsDepotLevel = player.getCanonicalJournalCategoryTotal("clan_hq_logistics_depot_upgrades");
+
+        if (const PlayerJournalRecord* specRec = findRecord(player, "clan_hq_specialization", "chosen"))
+        {
+            if (specRec->count > 0)
+            {
+                status.clanSpecialization = clanSpecializationFromId(stringField(specRec->label, "spec", "none"));
+            }
+        }
+        if (const PlayerJournalRecord* themeRec = findRecord(player, "clan_hq_bar_theme", "active"))
+        {
+            if (themeRec->count > 0)
+            {
+                status.barTheme = barThemeFromId(stringField(themeRec->label, "theme", "default"));
+            }
+        }
+
+        long long baseChestCap = 0;
+        if (status.missionChestLevel >= 3) baseChestCap = MissionChestLevel3CapacityCopper;
+        else if (status.missionChestLevel == 2) baseChestCap = MissionChestLevel2CapacityCopper;
+        else if (status.missionChestLevel == 1) baseChestCap = MissionChestLevel1CapacityCopper;
+        if (status.clanSpecialization == ClanSpecialization::MerchantGuild && baseChestCap > 0)
+        {
+            baseChestCap = baseChestCap * 120 / 100;
+        }
+        status.missionChestCapacityCopper = baseChestCap;
         const long long deposited = std::max(0, recordCount(player, "clan_hq_mission_chest_deposits", "funds"));
         const long long withdrawn = std::max(0, recordCount(player, "clan_hq_mission_chest_withdrawals", "funds"));
         status.missionChestStoredCopper = std::clamp<long long>(deposited - withdrawn, 0, status.missionChestCapacityCopper);
         status.modulesUsed = BaseModuleCapacity
             + (status.missionChestLevel > 0 ? 1 : 0)
             + (status.commonRoomBarLevel > 0 ? 1 : 0)
-            + (status.forgeWorkshopLevel > 0 ? 1 : 0);
+            + (status.forgeWorkshopLevel > 0 ? 1 : 0)
+            + (status.alchemyWorkshopLevel > 0 ? 1 : 0)
+            + (status.infirmaryLevel > 0 ? 1 : 0)
+            + (status.arcaneLibraryLevel > 0 ? 1 : 0)
+            + (status.trainingHallLevel > 0 ? 1 : 0)
+            + (status.logisticsDepotLevel > 0 ? 1 : 0);
         status.counterAvailable = true;
     }
     return status;
@@ -540,10 +761,53 @@ bool ClanHeadquartersSystem::canStartUpgrade(const Player& player, ClanHeadquart
                     return false;
                 }
             }
-            else if (status.buildingLevel >= 3)
+            else if (status.buildingLevel == 3)
             {
-                reason = "Les phases structurelles 4 et 5 sont bien prévues comme plafond final, mais leurs prérequis de modules supérieurs ne sont pas encore ouverts.";
-                return false;
+                const int optionalModules = std::max(0, status.modulesUsed - BaseModuleCapacity);
+                if (status.questBoardLevel < 3)
+                {
+                    reason = "Le passage au QG niveau 4 demande un tableau de quêtes niveau 3.";
+                    return false;
+                }
+                if (status.bedCapacity < 5)
+                {
+                    reason = "Le passage au QG niveau 4 demande au moins 5 lits installés.";
+                    return false;
+                }
+                if (status.forgeWorkshopLevel < 1 || optionalModules < 4)
+                {
+                    reason = "Le passage au QG niveau 4 demande la forge et au moins 4 vrais modules de service installés.";
+                    return false;
+                }
+            }
+            else if (status.buildingLevel == 4)
+            {
+                const int optionalModules = std::max(0, status.modulesUsed - BaseModuleCapacity);
+                if (status.questBoardLevel < 4)
+                {
+                    reason = "Le bastion niveau 5 demande un tableau de quêtes niveau 4.";
+                    return false;
+                }
+                if (status.bedCapacity < 8)
+                {
+                    reason = "Le bastion niveau 5 demande au moins 8 lits installés.";
+                    return false;
+                }
+                if (status.commonRoomBarLevel < 2 || status.comfortDecorLevel < 2)
+                {
+                    reason = "Le bastion niveau 5 demande le Bar niveau 2 et le Confort niveau 2.";
+                    return false;
+                }
+                if (status.alchemyWorkshopLevel < 1 || optionalModules < 6)
+                {
+                    reason = "Le bastion niveau 5 demande l'atelier d'alchimie et au moins 6 modules de service installés.";
+                    return false;
+                }
+                if (status.clanSpecialization == ClanSpecialization::None)
+                {
+                    reason = "Le bastion niveau 5 demande d'avoir choisi une spécialisation globale de clan.";
+                    return false;
+                }
             }
             break;
         case ClanHeadquartersUpgradeKind::ExtraBed:
@@ -564,9 +828,19 @@ bool ClanHeadquartersSystem::canStartUpgrade(const Player& player, ClanHeadquart
                 reason = "Le tableau niveau 2 demande d'abord un QG agrandi.";
                 return false;
             }
-            if (status.questBoardLevel >= 2)
+            if (status.questBoardLevel == 2 && status.buildingLevel < 3)
             {
-                reason = "Le prochain niveau de tableau n'est pas encore disponible dans cette version.";
+                reason = "Le tableau niveau 3 demande un QG niveau 3.";
+                return false;
+            }
+            if (status.questBoardLevel == 3 && status.buildingLevel < 4)
+            {
+                reason = "Le tableau niveau 4 demande un QG niveau 4.";
+                return false;
+            }
+            if (status.questBoardLevel >= 4)
+            {
+                reason = "Le tableau de quêtes a déjà atteint son niveau maximal (4).";
                 return false;
             }
             break;
@@ -576,12 +850,22 @@ bool ClanHeadquartersSystem::canStartUpgrade(const Player& player, ClanHeadquart
                 reason = "La caisse de missions demande un QG niveau 2 et un tableau de quêtes niveau 2.";
                 return false;
             }
-            if (status.missionChestLevel >= 1)
+            if (status.missionChestLevel == 1 && status.buildingLevel < 3)
             {
-                reason = "La caisse de missions niveau 1 est déjà installée.";
+                reason = "La caisse de missions niveau 2 demande un QG niveau 3.";
                 return false;
             }
-            if (status.modulesUsed >= status.moduleCapacity)
+            if (status.missionChestLevel == 2 && status.buildingLevel < 4)
+            {
+                reason = "La caisse de missions niveau 3 demande un QG niveau 4.";
+                return false;
+            }
+            if (status.missionChestLevel >= 3)
+            {
+                reason = "La caisse de missions est déjà au niveau maximal (3).";
+                return false;
+            }
+            if (status.missionChestLevel == 0 && status.modulesUsed >= status.moduleCapacity)
             {
                 reason = "Aucun emplacement de module n'est disponible dans le bâtiment actuel.";
                 return false;
@@ -593,12 +877,17 @@ bool ClanHeadquartersSystem::canStartUpgrade(const Player& player, ClanHeadquart
                 reason = "Le bar / salle commune demande un QG agrandi au niveau 2.";
                 return false;
             }
-            if (status.commonRoomBarLevel >= 1)
+            if (status.commonRoomBarLevel == 1 && status.buildingLevel < 3)
             {
-                reason = "Le bar / salle commune niveau 1 est déjà installé.";
+                reason = "Le Bar niveau 2 (personnalisable) demande un QG niveau 3.";
                 return false;
             }
-            if (status.modulesUsed >= status.moduleCapacity)
+            if (status.commonRoomBarLevel >= 2)
+            {
+                reason = "Le bar / salle commune est déjà au niveau maximal (2).";
+                return false;
+            }
+            if (status.commonRoomBarLevel == 0 && status.modulesUsed >= status.moduleCapacity)
             {
                 reason = "Aucun emplacement de module n'est disponible dans le bâtiment actuel.";
                 return false;
@@ -610,9 +899,14 @@ bool ClanHeadquartersSystem::canStartUpgrade(const Player& player, ClanHeadquart
                 reason = "Le confort / la décoration niveau 1 demande d'abord un QG agrandi au niveau 2.";
                 return false;
             }
-            if (status.comfortDecorLevel >= 1)
+            if (status.comfortDecorLevel == 1 && status.buildingLevel < 3)
             {
-                reason = "Le confort / la décoration niveau 1 est déjà installé.";
+                reason = "Le confort / la décoration niveau 2 demande un QG niveau 3.";
+                return false;
+            }
+            if (status.comfortDecorLevel >= 2)
+            {
+                reason = "Le confort / la décoration est déjà au niveau maximal (2).";
                 return false;
             }
             // Furnishings improve existing rooms and therefore do not consume a workshop/module slot.
@@ -623,9 +917,103 @@ bool ClanHeadquartersSystem::canStartUpgrade(const Player& player, ClanHeadquart
                 reason = "L'atelier de forge demande un QG agrandi au niveau 2.";
                 return false;
             }
-            if (status.forgeWorkshopLevel >= 1)
+            if (status.forgeWorkshopLevel == 1)
             {
-                reason = "L'atelier de forge niveau 1 est déjà construit.";
+                const ClanBlacksmithStatus smith = ClanBlacksmithSystem::statusFor(player);
+                if (status.buildingLevel < 3 || !smith.hired || smith.skillLevel < 3)
+                {
+                    reason = "La forge niveau 2 demande un QG niveau 3 et un forgeron recruté niveau 3 minimum.";
+                    return false;
+                }
+            }
+            if (status.forgeWorkshopLevel >= 2)
+            {
+                reason = "L'atelier de forge est déjà au niveau maximal (2).";
+                return false;
+            }
+            if (status.forgeWorkshopLevel == 0 && status.modulesUsed >= status.moduleCapacity)
+            {
+                reason = "Aucun emplacement de module n'est disponible dans le bâtiment actuel.";
+                return false;
+            }
+            break;
+        case ClanHeadquartersUpgradeKind::AlchemyWorkshop:
+            if (status.buildingLevel < 3)
+            {
+                reason = "L'atelier d'alchimie demande un QG niveau 3.";
+                return false;
+            }
+            if (status.alchemyWorkshopLevel >= 1)
+            {
+                reason = "L'atelier d'alchimie du clan est déjà construit.";
+                return false;
+            }
+            if (status.modulesUsed >= status.moduleCapacity)
+            {
+                reason = "Aucun emplacement de module n'est disponible dans le bâtiment actuel.";
+                return false;
+            }
+            break;
+        case ClanHeadquartersUpgradeKind::InfirmaryModule:
+            if (status.buildingLevel < 3)
+            {
+                reason = "L'infirmerie du clan demande un QG niveau 3.";
+                return false;
+            }
+            if (status.infirmaryLevel >= 1)
+            {
+                reason = "L'infirmerie du clan est déjà construite.";
+                return false;
+            }
+            if (status.modulesUsed >= status.moduleCapacity)
+            {
+                reason = "Aucun emplacement de module n'est disponible dans le bâtiment actuel.";
+                return false;
+            }
+            break;
+        case ClanHeadquartersUpgradeKind::ArcaneLibrary:
+            if (status.buildingLevel < 3)
+            {
+                reason = "La bibliothèque arcanique demande un QG niveau 3.";
+                return false;
+            }
+            if (status.arcaneLibraryLevel >= 1)
+            {
+                reason = "La bibliothèque arcanique du clan est déjà construite.";
+                return false;
+            }
+            if (status.modulesUsed >= status.moduleCapacity)
+            {
+                reason = "Aucun emplacement de module n'est disponible dans le bâtiment actuel.";
+                return false;
+            }
+            break;
+        case ClanHeadquartersUpgradeKind::TrainingHall:
+            if (status.buildingLevel < 3)
+            {
+                reason = "La salle d'entraînement du clan demande un QG niveau 3.";
+                return false;
+            }
+            if (status.trainingHallLevel >= 1)
+            {
+                reason = "La salle d'entraînement du clan est déjà construite.";
+                return false;
+            }
+            if (status.modulesUsed >= status.moduleCapacity)
+            {
+                reason = "Aucun emplacement de module n'est disponible dans le bâtiment actuel.";
+                return false;
+            }
+            break;
+        case ClanHeadquartersUpgradeKind::LogisticsDepot:
+            if (status.buildingLevel < 3)
+            {
+                reason = "La logistique & entrepôt du clan demande un QG niveau 3.";
+                return false;
+            }
+            if (status.logisticsDepotLevel >= 1)
+            {
+                reason = "La logistique & entrepôt du clan est déjà installée.";
                 return false;
             }
             if (status.modulesUsed >= status.moduleCapacity)
@@ -680,6 +1068,11 @@ bool ClanHeadquartersSystem::startUpgrade(Player& player, ClanHeadquartersUpgrad
     else if (kind == ClanHeadquartersUpgradeKind::CommonRoomBar) target = current.commonRoomBarLevel + 1;
     else if (kind == ClanHeadquartersUpgradeKind::ComfortDecor) target = current.comfortDecorLevel + 1;
     else if (kind == ClanHeadquartersUpgradeKind::ForgeWorkshop) target = current.forgeWorkshopLevel + 1;
+    else if (kind == ClanHeadquartersUpgradeKind::AlchemyWorkshop) target = current.alchemyWorkshopLevel + 1;
+    else if (kind == ClanHeadquartersUpgradeKind::InfirmaryModule) target = current.infirmaryLevel + 1;
+    else if (kind == ClanHeadquartersUpgradeKind::ArcaneLibrary) target = current.arcaneLibraryLevel + 1;
+    else if (kind == ClanHeadquartersUpgradeKind::TrainingHall) target = current.trainingHallLevel + 1;
+    else if (kind == ClanHeadquartersUpgradeKind::LogisticsDepot) target = current.logisticsDepotLevel + 1;
 
     const int startedDay = player.getWorldDaysElapsed();
     const int readyDay = startedDay + upgradeDurationDays(player, kind);
@@ -716,8 +1109,12 @@ bool ClanHeadquartersSystem::completeUpgradeIfReady(Player& player, std::string*
                 upgrade.targetLevel >= 3 ? "Nouvelle aile de clan, réserves et fondations renforcées" : "Aile supplémentaire et fondations renforcées",
                 1
             );
-            if (upgrade.targetLevel >= 3)
-                message = "Le QG atteint le niveau 3. Le plafond passe à " + std::to_string(BuildingLevel3MaxBeds) + " lits et " + std::to_string(BuildingLevel3ModuleCapacity) + " emplacements de modules. Les niveaux 4 et 5 restent les futures phases structurelles maximales.";
+            if (upgrade.targetLevel >= 5)
+                message = "Le QG atteint son palier final : Bastion de Clan niveau 5 (" + std::to_string(BuildingLevel5MaxBeds) + " lits max, " + std::to_string(BuildingLevel5ModuleCapacity) + " modules max).";
+            else if (upgrade.targetLevel == 4)
+                message = "Le QG atteint le niveau 4 (" + std::to_string(BuildingLevel4MaxBeds) + " lits max, " + std::to_string(BuildingLevel4ModuleCapacity) + " modules max). Le tableau niveau 4 et la caisse niveau 3 sont désormais accessibles.";
+            else if (upgrade.targetLevel == 3)
+                message = "Le QG atteint le niveau 3 (" + std::to_string(BuildingLevel3MaxBeds) + " lits max, " + std::to_string(BuildingLevel3ModuleCapacity) + " modules max). Les ateliers spécialisés (alchimie, infirmerie, bibliothèque, entraînement, logistique) et la spécialisation de clan s'ouvrent.";
             else
                 message = "Le QG atteint le niveau 2. Le plafond de chambres passe à " + std::to_string(BuildingLevel2MaxBeds) + " et davantage de modules pourront être installés.";
             break;
@@ -779,11 +1176,38 @@ bool ClanHeadquartersSystem::completeUpgradeIfReady(Player& player, std::string*
             );
             player.recordCanonicalEvent(
                 "clan_hq_modules",
-                "forge_workshop_level_1",
-                "Foyer, enclume, établi et outils de forge de base installés",
+                "forge_workshop_level_" + std::to_string(upgrade.targetLevel),
+                upgrade.targetLevel >= 2 ? "Double foyer, seconde enclume et poste d'apprenti installés" : "Foyer, enclume, établi et outils de forge de base installés",
                 1
             );
-            message = "L'atelier de forge niveau 1 est opérationnel. Il faut encore recruter un vrai artisan : le bâtiment seul ne sait ni réparer ni fabriquer quoi que ce soit.";
+            message = upgrade.targetLevel >= 2
+                ? "La forge niveau 2 est terminée : plafond de réparation rehaussé, armures magiques prises en charge et mentorat d'un apprenti débloqué."
+                : "L'atelier de forge niveau 1 est opérationnel. Il faut encore recruter un vrai artisan : le bâtiment seul ne sait ni réparer ni fabriquer quoi que ce soit.";
+            break;
+        case ClanHeadquartersUpgradeKind::AlchemyWorkshop:
+            player.recordCanonicalEvent("clan_hq_alchemy_workshop_upgrades", "level_1", "Atelier d'alchimie du clan installé", 1);
+            player.recordCanonicalEvent("clan_hq_modules", "alchemy_workshop_level_1", "Paillasses, alambics et réserve d'alchimie installés", 1);
+            message = "L'atelier d'alchimie est terminé. Recrute un alchimiste de clan pour préparer potions, antidotes et élixirs à partir de tes matériaux.";
+            break;
+        case ClanHeadquartersUpgradeKind::InfirmaryModule:
+            player.recordCanonicalEvent("clan_hq_infirmary_upgrades", "level_1", "Infirmerie du clan installée", 1);
+            player.recordCanonicalEvent("clan_hq_modules", "infirmary_level_1", "Couchettes médicales et armoire de soins du clan installées", 1);
+            message = "L'infirmerie du clan est prête : soins quotidiens ciblés et soutien de récupération pour le joueur et les recrues (sans annuler les cicatrices permanentes).";
+            break;
+        case ClanHeadquartersUpgradeKind::ArcaneLibrary:
+            player.recordCanonicalEvent("clan_hq_arcane_library_upgrades", "level_1", "Bibliothèque arcanique et tactique installée", 1);
+            player.recordCanonicalEvent("clan_hq_modules", "arcane_library_level_1", "Rayonnages, manuscrits et table d'étude arcanique installés", 1);
+            message = "La bibliothèque arcanique du clan est ouverte : séances d'étude quotidiennes faisant progresser Œil du détail et Focalisation arcanique.";
+            break;
+        case ClanHeadquartersUpgradeKind::TrainingHall:
+            player.recordCanonicalEvent("clan_hq_training_hall_upgrades", "level_1", "Salle d'entraînement du clan installée", 1);
+            player.recordCanonicalEvent("clan_hq_modules", "training_hall_level_1", "Mannequins, râteliers et piste d'entraînement installés", 1);
+            message = "La salle d'entraînement du clan est ouverte : exercices quotidiens pour tes maîtrises organiques et l'entraînement mêlée des mages.";
+            break;
+        case ClanHeadquartersUpgradeKind::LogisticsDepot:
+            player.recordCanonicalEvent("clan_hq_logistics_depot_upgrades", "level_1", "Logistique et entrepôt du clan installés", 1);
+            player.recordCanonicalEvent("clan_hq_modules", "logistics_depot_level_1", "Caisses, stocks de route et registre logistique installés", 1);
+            message = "La logistique & entrepôt du clan est opérationnelle : +15% sur la part de caisse des missions autonomes et rations de survie à tarif de clan.";
             break;
         case ClanHeadquartersUpgradeKind::None:
             return false;
@@ -935,14 +1359,16 @@ bool ClanHeadquartersSystem::useCommonRoomBar(Player& player, int& healedHp, lon
 
     paidCopper = CommonRoomBarVisitCostCopper;
     const int missingHp = std::max(0, player.getMaxHp() - player.getHp());
-    const int smallRecovery = status.comfortDecorLevel > 0
-        ? std::max(5, player.getMaxHp() / 10)
-        : std::max(4, player.getMaxHp() / 12);
+    const int smallRecovery = status.commonRoomBarLevel >= 2
+        ? std::max(8, player.getMaxHp() / 7)
+        : (status.comfortDecorLevel > 0 ? std::max(5, player.getMaxHp() / 10) : std::max(4, player.getMaxHp() / 12));
     healedHp = std::min(missingHp, smallRecovery);
     if (healedHp > 0) player.heal(healedHp);
 
     const std::vector<std::string> residents = residentRecruitNames(player);
-    std::string socialLabel = "Moment de détente dans la salle commune";
+    std::string socialLabel = status.commonRoomBarLevel >= 2
+        ? ("Moment de détente au Bar II (" + barThemeLabel(status.barTheme) + ")")
+        : "Moment de détente dans la salle commune";
     if (!residents.empty())
     {
         const std::size_t index = stableHash(dayKey + ":bar_social") % residents.size();
@@ -965,8 +1391,11 @@ bool ClanHeadquartersSystem::useCommonRoomBar(Player& player, int& healedHp, lon
 long long ClanHeadquartersSystem::celebrationCostCopper(const Player& player)
 {
     const ClanHeadquartersStatus status = statusFor(player);
-    const long long discount = status.commonRoomBarLevel > 0 ? CelebrationBarDiscountCopper : 0;
-    return std::max<long long>(0, CelebrationBaseCostCopper - discount);
+    long long discount = status.commonRoomBarLevel > 0 ? CelebrationBarDiscountCopper : 0;
+    if (status.commonRoomBarLevel >= 2) discount += CelebrationBarLevel2ExtraDiscountCopper;
+    long long cost = CelebrationBaseCostCopper - discount;
+    if (status.clanSpecialization == ClanSpecialization::ExpeditionCompany) cost += 120;
+    return std::max<long long>(200, cost);
 }
 
 bool ClanHeadquartersSystem::canOrganizeCelebration(const Player& player, std::string& reason)
@@ -993,10 +1422,11 @@ bool ClanHeadquartersSystem::canOrganizeCelebration(const Player& player, std::s
         reason = "Il faut au moins deux membres résidents au QG pour organiser une vraie fête de clan.";
         return false;
     }
+    const int effectiveCooldown = status.comfortDecorLevel >= 2 ? CelebrationLevel2CooldownDays : CelebrationCooldownDays;
     const PlayerJournalRecord* previous = findRecord(player, "clan_hq_festivals", "headquarters_party");
     if (previous != nullptr)
     {
-        const int nextDay = previous->lastDay + CelebrationCooldownDays;
+        const int nextDay = previous->lastDay + effectiveCooldown;
         if (player.getWorldDaysElapsed() < nextDay)
         {
             reason = "Le clan vient déjà d'organiser une fête. Prochaine grande soirée possible vers le jour " + std::to_string(nextDay) + ".";
@@ -1083,7 +1513,8 @@ ClanHeadquartersPassiveReport ClanHeadquartersSystem::processPassiveActivity(Pla
     }
 
     const ClanHeadquartersStatus status = statusFor(player);
-    const int boardMaxRankIndex = status.questBoardLevel >= 2 ? 2 : 1; // level 1: F/E, level 2: F/E/D.
+    const int boardMaxRankIndex = status.questBoardLevel >= 4 ? 4
+        : (status.questBoardLevel == 3 ? 3 : (status.questBoardLevel >= 2 ? 2 : 1)); // lv1: F/E, lv2: D, lv3: C, lv4: B.
     std::vector<std::string> availableResidents;
     for (const std::string& name : residentRecruitNames(player))
     {
@@ -1129,11 +1560,19 @@ ClanHeadquartersPassiveReport ClanHeadquartersSystem::processPassiveActivity(Pla
                 percent = std::min(25, percent + 2);
                 festiveChargeUsed = true;
             }
+            if (status.clanSpecialization == ClanSpecialization::ExpeditionCompany)
+            {
+                percent = std::min(25, percent + 2);
+            }
             minPercent = std::min(minPercent, percent);
             maxPercent = std::max(maxPercent, percent);
             const int normalXp = typicalActiveQuestExperience(missionRankIndex, profile.estimatedLevel);
             totalXp += std::max(1, normalXp * percent / 100);
-            recruitGeneratedCopper += passiveMissionCopper(missionRankIndex, profile.estimatedLevel);
+            long long cycleCopper = passiveMissionCopper(missionRankIndex, profile.estimatedLevel);
+            if (status.logisticsDepotLevel > 0) cycleCopper = cycleCopper * 115 / 100;
+            if (status.clanSpecialization == ClanSpecialization::MerchantGuild) cycleCopper = cycleCopper * 115 / 100;
+            else if (status.clanSpecialization == ClanSpecialization::ArtisanCircle) cycleCopper = std::max<long long>(3, cycleCopper * 90 / 100);
+            recruitGeneratedCopper += cycleCopper;
         }
         if (festiveChargeUsed)
         {
@@ -1198,4 +1637,534 @@ ClanHeadquartersPassiveReport ClanHeadquartersSystem::processPassiveActivity(Pla
 
     player.recordCanonicalEvent("clan_hq_passive_clock", "last_check", "Activité autonome du QG traitée", 1);
     return report;
+}
+
+std::string ClanHeadquartersSystem::barThemeLabel(ClanBarTheme theme)
+{
+    switch (theme)
+    {
+        case ClanBarTheme::WarmTavern: return "Taverne chaleureuse";
+        case ClanBarTheme::TacticalCounter: return "Comptoir tactique";
+        case ClanBarTheme::ArtisanLounge: return "Cercle d'artisans";
+        case ClanBarTheme::QuietRefuge: return "Refuge discret";
+        case ClanBarTheme::Default: break;
+    }
+    return "Salle commune classique";
+}
+
+bool ClanHeadquartersSystem::setBarTheme(Player& player, ClanBarTheme theme, std::string& reason)
+{
+    const ClanHeadquartersStatus status = statusFor(player);
+    if (!status.built || status.commonRoomBarLevel < 2)
+    {
+        reason = "La personnalisation du thème demande le Bar / salle commune niveau 2.";
+        return false;
+    }
+    if (player.getCurrentCityId() != status.cityId)
+    {
+        reason = "L'aménagement du bar se fait depuis la ville du QG.";
+        return false;
+    }
+    player.recordCanonicalEvent("clan_hq_bar_theme", "active", "theme=" + barThemeId(theme), 1);
+    reason = "Ambiance du Bar II mise à jour : " + barThemeLabel(theme) + ".";
+    return true;
+}
+
+std::string ClanHeadquartersSystem::clanSpecializationLabel(ClanSpecialization spec)
+{
+    switch (spec)
+    {
+        case ClanSpecialization::ExpeditionCompany: return "Compagnie d'Expédition";
+        case ClanSpecialization::MerchantGuild: return "Guilde Marchande";
+        case ClanSpecialization::ArtisanCircle: return "Cercle d'Artisans";
+        case ClanSpecialization::WatchOrder: return "Ordre de Veille";
+        case ClanSpecialization::None: break;
+    }
+    return "Aucune spécialisation";
+}
+
+std::string ClanHeadquartersSystem::clanSpecializationSummary(ClanSpecialization spec)
+{
+    switch (spec)
+    {
+        case ClanSpecialization::ExpeditionCompany:
+            return "+2 pts d'XP sur missions autonomes (plafond 25%) et rations logistiques moins chères ; fêtes +120 PC.";
+        case ClanSpecialization::MerchantGuild:
+            return "+20% capacité de caisse et +15% part de cuivre des missions ; exigence accrue sur la réputation du clan.";
+        case ClanSpecialization::ArtisanCircle:
+            return "+20% XP Forgeron/Alchimiste et remises d'ateliers renforcées ; -10% cuivre sur missions autonomes.";
+        case ClanSpecialization::WatchOrder:
+            return "Infirmerie/Entraînement renforcés et +3 défense face aux rivalités de clans ; discipline plus stricte.";
+        case ClanSpecialization::None: break;
+    }
+    return "Choisissable dès le QG niveau 3.";
+}
+
+bool ClanHeadquartersSystem::canChooseClanSpecialization(const Player& player, std::string& reason)
+{
+    const ClanHeadquartersStatus status = statusFor(player);
+    if (!status.built || status.buildingLevel < 3)
+    {
+        reason = "La spécialisation globale du clan se choisit à partir du QG niveau 3.";
+        return false;
+    }
+    if (status.clanSpecialization != ClanSpecialization::None)
+    {
+        reason = "Spécialisation déjà engagée : " + clanSpecializationLabel(status.clanSpecialization) + ".";
+        return false;
+    }
+    reason = "Le clan peut désormais définir sa spécialisation globale.";
+    return true;
+}
+
+bool ClanHeadquartersSystem::chooseClanSpecialization(Player& player, ClanSpecialization spec, std::string& reason)
+{
+    if (spec == ClanSpecialization::None)
+    {
+        reason = "Spécialisation invalide.";
+        return false;
+    }
+    if (!canChooseClanSpecialization(player, reason)) return false;
+    player.recordCanonicalEvent(
+        "clan_hq_specialization",
+        "chosen",
+        "spec=" + clanSpecializationId(spec) + " | day=" + std::to_string(player.getWorldDaysElapsed()),
+        1
+    );
+    reason = "Le clan adopte officiellement l'identité : " + clanSpecializationLabel(spec) + " (" + clanSpecializationSummary(spec) + ")";
+    return true;
+}
+
+bool ClanHeadquartersSystem::useInfirmaryCare(Player& player, int& healedHp, long long& paidCopper, std::string& reason)
+{
+    healedHp = 0;
+    paidCopper = 0;
+    const ClanHeadquartersStatus status = statusFor(player);
+    if (!status.built || status.infirmaryLevel <= 0)
+    {
+        reason = "L'infirmerie du clan n'est pas encore construite.";
+        return false;
+    }
+    if (player.getCurrentCityId() != status.cityId)
+    {
+        reason = "Les soins d'infirmerie se font au QG.";
+        return false;
+    }
+    const std::string dayKey = "day_" + std::to_string(player.getWorldDaysElapsed());
+    if (recordCount(player, "clan_hq_infirmary_visits", dayKey) > 0)
+    {
+        reason = "Tu es déjà passé à l'infirmerie du clan aujourd'hui.";
+        return false;
+    }
+    const long long cost = status.clanSpecialization == ClanSpecialization::WatchOrder
+        ? InfirmaryCareCostCopper * 80 / 100
+        : InfirmaryCareCostCopper;
+    if (player.getInventory().getTotalCopper() < cost || !player.getInventory().spendCopper(cost))
+    {
+        reason = "Fonds insuffisants pour les fournitures médicales (" + std::to_string(cost) + " PC).";
+        return false;
+    }
+    paidCopper = cost;
+    const int missing = std::max(0, player.getMaxHp() - player.getHp());
+    const int pct = status.clanSpecialization == ClanSpecialization::WatchOrder ? 45 : 35;
+    healedHp = std::min(missing, std::max(8, player.getMaxHp() * pct / 100));
+    if (healedHp > 0) player.heal(healedHp);
+    player.recordCanonicalEvent("clan_hq_infirmary_visits", dayKey, "Soins à l'infirmerie du clan", 1);
+    reason = healedHp > 0
+        ? ("L'infirmerie du clan te remet sur pied (+" + std::to_string(healedHp) + " PV pour " + std::to_string(cost) + " PC). Les cicatrices profondes restent permanentes.")
+        : ("Bilan médical rassurant à l'infirmerie du clan (" + std::to_string(cost) + " PC).");
+    return true;
+}
+
+bool ClanHeadquartersSystem::useArcaneLibraryStudy(Player& player, std::vector<std::string>& outLines, std::string& reason)
+{
+    const ClanHeadquartersStatus status = statusFor(player);
+    if (!status.built || status.arcaneLibraryLevel <= 0)
+    {
+        reason = "La bibliothèque arcanique du clan n'est pas encore construite.";
+        return false;
+    }
+    if (player.getCurrentCityId() != status.cityId)
+    {
+        reason = "La bibliothèque du clan se consulte au QG.";
+        return false;
+    }
+    const std::string dayKey = "day_" + std::to_string(player.getWorldDaysElapsed());
+    if (recordCount(player, "clan_hq_library_study", dayKey) > 0)
+    {
+        reason = "Tu as déjà fait ta séance d'étude à la bibliothèque du clan aujourd'hui.";
+        return false;
+    }
+    player.recordCanonicalEvent("clan_hq_library_study", dayKey, "Étude calme à la bibliothèque du clan", 1);
+    const std::string detailNote = ActionMasterySystem::recordPractice(player, ActionMasteryKind::DetailObservation, 1);
+    const std::string arcaneNote = ActionMasterySystem::recordPractice(player, ActionMasteryKind::ArcaneFocus, 1);
+    outLines.push_back("Séance d'étude au calme dans la bibliothèque du clan : prise d'information et lecture arcanique affinées.");
+    if (!detailNote.empty()) outLines.push_back(detailNote);
+    if (!arcaneNote.empty()) outLines.push_back(arcaneNote);
+    reason = "Séance d'étude terminée.";
+    return true;
+}
+
+bool ClanHeadquartersSystem::useTrainingHallSession(Player& player, ActionMasteryKind focus, std::vector<std::string>& outLines, std::string& reason)
+{
+    const ClanHeadquartersStatus status = statusFor(player);
+    if (!status.built || status.trainingHallLevel <= 0)
+    {
+        reason = "La salle d'entraînement du clan n'est pas encore construite.";
+        return false;
+    }
+    if (player.getCurrentCityId() != status.cityId)
+    {
+        reason = "La salle d'entraînement s'utilise au QG.";
+        return false;
+    }
+    const std::string dayKey = "day_" + std::to_string(player.getWorldDaysElapsed());
+    if (recordCount(player, "clan_hq_training_sessions", dayKey) > 0)
+    {
+        reason = "Tu as déjà effectué ta séance d'entraînement de clan aujourd'hui.";
+        return false;
+    }
+    const long long cost = status.clanSpecialization == ClanSpecialization::WatchOrder
+        ? TrainingHallDrillCostCopper * 80 / 100
+        : TrainingHallDrillCostCopper;
+    if (player.getInventory().getTotalCopper() < cost || !player.getInventory().spendCopper(cost))
+    {
+        reason = "Fonds insuffisants pour l'entretien de la séance (" + std::to_string(cost) + " PC).";
+        return false;
+    }
+    player.recordCanonicalEvent("clan_hq_training_sessions", dayKey, "Entraînement en salle de clan", 1);
+    const int practiceGain = status.clanSpecialization == ClanSpecialization::WatchOrder ? 3 : 2;
+    const std::string masteryNote = ActionMasterySystem::recordPractice(player, focus, practiceGain);
+    outLines.push_back("Séance en salle d'entraînement terminée (" + std::to_string(cost) + " PC) : +" + std::to_string(practiceGain) + " pratique sur " + ActionMasterySystem::displayNameFor(focus) + ".");
+    if (!masteryNote.empty()) outLines.push_back(masteryNote);
+
+    if (CrossTrainingSystem::isPureMageClass(player) && !CrossTrainingSystem::hasCompletedMeleeCrossTraining(player))
+    {
+        player.recordCanonicalEvent("entrainement_croise", "melee_mage", "Séance martiale au QG de clan", 1);
+        const int after = CrossTrainingSystem::meleeCrossTrainingSessions(player);
+        outLines.push_back("La salle du clan fait aussi progresser ton entraînement corps-à-corps de mage (" + std::to_string(after) + "/" + std::to_string(CrossTrainingSystem::MELEE_TRAINING_SESSIONS_REQUIRED) + ").");
+    }
+    reason = "Séance d'entraînement validée.";
+    return true;
+}
+
+bool ClanHeadquartersSystem::buyLogisticsRations(Player& player, int quantity, long long& paidCopper, std::string& reason)
+{
+    paidCopper = 0;
+    if (quantity <= 0)
+    {
+        reason = "Quantité invalide.";
+        return false;
+    }
+    const ClanHeadquartersStatus status = statusFor(player);
+    if (!status.built || status.logisticsDepotLevel <= 0)
+    {
+        reason = "Le module Logistique & entrepôt n'est pas encore installé.";
+        return false;
+    }
+    if (player.getCurrentCityId() != status.cityId)
+    {
+        reason = "L'approvisionnement logistique se fait dans la ville du QG.";
+        return false;
+    }
+    long long unitCost = LogisticsRationCostCopper;
+    if (status.clanSpecialization == ClanSpecialization::ExpeditionCompany) unitCost = std::max<long long>(15, unitCost - 6);
+    const long long totalCost = unitCost * quantity;
+    if (player.getInventory().getTotalCopper() < totalCost || !player.getInventory().spendCopper(totalCost))
+    {
+        reason = "Fonds insuffisants (" + std::to_string(totalCost) + " PC requis).";
+        return false;
+    }
+    paidCopper = totalCost;
+    player.getInventory().addMaterial(MaterialCatalog::createSurvivalRation(quantity));
+    reason = "Logistique du clan : " + std::to_string(quantity) + " ration(s) de survie récupérée(s) pour " + std::to_string(totalCost) + " PC.";
+    return true;
+}
+
+ClanRivalryStatus ClanHeadquartersSystem::rivalryStatusFor(const Player& player)
+{
+    ClanRivalryStatus r;
+    const PlayerJournalRecord* active = findRecord(player, "clan_hq_rivalry", "active");
+    const int resolved = recordCount(player, "clan_hq_rivalry", "resolved");
+    if (active == nullptr || active->count <= resolved) return r;
+
+    r.rivalClanName = stringField(active->label, "rival", "Compagnie du Fer Froid");
+    r.causeSummary = stringField(active->label, "cause", "Jalousie sur les contrats locaux");
+    r.startedDay = intField(active->label, "started_day", active->lastDay);
+    r.escalationDay = intField(active->label, "escalation_day", r.startedDay + 5);
+    r.stage = player.getWorldDaysElapsed() >= r.escalationDay
+        ? ClanRivalryStage::OpenTension
+        : ClanRivalryStage::TelegraphedWarning;
+    return r;
+}
+
+bool ClanHeadquartersSystem::maybeTelegraphRivalry(Player& player, std::string& noticeOut)
+{
+    const ClanHeadquartersStatus status = statusFor(player);
+    if (!status.built || status.buildingLevel < 3) return false;
+    if (rivalryStatusFor(player).stage != ClanRivalryStage::None) return false;
+
+    const PlayerJournalRecord* lastResolved = findRecord(player, "clan_hq_rivalry", "resolved");
+    if (lastResolved != nullptr && player.getWorldDaysElapsed() < lastResolved->lastDay + RivalryCooldownDays)
+    {
+        return false;
+    }
+
+    const int clanRep = player.getCanonicalJournalCategoryTotal("reputation_clan");
+    const int residents = static_cast<int>(residentRecruitNames(player).size());
+    if (clanRep < 3 && residents < 2 && status.missionChestStoredCopper < 800)
+    {
+        return false;
+    }
+
+    static const std::vector<std::string> rivals = {
+        "Compagnie du Fer Froid", "Ligue de l'Écu d'Ocre", "Fraternité des Sabres Gris"
+    };
+    const std::string rivalName = rivals[stableHash(player.getName() + ":" + std::to_string(player.getWorldDaysElapsed())) % rivals.size()];
+    const std::string cause = status.clanSpecialization == ClanSpecialization::MerchantGuild
+        ? "Concurrence vive sur les contrats marchands locaux"
+        : "Jalousie face à la montée en puissance de ton QG";
+    const int today = player.getWorldDaysElapsed();
+    const int escalation = today + 5;
+
+    std::ostringstream lbl;
+    lbl << "rival=" << rivalName << " | cause=" << cause << " | started_day=" << today << " | escalation_day=" << escalation;
+    player.recordCanonicalEvent("clan_hq_rivalry", "active", lbl.str(), 1);
+    noticeOut = "Rumeur télégraphiée : " + rivalName + " observe ton clan (" + cause
+        + "). Tu disposes de 5 jours avant escalade ouverte pour négocier, relever un défi de contrats ou préparer la défense.";
+    return true;
+}
+
+bool ClanHeadquartersSystem::resolveRivalry(
+    Player& player,
+    ClanRivalryResolutionKind resolution,
+    std::vector<std::string>& outLines,
+    std::string& reason
+)
+{
+    const ClanRivalryStatus r = rivalryStatusFor(player);
+    if (r.stage == ClanRivalryStage::None)
+    {
+        reason = "Aucune rivalité de clan active à régler.";
+        return false;
+    }
+
+    const ClanHeadquartersStatus status = statusFor(player);
+    const int residents = static_cast<int>(residentRecruitNames(player).size());
+    const int clanRep = player.getCanonicalJournalCategoryTotal("reputation_clan");
+    bool success = false;
+
+    if (resolution == ClanRivalryResolutionKind::Negotiate)
+    {
+        const int score = DndSystem::attributeModifier(player.getAttributes().getCharisma())
+            + clanRep + (status.commonRoomBarLevel >= 2 ? 2 : 0);
+        success = score >= 4;
+        outLines.push_back(success
+            ? ("Négociation réussie avec " + r.rivalClanName + " : accord de partage des zones sans perte inutile.")
+            : ("Les pourparlers avec " + r.rivalClanName + " restent tendus : ton clan cède un peu d'influence locale."));
+    }
+    else if (resolution == ClanRivalryResolutionKind::ContractContest)
+    {
+        const int score = status.questBoardLevel * 2 + residents + (status.clanSpecialization == ClanSpecialization::ExpeditionCompany ? 2 : 0);
+        success = score >= 7;
+        outLines.push_back(success
+            ? ("Défi de contrats remporté devant la guilde : " + r.rivalClanName + " reconnaît la valeur de ton clan.")
+            : (r.rivalClanName + " devance temporairement ton tableau de contrats cette saison."));
+    }
+    else
+    {
+        const int score = status.buildingLevel * 2 + residents + (player.getLevel() / 10)
+            + (status.clanSpecialization == ClanSpecialization::WatchOrder ? 3 : 0);
+        success = score >= 9;
+        outLines.push_back(success
+            ? ("Défense préparée tenue : " + r.rivalClanName + " recule sans endommager le QG.")
+            : ("L'accrochage avec " + r.rivalClanName + " coûte en réputation et en frais de remise en ordre, mais le QG reste debout."));
+    }
+
+    player.recordCanonicalEvent("clan_hq_rivalry", "resolved", "Rivalité réglée avec " + r.rivalClanName, 1);
+    if (success)
+    {
+        player.recordCanonicalEvent("reputation_clan", "rivalite_gagnee", "Prestige gagné contre " + r.rivalClanName, 3);
+        outLines.push_back("Prestige de clan : +3 réputation. Aucune nouvelle rivalité avant au moins " + std::to_string(RivalryCooldownDays) + " jours.");
+    }
+    else
+    {
+        outLines.push_back("Le QG n'est jamais détruit, mais le clan devra regagner du terrain. Accalmie garantie pour au moins " + std::to_string(RivalryCooldownDays) + " jours.");
+    }
+    reason = success ? "Rivalité résolue à l'avantage de ton clan." : "Rivalité close sur un revers mesuré.";
+    return true;
+}
+
+std::string ClanHeadquartersSystem::recruitSpecialtyLabel(ClanRecruitFieldSpecialty spec)
+{
+    switch (spec)
+    {
+        case ClanRecruitFieldSpecialty::Scout: return "Éclaireur (sécurise convois et pistes)";
+        case ClanRecruitFieldSpecialty::Porter: return "Porteur logistique (+rendement cargaison et fournitures)";
+        case ClanRecruitFieldSpecialty::GuardBreaker: return "Brise-garde (appui tactique contre cibles lourdes)";
+        case ClanRecruitFieldSpecialty::None: break;
+    }
+    return "Aucune spécialité";
+}
+
+ClanRecruitFieldSpecialty ClanHeadquartersSystem::residentSpecialtyFor(const Player& player, const std::string& recruitName)
+{
+    const PlayerJournalRecord* rec = findRecord(player, "clan_hq_recruit_specialty", recruitName);
+    if (rec == nullptr || rec->count <= 0) return ClanRecruitFieldSpecialty::None;
+    const std::string id = stringField(rec->label, "spec", "none");
+    if (id == "scout") return ClanRecruitFieldSpecialty::Scout;
+    if (id == "porter") return ClanRecruitFieldSpecialty::Porter;
+    if (id == "guard_breaker") return ClanRecruitFieldSpecialty::GuardBreaker;
+    return ClanRecruitFieldSpecialty::None;
+}
+
+bool ClanHeadquartersSystem::trainResidentSpecialty(
+    Player& player,
+    const std::string& recruitName,
+    ClanRecruitFieldSpecialty spec,
+    std::string& reason
+)
+{
+    if (spec == ClanRecruitFieldSpecialty::None)
+    {
+        reason = "Spécialité invalide.";
+        return false;
+    }
+    const ClanHeadquartersStatus status = statusFor(player);
+    if (!status.built || (status.trainingHallLevel <= 0 && status.arcaneLibraryLevel <= 0))
+    {
+        reason = "Former une spécialité de recrue demande la Salle d'entraînement ou la Bibliothèque du QG.";
+        return false;
+    }
+    if (!isResidentRecruit(player, recruitName))
+    {
+        reason = recruitName + " doit être rattaché au QG pour suivre cette formation.";
+        return false;
+    }
+    if (player.getCurrentCityId() != status.cityId)
+    {
+        reason = "La formation de recrue se lance depuis la ville du QG.";
+        return false;
+    }
+    if (player.getInventory().getTotalCopper() < RecruitSpecialtyTrainingCostCopper
+        || !player.getInventory().spendCopper(RecruitSpecialtyTrainingCostCopper))
+    {
+        reason = "Fonds insuffisants (" + std::to_string(RecruitSpecialtyTrainingCostCopper) + " PC requis).";
+        return false;
+    }
+    const std::string specId = spec == ClanRecruitFieldSpecialty::Scout ? "scout"
+        : (spec == ClanRecruitFieldSpecialty::Porter ? "porter" : "guard_breaker");
+    player.recordCanonicalEvent(
+        "clan_hq_recruit_specialty",
+        recruitName,
+        "spec=" + specId + " | day=" + std::to_string(player.getWorldDaysElapsed()),
+        1
+    );
+    reason = recruitName + " maîtrise désormais la spécialité d'équipe : " + recruitSpecialtyLabel(spec) + ".";
+    return true;
+}
+
+bool ClanHeadquartersSystem::canDispatchIntercityConvoy(
+    const Player& player,
+    const std::string& destinationCityId,
+    std::string& reason
+)
+{
+    const ClanHeadquartersStatus status = statusFor(player);
+    if (!status.built || status.logisticsDepotLevel <= 0)
+    {
+        reason = "Les convois inter-villes demandent le module Logistique & entrepôt du QG.";
+        return false;
+    }
+    if (player.getCurrentCityId() != status.cityId)
+    {
+        reason = "Le départ d'un convoi se prépare dans la ville du QG.";
+        return false;
+    }
+    if (destinationCityId.empty() || destinationCityId == status.cityId)
+    {
+        reason = "Choisis une autre ville de destination que celle du QG.";
+        return false;
+    }
+    if (residentRecruitNames(player).empty())
+    {
+        reason = "Il faut au moins une recrue résidente au QG pour escorter un convoi inter-villes.";
+        return false;
+    }
+    const PlayerJournalRecord* last = findRecord(player, "clan_hq_convoys", "dispatched");
+    if (last != nullptr && player.getWorldDaysElapsed() < last->lastDay + IntercityConvoyCooldownDays)
+    {
+        reason = "Un convoi vient de partir. Prochain départ possible vers le jour " + std::to_string(last->lastDay + IntercityConvoyCooldownDays) + ".";
+        return false;
+    }
+    if (player.getInventory().getTotalCopper() < IntercityConvoyCargoCostCopper)
+    {
+        reason = "Fonds insuffisants pour financer la cargaison (" + std::to_string(IntercityConvoyCargoCostCopper) + " PC).";
+        return false;
+    }
+    reason = "Le convoi peut partir vers " + destinationCityId + ".";
+    return true;
+}
+
+bool ClanHeadquartersSystem::dispatchIntercityConvoy(
+    Player& player,
+    const std::string& destinationCityId,
+    ClanConvoyReport& report,
+    std::string& reason
+)
+{
+    report = ClanConvoyReport{};
+    if (!canDispatchIntercityConvoy(player, destinationCityId, reason)) return false;
+    if (!player.getInventory().spendCopper(IntercityConvoyCargoCostCopper))
+    {
+        reason = "Financement de la cargaison refusé.";
+        return false;
+    }
+
+    report.dispatched = true;
+    report.destinationCityId = destinationCityId;
+    report.investedCopper = IntercityConvoyCargoCostCopper;
+
+    const ClanHeadquartersStatus status = statusFor(player);
+    const std::vector<std::string> residents = residentRecruitNames(player);
+    bool hasScout = false;
+    bool hasPorter = false;
+    for (const std::string& name : residents)
+    {
+        const ClanRecruitFieldSpecialty sp = residentSpecialtyFor(player, name);
+        if (sp == ClanRecruitFieldSpecialty::Scout) hasScout = true;
+        if (sp == ClanRecruitFieldSpecialty::Porter) hasPorter = true;
+    }
+
+    int incidentRiskPercent = 30;
+    if (hasScout) incidentRiskPercent -= 12;
+    if (status.clanSpecialization == ClanSpecialization::ExpeditionCompany) incidentRiskPercent -= 8;
+    if (status.clanSpecialization == ClanSpecialization::WatchOrder) incidentRiskPercent -= 8;
+    incidentRiskPercent = std::clamp(incidentRiskPercent, 6, 40);
+
+    const int roll = static_cast<int>(stableHash(player.getName() + ":" + destinationCityId + ":" + std::to_string(player.getWorldDaysElapsed())) % 100u) + 1;
+    report.incidentOccurred = (roll <= incidentRiskPercent);
+
+    if (report.incidentOccurred)
+    {
+        // Partial recovery on road incident (real risk, never free infinite gold).
+        report.returnedCopper = IntercityConvoyCargoCostCopper * 65 / 100;
+        report.lines.push_back("Incident de route vers " + destinationCityId + " : embuscade ou avarie de chariot.");
+        report.lines.push_back("L'escorte sauve une partie de la cargaison : " + std::to_string(report.returnedCopper) + " PC récupérés sur " + std::to_string(IntercityConvoyCargoCostCopper) + " PC engagés.");
+    }
+    else
+    {
+        long long payout = IntercityConvoyCargoCostCopper * 135 / 100;
+        if (hasPorter) payout += 90;
+        if (status.clanSpecialization == ClanSpecialization::MerchantGuild) payout += 80;
+        report.returnedCopper = payout;
+        report.lines.push_back("Convoi arrivé sans encombre à " + destinationCityId + " !");
+        report.lines.push_back("Recette nette ramenée : " + std::to_string(report.returnedCopper) + " PC (pour " + std::to_string(IntercityConvoyCargoCostCopper) + " PC engagés).");
+        player.recordCanonicalEvent("reputation_clan", "convois_inter_villes", "Convoi de clan réussi", 1);
+    }
+
+    player.getInventory().earnCopper(report.returnedCopper);
+    player.recordCanonicalEvent("clan_hq_convoys", "dispatched", "dest=" + destinationCityId, 1);
+    reason = report.incidentOccurred ? "Convoi revenu avec incident de route." : "Convoi inter-villes réussi.";
+    return true;
 }

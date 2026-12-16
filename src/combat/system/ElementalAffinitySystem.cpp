@@ -131,6 +131,38 @@ namespace
             if (elementId == "poison") resistance += 8;
             if (elementId == "bleeding") weakness += 6;
         }
+
+        // Origins elemental affinities for the 5 semi-civilized monster races
+        if (race == CharacterRace::ScholarSkeleton)
+        {
+            if (elementId == "poison") resistance += 45;
+            if (elementId == "bleeding") resistance += 50;
+            if (elementId == "frost") resistance += 15;
+            if (elementId == "fire") weakness += 20;
+        }
+        if (race == CharacterRace::ForgeAutomaton)
+        {
+            if (elementId == "poison") resistance += 50;
+            if (elementId == "bleeding") resistance += 50;
+            if (elementId == "fire") resistance += 15;
+            if (elementId == "shock") weakness += 18;
+        }
+        if (race == CharacterRace::AwakenedSlime)
+        {
+            if (elementId == "poison") resistance += 45;
+            if (elementId == "bleeding") resistance += 35;
+            if (elementId == "frost") weakness += 12;
+        }
+        if (race == CharacterRace::MinerKobold)
+        {
+            if (elementId == "fire" || elementId == "poison") resistance += 10;
+            if (elementId == "frost") weakness += 8;
+        }
+        if (race == CharacterRace::CounterGoblin)
+        {
+            if (elementId == "poison") resistance += 12;
+            if (elementId == "shock") weakness += 6;
+        }
     }
 
     void addClassAffinity(const Entity& target, const std::string& elementId, int& resistance, int& weakness)

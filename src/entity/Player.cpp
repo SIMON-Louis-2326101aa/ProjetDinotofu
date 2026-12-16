@@ -1558,6 +1558,31 @@ void Player::setLoadedShopPromotionPurchaseCounters(const std::vector<PlayerPers
     }
 }
 
+void Player::rebuildCanonicalJournalIndex()
+{
+    canonicalJournalIndex.clear();
+    canonicalJournalScopedIndex.clear();
+    canonicalJournalIndex.reserve(canonicalJournalRecords.size() * 2 + 1);
+    canonicalJournalScopedIndex.reserve(canonicalJournalRecords.size() * 2 + 1);
+    for (std::size_t i = 0; i < canonicalJournalRecords.size(); ++i)
+    {
+        const PlayerJournalRecord& record = canonicalJournalRecords[i];
+        std::string baseKey;
+        baseKey.reserve(record.category.size() + 1 + record.key.size());
+        baseKey.append(record.category);
+        baseKey.push_back('\x1f');
+        baseKey.append(record.key);
+        canonicalJournalIndex.try_emplace(baseKey, i);
+
+        std::string scopedKey;
+        scopedKey.reserve(baseKey.size() + 1 + record.locationId.size());
+        scopedKey.append(baseKey);
+        scopedKey.push_back('\x1f');
+        scopedKey.append(record.locationId);
+        canonicalJournalScopedIndex.try_emplace(scopedKey, i);
+    }
+}
+
 void Player::recordCanonicalEvent(const std::string& category, const std::string& key, const std::string& label, int amount)
 {
     if (category.empty() || key.empty() || amount <= 0)
@@ -1567,23 +1592,48 @@ void Player::recordCanonicalEvent(const std::string& category, const std::string
 
     const std::string cleanLabel = label.empty() ? key : label;
     const bool localScoped = canonicalCategoryIsLocalScoped(category);
-    for (PlayerJournalRecord& record : canonicalJournalRecords)
+
+    std::string baseKey;
+    baseKey.reserve(category.size() + 1 + key.size());
+    baseKey.append(category);
+    baseKey.push_back('\x1f');
+    baseKey.append(key);
+
+    std::string scopedKey;
+    if (localScoped)
     {
-        const bool sameLocation = !localScoped || record.locationId == currentCityId;
-        if (record.category == category && record.key == key && sameLocation)
+        scopedKey.reserve(baseKey.size() + 1 + currentCityId.size());
+        scopedKey.append(baseKey);
+        scopedKey.push_back('\x1f');
+        scopedKey.append(currentCityId);
+    }
+
+    const auto existingIt = localScoped
+        ? canonicalJournalScopedIndex.find(scopedKey)
+        : canonicalJournalIndex.find(baseKey);
+    const auto endIt = localScoped ? canonicalJournalScopedIndex.end() : canonicalJournalIndex.end();
+
+    if (existingIt != endIt && existingIt->second < canonicalJournalRecords.size())
+    {
+        PlayerJournalRecord& record = canonicalJournalRecords[existingIt->second];
+        record.count = std::max(0, record.count + amount);
+        record.label = cleanLabel;
+        // A global historical/statistical record keeps its original place. A local record
+        // is already matched against the current city and therefore cannot migrate.
+        if (record.locationId.empty())
         {
-            record.count = std::max(0, record.count + amount);
-            record.label = cleanLabel;
-            // A global historical/statistical record keeps its original place. A local record
-            // is already matched against the current city and therefore cannot migrate.
-            if (record.locationId.empty())
+            record.locationId = currentCityId;
+            if (!localScoped)
             {
-                record.locationId = currentCityId;
+                std::string updatedScoped = baseKey;
+                updatedScoped.push_back('\x1f');
+                updatedScoped.append(currentCityId);
+                canonicalJournalScopedIndex.try_emplace(std::move(updatedScoped), existingIt->second);
             }
-            record.lastDay = worldDaysElapsed;
-            TitleProgressSystem::onCanonicalEvent(*this, category, key, cleanLabel);
-            return;
         }
+        record.lastDay = worldDaysElapsed;
+        TitleProgressSystem::onCanonicalEvent(*this, category, key, cleanLabel);
+        return;
     }
 
     PlayerJournalRecord record;
@@ -1593,7 +1643,20 @@ void Player::recordCanonicalEvent(const std::string& category, const std::string
     record.locationId = currentCityId;
     record.count = amount;
     record.lastDay = worldDaysElapsed;
+    const std::size_t newIndex = canonicalJournalRecords.size();
     canonicalJournalRecords.push_back(record);
+    canonicalJournalIndex.try_emplace(baseKey, newIndex);
+    if (localScoped)
+    {
+        canonicalJournalScopedIndex.try_emplace(std::move(scopedKey), newIndex);
+    }
+    else
+    {
+        std::string fullScoped = std::move(baseKey);
+        fullScoped.push_back('\x1f');
+        fullScoped.append(currentCityId);
+        canonicalJournalScopedIndex.try_emplace(std::move(fullScoped), newIndex);
+    }
     TitleProgressSystem::onCanonicalEvent(*this, category, key, cleanLabel);
 
     if (canonicalJournalRecords.size() > 260)
@@ -1606,12 +1669,60 @@ void Player::recordCanonicalEvent(const std::string& category, const std::string
             return a.lastDay > b.lastDay;
         });
         canonicalJournalRecords.resize(220);
+        rebuildCanonicalJournalIndex();
     }
 }
 
 const std::vector<PlayerJournalRecord>& Player::getCanonicalJournalRecords() const
 {
     return canonicalJournalRecords;
+}
+
+const PlayerJournalRecord* Player::findCanonicalJournalRecord(
+    const std::string& category,
+    const std::string& key,
+    const std::string& locationId
+) const
+{
+    if (category.empty() || key.empty())
+    {
+        return nullptr;
+    }
+
+    std::string lookup;
+    lookup.reserve(category.size() + 1 + key.size() + (locationId.empty() ? 0 : 1 + locationId.size()));
+    lookup.append(category);
+    lookup.push_back('\x1f');
+    lookup.append(key);
+
+    if (!locationId.empty())
+    {
+        lookup.push_back('\x1f');
+        lookup.append(locationId);
+        const auto it = canonicalJournalScopedIndex.find(lookup);
+        if (it != canonicalJournalScopedIndex.end() && it->second < canonicalJournalRecords.size())
+        {
+            return &canonicalJournalRecords[it->second];
+        }
+        return nullptr;
+    }
+
+    const auto it = canonicalJournalIndex.find(lookup);
+    if (it != canonicalJournalIndex.end() && it->second < canonicalJournalRecords.size())
+    {
+        return &canonicalJournalRecords[it->second];
+    }
+    return nullptr;
+}
+
+int Player::getCanonicalJournalRecordCount(
+    const std::string& category,
+    const std::string& key,
+    const std::string& locationId
+) const
+{
+    const PlayerJournalRecord* record = findCanonicalJournalRecord(category, key, locationId);
+    return record != nullptr ? record->count : 0;
 }
 
 std::vector<PlayerJournalRecord> Player::getTopCanonicalJournalRecords(const std::string& category, int limit) const
@@ -1716,6 +1827,7 @@ void Player::setLoadedCanonicalJournalRecords(const std::vector<PlayerJournalRec
     {
         canonicalJournalRecords.resize(260);
     }
+    rebuildCanonicalJournalIndex();
 }
 
 

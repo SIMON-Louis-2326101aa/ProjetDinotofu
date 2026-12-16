@@ -33,6 +33,17 @@ struct RaceStartingBonus
     int criticalDamageBonus;
 };
 
+// EN: Active Origins-style environmental modifiers evaluated from race, time of day, and city/biome.
+// FR: Modificateurs environnementaux actifs (style Origins) évalués selon race, moment de journée et ville/biome.
+struct RaceOriginsEnvironmentEffect
+{
+    int accuracyDelta = 0;
+    int initiativeDelta = 0;
+    int escapeBonusPercent = 0;
+    int explorationVigilanceBonusPercent = 0;
+    std::string activeNote;
+};
+
 class RaceCatalog
 {
 public:
@@ -80,6 +91,11 @@ public:
     static int getRationAutonomyModifier(CharacterRace race);
     static std::string getOriginsBonusLine(CharacterRace race);
     static std::string getOriginsMalusLine(CharacterRace race);
+    static RaceOriginsEnvironmentEffect evaluateEnvironmentalModifiers(
+        CharacterRace race,
+        const std::string& dayPartName,
+        const std::string& locationOrBiome
+    );
 
     // EN: getMerchantPurchasePricePercentage computes racial shop buy multiplier.
     // FR: getMerchantPurchasePricePercentage calcule le multiplicateur d'achat racial en boutique.

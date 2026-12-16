@@ -1,4 +1,5 @@
 #include "story/HestiaMissingPersonQuestSystem.hpp"
+#include "core/CanonicalJournalUtils.hpp"
 
 #include "core/Random.hpp"
 #include "entity/Player.hpp"
@@ -10,16 +11,7 @@
 
 namespace
 {
-    std::uint32_t stableHash(const std::string& text)
-    {
-        std::uint32_t value = 2166136261u;
-        for (unsigned char c : text)
-        {
-            value ^= static_cast<std::uint32_t>(c);
-            value *= 16777619u;
-        }
-        return value;
-    }
+    using CanonicalJournalUtils::stableHash;
 
     Quest* findQuest(Player& player)
     {

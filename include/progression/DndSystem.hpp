@@ -69,6 +69,28 @@ struct PlayerAttackCheckResult
     std::vector<std::string> rpLines;
 };
 
+enum class RangedWeaponStyle
+{
+    None,
+    BowTension,
+    CrossbowMechanical,
+    ThrownHybrid
+};
+
+enum class BowDrawStance
+{
+    PowerDraw,
+    PreciseAim
+};
+
+struct RangedWeaponCombatProfile
+{
+    RangedWeaponStyle style = RangedWeaponStyle::None;
+    int accuracyAdjustment = 0;
+    int bonusDamage = 0;
+    std::string rpSummary;
+};
+
 struct AttributeModifiers
 {
     int str = 0;
@@ -160,6 +182,13 @@ public:
     static int activeCombatAlliesCount();
     static bool isArcaneAttackActive();
     static bool isRangedWeapon(const Weapon& weapon);
+    static RangedWeaponStyle rangedWeaponStyle(const Weapon& weapon);
+    static BowDrawStance bowDrawStanceFor(const Player& player);
+    static void setBowDrawStance(Player& player, BowDrawStance stance);
+    static std::string bowDrawStanceLabel(BowDrawStance stance);
+    static RangedWeaponCombatProfile evaluateRangedWeaponProfile(const Player& player, const Weapon& weapon);
+    static int nightVisibilityAccuracyModifier(const Player& player, bool meleeAttack);
+    static int nightVisibilityEscapeBonusPercent(const Player& player);
 
     // Enemy defense/stats & player attack check (including DEX melee accuracy and gap > 5 RP rules)
     static EnemyDefenseProfile evaluateEnemyDefense(

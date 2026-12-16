@@ -1,4 +1,5 @@
 #include "world/home/PlayerHomeSystem.hpp"
+#include "world/home/HomeLifeAndRomanceSystem.hpp"
 
 #include "entity/Player.hpp"
 
@@ -94,6 +95,10 @@ std::vector<std::string> PlayerHomeSystem::describeResidents(const Player& playe
     lines.push_back("Maison principale : " + home.cityId + (home.fullyPurchased ? " (achetée)" : " (loyer actif)"));
     if (!home.npcSpouseName.empty()) lines.push_back("Conjoint PNJ : " + home.npcSpouseName + ".");
     if (!home.playerSpouseId.empty()) lines.push_back("Conjoint joueur : " + home.playerSpouseId + ".");
+    const std::string ally = HomeLifeAndRomanceSystem::closestAllyResident(player);
+    if (!ally.empty()) lines.push_back("Allié proche en colocation : " + ally + " (1 place d'allié maximum).");
+    const std::string guest = HomeLifeAndRomanceSystem::invitedPlayerGuest(player);
+    if (!guest.empty()) lines.push_back("Joueur invité de confiance : " + guest + ".");
     if (player.getHestiaStoryState().rescued && player.getHestiaStoryState().residence == "player_home")
         lines.push_back("Hestia vit ici aussi : sa présence n'entre pas en conflit avec celle d'un conjoint.");
     return lines;

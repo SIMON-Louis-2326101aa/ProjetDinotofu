@@ -278,6 +278,8 @@ def update_sync_files(new_ver: str) -> list[Path]:
         if manifest.name == "manifest.example.json":
             content = re.sub(r'("releaseTag"\s*:\s*"v)[0-9]+\.[0-9]+\.[0-9]+(")', rf'\g<1>{new_ver}\g<2>', content, count=1)
             content = re.sub(r'((?:INSTALLER-DINOTOFU-(?:WINDOWS|LINUX)|Installer-Dinotofu-(?:Windows|Linux)|Dinotofu-(?:Windows|Linux))-v)[0-9]+\.[0-9]+\.[0-9]+((?:-TECHNICAL-PAYLOAD)?\.(?:7z|zip))', rf'\g<1>{new_ver}\g<2>', content)
+        if manifest.name == "branding_manifest.json":
+            content = re.sub(r'(Dinotofu V)[0-9]+\.[0-9]+\.[0-9]+', rf'\g<1>{new_ver}', content)
         manifest.write_text(content, encoding="utf-8")
         changed.append(manifest)
 

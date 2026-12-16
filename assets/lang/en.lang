@@ -1,0 +1,12 @@
+# Dinotofu extensible language pack (English)
+# Format: French source text = Translated text
+# Copy this file to assets/lang/es.lang, assets/lang/de.lang, etc. to add any new language without recompiling!
+
+COMPTES LOCAUX = LOCAL ACCOUNTS
+PERSONNAGES DU COMPTE = ACCOUNT CHARACTERS
+MENU DE VOYAGE = TRAVEL MENU
+PARAMÈTRES = SETTINGS
+ATTRIBUTS D&D = D&D ATTRIBUTES
+QG DU CLAN = CLAN HEADQUARTERS
+Sauvegarder et quitter = Save and quit
+Retour = Back

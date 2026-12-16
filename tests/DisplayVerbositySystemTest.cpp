@@ -3,6 +3,7 @@
 
 #include "class_system/ClassCatalog.hpp"
 #include "core/Console.hpp"
+#include "core/UiLocalizationSystem.hpp"
 #include "entity/Monster.hpp"
 #include "entity/Player.hpp"
 #include "interface/CombatDisplay.hpp"
@@ -35,6 +36,10 @@ namespace
 
 int main()
 {
+    // Fixer la langue FR pour les vérifications de libellés français, indépendamment de LANG du système.
+    const std::string previousLang = UiLocalizationSystem::currentLanguageCode();
+    UiLocalizationSystem::setLanguage("fr", false);
+
     // 1. Hint frequency levels on TerminalInterface::renderMenuScreen
     MenuScreen menu("TEST MENU", "test.verbosity.menu");
     menu.addOption(1, "Action ouverte", "Indication normale d'une option active.", true, "test.open");
@@ -163,7 +168,20 @@ int main()
         return fail("SaveJsonCodec::extractStringValue a tronqué ou corrompu les guillemets/antislashs échappés.");
     }
 
+    // 6. Vérifier la traduction anglaise sans dépendre de LANG système
+    UiLocalizationSystem::setLanguage("en", false);
+    TerminalInterface::syncDisplayPreferences("normal", false);
+    const std::vector<std::string> enLines = Console::captureLines([&]() {
+        TerminalInterface::renderMenuScreen(menu, true);
+    });
+    if (!containsText(enLines, "Shortcuts: 0 / back = previous"))
+    {
+        UiLocalizationSystem::setLanguage(previousLang, false);
+        return fail("En langue EN, le rappel de raccourcis clavier doit être traduit en anglais.");
+    }
+
     // Reset global state cleanly
+    UiLocalizationSystem::setLanguage(previousLang, false);
     TerminalInterface::syncDisplayPreferences("faible", false);
     std::cout << "[OK] DisplayVerbositySystemTest passed." << std::endl;
     return 0;

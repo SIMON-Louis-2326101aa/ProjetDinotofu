@@ -38,6 +38,9 @@
 #include "world/crime/CrimeContactDialogueSystem.hpp"
 #include "world/crime/CrimeJusticeSystem.hpp"
 #include "world/crime/CrimeNetworkCompetitionSystem.hpp"
+#include "world/clan/ClanHeadquartersSystem.hpp"
+#include "combat/group/AdventurerRecruitPoolSystem.hpp"
+#include "world/home/HomeLifeAndRomanceSystem.hpp"
 #include "world/home/PlayerHomeSystem.hpp"
 #include "story/HestiaArcSystem.hpp"
 #include "entity/Player.hpp"
@@ -57,6 +60,7 @@ namespace QuestWorldMenuSupport
     void openCityVault(Player& player, DifficultyMode difficulty, DeathRuleMode deathRule);
     void openInnMenu(Player& player);
     void openPlayerHomeMenu(Player& player);
+    void openCitySocialEncountersMenu(Player& player, const std::string& cityId);
     void openMorphologyProgramMenu(Player& player);
     void openCityHubMenu(Player& player, DifficultyMode difficulty, DeathRuleMode deathRule);
     void openRouteMicroQuestBoard(Player& player);
@@ -805,6 +809,7 @@ int total = player.getCanonicalJournalCategoryTotal(category.id);
             screen.addBackOption("Retour", "quest.city_hub.menu.back");
             screen.addOption(90, "Résumé de la ville", "Identité locale, ressources, stocks, bâtiments et conditions.", true, "quest.city_hub.summary");
             screen.addOption(91, "Boutiques et comptoirs", "Accès unique : catégories rapides ou liste complète sans doublon.", true, "quest.city_hub.shops.shortcut");
+            screen.addOption(92, "Rencontres en ville & Relations", "Croiser les habitants, rencontrer de nouveaux visages, découvrir leurs affinités et préparer la Bague de Lien avant même d'acheter une maison.", true, "quest.city_hub.social_encounters");
             for (std::size_t i = 0; i < buildings.size(); ++i)
             {
                 const CityBuildingPreview& building = buildings[i];
@@ -823,6 +828,11 @@ int total = player.getCanonicalJournalCategoryTotal(category.id);
             if (choice == 91)
             {
                 openGroupedShopShortcut(player);
+                continue;
+            }
+            if (choice == 92)
+            {
+                openCitySocialEncountersMenu(player, city->getId());
                 continue;
             }
             if (choice < 1 || choice > static_cast<int>(buildings.size())) continue;
@@ -1016,6 +1026,178 @@ int total = player.getCanonicalJournalCategoryTotal(category.id);
         }
     }
 
+    void openCitySocialEncountersMenu(Player& player, const std::string& cityId)
+    {
+        std::size_t page = 0;
+        constexpr std::size_t pageSize = 8;
+
+        while (true)
+        {
+            const std::vector<RomanceableNpcProfile> locals = HomeLifeAndRomanceSystem::allAccessibleNpcsInCity(player, cityId);
+            const std::size_t totalPages = std::max<std::size_t>(1, (locals.size() + pageSize - 1) / pageSize);
+            if (page >= totalPages) page = totalPages - 1;
+
+            const std::size_t startIdx = page * pageSize;
+            const std::size_t endIdx = std::min(locals.size(), startIdx + pageSize);
+            const RingQuestStatus ringStatus = HomeLifeAndRomanceSystem::ringQuestStatus(player);
+
+            MenuScreen rom("RENCONTRES & RELATIONS LOCALES", "quest.city_hub.social_encounters.menu");
+            rom.addSubtitle("Page " + std::to_string(page + 1) + "/" + std::to_string(totalPages)
+                + " | " + std::to_string(locals.size()) + " personne(s) connue(s) dans cette ville");
+            rom.addLine("Chaque habitant a sa race, son métier, son orientation romantique et parfois ses propres préjugés ou préférences, découverts naturellement en discutant.");
+            const RomanceSearchMode romMode = AdventurerRecruitPoolSystem::romanceSearchMode(player);
+            rom.addLine("Recherche de couple : " + AdventurerRecruitPoolSystem::romanceSearchModeLabel(romMode) + ".");
+            if (!player.getHomeState().npcSpouseName.empty())
+            {
+                rom.addLine("Conjoint actuel au foyer : " + player.getHomeState().npcSpouseName + ".");
+            }
+            else if (ringStatus.stage != RingQuestStage::NotStarted)
+            {
+                rom.addLine("Quête Bague de Lien en cours pour : " + ringStatus.targetNpcName + ".");
+            }
+            rom.addBackOption("Retour", "quest.city_hub.social_encounters.back");
+
+            for (std::size_t i = startIdx; i < endIdx; ++i)
+            {
+                const RomanceableNpcProfile& npc = locals[i];
+                const int aff = HomeLifeAndRomanceSystem::affinityWith(player, npc.id);
+                const std::string tag = npc.procedural ? " [rencontré(e)]" : "";
+                rom.addOption(
+                    static_cast<int>(i - startIdx + 1),
+                    npc.name + tag + " (" + characterRaceToText(npc.race) + ") — " + npc.profession + " | proximité " + std::to_string(aff),
+                    "Passer un moment ensemble (1/jour) ou engager la quête de la Bague de Lien à partir de 3 de proximité.",
+                    true,
+                    "quest.city_hub.social.npc." + npc.id
+                );
+            }
+
+            if (totalPages > 1)
+            {
+                if (page > 0)
+                {
+                    rom.addOption(81, "Page précédente", "Voir les habitants précédents.", true, "quest.city_hub.social.prev");
+                }
+                if (page + 1 < totalPages)
+                {
+                    rom.addOption(82, "Page suivante", "Voir d'autres habitants de cette ville.", true, "quest.city_hub.social.next");
+                }
+            }
+
+            rom.addOption(
+                85,
+                "Rencontrer un nouveau visage en ville",
+                "Flâner sur les places et dans les auberges pour faire la connaissance d'un nouvel habitant ou voyageur (rencontres illimitées).",
+                true,
+                "quest.city_hub.social.meet_new"
+            );
+            rom.addOption(
+                86,
+                "Recherche de couple : " + AdventurerRecruitPoolSystem::romanceSearchModeLabel(romMode),
+                "Activer/désactiver les avances romantiques (environ 10 % de PNJ têtus peuvent quand même tenter leur chance).",
+                true,
+                "quest.city_hub.social.toggle_romance"
+            );
+
+            if (player.getHomeState().npcSpouseName.empty())
+            {
+                if (ringStatus.stage == RingQuestStage::GatheringMaterials)
+                {
+                    rom.addOption(90, "Forger la Bague de Lien (" + ringStatus.targetNpcName + ")", "Requiert Métal x6, Poussière arcanique x2, Argile x4 et " + Money::formatCopper(HomeLifeAndRomanceSystem::RingCraftingCostCopper) + ".", true, "quest.city_hub.home.ring.forge");
+                }
+                else if (ringStatus.stage == RingQuestStage::RingForged || ringStatus.stage == RingQuestStage::RingBlessed)
+                {
+                    rom.addOption(90, "Présenter la Bague de Lien à " + ringStatus.targetNpcName, "Célébrer l'union et emménager ensemble (maison principale requise).", true, "quest.city_hub.home.ring.propose");
+                    if (ringStatus.stage == RingQuestStage::RingForged)
+                    {
+                        rom.addOption(91, "Faire bénir la bague (facultatif)", "1 Cierge de veille ou " + Money::formatCopper(HomeLifeAndRomanceSystem::RingBlessingCostCopper) + ".", true, "quest.city_hub.home.ring.bless");
+                    }
+                }
+            }
+
+            const int rc = TerminalInterface::askMenuChoiceFromOptions(rom, "Choix invalide.");
+            Console::clear();
+            if (rc == 0) return;
+            if (rc == 81 && page > 0) { --page; continue; }
+            if (rc == 82 && page + 1 < totalPages) { ++page; continue; }
+            if (rc == 85)
+            {
+                RomanceableNpcProfile met;
+                std::vector<std::string> lines;
+                if (HomeLifeAndRomanceSystem::meetNewProceduralNpc(player, cityId, met, lines))
+                {
+                    if (romMode == RomanceSearchMode::Closed && AdventurerRecruitPoolSystem::isStubbornSolicitor(met.id))
+                    {
+                        lines.push_back(met.name + " semble du genre têtu(e) : même si tu préfères rester libre, son regard laisse entendre qu'il/elle tentera peut-être sa chance.");
+                    }
+                    page = (HomeLifeAndRomanceSystem::allAccessibleNpcsInCity(player, cityId).size() - 1) / pageSize;
+                    MessageScreen::show("NOUVELLE RENCONTRE", "quest.city_hub.social.meet_new.done", lines, false);
+                }
+                continue;
+            }
+            if (rc == 86)
+            {
+                const RomanceSearchMode next = (romMode == RomanceSearchMode::Open) ? RomanceSearchMode::Closed : RomanceSearchMode::Open;
+                AdventurerRecruitPoolSystem::setRomanceSearchMode(player, next);
+                MessageScreen::show("RECHERCHE DE COUPLE", "quest.city_hub.social.toggle_romance.done",
+                    {"Statut romance réglé sur : " + AdventurerRecruitPoolSystem::romanceSearchModeLabel(next) + "."}, false);
+                continue;
+            }
+
+            std::vector<std::string> lines;
+            std::string reason;
+            if (rc >= 1 && rc <= static_cast<int>(endIdx - startIdx))
+            {
+                const RomanceableNpcProfile& chosen = locals[startIdx + static_cast<std::size_t>(rc - 1)];
+                if (player.getHomeState().npcSpouseName.empty()
+                    && ringStatus.stage == RingQuestStage::NotStarted
+                    && HomeLifeAndRomanceSystem::affinityWith(player, chosen.id) >= HomeLifeAndRomanceSystem::RequiredAffinityForProposal)
+                {
+                    MenuScreen act("LIEN AVEC " + chosen.name, "quest.city_hub.home.romance.act");
+                    act.addLine(chosen.name + " (" + characterRaceToText(chosen.race) + ", " + chosen.profession + ").");
+                    act.addBackOption("Retour", "quest.city_hub.home.romance.act.back");
+                    act.addOption(1, "Passer un moment ensemble", "Continuer à discuter et partager un moment simple.", true, "quest.city_hub.home.romance.act.time");
+                    act.addOption(2, "Engager la quête de la Bague de Lien", "Faire le premier pas vers une vie de foyer commune.", true, "quest.city_hub.home.romance.act.ring");
+                    const int ac = TerminalInterface::askMenuChoiceFromOptions(act, "Choix invalide.");
+                    Console::clear();
+                    if (ac == 1)
+                    {
+                        if (!HomeLifeAndRomanceSystem::spendTimeWithNpc(player, chosen.id, lines, reason)) lines.push_back(reason);
+                        MessageScreen::show(chosen.name, "quest.city_hub.home.romance.time.done", lines, false);
+                    }
+                    else if (ac == 2)
+                    {
+                        if (!HomeLifeAndRomanceSystem::startRingQuest(player, chosen.id, lines, reason)) lines.push_back(reason);
+                        MessageScreen::show("BAGUE DE LIEN", "quest.city_hub.home.ring.start", lines, false);
+                    }
+                }
+                else
+                {
+                    if (!HomeLifeAndRomanceSystem::spendTimeWithNpc(player, chosen.id, lines, reason)) lines.push_back(reason);
+                    MessageScreen::show(chosen.name, "quest.city_hub.home.romance.time.done", lines, false);
+                }
+                continue;
+            }
+            if (rc == 90 && ringStatus.stage == RingQuestStage::GatheringMaterials)
+            {
+                if (!HomeLifeAndRomanceSystem::forgeRingOfBond(player, lines, reason)) lines.push_back(reason);
+                MessageScreen::show("FORGE DE LA BAGUE", "quest.city_hub.home.ring.forge.done", lines, false);
+                continue;
+            }
+            if (rc == 90 && (ringStatus.stage == RingQuestStage::RingForged || ringStatus.stage == RingQuestStage::RingBlessed))
+            {
+                if (!HomeLifeAndRomanceSystem::completeMarriageProposal(player, lines, reason)) lines.push_back(reason);
+                MessageScreen::show("MARIAGE", "quest.city_hub.home.ring.propose.done", lines, false);
+                continue;
+            }
+            if (rc == 91 && ringStatus.stage == RingQuestStage::RingForged)
+            {
+                if (!HomeLifeAndRomanceSystem::blessRingOfBond(player, lines, reason)) lines.push_back(reason);
+                MessageScreen::show("BÉNÉDICTION", "quest.city_hub.home.ring.bless.done", lines, false);
+                continue;
+            }
+        }
+    }
+
     void openPlayerHomeMenu(Player& player)
     {
         while (true)
@@ -1109,6 +1291,39 @@ int total = player.getCanonicalJournalCategoryTotal(category.id);
                 }
             }
 
+            const std::string colocAlly = HomeLifeAndRomanceSystem::closestAllyResident(player);
+            screen.addOption(
+                6,
+                colocAlly.empty() ? "Colocation bornée : inviter ton allié le plus proche" : ("Colocation : gérer " + colocAlly),
+                "Au maximum 1 allié proche, Hestia et ton conjoint PNJ comme résidents principaux.",
+                true,
+                "quest.city_hub.home.coloc_ally"
+            );
+
+            const RingQuestStatus ringStatus = HomeLifeAndRomanceSystem::ringQuestStatus(player);
+            screen.addOption(
+                7,
+                home.npcSpouseName.empty()
+                    ? (ringStatus.stage == RingQuestStage::NotStarted ? "Rencontres locales & Quête de la Bague de Lien" : ("Quête Bague de Lien (" + ringStatus.targetNpcName + ")"))
+                    : ("Vie de couple avec " + home.npcSpouseName),
+                "Construire un lien sincère (selon les affinités/orientations propres à chaque PNJ) et forger la Bague de Lien.",
+                true,
+                "quest.city_hub.home.romance"
+            );
+
+            if (!home.npcSpouseName.empty())
+            {
+                const HomeDomesticIncomeReport incomePreview = HomeLifeAndRomanceSystem::refreshHouseholdIncome(player);
+                screen.addOption(8, "Partager le repas maison du jour", "1 fois par jour tant que les services du foyer sont actifs (~20% PV, aucun buff de combat).", active, "quest.city_hub.home.meal");
+                screen.addOption(
+                    9,
+                    "Coffre domestique de " + home.npcSpouseName + " (" + Money::formatCopper(incomePreview.storedCopper) + "/" + Money::formatCopper(incomePreview.capCopper) + ")",
+                    "Petits revenus de son métier cumulés tous les 3 jours (plafonnés).",
+                    incomePreview.storedCopper > 0,
+                    "quest.city_hub.home.spouse_income"
+                );
+            }
+
             const int choice = TerminalInterface::askMenuChoiceFromOptions(screen, "Choix invalide.");
             Console::clear();
             if (choice == 0) return;
@@ -1161,6 +1376,106 @@ int total = player.getCanonicalJournalCategoryTotal(category.id);
             if (choice == 5 && h.rescued && h.materialized && h.residence == "player_home")
             {
                 HestiaArcSystem::moveResidence(player, "guild_diane", true);
+                continue;
+            }
+            if (choice == 6)
+            {
+                std::string reason;
+                if (!colocAlly.empty())
+                {
+                    MenuScreen rmScreen("COLOCATION — " + colocAlly, "quest.city_hub.home.coloc.manage");
+                    rmScreen.addLine(colocAlly + " partage actuellement la seule place d'allié proche du foyer.");
+                    rmScreen.addBackOption("Retour", "quest.city_hub.home.coloc.back");
+                    rmScreen.addOption(1, "Libérer la place de " + colocAlly, "Sans aucune baisse d'amitié.", true, "quest.city_hub.home.coloc.remove");
+                    if (TerminalInterface::askMenuChoiceFromOptions(rmScreen, "Choix invalide.") == 1)
+                    {
+                        Console::clear();
+                        HomeLifeAndRomanceSystem::removeClosestAllyResident(player, reason);
+                        MessageScreen::show("COLOCATION", "quest.city_hub.home.coloc.removed", {reason}, false);
+                    }
+                    else Console::clear();
+                }
+                else
+                {
+                    const std::vector<std::string> recruits = ClanHeadquartersSystem::eligibleRecruitNames(player);
+                    if (recruits.empty())
+                    {
+                        MessageScreen::show("COLOCATION", "quest.city_hub.home.coloc.empty", {"Tu n'as encore aucune vraie recrue engagée à inviter chez toi."}, false);
+                    }
+                    else
+                    {
+                        MenuScreen pick("INVITER TON ALLIÉ LE PLUS PROCHE", "quest.city_hub.home.coloc.pick");
+                        pick.addLine("Une seule place d'allié proche est disponible au foyer (cohabitation bornée).");
+                        pick.addBackOption("Retour", "quest.city_hub.home.coloc.pick.back");
+                        for (std::size_t i = 0; i < recruits.size(); ++i)
+                        {
+                            pick.addOption(static_cast<int>(i + 1), recruits[i], "Inviter " + recruits[i] + " à partager ta maison principale.", true, "quest.city_hub.home.coloc.pick." + std::to_string(i + 1));
+                        }
+                        const int pickIdx = TerminalInterface::askMenuChoiceFromOptions(pick, "Choix invalide.");
+                        Console::clear();
+                        if (pickIdx >= 1 && pickIdx <= static_cast<int>(recruits.size()))
+                        {
+                            HomeLifeAndRomanceSystem::setClosestAllyResident(player, recruits[static_cast<std::size_t>(pickIdx - 1)], reason);
+                            MessageScreen::show("COLOCATION", "quest.city_hub.home.coloc.added", {reason}, false);
+                        }
+                    }
+                }
+                continue;
+            }
+            if (choice == 7)
+            {
+                if (!home.npcSpouseName.empty())
+                {
+                    MenuScreen spScreen("VIE DE FOYER — " + home.npcSpouseName, "quest.city_hub.home.spouse.info");
+                    spScreen.addLine(home.npcSpouseName + " partage ta maison principale à " + cityName + ".");
+                    spScreen.addLine("Tu peux partager un repas maison par jour et récupérer sa contribution dans le coffre domestique.");
+                    spScreen.addLine("Aucune pénalité ne tombe si tu pars longtemps en expédition.");
+                    spScreen.addBackOption("Retour", "quest.city_hub.home.spouse.back");
+                    spScreen.addOption(1, "Mettre fin à l'union (séparation / divorce)", "Décision définitive et posée : " + home.npcSpouseName + " quittera le foyer et tu redeviendras libre.", true, "quest.city_hub.home.spouse.divorce");
+                    const int spChoice = TerminalInterface::askMenuChoiceFromOptions(spScreen, "Choix invalide.");
+                    Console::clear();
+                    if (spChoice == 1)
+                    {
+                        const bool confirm = MessageScreen::askKeywordConfirmation(
+                            "CONFIRMATION DE SÉPARATION",
+                            "quest.city_hub.home.spouse.divorce.confirm",
+                            {
+                                "Tu es sur le point de te séparer de " + home.npcSpouseName + ".",
+                                "L'événement restera gravé dans l'historique du personnage."
+                            },
+                            "SEPARER"
+                        );
+                        Console::clear();
+                        if (confirm)
+                        {
+                            std::vector<std::string> divLines;
+                            std::string divReason;
+                            if (!HomeLifeAndRomanceSystem::divorceSpouse(player, divLines, divReason))
+                            {
+                                divLines.push_back(divReason);
+                            }
+                            MessageScreen::show("SÉPARATION", "quest.city_hub.home.spouse.divorce.done", divLines, false);
+                        }
+                    }
+                    continue;
+                }
+                openCitySocialEncountersMenu(player, cityId);
+                continue;
+            }
+            if (choice == 8 && !home.npcSpouseName.empty() && active)
+            {
+                int healed = 0;
+                std::string reason;
+                HomeLifeAndRomanceSystem::takeHomeCookedMeal(player, healed, reason);
+                MessageScreen::show("REPAS MAISON", "quest.city_hub.home.meal.done", {reason}, false);
+                continue;
+            }
+            if (choice == 9 && !home.npcSpouseName.empty())
+            {
+                long long collected = 0;
+                std::string reason;
+                HomeLifeAndRomanceSystem::collectHouseholdIncome(player, collected, reason);
+                MessageScreen::show("COFFRE DOMESTIQUE", "quest.city_hub.home.spouse_income.done", {reason}, false);
                 continue;
             }
         }

@@ -1,6 +1,7 @@
 #include "combat/group/EmployerTeamDisciplineSystem.hpp"
 
 #include "combat/group/TeamEmploymentSystem.hpp"
+#include "core/CanonicalJournalUtils.hpp"
 #include "entity/Player.hpp"
 
 #include <algorithm>
@@ -11,14 +12,7 @@ namespace
 
     const PlayerJournalRecord* findRecord(const Player& player, const std::string& key)
     {
-        for (const PlayerJournalRecord& record : player.getCanonicalJournalRecords())
-        {
-            if (record.category == Category && record.key == key)
-            {
-                return &record;
-            }
-        }
-        return nullptr;
+        return CanonicalJournalUtils::findRecord(player, Category, key);
     }
 
     std::string labelFor(const Player& player, const std::string& key, const std::string& fallback)

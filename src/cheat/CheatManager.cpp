@@ -6,7 +6,6 @@
 // Description : Reconnaît, confirme et active les altérations cachées du personnage actuel.
 
 #include "cheat/CheatManager.hpp"
-#include "cheat/SystemCallManager.hpp"
 
 #include "boss/BossCatalog.hpp"
 #include "class_system/ClassCatalog.hpp"
@@ -594,7 +593,46 @@ bool CheatManager::activateCode(Player& player, DifficultyMode difficulty, Death
     if (normalizedCode == "system_call")
     {
         recordSecretUsage(player, normalizedCode);
-        SystemCallManager::open(player, difficulty, deathRule);
+        bool systemCallOpen = true;
+        while (systemCallOpen)
+        {
+            const std::string command = MessageScreen::askText(
+                "SYSTEM CALL",
+                "cheat.system_call.prompt",
+                {},
+                ">",
+                "",
+                true,
+                0,
+                96
+            );
+            Console::clear();
+
+            std::string normalizedCmd = command;
+            normalizedCmd.erase(
+                std::remove_if(normalizedCmd.begin(), normalizedCmd.end(), [](unsigned char c) { return std::isspace(c) != 0; }),
+                normalizedCmd.end()
+            );
+            std::transform(normalizedCmd.begin(), normalizedCmd.end(), normalizedCmd.begin(), [](unsigned char c) {
+                return static_cast<char>(std::tolower(c));
+            });
+
+            if (normalizedCmd.empty() || normalizedCmd == "exit" || normalizedCmd == "quit" || normalizedCmd == "back")
+            {
+                systemCallOpen = false;
+                continue;
+            }
+
+            // Intentionally no help, no suggestions and no command enumeration.
+            // Hidden generate_* commands are added one by one in their own gameplay-safe passes.
+            MessageScreen::show(
+                "SYSTEM CALL",
+                "cheat.system_call.unknown",
+                {"UNKNOWN SYSTEM COMMAND"}
+            );
+            Console::waitForEnter();
+            Console::clear();
+        }
         return true;
     }
 

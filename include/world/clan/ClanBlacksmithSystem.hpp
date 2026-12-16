@@ -27,6 +27,9 @@ struct ClanBlacksmithStatus
     std::string specializationLabel;
     int friendDiscountPercent = 0;
     bool specializationChoiceAvailable = false;
+    int forgeWorkshopLevel = 0;
+    bool apprenticeHired = false;
+    std::string apprenticeName;
 };
 
 struct ClanBlacksmithRepairQuote
@@ -52,6 +55,7 @@ class ClanBlacksmithSystem
 {
 public:
     static constexpr long long HireCostCopper = 3200;
+    static constexpr long long ApprenticeHireCostCopper = 2400;
     static constexpr int MaxSkillLevel = 5;
 
     static ClanBlacksmithStatus statusFor(const Player& player);
@@ -65,6 +69,8 @@ public:
 
     static bool canHire(const Player& player, std::string& reason);
     static bool hire(Player& player, std::string& reason);
+    static bool canHireApprentice(const Player& player, std::string& reason);
+    static bool hireApprentice(Player& player, std::string& reason);
 
     static ClanBlacksmithRepairQuote quoteWeaponRepair(const Player& player, int weaponIndex);
     static ClanBlacksmithRepairQuote quoteArmorRepair(const Player& player, int armorIndex);
