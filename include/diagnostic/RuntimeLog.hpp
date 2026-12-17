@@ -23,7 +23,33 @@ public:
         const std::string& message
     );
 
+    static void recordInput(
+        const std::string& inputType,
+        const std::string& value,
+        const std::string& context = ""
+    );
+
+    static void recordSignal(
+        const std::string& signalName,
+        const std::string& detail = ""
+    );
+
+    static void recordAction(
+        const std::string& category,
+        const std::string& message
+    );
+
     static std::string currentLogPath();
+
+    static bool exportAnonymizedDiagnosticReport(
+        const std::string& version,
+        const std::string& modeLabel,
+        int playerLevel,
+        const std::string& cityId,
+        const std::string& playerNameToScrub,
+        const std::string& accountNameToScrub,
+        std::string& outReportPath
+    );
 };
 
 #endif

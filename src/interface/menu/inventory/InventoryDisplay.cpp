@@ -440,11 +440,8 @@ MenuScreen InventoryDisplay::buildSelectedConsumableScreen(const Consumable& con
 
     MenuScreen screen("CONSOMMABLE SÉLECTIONNÉ", "inventory.consumable.selected");
     screen.addLine("Consommable : " + InventoryUtils::stackLabel(consumable.getName(), amount));
-    screen.addLine("Quantité dans la pile : " + std::to_string(amount));
-    screen.addLine("Type : " + InventoryUtils::consumableTypeToText(consumable.getType()));
-    screen.addLine("Puissance : " + consumable.getPowerDisplayText());
     screen.addBackOption("Retour", "inventory.consumable.back");
-    screen.addOption(1, "Inspecter", "Lire la description complète.", true, "inventory.consumable.inspect", makeInventoryConsumableItemData(consumable, "inspect", "", amount));
+    screen.addOption(1, "Inspecter", "Voir le type, la puissance, la description complète et la valeur de la pile.", true, "inventory.consumable.inspect", makeInventoryConsumableItemData(consumable, "inspect", "", amount));
 
     if (consumable.getType() == ConsumableType::Healing)
     {

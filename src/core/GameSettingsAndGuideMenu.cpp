@@ -18,6 +18,8 @@
 #include "interface/model/MenuScreen.hpp"
 #include "progression/DeathRuleRules.hpp"
 #include "progression/DifficultyRules.hpp"
+#include "progression/DndSystem.hpp"
+#include "quest/LocalizedQuestChainSystem.hpp"
 #include "save/SaveManager.hpp"
 
 #include <algorithm>
@@ -30,6 +32,7 @@ namespace
     using GameUiSupport::makeUtilityItemData;
     using GameUiSupport::QuitGameRequest;
     using GameUiSupport::ReturnToActivityMenuRequest;
+    using GameUiSupport::ReturnToCharacterSelectionRequest;
 
     std::string guardianAnswerFor(const std::string& rawText)
     {
@@ -196,104 +199,237 @@ void Game::displayActivityInformation() const
 
 void Game::displayDinotofuCompanion()
 {
-    const QuestLog& questLog = mainPlayer.getQuestLog();
-    int activeQuestCount = 0;
-    int readyQuestCount = 0;
-    int guildQuestCount = 0;
-
-    for (const Quest& quest : questLog.getQuests())
-    {
-        if (quest.turnedIn || quest.failed)
-        {
-            continue;
-        }
-
-        ++activeQuestCount;
-        if (quest.guildQuest)
-        {
-            ++guildQuestCount;
-        }
-        if (quest.completed || (quest.target > 0 && quest.progress >= quest.target))
-        {
-            ++readyQuestCount;
-        }
-    }
-
-    const int lanternCount = mainPlayer.getInventory().countMaterialById("fire_lantern")
-        + mainPlayer.getInventory().countMaterialById("mycelium_lantern");
-
-    std::vector<std::string> lines;
-    lines.push_back("Le petit Dinotofu du logo trottine près de ton sac et pointe une direction avec sa patte.");
-    lines.push_back("Rôle actuel : guide léger. Il conseille, mais il ne joue jamais à ta place.");
-    lines.push_back("Personnage : " + mainPlayer.getName() + " | Niveau " + std::to_string(mainPlayer.getLevel()) + " | PV " + std::to_string(mainPlayer.getHp()) + "/" + std::to_string(mainPlayer.getMaxHp()) + ".");
-    lines.push_back("Quêtes actives : " + std::to_string(activeQuestCount) + " dont " + std::to_string(guildQuestCount) + " de guilde. Prêtes à rendre : " + std::to_string(readyQuestCount) + ".");
-    lines.push_back("Journal beta : " + RuntimeLog::currentLogPath() + ".");
-
-    if (mainPlayer.getHp() * 3 <= std::max(1, mainPlayer.getMaxHp()))
-    {
-        lines.push_back("Conseil soin : tes PV sont bas. Passe par l'infirmerie, une auberge, une potion ou une activité moins risquée avant de forcer un boss.");
-    }
-    else if (mainPlayer.getHp() * 2 <= std::max(1, mainPlayer.getMaxHp()))
-    {
-        lines.push_back("Conseil prudence : tu peux encore agir, mais évite d'empiler exploration dangereuse + boss sans pause.");
-    }
-    else
-    {
-        lines.push_back("Conseil rythme : ton état est correct. Tu peux choisir entre combat, exploration ou validation de quêtes selon ton objectif.");
-    }
-
-    if (readyQuestCount > 0)
-    {
-        lines.push_back("Conseil quête : tu as au moins un objectif prêt. Va dans Quêtes pour rendre avant d'oublier la récompense.");
-    }
-    else if (activeQuestCount == 0)
-    {
-        lines.push_back("Conseil départ : aucune quête active. Va voir la guilde, les PNJ notables ou le comptoir mercenaire pour cadrer une sortie.");
-    }
-    else
-    {
-        lines.push_back("Conseil objectif : regarde le journal complet si tu ne sais plus si la suite demande combat, exploration, livraison ou dialogue.");
-    }
-
-    if (lanternCount <= 0)
-    {
-        lines.push_back("Conseil combat : aucune lanterne dans le sac. Les Actions tactiques restent utiles, mais les options lanterne seront verrouillées.");
-    }
-    else
-    {
-        lines.push_back("Conseil combat : tu as " + std::to_string(lanternCount) + " lanterne(s). En PvE, Actions tactiques peut les lancer sur une cible ou au sol.");
-    }
-
-    if (mainPlayer.isClassSkillReady())
-    {
-        lines.push_back("Conseil compétence : ta compétence active est disponible. Pense à l'utiliser pour éviter le spam attaque normale.");
-    }
-    else
-    {
-        lines.push_back("Conseil compétence : récupération active encore " + std::to_string(mainPlayer.getClassSkillCooldownTurns()) + " tour(s). Les actions tactiques peuvent combler ce temps.");
-    }
-
-    if (!mainPlayer.getUnlockedActiveSkills().empty() || !mainPlayer.getUnlockedPassiveSkills().empty())
-    {
-        lines.push_back("Conseil progression : ouvre Menu rapide > Personnage > Compétences - actifs / passifs pour gérer ton loadout.");
-    }
-    else
-    {
-        lines.push_back("Conseil progression : tes compétences vont surtout venir du niveau, des armes jouées, du stand et de certaines expériences de terrain.");
-    }
-
-    lines.push_back("Conseil retour beta : si un testeur veut expliquer un bug, demande-lui aussi le fichier de journal local indiqué plus haut.");
-
-    RuntimeLog::recordScreen("COMPAGNON DINOTOFU", "utility.dinotofu_companion", lines);
     mainPlayer.recordCanonicalEvent("compagnon_dinotofu", "consultation", "Consultation du compagnon Dinotofu", 1);
     mainPlayer.grantTitle("Ami du petit Dinotofu");
 
-    MessageScreen::show(
-        "COMPAGNON DINOTOFU",
-        "utility.dinotofu_companion",
-        lines,
-        false
-    );
+    while (true)
+    {
+        const QuestLog& questLog = mainPlayer.getQuestLog();
+        int activeQuestCount = 0;
+        int readyQuestCount = 0;
+        int guildQuestCount = 0;
+
+        for (const Quest& quest : questLog.getQuests())
+        {
+            if (quest.turnedIn || quest.failed) continue;
+            ++activeQuestCount;
+            if (quest.guildQuest) ++guildQuestCount;
+            if (quest.completed || (quest.target > 0 && quest.progress >= quest.target)) ++readyQuestCount;
+        }
+
+        MenuScreen hub("COMPAGNON DINOTOFU", "utility.dinotofu_companion.menu");
+        hub.addSubtitle("Le petit Dinotofu du logo trottine près de ton sac et te regarde d'un air curieux.");
+        hub.addLine("Personnage : " + mainPlayer.getName() + " | Niveau " + std::to_string(mainPlayer.getLevel())
+            + " | PV " + std::to_string(mainPlayer.getHp()) + "/" + std::to_string(mainPlayer.getMaxHp())
+            + " | Quêtes actives : " + std::to_string(activeQuestCount)
+            + (readyQuestCount > 0 ? (" (dont " + std::to_string(readyQuestCount) + " prête(s) à rendre !)") : "."));
+        hub.addBackOption("Laisser Dinotofu se reposer", "utility.dinotofu_companion.back");
+        hub.addOption(1, "Que puis-je faire maintenant ? (3 pistes adaptées)",
+            "Progression, exploration et vie sociale selon ton niveau, ta ville et ton état — sans jamais spoiler.",
+            true, "utility.dinotofu_companion.what_now");
+        hub.addOption(2, "État rapide & conseils de combat",
+            "Vérifier PV, lanternes, compétence active, équipement et points d'attributs.",
+            true, "utility.dinotofu_companion.status");
+        hub.addOption(3, "Exporter un rapport de diagnostic anonymisé",
+            "Crée un fichier technique sans données privées ni spoilers (utile en cas de bug).",
+            true, "utility.dinotofu_companion.diagnostic");
+
+        const int pick = TerminalInterface::askMenuChoiceFromOptions(hub, "Choisis de quoi discuter avec Dinotofu.");
+        Console::clear();
+        if (pick == 0)
+        {
+            return;
+        }
+
+        if (pick == 1)
+        {
+            std::vector<std::string> guide;
+            guide.push_back("Dinotofu sort une minuscule carte griffonnée et te propose 3 pistes concrètes, sans t'imposer de route :");
+            guide.push_back("");
+
+            // Track 1: Progression & Equipment
+            guide.push_back("--- 1. PROGRESSION & ÉQUIPEMENT ---");
+            if (mainPlayer.getUnspentAttributePoints() > 0)
+            {
+                guide.push_back("  * Tu as " + std::to_string(mainPlayer.getUnspentAttributePoints())
+                    + " point(s) d'attribut D&D à dépenser (Menu rapide > Personnage > Attributs).");
+            }
+            if (DndSystem::canReallocateInitialAttributes(mainPlayer))
+            {
+                guide.push_back("  * Avant le niveau 3, tu peux encore replacer gratuitement tes 6 tirages d'attributs dans Attributs.");
+            }
+            if (mainPlayer.getHp() * 2 <= std::max(1, mainPlayer.getMaxHp()))
+            {
+                guide.push_back("  * Priorité survie : tes PV sont bas (" + std::to_string(mainPlayer.getHp()) + "/" + std::to_string(mainPlayer.getMaxHp())
+                    + "). Passe à l'auberge ou à l'infirmerie avant un gros combat.");
+            }
+            else if (mainPlayer.getLevel() < 5)
+            {
+                guide.push_back("  * Début de parcours : quelques combats PvE ou le Stand d'entraînement te feront vite monter en niveau et débloquer tes premières compétences.");
+            }
+            else if (mainPlayer.getLevel() < 15)
+            {
+                guide.push_back("  * Montée en puissance : alterne combats PvE, amélioration d'arme/armure à la boutique ou forge, et premiers défis de guilde.");
+            }
+            else
+            {
+                guide.push_back("  * Aventurier confirmé : vise les contrats plus corsés, les boss (vérifie l'avertissement de niveau avant), et les maîtrises organiques.");
+            }
+
+            // Track 2: Exploration & World
+            guide.push_back("");
+            guide.push_back("--- 2. EXPLORATION & MONDE ---");
+            if (readyQuestCount > 0)
+            {
+                guide.push_back("  * Tu as " + std::to_string(readyQuestCount) + " quête(s) prête(s) à rendre ! Passe dans Quêtes pour toucher tes récompenses.");
+            }
+            else if (activeQuestCount == 0)
+            {
+                guide.push_back("  * Aucune quête en cours : visite la Guilde ou le tableau de la ville pour prendre un contrat ou lancer une histoire locale.");
+            }
+            else
+            {
+                guide.push_back("  * Tu as " + std::to_string(activeQuestCount) + " quête(s) active(s) (dont " + std::to_string(guildQuestCount) + " de guilde) : consulte ton Journal pour l'objectif exact.");
+            }
+            {
+                const int localChainsAvail = LocalizedQuestChainSystem::availableChainCountInCity(mainPlayer, mainPlayer.getCurrentCityId());
+                if (localChainsAvail > 0)
+                {
+                    guide.push_back("  * " + std::to_string(localChainsAvail)
+                        + " histoire(s) locale(s) en 3-4 étapes t'attendent ici ! Ouvre Monde / Ville > Histoires locales & Chaînes de quêtes.");
+                }
+                else
+                {
+                    guide.push_back("  * Histoires locales : " + std::to_string(LocalizedQuestChainSystem::completedChainCount(mainPlayer))
+                        + "/" + std::to_string(LocalizedQuestChainSystem::catalog().size())
+                        + " terminée(s). Explore d'autres villes pour débloquer les autres arcs.");
+                }
+            }
+            guide.push_back("  * Chaque ville a ses propres artisans, spécialités régionales et rumeurs : voyager change réellement les services et les prix.");
+
+            // Track 3: Social & Companions (zero marriage/lore spoilers!)
+            guide.push_back("");
+            guide.push_back("--- 3. VIE SOCIALE & COMPAGNONS ---");
+            if (mainPlayer.getLevel() < AdventurerRecruitPoolSystem::MinLevelForTeamSearch)
+            {
+                guide.push_back("  * Équipe d'aventuriers : verrouillée pour l'instant (déblocable au niveau "
+                    + std::to_string(AdventurerRecruitPoolSystem::MinLevelForTeamSearch) + "). Profite d'abord pour te faire un nom en ville.");
+            }
+            else
+            {
+                guide.push_back("  * Équipe d'aventuriers : accessible ! Statut actuel : "
+                    + AdventurerRecruitPoolSystem::teamRecruitmentModeLabel(AdventurerRecruitPoolSystem::teamRecruitmentMode(mainPlayer))
+                    + " (modifiable dans Paramètres).");
+            }
+            if (mainPlayer.getLevel() < AdventurerRecruitPoolSystem::MinLevelForRomanceSearch)
+            {
+                guide.push_back("  * Recherche de couple : verrouillée pour l'instant (déblocable au niveau "
+                    + std::to_string(AdventurerRecruitPoolSystem::MinLevelForRomanceSearch) + ").");
+            }
+            else
+            {
+                guide.push_back("  * Rencontres & relations : accessibles dans les villes (statut actuel : "
+                    + AdventurerRecruitPoolSystem::romanceSearchModeLabel(AdventurerRecruitPoolSystem::romanceSearchMode(mainPlayer)) + ").");
+            }
+            if (mainPlayer.getHestiaStoryState().rescued)
+            {
+                guide.push_back("  * Hestia est en sécurité (" + mainPlayer.getHestiaStoryState().residence + ") : pense à prendre de ses nouvelles à l'occasion.");
+            }
+
+            guide.push_back("");
+            guide.push_back("Astuce : si une option paraît grisée dans un menu, son indice t'indique toujours la condition manquante (niveau, lieu ou ressources).");
+
+            RuntimeLog::recordScreen("QUE PUIS-JE FAIRE MAINTENANT", "utility.dinotofu_companion.what_now", guide);
+            MessageScreen::show("DINOTOFU — QUE PUIS-JE FAIRE MAINTENANT ?", "utility.dinotofu_companion.what_now", guide, false);
+            continue;
+        }
+
+        if (pick == 2)
+        {
+            const int lanternCount = mainPlayer.getInventory().countMaterialById("fire_lantern")
+                + mainPlayer.getInventory().countMaterialById("mycelium_lantern");
+
+            std::vector<std::string> lines;
+            lines.push_back("Le petit Dinotofu inspecte rapidement ton paquetage.");
+            lines.push_back("Personnage : " + mainPlayer.getName() + " | Niveau " + std::to_string(mainPlayer.getLevel())
+                + " | PV " + std::to_string(mainPlayer.getHp()) + "/" + std::to_string(mainPlayer.getMaxHp()) + ".");
+            lines.push_back("Quêtes actives : " + std::to_string(activeQuestCount)
+                + " dont " + std::to_string(guildQuestCount) + " de guilde. Prêtes à rendre : " + std::to_string(readyQuestCount) + ".");
+
+            if (mainPlayer.getHp() * 3 <= std::max(1, mainPlayer.getMaxHp()))
+            {
+                lines.push_back("Conseil soin : tes PV sont bas. Passe par l'infirmerie, une auberge ou une potion avant de forcer un combat.");
+            }
+            else if (mainPlayer.getHp() * 2 <= std::max(1, mainPlayer.getMaxHp()))
+            {
+                lines.push_back("Conseil prudence : tu peux encore agir, mais évite d'empiler exploration dangereuse + boss sans pause.");
+            }
+            else
+            {
+                lines.push_back("Conseil rythme : ton état est correct. Tu peux choisir librement entre combat, exploration ou quêtes.");
+            }
+
+            if (lanternCount <= 0)
+            {
+                lines.push_back("Conseil combat : aucune lanterne dans le sac. Les Actions tactiques restent utiles, mais les options lanterne seront verrouillées.");
+            }
+            else
+            {
+                lines.push_back("Conseil combat : tu as " + std::to_string(lanternCount) + " lanterne(s). En PvE, Actions tactiques peut les lancer sur une cible ou au sol.");
+            }
+
+            if (mainPlayer.isClassSkillReady())
+            {
+                lines.push_back("Conseil compétence : ta compétence active est disponible.");
+            }
+            else
+            {
+                lines.push_back("Conseil compétence : récupération active encore " + std::to_string(mainPlayer.getClassSkillCooldownTurns()) + " tour(s).");
+            }
+
+            if (!mainPlayer.getUnlockedActiveSkills().empty() || !mainPlayer.getUnlockedPassiveSkills().empty())
+            {
+                lines.push_back("Conseil progression : ouvre Menu rapide > Personnage > Compétences pour ajuster tes actifs et passifs.");
+            }
+            else
+            {
+                lines.push_back("Conseil progression : tes compétences arriveront via les niveaux, les armes jouées, le stand et l'expérience de terrain.");
+            }
+
+            RuntimeLog::recordScreen("COMPAGNON DINOTOFU", "utility.dinotofu_companion", lines);
+            MessageScreen::show("DINOTOFU — ÉTAT RAPIDE", "utility.dinotofu_companion.status", lines, false);
+            continue;
+        }
+
+        if (pick == 3)
+        {
+            std::string reportPath;
+            const bool ok = RuntimeLog::exportAnonymizedDiagnosticReport(
+                VersionInfo::currentVersion(),
+                getSelectedModeName(),
+                mainPlayer.getLevel(),
+                mainPlayer.getCurrentCityId(),
+                mainPlayer.getName(),
+                accountName,
+                reportPath
+            );
+            MessageScreen::show(
+                "RAPPORT DE DIAGNOSTIC",
+                "utility.dinotofu_companion.diagnostic.done",
+                ok
+                    ? std::vector<std::string>{
+                        "Rapport technique anonymisé généré avec succès :",
+                        reportPath,
+                        "Il ne contient aucune sauvegarde privée, aucun nom de compte/personnage et aucun spoiler caché."
+                    }
+                    : std::vector<std::string>{
+                        "Impossible d'écrire le rapport de diagnostic pour le moment."
+                    },
+                false
+            );
+            continue;
+        }
+    }
 }
 
 
@@ -308,7 +444,7 @@ void Game::openQuickSessionOptionsMenu()
         screen.addOption(1, "Paramètres", "Changer la fréquence des indications et les réglages disponibles.", true, "utility.session.settings", makeUtilityItemData(mainPlayer, "settings", "Paramètres", "Réglages modifiables à tout moment."));
         screen.addOption(2, "Parler au gardien / saisie libre", "Écrire une phrase, un choix ou une commande.", true, "utility.session.guardian", makeUtilityItemData(mainPlayer, "guardian", "Gardien du monde", "Saisie libre hors combat."));
         screen.addOption(3, "Compagnon Dinotofu", "Conseils courts selon la situation actuelle.", true, "utility.session.companion", makeUtilityItemData(mainPlayer, "inspect", "Compagnon Dinotofu", "Assistant du logo, utile pour savoir quoi faire ensuite.", "Guide"));
-        screen.addOption(4, "Journal bêta", "Voir où trouver le journal de session à envoyer au dev.", true, "utility.session.beta_log", makeUtilityItemData(mainPlayer, "inspect", "Journal bêta", "Chemin du fichier de logs local à envoyer en cas de bug.", "Logs"));
+        screen.addOption(4, "Journal technique / diagnostic", "Voir l'emplacement du journal local (utile uniquement en cas de souci technique).", true, "utility.session.beta_log", makeUtilityItemData(mainPlayer, "inspect", "Journal technique", "Chemin du fichier de logs local.", "Logs"));
 
         if (mainPlayer.isAlteredByCheats())
         {
@@ -340,16 +476,34 @@ void Game::openQuickSessionOptionsMenu()
         }
         if (choice == 4)
         {
-            MessageScreen::show(
-                "JOURNAL BÊTA",
-                "utility.session.beta_log.detail",
-                {
-                    "Fichier local à envoyer au dev si un combat, une exploration ou un menu bug :",
-                    RuntimeLog::currentLogPath(),
-                    "Le fichier est recréé pendant la session et peut être supprimé sans danger."
-                },
-                false
-            );
+            MenuScreen diag("JOURNAL TECHNIQUE / DIAGNOSTIC", "utility.session.beta_log.menu");
+            diag.addSubtitle("Emplacement : " + RuntimeLog::currentLogPath());
+            diag.addLine("Ce fichier enregistre silencieusement les actions et signaux pour aider au diagnostic si besoin ; il peut être supprimé sans risque.");
+            diag.addBackOption();
+            diag.addOption(1, "Exporter un rapport de diagnostic anonymisé", "Génère un fichier partageable sans sauvegardes privées, sans noms et sans spoilers.", true, "utility.session.beta_log.export");
+            const int dpick = TerminalInterface::askMenuChoiceFromOptions(diag, "Choisis une action.");
+            Console::clear();
+            if (dpick == 1)
+            {
+                std::string reportPath;
+                const bool ok = RuntimeLog::exportAnonymizedDiagnosticReport(
+                    VersionInfo::currentVersion(),
+                    getSelectedModeName(),
+                    mainPlayer.getLevel(),
+                    mainPlayer.getCurrentCityId(),
+                    mainPlayer.getName(),
+                    accountName,
+                    reportPath
+                );
+                MessageScreen::show(
+                    "RAPPORT DE DIAGNOSTIC",
+                    "utility.session.beta_log.export.done",
+                    ok
+                        ? std::vector<std::string>{"Rapport anonymisé créé :", reportPath, "Aucune sauvegarde privée ni spoiler n'y figure."}
+                        : std::vector<std::string>{"Impossible d'écrire le rapport de diagnostic."},
+                    false
+                );
+            }
             continue;
         }
         if (choice == 5 && mainPlayer.isAlteredByCheats())
@@ -373,7 +527,8 @@ void Game::openQuickSaveOptionsMenu()
         screen.addBackOption();
         screen.addOption(1, "Sauvegarder", "Sauvegarder sans quitter la partie.", true, "utility.save.quick", makeUtilityItemData(mainPlayer, "save", "Sauvegarder", "Sauvegarde rapide.", "Disponible"));
         screen.addOption(2, "Sauvegarder et retourner au Menu de voyage", "Sauvegarder puis revenir au Menu de voyage.", true, "utility.save.return_menu", makeUtilityItemData(mainPlayer, "save", "Sauvegarder et retourner au Menu de voyage", "Retour au Menu de voyage sans recréation.", "Disponible"));
-        screen.addOption(3, "Sauvegarder et quitter", "Sauvegarder puis fermer Dinotofu.", true, "utility.save.quit", makeUtilityItemData(mainPlayer, "save", "Sauvegarder et quitter", "Fermeture propre après sauvegarde.", "Disponible"));
+        screen.addOption(3, "Sauvegarder et se désincarner (changer de personnage)", "Sauvegarder ce personnage et revenir à la sélection des personnages.", true, "utility.save.change_character", makeUtilityItemData(mainPlayer, "save", "Changer de personnage", "Retour propre à la sélection du personnage.", "Disponible"));
+        screen.addOption(4, "Sauvegarder et quitter", "Sauvegarder puis fermer Dinotofu.", true, "utility.save.quit", makeUtilityItemData(mainPlayer, "save", "Sauvegarder et quitter", "Fermeture propre après sauvegarde.", "Disponible"));
 
         const int choice = TerminalInterface::askMenuChoiceFromOptions(screen, "Choisis une option de sauvegarde.");
         Console::clear();
@@ -396,6 +551,11 @@ void Game::openQuickSaveOptionsMenu()
         }
         if (choice == 3)
         {
+            savePartyProgress("Sauvegarder et changer de personnage");
+            throw ReturnToCharacterSelectionRequest();
+        }
+        if (choice == 4)
+        {
             saveCurrentProgress("Sauvegarder et quitter");
             MessageScreen::show(
                 "SAUVEGARDE",
@@ -415,74 +575,43 @@ void Game::openInterfaceSettingsMenu()
     while (menuOpen)
     {
         MenuScreen screen("PARAMÈTRES", "utility.settings.menu");
-        screen.addSubtitle("Réglages modifiables à tout moment");
+        screen.addSubtitle("Choisis une catégorie pour ouvrir son sous-menu et sélectionner la valeur voulue");
         mainPlayer.forceTerminalImagePolicy();
-        screen.addLine("Fréquence actuelle des indications : " + mainPlayer.getInterfaceHintFrequencyLabel());
-        screen.addLine(std::string("Affichage combat : ") + (mainPlayer.usesConciseCombatDisplay() ? "concis" : "détaillé"));
-        screen.addLine("Vitesse des pauses : " + Console::getPauseModeLabel() + " | Couleurs terminal (ANSI) : " + std::string(Console::isAnsiColorUserEnabled() ? "activées (auto TTY)" : "désactivées"));
-        screen.addLine("Couleur du nom joueur : " + TerminalColorizer::currentPlayerColorLabel() + " | Aperçu : " + mainPlayer.getName() + " (+25 PV soin, 18 dégâts, CA 16, Hestia).");
-        screen.addLine("Recherche couple : " + AdventurerRecruitPoolSystem::romanceSearchModeLabel(AdventurerRecruitPoolSystem::romanceSearchMode(mainPlayer))
-            + " | Statut équipe : " + AdventurerRecruitPoolSystem::teamRecruitmentModeLabel(AdventurerRecruitPoolSystem::teamRecruitmentMode(mainPlayer)));
-        screen.addLine("Images : désactivées en terminal, non activables depuis le terminal.");
-        screen.addLine("Règle images : elles seront toujours un supplément visuel. Aucune info ne doit disparaître si elles sont activées en IG.");
-        screen.addLine("null : aucune indication volontaire hors inspection ou avertissement vital.");
-        screen.addLine("faible : valeur par défaut, seulement les alertes importantes ou contextes très liés.");
-        screen.addLine("normal : un peu plus d'indices sur quêtes, routes et équipement.");
-        screen.addLine("forte : plus bavard, utile si tu veux beaucoup de guidage.");
-        screen.addBackOption();
-        screen.addOption(1, "Fréquence : null", "Désactive les indications volontaires autant que possible.", true, "settings.hints.null");
-        screen.addOption(2, "Fréquence : faible", "Réglage par défaut : rare, surtout utile et non intrusif.", true, "settings.hints.low");
-        screen.addOption(3, "Fréquence : normal", "Affiche davantage d'indices contextuels.", true, "settings.hints.normal");
-        screen.addOption(4, "Fréquence : forte", "Affiche beaucoup plus d'indications et rappels.", true, "settings.hints.high");
-        screen.addOption(5, "Images IG : désactivées", "Verrouillé en terminal : les images ne servent qu'à l'IG et ne remplacent jamais les informations textuelles.", false, "settings.images.terminal_locked");
-        screen.addOption(6,
-            std::string("Titres cachés : ") + (mainPlayer.areHiddenTitlesRevealed() ? "affichés" : "masqués"),
-            mainPlayer.areHiddenTitlesRevealed()
-                ? "Affiche volontairement le nom et la condition des titres normalement cachés. Peut révéler histoire, boss, factions et systèmes rares."
-                : "Par défaut les titres secrets restent en ????. L'activation peut spoiler l'histoire et le contenu général du jeu.",
-            true,
-            "settings.titles.spoilers");
-        screen.addOption(7,
-            std::string("Affichage combat : ") + (mainPlayer.usesConciseCombatDisplay() ? "concis" : "détaillé"),
-            mainPlayer.usesConciseCombatDisplay()
-                ? "Affiche surtout le nom des actions et leurs effets utiles. Réactive le mode détaillé si tu veux davantage d'explications."
-                : "Réduit les descriptions de combat aux effets importants pour éviter le spam d'informations.",
-            true,
-            "settings.combat_display");
-        screen.addOption(8,
-            "Vitesse des pauses : " + Console::getPauseModeLabel(),
-            "Cycle entre normal (1s), rapide (0.35s) et instantané (0s) pour les temps d'attente en combat.",
-            true,
-            "settings.pause_speed");
-        screen.addOption(9,
-            std::string("Couleurs terminal (ANSI) : ") + (Console::isAnsiColorUserEnabled() ? "activées" : "désactivées"),
-            "Active ou désactive les couleurs ANSI en terminal (reste automatiquement désactivé hors TTY et en IG).",
-            true,
-            "settings.ansi_colors");
-        screen.addOption(10,
-            "Language: " + UiLocalizationSystem::currentLanguageDisplayName(),
-            "Global local display language (FR, EN, or external assets/lang/<code>.lang packs).",
-            true,
-            "settings.language");
-        screen.addOption(11,
-            "Couleur du nom joueur : " + TerminalColorizer::currentPlayerColorLabel(),
-            "Personnalise la couleur de ton nom en terminal (soins=vert, dégâts=rouge, défense=bleu, alliés=bleu ciel, ennemis=rouge).",
-            true,
-            "settings.player_color");
+        const BowDrawStance currentBowStance = DndSystem::bowDrawStanceFor(mainPlayer);
         const bool romanceUnlocked = AdventurerRecruitPoolSystem::canEnableRomanceSearch(mainPlayer);
         const bool teamUnlocked = AdventurerRecruitPoolSystem::canEnableTeamSearch(mainPlayer);
-        screen.addOption(12,
+
+        screen.addLine("Indications : " + mainPlayer.getInterfaceHintFrequencyLabel()
+            + " | Combat : " + (mainPlayer.usesConciseCombatDisplay() ? "concis" : "détaillé")
+            + " | Pauses : " + Console::getPauseModeLabel());
+        screen.addLine("Couleurs ANSI : " + std::string(Console::isAnsiColorUserEnabled() ? "activées" : "désactivées")
+            + " | Nom joueur : " + TerminalColorizer::currentPlayerColorLabel()
+            + " | Posture arc : " + DndSystem::bowDrawStanceLabel(currentBowStance));
+        screen.addLine("Recherche couple : " + AdventurerRecruitPoolSystem::romanceSearchModeLabel(AdventurerRecruitPoolSystem::romanceSearchMode(mainPlayer))
+            + " | Statut équipe : " + AdventurerRecruitPoolSystem::teamRecruitmentModeLabel(AdventurerRecruitPoolSystem::teamRecruitmentMode(mainPlayer)));
+        screen.addBackOption();
+
+        screen.addOption(1, "Fréquence des indications : " + mainPlayer.getInterfaceHintFrequencyLabel(), "Ouvrir le choix direct (null / faible / normal / forte).", true, "settings.submenu.hints");
+        screen.addOption(2, std::string("Affichage combat : ") + (mainPlayer.usesConciseCombatDisplay() ? "concis" : "détaillé"), "Ouvrir le choix direct entre mode détaillé et mode concis.", true, "settings.submenu.combat_display");
+        screen.addOption(3, "Vitesse des pauses : " + Console::getPauseModeLabel(), "Ouvrir le choix direct (normal / rapide / instantané).", true, "settings.submenu.pause_speed");
+        screen.addOption(4, std::string("Couleurs terminal (ANSI) : ") + (Console::isAnsiColorUserEnabled() ? "activées" : "désactivées"), "Activer ou désactiver les couleurs dans le terminal.", true, "settings.submenu.ansi_colors");
+        screen.addOption(5, "Couleur du nom joueur : " + TerminalColorizer::currentPlayerColorLabel(), "Choisir la couleur de ton nom dans le terminal.", true, "settings.player_color");
+        screen.addOption(6, "Language: " + UiLocalizationSystem::currentLanguageDisplayName(), "Global local display language (FR, EN, or external assets/lang/<code>.lang packs).", true, "settings.language");
+        screen.addOption(7, "Posture de tir à l'arc : " + DndSystem::bowDrawStanceLabel(currentBowStance), "Choisir Tir tendu, Tir précis, ou Demander à chaque tir en combat.", true, "settings.submenu.bow_stance");
+        screen.addOption(8, std::string("Titres cachés : ") + (mainPlayer.areHiddenTitlesRevealed() ? "affichés" : "masqués"), "Choisir si les titres secrets restent en ???? ou sont révélés (spoilers).", true, "settings.submenu.titles");
+        screen.addOption(9,
             "Recherche de couple : " + AdventurerRecruitPoolSystem::romanceSearchModeLabel(AdventurerRecruitPoolSystem::romanceSearchMode(mainPlayer))
-                + (romanceUnlocked ? "" : " [flirts niv. 25 / mariage niv. 30]"),
-            "OFF par défaut, flirts activables au niveau 25 et mariage au niveau 30 (~10 % de PNJ têtus si OFF après niv. 25).",
+                + (romanceUnlocked ? "" : " [déblocable niv. 25]"),
+            "Choisir Ouvert (ON) ou Fermé (OFF).",
             true,
-            "settings.romance_mode");
-        screen.addOption(13,
+            "settings.submenu.romance_mode");
+        screen.addOption(10,
             "Statut d'équipe : " + AdventurerRecruitPoolSystem::teamRecruitmentModeLabel(AdventurerRecruitPoolSystem::teamRecruitmentMode(mainPlayer))
-                + (teamUnlocked ? "" : " [débloqué niv. 15]"),
-            "OFF/Solo par défaut, activable à partir du niveau 15 (Ouvert, Recrutement, Cherche équipe ou Solo).",
+                + (teamUnlocked ? "" : " [déblocable niv. 15]"),
+            "Choisir Solo (OFF), Ouvert, Recrutement uniquement ou Recherche d'équipe.",
             true,
-            "settings.team_mode");
+            "settings.submenu.team_mode");
+        screen.addOption(11, "Images IG : désactivées en terminal", "Verrouillé en mode terminal (supplément visuel réservé à l'IG).", false, "settings.images.terminal_locked");
 
         const int choice = TerminalInterface::askMenuChoiceFromOptions(screen, "Choisis un réglage.");
         Console::clear();
@@ -492,145 +621,103 @@ void Game::openInterfaceSettingsMenu()
             return;
         }
 
-        std::string value;
-        if (choice == 1) value = "null";
-        else if (choice == 2) value = "faible";
-        else if (choice == 3) value = "normal";
-        else if (choice == 4) value = "forte";
+        if (choice == 1)
+        {
+            const std::string cur = mainPlayer.getInterfaceHintFrequency();
+            MenuScreen sub("FRÉQUENCE DES INDICATIONS", "utility.settings.hints");
+            sub.addSubtitle("Réglage actuel : " + mainPlayer.getInterfaceHintFrequencyLabel());
+            sub.addBackOption();
+            sub.addOption(1, std::string("null (aucune indication volontaire)") + (cur == "null" ? " [actif]" : ""), "Garde uniquement les alertes vitales et inspections.", true, "settings.hints.null");
+            sub.addOption(2, std::string("faible (défaut)") + (cur == "faible" ? " [actif]" : ""), "Rare, utile et non intrusif.", true, "settings.hints.low");
+            sub.addOption(3, std::string("normal") + (cur == "normal" ? " [actif]" : ""), "Davantage d'indices sur quêtes, routes et équipement.", true, "settings.hints.normal");
+            sub.addOption(4, std::string("forte (fréquent)") + (cur == "forte" ? " [actif]" : ""), "Beaucoup plus de rappels et de guidage.", true, "settings.hints.high");
+            const int pick = TerminalInterface::askMenuChoiceFromOptions(sub, "Choisis une fréquence.");
+            Console::clear();
+            std::string val;
+            if (pick == 1) val = "null";
+            else if (pick == 2) val = "faible";
+            else if (pick == 3) val = "normal";
+            else if (pick == 4) val = "forte";
+            if (!val.empty())
+            {
+                mainPlayer.setInterfaceHintFrequency(val);
+                TerminalInterface::syncDisplayPreferences(mainPlayer.getInterfaceHintFrequency(), mainPlayer.usesConciseCombatDisplay());
+                saveCurrentProgress("Paramètres d'indications");
+            }
+            continue;
+        }
+
+        if (choice == 2)
+        {
+            const bool concise = mainPlayer.usesConciseCombatDisplay();
+            MenuScreen sub("AFFICHAGE COMBAT", "utility.settings.combat_display");
+            sub.addSubtitle(std::string("Mode actuel : ") + (concise ? "concis" : "détaillé"));
+            sub.addBackOption();
+            sub.addOption(1, std::string("Détaillé") + (!concise ? " [actif]" : ""), "Affiche les explications complètes des actions de combat.", true, "settings.combat.detailed");
+            sub.addOption(2, std::string("Concis") + (concise ? " [actif]" : ""), "Privilégie le nom des actions et leurs effets utiles.", true, "settings.combat.concise");
+            const int pick = TerminalInterface::askMenuChoiceFromOptions(sub, "Choisis un mode d'affichage combat.");
+            Console::clear();
+            if (pick == 1 || pick == 2)
+            {
+                mainPlayer.setConciseCombatDisplay(pick == 2);
+                TerminalInterface::syncDisplayPreferences(mainPlayer.getInterfaceHintFrequency(), mainPlayer.usesConciseCombatDisplay());
+                if (mainPlayer.usesConciseCombatDisplay() && Console::getPauseMode() == ConsolePauseMode::Instant)
+                {
+                    mainPlayer.grantTitle("Mode turbo enclenché");
+                }
+                saveCurrentProgress("Affichage combat");
+            }
+            continue;
+        }
+
+        if (choice == 3)
+        {
+            const ConsolePauseMode cur = Console::getPauseMode();
+            MenuScreen sub("VITESSE DES PAUSES", "utility.settings.pause_speed");
+            sub.addSubtitle("Vitesse actuelle : " + Console::getPauseModeLabel());
+            sub.addBackOption();
+            sub.addOption(1, std::string("Normal (1s)") + (cur == ConsolePauseMode::Normal ? " [actif]" : ""), "Rythme posé classique.", true, "settings.pause.normal");
+            sub.addOption(2, std::string("Rapide (0.35s)") + (cur == ConsolePauseMode::Fast ? " [actif]" : ""), "Transitions fluides sans attente longue.", true, "settings.pause.fast");
+            sub.addOption(3, std::string("Instantané (0s)") + (cur == ConsolePauseMode::Instant ? " [actif]" : ""), "Aucune pause automatique en combat/événement.", true, "settings.pause.instant");
+            const int pick = TerminalInterface::askMenuChoiceFromOptions(sub, "Choisis une vitesse de pause.");
+            Console::clear();
+            if (pick >= 1 && pick <= 3)
+            {
+                const ConsolePauseMode next = (pick == 1) ? ConsolePauseMode::Normal
+                    : (pick == 2 ? ConsolePauseMode::Fast : ConsolePauseMode::Instant);
+                Console::setPauseMode(next);
+                if (next == ConsolePauseMode::Instant && mainPlayer.usesConciseCombatDisplay())
+                {
+                    mainPlayer.grantTitle("Mode turbo enclenché");
+                }
+            }
+            continue;
+        }
+
+        if (choice == 4)
+        {
+            const bool enabled = Console::isAnsiColorUserEnabled();
+            MenuScreen sub("COULEURS TERMINAL (ANSI)", "utility.settings.ansi_colors");
+            sub.addSubtitle(std::string("État actuel : ") + (enabled ? "activées" : "désactivées"));
+            sub.addBackOption();
+            sub.addOption(1, std::string("Activées (auto TTY)") + (enabled ? " [actif]" : ""), "Couleurs contextuelles (combat, boutiques, argent, PV, nom joueur).", true, "settings.ansi.on");
+            sub.addOption(2, std::string("Désactivées") + (!enabled ? " [actif]" : ""), "Affichage texte brut monochrome.", true, "settings.ansi.off");
+            const int pick = TerminalInterface::askMenuChoiceFromOptions(sub, "Choisis un état.");
+            Console::clear();
+            if (pick == 1 || pick == 2)
+            {
+                Console::setAnsiColorUserEnabled(pick == 1);
+            }
+            continue;
+        }
 
         if (choice == 5)
-        {
-            mainPlayer.forceTerminalImagePolicy();
-            MessageScreen::show(
-                "IMAGES VERROUILLÉES",
-                "utility.settings.images.terminal_locked",
-                {
-                    "Le terminal n'affiche pas d'images et ne peut pas les activer.",
-                    "L'IG pourra utiliser des images plus tard, mais seulement comme couche décorative/supplémentaire.",
-                    "Toutes les informations importantes restent toujours écrites dans les textes, menus, cartes et descriptions."
-                }
-            );
-            continue;
-        }
-
-        if (choice == 6)
-        {
-            if (mainPlayer.areHiddenTitlesRevealed())
-            {
-                mainPlayer.setRevealHiddenTitles(false);
-                saveCurrentProgress("Masquage des titres secrets");
-                MessageScreen::show(
-                    "TITRES SECRETS",
-                    "utility.settings.titles.hidden",
-                    {"Les titres cachés sont de nouveau masqués par défaut.", "Les noms, conditions et récompenses secrètes reviennent en ????."}
-                );
-            }
-            else
-            {
-                const bool confirmed = MessageScreen::askKeywordConfirmation(
-                    "ATTENTION — SPOILERS",
-                    "utility.settings.titles.spoiler_warning",
-                    {
-                        "Cette action comporte des risques de spoil sur l'histoire et le contenu général du jeu.",
-                        "Les noms et conditions de titres normalement cachés pourront révéler des boss, factions, systèmes, issues de combat et secrets.",
-                        "Ce réglage est destiné surtout aux joueurs curieux et aux chasseurs de complétion qui acceptent volontairement ces révélations.",
-                        "Il est désactivé par défaut et peut être remis sur masqué à tout moment.",
-                        "Tape SPOILER pour confirmer que tu acceptes de voir ces informations."
-                    },
-                    "SPOILER"
-                );
-                if (confirmed)
-                {
-                    mainPlayer.setRevealHiddenTitles(true);
-                    saveCurrentProgress("Affichage volontaire des titres secrets");
-                    MessageScreen::show(
-                        "TITRES SECRETS",
-                        "utility.settings.titles.revealed",
-                        {"Affichage volontaire activé.", "Les titres cachés apparaîtront maintenant normalement dans le catalogue des titres."}
-                    );
-                }
-            }
-            continue;
-        }
-
-
-        if (choice == 7)
-        {
-            mainPlayer.setConciseCombatDisplay(!mainPlayer.usesConciseCombatDisplay());
-            TerminalInterface::syncDisplayPreferences(mainPlayer.getInterfaceHintFrequency(), mainPlayer.usesConciseCombatDisplay());
-            if (mainPlayer.usesConciseCombatDisplay() && Console::getPauseMode() == ConsolePauseMode::Instant)
-            {
-                mainPlayer.grantTitle("Mode turbo enclenché");
-            }
-            saveCurrentProgress("Affichage combat");
-            MessageScreen::show(
-                "AFFICHAGE COMBAT",
-                "utility.settings.combat_display.changed",
-                {std::string("Mode activé : ") + (mainPlayer.usesConciseCombatDisplay() ? "concis." : "détaillé."),
-                 mainPlayer.usesConciseCombatDisplay()
-                    ? "Les menus de combat privilégient désormais le nom de l'action et ses effets utiles."
-                    : "Les menus de combat affichent de nouveau les explications complètes."}
-            );
-            continue;
-        }
-
-        if (choice == 8)
-        {
-            const ConsolePauseMode current = Console::getPauseMode();
-            const ConsolePauseMode next = (current == ConsolePauseMode::Normal)
-                ? ConsolePauseMode::Fast
-                : (current == ConsolePauseMode::Fast ? ConsolePauseMode::Instant : ConsolePauseMode::Normal);
-            Console::setPauseMode(next);
-            if (next == ConsolePauseMode::Instant && mainPlayer.usesConciseCombatDisplay())
-            {
-                mainPlayer.grantTitle("Mode turbo enclenché");
-            }
-            MessageScreen::show(
-                "VITESSE DES PAUSES",
-                "utility.settings.pause_speed.updated",
-                {
-                    "Vitesse des pauses réglée sur : " + Console::getPauseModeLabel() + ".",
-                    "S'applique immédiatement aux pauses de combat et d'événements."
-                }
-            );
-            continue;
-        }
-
-        if (choice == 9)
-        {
-            Console::setAnsiColorUserEnabled(!Console::isAnsiColorUserEnabled());
-            MessageScreen::show(
-                "COULEURS TERMINAL",
-                "utility.settings.ansi_colors.updated",
-                {
-                    std::string("Couleurs ANSI en terminal : ") + (Console::isAnsiColorUserEnabled() ? "activées (si le terminal les supporte)." : "désactivées."),
-                    "L'effacement d'écran reste inchangé."
-                }
-            );
-            continue;
-        }
-
-        if (choice == 10)
-        {
-            const std::string beforeLang = UiLocalizationSystem::currentLanguageCode();
-            UiLocalizationSystem::openLanguageSelector(false);
-            if (UiLocalizationSystem::currentLanguageCode() != beforeLang)
-            {
-                mainPlayer.recordCanonicalEvent("langues_testees", beforeLang, "Langue d'affichage testée", 1);
-                mainPlayer.recordCanonicalEvent("langues_testees", UiLocalizationSystem::currentLanguageCode(), "Langue d'affichage testée", 1);
-                mainPlayer.grantTitle("Hablo Dinotofu");
-                saveCurrentProgress("Langue d'affichage");
-            }
-            continue;
-        }
-
-        if (choice == 11)
         {
             const std::vector<PlayerColorOption>& colors = TerminalColorizer::availablePlayerColors();
             MenuScreen colorScreen("COULEUR DU NOM JOUEUR", "utility.settings.player_color");
             colorScreen.addSubtitle("Couleur par défaut : Cyan vif (modifiable à tout moment)");
-            colorScreen.addLine("Aperçu actuel : " + mainPlayer.getName() + " inflige 24 dégâts, soigne +18 PV et monte à CA 17 aux côtés de Hestia.");
-            colorScreen.addLine("Mots-clés colorés automatiquement : Soin/+PV (vert), Dégâts/-PV (rouge), Critique (orange), Défense/CA (bleu), Mana (violet), Or/XP (jaune).");
+            colorScreen.addLine("Aperçu combat : " + mainPlayer.getName() + " inflige 24 dégâts, soigne +18 PV et monte à CA 17.");
+            colorScreen.addLine("Couleurs contextuelles : ton nom, argent/XP (or), PV (dégradé vert/orange/rouge), ennemis en combat (rouge), objets en boutique/loot.");
             colorScreen.addBackOption();
             for (std::size_t idx = 0; idx < colors.size(); ++idx)
             {
@@ -652,82 +739,148 @@ void Game::openInterfaceSettingsMenu()
                 mainPlayer.recordCanonicalEvent("couleurs_nom_changees", chosenColorId, "Couleur du nom joueur changée", 1);
                 mainPlayer.grantTitle("C'est moi ou ça brille ?");
                 saveCurrentProgress("Couleur du nom joueur");
-                MessageScreen::show(
-                    "COULEUR DU NOM JOUEUR",
-                    "utility.settings.player_color.saved",
+            }
+            continue;
+        }
+
+        if (choice == 6)
+        {
+            const std::string beforeLang = UiLocalizationSystem::currentLanguageCode();
+            UiLocalizationSystem::openLanguageSelector(false);
+            if (UiLocalizationSystem::currentLanguageCode() != beforeLang)
+            {
+                mainPlayer.recordCanonicalEvent("langues_testees", beforeLang, "Langue d'affichage testée", 1);
+                mainPlayer.recordCanonicalEvent("langues_testees", UiLocalizationSystem::currentLanguageCode(), "Langue d'affichage testée", 1);
+                mainPlayer.grantTitle("Hablo Dinotofu");
+                saveCurrentProgress("Langue d'affichage");
+            }
+            continue;
+        }
+
+        if (choice == 7)
+        {
+            MenuScreen sub("POSTURE DE TIR À L'ARC", "utility.settings.bow_stance");
+            sub.addSubtitle("Mode actuel : " + DndSystem::bowDrawStanceLabel(currentBowStance));
+            sub.addBackOption();
+            sub.addOption(1, std::string("Tir tendu (-DEX/4 précision, +FOR/2 dégâts)") + (currentBowStance == BowDrawStance::PowerDraw ? " [actif]" : ""), "Privilégie la puissance de tension de corde.", true, "settings.bow.power");
+            sub.addOption(2, std::string("Tir précis (visée DEX pure)") + (currentBowStance == BowDrawStance::PreciseAim ? " [actif]" : ""), "Privilégie la précision sur les points faibles.", true, "settings.bow.precise");
+            sub.addOption(3, std::string("Demander à chaque tir en combat") + (currentBowStance == BowDrawStance::AskEachShot ? " [actif]" : ""), "Ouvre un choix rapide Tir précis / Tir tendu avant chaque tir d'arc.", true, "settings.bow.ask");
+            const int pick = TerminalInterface::askMenuChoiceFromOptions(sub, "Choisis le mode de tir à l'arc.");
+            Console::clear();
+            if (pick >= 1 && pick <= 3)
+            {
+                const BowDrawStance next = (pick == 1) ? BowDrawStance::PowerDraw
+                    : (pick == 2 ? BowDrawStance::PreciseAim : BowDrawStance::AskEachShot);
+                DndSystem::setBowDrawStance(mainPlayer, next);
+                saveCurrentProgress("Posture de tir à l'arc");
+            }
+            continue;
+        }
+
+        if (choice == 8)
+        {
+            const bool revealed = mainPlayer.areHiddenTitlesRevealed();
+            MenuScreen sub("TITRES CACHÉS (SPOILERS)", "utility.settings.titles");
+            sub.addSubtitle(std::string("État actuel : ") + (revealed ? "affichés" : "masqués"));
+            sub.addBackOption();
+            sub.addOption(1, std::string("Masqués (\?\?\?\?) — recommandé") + (!revealed ? " [actif]" : ""), "Préserve les découvertes et secrets du jeu.", true, "settings.titles.hide");
+            sub.addOption(2, std::string("Affichés (spoilers autorisés)") + (revealed ? " [actif]" : ""), "Révèle les noms et conditions des titres secrets après confirmation.", true, "settings.titles.show");
+            const int pick = TerminalInterface::askMenuChoiceFromOptions(sub, "Choisis un mode.");
+            Console::clear();
+            if (pick == 1 && revealed)
+            {
+                mainPlayer.setRevealHiddenTitles(false);
+                saveCurrentProgress("Masquage des titres secrets");
+            }
+            else if (pick == 2 && !revealed)
+            {
+                const bool confirmed = MessageScreen::askKeywordConfirmation(
+                    "ATTENTION — SPOILERS",
+                    "utility.settings.titles.spoiler_warning",
                     {
-                        "Nouvelle couleur enregistrée : " + TerminalColorizer::currentPlayerColorLabel() + ".",
-                        "Aperçu : " + mainPlayer.getName() + " est prêt pour le prochain combat (+20 PV, 15 dégâts, CA 16)."
+                        "Cette action comporte des risques de spoil sur l'histoire et le contenu général du jeu.",
+                        "Tape SPOILER pour confirmer que tu acceptes de voir les titres cachés."
                     },
-                    false
+                    "SPOILER"
                 );
-            }
-            continue;
-        }
-
-        if (choice == 12)
-        {
-            const RomanceSearchMode current = AdventurerRecruitPoolSystem::romanceSearchMode(mainPlayer);
-            const RomanceSearchMode next = (current == RomanceSearchMode::Open) ? RomanceSearchMode::Closed : RomanceSearchMode::Open;
-            std::string reason;
-            if (!AdventurerRecruitPoolSystem::trySetRomanceSearchMode(mainPlayer, next, reason))
-            {
-                MessageScreen::show("RECHERCHE DE COUPLE", "utility.settings.romance_mode.locked", {reason}, false);
-                continue;
-            }
-            saveCurrentProgress("Préférence romance");
-            MessageScreen::show(
-                "RECHERCHE DE COUPLE",
-                "utility.settings.romance_mode.updated",
+                if (confirmed)
                 {
-                    "Statut romance réglé sur : " + AdventurerRecruitPoolSystem::romanceSearchModeLabel(next) + ".",
-                    next == RomanceSearchMode::Closed
-                        ? "Les PNJ éviteront les avances inutiles, sauf ~10 % de personnalités têtues qui tenteront quand même leur chance."
-                        : "Les rencontres romantiques restent librement ouvertes dans toutes les villes."
-                },
-                false
-            );
-            continue;
-        }
-
-        if (choice == 13)
-        {
-            const TeamRecruitmentMode current = AdventurerRecruitPoolSystem::teamRecruitmentMode(mainPlayer);
-            TeamRecruitmentMode next = TeamRecruitmentMode::OpenBoth;
-            if (current == TeamRecruitmentMode::SoloOnly) next = TeamRecruitmentMode::OpenBoth;
-            else if (current == TeamRecruitmentMode::OpenBoth) next = TeamRecruitmentMode::RecruitingOnly;
-            else if (current == TeamRecruitmentMode::RecruitingOnly) next = TeamRecruitmentMode::SeekingTeamOnly;
-            else next = TeamRecruitmentMode::SoloOnly;
-            std::string reason;
-            if (!AdventurerRecruitPoolSystem::trySetTeamRecruitmentMode(mainPlayer, next, reason))
-            {
-                MessageScreen::show("STATUT D'ÉQUIPE", "utility.settings.team_mode.locked", {reason}, false);
-                continue;
+                    mainPlayer.setRevealHiddenTitles(true);
+                    saveCurrentProgress("Affichage volontaire des titres secrets");
+                }
             }
-            saveCurrentProgress("Statut équipe");
-            MessageScreen::show(
-                "STATUT D'ÉQUIPE",
-                "utility.settings.team_mode.updated",
-                {
-                    "Statut d'équipe réglé sur : " + AdventurerRecruitPoolSystem::teamRecruitmentModeLabel(next) + ".",
-                    "Seuls ~10 % des aventuriers les plus têtus oseront t'aborder hors de ton réglage."
-                },
-                false
-            );
             continue;
         }
 
-        if (!value.empty())
+        if (choice == 9)
         {
-            mainPlayer.setInterfaceHintFrequency(value);
+            const RomanceSearchMode cur = AdventurerRecruitPoolSystem::romanceSearchMode(mainPlayer);
+            MenuScreen sub("RECHERCHE DE COUPLE", "utility.settings.romance_mode");
+            sub.addSubtitle("Statut actuel : " + AdventurerRecruitPoolSystem::romanceSearchModeLabel(cur));
+            sub.addBackOption();
+            sub.addOption(1, std::string("Fermé (OFF — défaut)") + (cur == RomanceSearchMode::Closed ? " [actif]" : ""), "Pas de rencontres romantiques inutiles (hors ~10 % de PNJ têtus).", true, "settings.romance.off");
+            sub.addOption(2, std::string("Ouvert (ON)") + (cur == RomanceSearchMode::Open ? " [actif]" : ""), "Autorise les rencontres romantiques dans toutes les villes (déblocable au niveau 25).", true, "settings.romance.on");
+            const int pick = TerminalInterface::askMenuChoiceFromOptions(sub, "Choisis un statut romance.");
+            Console::clear();
+            if (pick == 1 || pick == 2)
+            {
+                const RomanceSearchMode next = (pick == 2) ? RomanceSearchMode::Open : RomanceSearchMode::Closed;
+                std::string reason;
+                if (!AdventurerRecruitPoolSystem::trySetRomanceSearchMode(mainPlayer, next, reason))
+                {
+                    MessageScreen::show("RECHERCHE DE COUPLE", "utility.settings.romance_mode.locked", {reason}, false);
+                }
+                else
+                {
+                    saveCurrentProgress("Préférence romance");
+                }
+            }
+            continue;
+        }
+
+        if (choice == 10)
+        {
+            const TeamRecruitmentMode cur = AdventurerRecruitPoolSystem::teamRecruitmentMode(mainPlayer);
+            MenuScreen sub("STATUT D'ÉQUIPE", "utility.settings.team_mode");
+            sub.addSubtitle("Statut actuel : " + AdventurerRecruitPoolSystem::teamRecruitmentModeLabel(cur));
+            sub.addBackOption();
+            sub.addOption(1, std::string("Solo (OFF — défaut)") + (cur == TeamRecruitmentMode::SoloOnly ? " [actif]" : ""), "Aucune sollicitation d'équipe (hors ~10 % têtus).", true, "settings.team.solo");
+            sub.addOption(2, std::string("Ouvert (recrutement + recherche)") + (cur == TeamRecruitmentMode::OpenBoth ? " [actif]" : ""), "Activé dès le niveau 15 : tu recrutes et peux être recruté.", true, "settings.team.both");
+            sub.addOption(3, std::string("Recrutement uniquement") + (cur == TeamRecruitmentMode::RecruitingOnly ? " [actif]" : ""), "Activé dès le niveau 15 : tu cherches des membres pour ton groupe.", true, "settings.team.recruiting");
+            sub.addOption(4, std::string("Recherche d'équipe uniquement") + (cur == TeamRecruitmentMode::SeekingTeamOnly ? " [actif]" : ""), "Activé dès le niveau 15 : tu cherches une équipe qui recrute.", true, "settings.team.seeking");
+            const int pick = TerminalInterface::askMenuChoiceFromOptions(sub, "Choisis un statut d'équipe.");
+            Console::clear();
+            if (pick >= 1 && pick <= 4)
+            {
+                TeamRecruitmentMode next = TeamRecruitmentMode::SoloOnly;
+                if (pick == 2) next = TeamRecruitmentMode::OpenBoth;
+                else if (pick == 3) next = TeamRecruitmentMode::RecruitingOnly;
+                else if (pick == 4) next = TeamRecruitmentMode::SeekingTeamOnly;
+                std::string reason;
+                if (!AdventurerRecruitPoolSystem::trySetTeamRecruitmentMode(mainPlayer, next, reason))
+                {
+                    MessageScreen::show("STATUT D'ÉQUIPE", "utility.settings.team_mode.locked", {reason}, false);
+                }
+                else
+                {
+                    saveCurrentProgress("Statut équipe");
+                }
+            }
+            continue;
+        }
+
+        if (choice == 11)
+        {
             mainPlayer.forceTerminalImagePolicy();
-            TerminalInterface::syncDisplayPreferences(mainPlayer.getInterfaceHintFrequency(), mainPlayer.usesConciseCombatDisplay());
-            saveCurrentProgress("Paramètres d'indications");
             MessageScreen::show(
-                "PARAMÈTRES",
-                "utility.settings.hints.changed",
-                {"Fréquence des indications réglée sur : " + mainPlayer.getInterfaceHintFrequencyLabel() + ". Images terminal : désactivées."}
+                "IMAGES VERROUILLÉES",
+                "utility.settings.images.terminal_locked",
+                {
+                    "Le terminal n'affiche pas d'images et ne peut pas les activer.",
+                    "L'IG utilisera les images uniquement comme couche visuelle supplémentaire sans retirer d'information textuelle."
+                }
             );
+            continue;
         }
     }
 }

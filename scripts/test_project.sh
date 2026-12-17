@@ -282,6 +282,7 @@ run_bg_test "core_utils_settings" "tests/CoreUtilitiesAndSettingsTest.cpp" "$PRO
 run_bg_test "dnd_cross_training" "tests/DndAndCrossTrainingSystemTest.cpp" "$PROJECT_OBJECTS"
 run_bg_test "clan_hq_tiers45_mastery" "tests/ClanHeadquartersTiers45AndMasteryTest.cpp" "$PROJECT_OBJECTS"
 run_bg_test "home_romance_expansion" "tests/HomeRomanceAndExpansionTest.cpp" "$PROJECT_OBJECTS"
+run_bg_test "e2e_progression_save_integrity" "tests/EndToEndProgressionAndSaveIntegrityTest.cpp" "$PROJECT_OBJECTS"
 
 VERSION="$(bash ./scripts/get_version.sh)"
 [[ -n "$VERSION" ]] || fail "version introuvable"
@@ -1073,5 +1074,9 @@ grep -q 'HomeLifeAndRomanceSystem::completeMarriageProposal' src/interface/menu/
 grep -q 'HomeLifeAndRomanceSystem::setClosestAllyResident' src/interface/menu/quest/QuestWorldMenuSupport.cpp || fail "cohabitation bornée allié proche non reliée au menu Maison"
 grep -q 'ClanHeadquartersSystem::dispatchIntercityConvoy' src/interface/menu/quest/QuestClanHeadquartersMenu.cpp || fail "convois inter-villes de clan non reliés au menu QG"
 pass "Parade réflexe, affinités innées, posture arc, visibilité nocturne D&D, convois/spécialités recrues QG et foyer complet (cohabitation bornée, orientations PNJ, Bague de Lien, mariage et revenus foyer) validés"
+wait_bg_test "e2e_progression_save_integrity" "test E2E 1-50, intégrité save/load, anti-exploit économique, 12 chaînes locales et diagnostic anonymisé en échec"
+grep -q 'LocalizedQuestChainSystem::openCityQuestChainsMenu' src/interface/menu/quest/QuestWorldMenuSupport.cpp || fail "12 chaînes de quêtes locales non reliées au hub de ville"
+grep -q 'RuntimeLog::exportAnonymizedDiagnosticReport' src/core/GameSettingsAndGuideMenu.cpp || fail "export rapport diagnostic anonymisé non relié au menu Dinotofu/Journal"
+pass "parcours E2E 1-15-30-50, intégrité save/load longue durée, anti-exploit économique P0.5, 12 chaînes de quêtes locales P1.2, guidage Dinotofu et diagnostic anonymisé P2.1 validés"
 
 echo "Tous les tests Dinotofu sont passés."

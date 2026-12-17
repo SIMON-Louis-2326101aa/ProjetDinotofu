@@ -1024,106 +1024,10 @@ namespace
             finalSellPrice = std::max(1, (finalSellPrice * (100 + chaSellMod) + 50) / 100);
         }
 
-        MenuScreen screen("ARTICLE", "shop.item");
+        MenuScreen screen(withActions ? "ARTICLE" : "INSPECTION DÉTAILLÉE — ARTICLE", withActions ? "shop.item" : "shop.item.inspect.detail");
         screen.addLine("Nom : " + item.getName());
         screen.addLine("Catégorie : " + std::string(shopItemCategoryToText(item.getCategory())));
-        screen.addLine("Description : " + item.getDescription());
-        const std::string classCompatibilityLine = shopWeaponClassCompatibilityLine(player, item);
-        if (!classCompatibilityLine.empty())
-        {
-            screen.addLine(classCompatibilityLine);
-        }
         screen.addLine("Prix d'achat : " + Money::formatEconomyUnits(finalBuyPrice));
-        const int chaBuyDisplayMod = DndSystem::charismaShopBuyModifierPercent(player);
-        if (chaBuyDisplayMod < 0)
-        {
-            screen.addLine("Charisme (négociation) : " + std::to_string(chaBuyDisplayMod) + "% sur l'achat.");
-        }
-        else if (chaBuyDisplayMod > 0)
-        {
-            screen.addLine("Charisme (négociation) : +" + std::to_string(chaBuyDisplayMod) + "% sur l'achat (présence difficile).");
-        }
-        const CityGameplayProfile cityGameplayProfile = CityProfileSystem::profileFor(player.getCurrentCityId());
-        const CityEconomicPulse cityEconomicPulse = CityEconomyDynamicsSystem::stateFor(
-            player.getCurrentCityId(),
-            player.getWorldDaysElapsed(),
-            player.getInventory().countMaterialById("city_repair_days_marker"),
-            player.getInventory().countMaterialById("city_event_recent_days_marker")
-        );
-        screen.addLine("Profil de ville : richesse structurelle " + CityProfileSystem::wealthLabel(cityGameplayProfile.wealth)
-            + " | richesse actuelle " + CityProfileSystem::wealthLabel(cityEconomicPulse.effectiveWealth)
-            + " | sécurité " + CityProfileSystem::securityLabel(cityGameplayProfile.security) + ".");
-        if (cityEconomicPulse.temporary)
-        {
-            screen.addLine("Conjoncture locale : " + cityEconomicPulse.headline + ".");
-        }
-        if (cityProfileContext.specializationStrength > 0)
-        {
-            const int effectiveQuality = CityArtisanServiceSystem::effectiveServiceQualityForPlayer(player, shop.getType());
-            screen.addLine("Spécialité locale : " + cityProfileContext.specializationLabel
-                + " (niveau " + std::to_string(cityProfileContext.specializationStrength) + "/3)"
-                + " | qualité locale " + std::to_string(effectiveQuality) + "/100 ("
-                + CityArtisanServiceSystem::qualityTierLabel(effectiveQuality) + ").");
-        }
-        screen.addLine(ShopPriceRules::buyQuoteStyleText(shop.getType()));
-        const ShopPromotionOffer promotion = promotionForShop(shop, player);
-        if (promotion.active && promotion.itemId == item.getId())
-        {
-            const int itemPromotionDiscount = promotionDiscountPercentForItem(shop, item, player);
-            if (itemPromotionDiscount > 0)
-            {
-                screen.addLine((promotion.clearance ? "Déstockage" : "Offre du comptoir")
-                    + std::string(" : -") + std::to_string(itemPromotionDiscount)
-                    + "% | jour " + std::to_string(promotion.dayInOffer) + "/3.");
-                if (promotion.clearance)
-                {
-                    screen.addLine("Invendus encore remisés : " + std::to_string(promotion.remainingDiscountedQuantity())
-                        + "/" + std::to_string(promotion.quantityLimit) + ".");
-                }
-            }
-            else if (promotion.clearance)
-            {
-                screen.addLine("Le lot d'invendus remisé est épuisé : l'article reste disponible au tarif normal si le stock le permet.");
-            }
-        }
-        const int localDiscount = localReputationDiscountForShop(player, shop.getType());
-        if (localDiscount > 0)
-        {
-            screen.addLine("Avantage de réputation locale appliqué : -" + std::to_string(localDiscount) + "%.");
-        }
-        const int defenseDiscount = cityDefenseGratitudeDiscountPercent(player, shop.getType());
-        if (defenseDiscount > 0)
-        {
-            screen.addLine("Reconnaissance de défense appliquée : -" + std::to_string(defenseDiscount) + "%.");
-        }
-        const int activityModifier = scheduledCityActivityBuyModifierPercent(player, shop.getType());
-        if (activityModifier < 0)
-        {
-            screen.addLine("Animation locale : -" + std::to_string(-activityModifier) + "% sur cette famille de prix.");
-        }
-        else if (activityModifier > 0)
-        {
-            screen.addLine("Demande locale : +" + std::to_string(activityModifier) + "% sur cette famille de prix.");
-        }
-        const std::string capLine = cityEconomyCapLine(player, shop.getType());
-        if (!capLine.empty())
-        {
-            screen.addLine(capLine);
-        }
-        const std::string crisisPremiumLine = cityRepairCrisisPremiumLine(player, shop.getType());
-        if (!crisisPremiumLine.empty())
-        {
-            screen.addLine(crisisPremiumLine);
-        }
-        const int netCityModifier = cityEconomyBuyModifierPercent(player, shop.getType());
-        if (netCityModifier < 0)
-        {
-            screen.addLine("Effet économique local final : -" + std::to_string(-netCityModifier) + "% après plafond éventuel.");
-        }
-        else if (netCityModifier > 0)
-        {
-            screen.addLine("Effet économique local final : +" + std::to_string(netCityModifier) + "% après demandes locales.");
-        }
         screen.addLine(item.getStock() >= 0
             ? "Stock : " + std::to_string(item.getStock())
             : "Stock : non limité");
@@ -1137,7 +1041,133 @@ namespace
         if (maxBuyQuantity > 0 && accessBlockReason.empty())
         {
             screen.addLine("Quantité achetable maintenant : max x" + std::to_string(maxBuyQuantity));
-            screen.addLine("Achat maximum estimé : " + Money::formatEconomyUnits(finalBuyPrice * maxBuyQuantity));
+        }
+
+        if (!withActions)
+        {
+            screen.addLine("Description complète : " + item.getDescription());
+            const std::string classCompatibilityLine = shopWeaponClassCompatibilityLine(player, item);
+            if (!classCompatibilityLine.empty())
+            {
+                screen.addLine(classCompatibilityLine);
+            }
+            if (item.getCategory() == ShopItemCategory::Weapon && player.hasEquippedWeapon())
+            {
+                const Weapon& eq = player.getEquippedWeapon();
+                screen.addLine("Arme actuellement équipée : " + eq.getName()
+                    + " (+" + std::to_string(eq.getMinDamageBonus()) + " à +" + std::to_string(eq.getMaxDamageBonus())
+                    + " dégâts, crit +" + std::to_string(eq.getCriticalBonus()) + ").");
+            }
+            else if (item.getCategory() == ShopItemCategory::Armor && player.hasEquippedArmor())
+            {
+                const Armor& eq = player.getEquippedArmor();
+                screen.addLine("Armure actuellement équipée : " + eq.getName()
+                    + " (+" + std::to_string(eq.getMaxHpBonus()) + " PV max, réduction " + std::to_string(eq.getDamageReduction()) + ").");
+            }
+            const int chaBuyDisplayMod = DndSystem::charismaShopBuyModifierPercent(player);
+            if (chaBuyDisplayMod < 0)
+            {
+                screen.addLine("Charisme (négociation) : " + std::to_string(chaBuyDisplayMod) + "% sur l'achat.");
+            }
+            else if (chaBuyDisplayMod > 0)
+            {
+                screen.addLine("Charisme (négociation) : +" + std::to_string(chaBuyDisplayMod) + "% sur l'achat (présence difficile).");
+            }
+            const CityGameplayProfile cityGameplayProfile = CityProfileSystem::profileFor(player.getCurrentCityId());
+            const CityEconomicPulse cityEconomicPulse = CityEconomyDynamicsSystem::stateFor(
+                player.getCurrentCityId(),
+                player.getWorldDaysElapsed(),
+                player.getInventory().countMaterialById("city_repair_days_marker"),
+                player.getInventory().countMaterialById("city_event_recent_days_marker")
+            );
+            screen.addLine("Profil de ville : richesse structurelle " + CityProfileSystem::wealthLabel(cityGameplayProfile.wealth)
+                + " | richesse actuelle " + CityProfileSystem::wealthLabel(cityEconomicPulse.effectiveWealth)
+                + " | sécurité " + CityProfileSystem::securityLabel(cityGameplayProfile.security) + ".");
+            if (cityEconomicPulse.temporary)
+            {
+                screen.addLine("Conjoncture locale : " + cityEconomicPulse.headline + ".");
+            }
+            if (cityProfileContext.specializationStrength > 0)
+            {
+                const int effectiveQuality = CityArtisanServiceSystem::effectiveServiceQualityForPlayer(player, shop.getType());
+                screen.addLine("Spécialité locale : " + cityProfileContext.specializationLabel
+                    + " (niveau " + std::to_string(cityProfileContext.specializationStrength) + "/3)"
+                    + " | qualité locale " + std::to_string(effectiveQuality) + "/100 ("
+                    + CityArtisanServiceSystem::qualityTierLabel(effectiveQuality) + ").");
+            }
+            screen.addLine(ShopPriceRules::buyQuoteStyleText(shop.getType()));
+            const ShopPromotionOffer promotion = promotionForShop(shop, player);
+            if (promotion.active && promotion.itemId == item.getId())
+            {
+                const int itemPromotionDiscount = promotionDiscountPercentForItem(shop, item, player);
+                if (itemPromotionDiscount > 0)
+                {
+                    screen.addLine((promotion.clearance ? "Déstockage" : "Offre du comptoir")
+                        + std::string(" : -") + std::to_string(itemPromotionDiscount)
+                        + "% | jour " + std::to_string(promotion.dayInOffer) + "/3.");
+                    if (promotion.clearance)
+                    {
+                        screen.addLine("Invendus encore remisés : " + std::to_string(promotion.remainingDiscountedQuantity())
+                            + "/" + std::to_string(promotion.quantityLimit) + ".");
+                    }
+                }
+                else if (promotion.clearance)
+                {
+                    screen.addLine("Le lot d'invendus remisé est épuisé : l'article reste disponible au tarif normal si le stock le permet.");
+                }
+            }
+            const int localDiscount = localReputationDiscountForShop(player, shop.getType());
+            if (localDiscount > 0)
+            {
+                screen.addLine("Avantage de réputation locale appliqué : -" + std::to_string(localDiscount) + "%.");
+            }
+            const int defenseDiscount = cityDefenseGratitudeDiscountPercent(player, shop.getType());
+            if (defenseDiscount > 0)
+            {
+                screen.addLine("Reconnaissance de défense appliquée : -" + std::to_string(defenseDiscount) + "%.");
+            }
+            const int activityModifier = scheduledCityActivityBuyModifierPercent(player, shop.getType());
+            if (activityModifier < 0)
+            {
+                screen.addLine("Animation locale : -" + std::to_string(-activityModifier) + "% sur cette famille de prix.");
+            }
+            else if (activityModifier > 0)
+            {
+                screen.addLine("Demande locale : +" + std::to_string(activityModifier) + "% sur cette famille de prix.");
+            }
+            const std::string capLine = cityEconomyCapLine(player, shop.getType());
+            if (!capLine.empty())
+            {
+                screen.addLine(capLine);
+            }
+            const std::string crisisPremiumLine = cityRepairCrisisPremiumLine(player, shop.getType());
+            if (!crisisPremiumLine.empty())
+            {
+                screen.addLine(crisisPremiumLine);
+            }
+            const int netCityModifier = cityEconomyBuyModifierPercent(player, shop.getType());
+            if (netCityModifier < 0)
+            {
+                screen.addLine("Effet économique local final : -" + std::to_string(-netCityModifier) + "% après plafond éventuel.");
+            }
+            else if (netCityModifier > 0)
+            {
+                screen.addLine("Effet économique local final : +" + std::to_string(netCityModifier) + "% après demandes locales.");
+            }
+            if (maxBuyQuantity > 0 && accessBlockReason.empty())
+            {
+                screen.addLine("Achat maximum estimé : " + Money::formatEconomyUnits(finalBuyPrice * maxBuyQuantity));
+            }
+            screen.addLine("Prix de revente estimé : " + Money::formatEconomyUnits(finalSellPrice));
+            if (player.getRaceText().find("Démon") != std::string::npos
+                || player.getRaceText().find("démon") != std::string::npos)
+            {
+                screen.addLine("Note : ton apparence démoniaque influence déjà certains prix.");
+            }
+            if (ShopPriceRules::hasCraftClassTradeBonus(player.getType()))
+            {
+                screen.addLine("Note : ta classe d'artisanat négocie légèrement mieux les prix.");
+            }
         }
 
         if (hasBlackMarketBarterOffer(shop, item))
@@ -1154,19 +1184,6 @@ namespace
             {
                 screen.addLine("Troc impossible maintenant : composants insuffisants.");
             }
-        }
-
-        screen.addLine("Prix de revente estimé : " + Money::formatEconomyUnits(finalSellPrice));
-
-        if (player.getRaceText().find("Démon") != std::string::npos
-            || player.getRaceText().find("démon") != std::string::npos)
-        {
-            screen.addLine("Note : ton apparence démoniaque influence déjà certains prix.");
-        }
-
-        if (ShopPriceRules::hasCraftClassTradeBonus(player.getType()))
-        {
-            screen.addLine("Note : ta classe d'artisanat négocie légèrement mieux les prix.");
         }
 
         if (!ShopTransactionSystem::canBeBoughtNow(item))
@@ -1210,7 +1227,7 @@ namespace
                 "shop.item.buy",
                 buyData
             );
-            screen.addOption(2, "Inspecter encore", "Relire les détails sans transaction.", true, "shop.item.inspect");
+            screen.addOption(2, "Inspecter en détail", "Voir la description complète, les modificateurs économiques locaux, la revente et la comparaison d'équipement.", true, "shop.item.inspect");
 
             if (barterAvailable)
             {

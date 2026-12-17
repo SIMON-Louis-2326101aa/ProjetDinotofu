@@ -717,8 +717,8 @@ bool HomeLifeAndRomanceSystem::spendTimeWithNpc(
     {
         if (!AdventurerRecruitPoolSystem::canEnableRomanceSearch(player))
         {
-            outLines.push_back("Votre lien reste amical pour le moment (les flirts se débloquent à partir du niveau "
-                + std::to_string(MinLevelForFlirt) + ", et le mariage à partir du niveau " + std::to_string(MinLevelForMarriage) + ").");
+            outLines.push_back("Votre lien reste amical pour le moment (la recherche de couple se débloque à partir du niveau "
+                + std::to_string(MinLevelForFlirt) + ").");
         }
         else if (AdventurerRecruitPoolSystem::romanceSearchMode(player) == RomanceSearchMode::Closed
             && !AdventurerRecruitPoolSystem::isStubbornSolicitor(npcId))
@@ -838,9 +838,8 @@ bool HomeLifeAndRomanceSystem::startRingQuest(
     if (player.getLevel() < MinLevelForMarriage)
     {
         player.grantTitle("Le niveau, ça sert à quoi ?");
-        reason = "Les flirts sont autorisés dès le niveau " + std::to_string(MinLevelForFlirt)
-            + ", mais le mariage et la quête de la Bague de Lien se débloquent à partir du niveau "
-            + std::to_string(MinLevelForMarriage) + " (niveau actuel : " + std::to_string(player.getLevel()) + ").";
+        reason = "Il est encore un peu tôt pour franchir ce cap ensemble (niveau "
+            + std::to_string(MinLevelForMarriage) + " requis ; niveau actuel : " + std::to_string(player.getLevel()) + ").";
         return false;
     }
     if (affinityWith(player, npcId) < RequiredAffinityForProposal)

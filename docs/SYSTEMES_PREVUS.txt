@@ -6,18 +6,40 @@ Ce fichier ne sert PAS d'historique de versions.
 Il contient uniquement les travaux encore réellement ouverts après la stabilisation V3.51.18.
 Les fonctionnalités déjà terminées appartiennent à CHANGELOG.md / CHANGELOG_FR.md et ne doivent pas revenir ici comme faux TODO.
 
-ÉTAT ACTUEL
------------
-- Terminal : mode jouable et référence fonctionnelle.
-- Interface graphique : nouvelle application desktop native Qt6 (`make gui` -> `output/DinotofuGUI`), en cours de développement ; l'ancien prototype HTML/JS a été retiré ; elle ne doit jamais masquer une information indispensable disponible dans le terminal.
-- Version de consolidation actuelle : V3.61.03.
-- Schéma de sauvegarde : 26.
-- V3.56.00 : les offres de quête distinguent désormais lieu accessible / chance réduite de trouvaille / lieu exact inaccessible, avec confirmation ou blocage selon le cas. Les contrats inter-ville versent seulement une prime logistique unique et plafonnée : aucun voyage gratuit illimité, détour ou retour remboursé.
-- Checkpoint important : V3.61.00.
-- Les systèmes de monnaie physique, mana, trois voies magiques, matériaux élémentaires, Sacrifice matériel, grimoires/parchemins à prérequis, mémoire/rumeurs sourcées, rivaux persistants, réputation locale, serments persistants, objets identifiés/mémoire, techniques combinées de base et progression 1-255 possèdent déjà un moteur actif.
-- V3.51.62 : `WorldRumorSystem` fournit une couche générique de rumeurs/légendes pour n’importe quel sujet (faction, ville, monstre, personnage) avec source, crédibilité, niveau de preuve, confirmations et contradictions. Une rumeur reste distincte d’un fait confirmé ; la fiche historique expose « Rumeurs & légendes » sans omniscience.
-- L'inventaire possède maintenant Épinglé / Verrouillé / Suivi. Favori est réservé aux munitions utilisées par le mode automatique dédié. Munitions et matériaux restent réglés sur « Toujours demander » par défaut ; les automatismes restent optionnels.
-- La régénération naturelle de mana en combat est plafonnée à 5 par tour pour éviter qu'une réserve niveau 255 transforme les sorts à coût fixe en source nette de mana.
+ÉTAT ACTUEL (RÉCONCILIÉ V3.70.03)
+---------------------------------
+- Terminal : mode jouable et référence fonctionnelle (pagination auto 0-9 + flèches Haut/Bas/Gauche/Droite, couleurs contextuelles ANSI, signaux Ctrl+C/Ctrl+D unifiés).
+- Interface graphique : application desktop native Qt6 (`make gui` -> `output/DinotofuGUI`), maintenue à 0 warning ; la suite visuelle est suivie avec l'aide d'une amie de l'utilisateur ; le terminal reste toujours complet et prioritaire.
+- Version de consolidation actuelle : V3.70.03.
+- Schéma de sauvegarde : 26 (inchangé).
+- Checkpoint important actif : V3.70.00 (backup non écrasant + rituel de transition obligatoires).
+- Catalogue de titres : V3.70.02 (624 titres uniques, 415 Ultime 1-run directs + 15 groupes alternatifs + 194 hors 1-run ; double Ultime : 1-run et Légende absolue du registre multi-run).
+
+TABLEAU DE SYNTHÈSE PAR SYSTÈME (P0.1)
+--------------------------------------
+- [FAIT] Système D&D 2014 (6 stats, 4d6, cap spawn 15, bonus/malus 26 races + 14 familles, CA 2014 + CON armure + prérequis FOR/CON, Avantage/Désavantage 2d20, accès croisé Magie/Mêlée, respec gratuit < niv. 3, classes bonus niv. 50/100) : `DndSystem`, `AttributeMenu`, `CrossTrainingSystem`.
+- [FAIT] 18 Maîtrises organiques par la pratique + profils armes distance DEX/FOR + posture d'arc (`Tir tendu` / `Tir précis` / `Demander à chaque tir`) : `ActionMasterySystem`, `DndSystem`, `CombatAttack`.
+- [FAIT] 26 Races (dont 5 monstres semi-civilisés + traits environnementaux Origins) et 10 villes/royaumes avec artisans locaux et spécialités régionales : `RaceCatalog`, `City`, `CityArtisanServiceSystem`, `CityProfileSystem`.
+- [FAIT] 19 Serments d'église avec incompatibilités dures, tensions spirituelles et 4 familles de prix de rupture : `OathSystem`, `ChurchServiceMenu`.
+- [FAIT] Mort racontée, `DeathRecord` persistant, héritage Mortel/Léthal, cicatrices anti-farm et voie `Veille contre le seuil` : `DeathRecord`, `LegacyAndScarSystem`, `PlayerDeathResolver`.
+- [FAIT] QG de clan complet (paliers 1 à 5, 15 lits, 17 modules, Forge II/mentorat, Alchimiste, Logistique, convois inter-villes, spécialités recrues, 4 spécialisations, rivalités rares) : `ClanHeadquartersSystem`.
+- [FAIT] Foyer borné, cohabitation, 120+ PNJ romançables + 120+ aventuriers nommés + procédural infini, préférences sociales ON/OFF (équipe niv. 15, couple niv. 25, ~10 % PNJ têtus) : `HomeLifeAndRomanceSystem`, `AdventurerRecruitPoolSystem`.
+- [FAIT] 12 Chaînes de quêtes locales en 3-4 étapes réparties sur les 10 villes, avec choix durables et issues multiples : `LocalizedQuestChainSystem`.
+- [FAIT] Guidage léger sans spoiler « Que puis-je faire maintenant ? » (3 pistes) dans Compagnon Dinotofu + journal technique silencieux + export de rapport anonymisé : `GameSettingsAndGuideMenu`, `RuntimeLog`.
+- [FAIT] Socle multilingue FR/EN + pack `es.lang` externe + détection OS + préférences globales : `UiLocalizationSystem`.
+- [FAIT] Audit économique anti-arbitrage P0.5 (plafond revente matériaux/consommables, cooldowns convois QG, plafond coffre foyer, taxe trajet bornée >= 1 PC) : `ShopTransactionSystem`, `HomeLifeAndRomanceSystem`, `ClanHeadquartersSystem`, `CityTravelRules`.
+- [PARTIEL] Réseau criminel, receleurs/complices, pistes de champ de bataille, aspirations individuelles des recrues, localisation intégrale de 100 % des phrases secondaires : socles actifs et jouables, approfondissements progressifs possibles.
+- [EN ATTENTE UTILISATEUR] Histoire principale chapitres 4+ (pause volontaire après l'intro du chapitre 3).
+- [EN ATTENTE UTILISATEUR] Nouveaux développements prêts / dettes / recouvrement de guilde (système actuel stable et en pause).
+- [EN ATTENTE UTILISATEUR] Interface graphique Qt6 complète & pixel-art (pixel-art en dernier ; terminal toujours complet).
+- [OPTIONNEL / À PART] Multijoueur en ligne par sessions & IA RP Dinotofu.
+
+RAPPELS TECHNIQUES ACTIFS
+-------------------------
+- V3.56.00 : les offres de quête distinguent lieu accessible / chance réduite de trouvaille / lieu exact inaccessible, avec confirmation ou blocage selon le cas. Les contrats inter-ville versent seulement une prime logistique unique et plafonnée : aucun voyage gratuit illimité.
+- V3.51.62 : `WorldRumorSystem` fournit une couche générique de rumeurs/légendes (source, crédibilité, preuves) distincte des faits confirmés.
+- L'inventaire gère Épinglé / Verrouillé / Suivi ; Favori est réservé aux munitions automatiques ; « Toujours demander » reste le défaut.
+- La régénération naturelle de mana en combat reste plafonnée à 5 par tour.
 
 PRIORITÉ 1 — HISTOIRE ET MONDE JOUABLE (EN ATTENTE UTILISATEUR)
 ------------------------------------------------------------------
@@ -105,18 +127,14 @@ SYSTÈME FINANCIER DE GUILDE — ACTIF / NOUVEAU DÉVELOPPEMENT EN PAUSE
 - Prison uniquement pour mauvaise foi grave, fraude, fuite/refus répétés ou violence, pas pour la simple pauvreté ; prévoir toujours une sortie jouable.
 - Interdire l'empilement « nouveau prêt pour rembourser l'ancien » hors refinancement explicite remplaçant le contrat précédent.
 
-TITRES — CATALOGUE V3.51.51 / MODE SPOILERS
-----------------------------------------------
-- Le catalogue de titres possède désormais sa propre version, indépendante de la version générale : V3.51.51. Elle ne doit changer que lorsqu'on ajoute, retire ou modifie réellement des titres.
-- Le catalogue contient désormais environ 371 définitions, dont la nouvelle branche stockage/encombrement/sacs/morphologie : Conservateur, Réseau de stockage, Minimaliste, parcours Fine/Robuste, collections, charge extrême et optimisation des coffres.
-- Les titres incompatibles entre styles de jeu ne sont pas requis pour la complétion ultime. V3.51.58 branche désormais les premiers titres morphologiques sur de vraies transformations volontaires ; les titres de performances avancées restent dormants jusqu’à disposer de faits fiables.
-- V3.51.58 branche aussi `Je garde tout`, `Grand ménage`, `Ça respire enfin` et `Déménageur` sur de vraies sessions de retour/rangement/logistique plutôt que sur de simples snapshots.
+TITRES — CATALOGUE V3.70.02 / MODE SPOILERS [FAIT]
+--------------------------------------------------
+- Le catalogue de titres possède sa propre version, indépendante de la version générale : `V3.70.02`. Elle ne doit changer que lorsqu'on ajoute, retire ou modifie réellement des titres.
+- Le catalogue contient 624 définitions uniques (avec alias sans perte lors des renommages), dont 415 titres Ultime 1-run directs + 15 groupes alternatifs + 194 hors 1-run, et deux trophées ultimes distincts : Ultime 1-run et « Légende absolue du registre » (multi-run légitime sur le compte).
+- Les titres incompatibles entre styles de jeu ne sont pas requis pour la complétion ultime 1-run.
 - Reaper-13 n'est pas un titre joueur normal tant que le chef existe ; tuer le chef mènerait plutôt à une conséquence du type « Cible prioritaire ».
-- Certains titres sont déjà reliés à des événements actuels ; ceux dépendant de systèmes encore futurs restent dormants jusqu'à leur véritable branchement et ne doivent jamais être simulés artificiellement.
-- Par défaut les titres secrets restent sous ????. Paramètres > Titres cachés peut révéler noms + conditions après confirmation explicite « SPOILER ».
-- L'avertissement doit annoncer clairement le risque de spoiler histoire, boss, factions, systèmes, résultats et secrets. Option réversible, jamais active par défaut.
-- V3.51.50 : la condition de « Rends-moi ça. » inclut maintenant la récupération d’un bien réellement volé par un rival voleur retrouvé plus tard, en plus de Grinka.
-- Continuer à proposer de nouveaux titres lorsque de nouveaux systèmes importants apparaissent et mettre à jour la version du catalogue à chaque vraie passe de titres.
+- Par défaut les titres secrets restent sous ????. Paramètres > Titres cachés peut révéler noms + conditions après confirmation explicite « SPOILER » (réversible, jamais actif par défaut).
+- Continuer à ne promouvoir un titre à l'Ultime que lorsque son déclencheur réel est prouvé et testé.
 
 TITRES DE COMPTE / PERSONNAGES ALTÉRÉS — ACTIF V3.51.36
 --------------------------------------------------------
@@ -159,7 +177,7 @@ LANGUES — SOCLE D'ENTRÉE DE JEU [FAIT V3.64.00]
 ----------------------------------------------
 - [FAIT V3.64.00] Détection automatique de la langue système au premier lancement (`UiLocalizationSystem::detectSystemLanguageCode` : français -> FR, anglais ou toute autre langue -> EN par défaut).
 - [FAIT V3.64.00] Sélecteur explicite FR/EN (+ packs externes `assets/lang/<code>.lang`) affiché avant la sélection/création des comptes au premier lancement.
-- [FAIT V3.64.00] Langue modifiable depuis l'écran d'entrée avant les comptes (`AccountMenu` option 51) et depuis `Paramètres` (option 10).
+- [FAIT V3.64.00 / V3.67.00] Langue modifiable depuis l'écran d'entrée avant les comptes (`AccountMenu` option 51) et depuis `Paramètres` (`Language`), avec dictionnaire EN étendu et pack externe `assets/lang/es.lang`.
 - [FAIT V3.64.00] Préférence globale locale persistée hors personnage dans `assets/saves/global_preferences.json`, reliée au rendu central (`TerminalInterface`) avec support de packs `.lang` externes extensibles à toute nouvelle langue sans recompiler.
 
 PRIORITÉ 4 — COMBAT, CLAN ET COMPAGNONS
@@ -272,7 +290,7 @@ RÈGLES DE DÉVELOPPEMENT À CONSERVER
 - PATCHNOTE_DINOTOFU* interdits.
 - bump_version.py toujours avec --no-commit par ChatGPT.
 - Aucun nouveau schéma de sauvegarde sans nouveau champ persistant réellement incompatible.
-- Le checkpoint important V3.51.15 reste la référence tant qu'une future migration importante ne justifie pas son remplacement.
+- Le checkpoint important V3.70.00 reste la référence tant qu'une future migration majeure ne justifie pas son remplacement.
 - Mémoire/rumeur : toujours témoin, source, trace ou propagation crédible.
 - Monnaie physique : aucune conversion automatique hors action volontaire au bureau de change.
 - Les choix automatiques de munitions/matériaux doivent rester optionnels ; « Toujours demander » est la valeur par défaut.
@@ -345,7 +363,7 @@ V3.51.65 — POURSUITE / RÉSEAU CRIMINEL / RÉCUPÉRATION / RUMEURS
 - [FAIT] Premier WorldRumorCatalog hors Reapers et première apparition rare de rumeurs de villes/biomes en exploration.
 - [FAIT V3.51.67] Préparation du chasseur + conscience/soupçon de la cible + décision autonome sont branchés dans de vraies missions de primes persistantes et jouables, jusqu'à interception, reddition ou combat.
 - [PARTIEL V3.56.00] Les conséquences capture vivante / mortelle restent persistantes par région ; dangerosité + notoriété + durée de cavale valorisent les primes. Les cibles peuvent désormais changer réellement de ville, laisser des pistes inter-ville et exploiter de vrais convois/incidents commerciaux. RESTE : relier davantage de fugitifs à des PNJ/réseaux précis, enrichir les commanditaires, réactions des proches/organisations et conséquences longues après capture/mort.
-- [PARTIEL V3.56.00] `CityProfileSystem` rend sécurité, richesse et spécialisation indépendantes ; prix/revente, auberge, stocks spécialisés, besoins temporaires, richesse dynamique, flux commerciaux et incidents de convois sont branchés. RESTE : étendre la qualité locale aux forgerons/alchimistes/enchanteurs/transports, gouvernance/corruption/investissements/guerre-siège, davantage de villes/profils selon leur lore et playtest des écarts.
+- [FAIT V3.58.00 / PARTIEL] `CityProfileSystem` et `CityArtisanServiceSystem` couvrent désormais sécurité, richesse, spécialisations, prix/revente, auberge, stocks, qualité locale des forgerons/alchimistes/enchanteurs/transports sur les 10 villes. RESTE optionnel : gouvernance/corruption/guerre-siège et playtest fin des écarts.
 - [PARTIEL V3.51.66] Les relais criminels inter-ville sont désormais faillibles et peuvent être coupés temporairement par détention/fuite/pression/saturation. RESTE : fiabilité explicite, dettes, concurrence, rivalités, ruptures longues et relais alternatifs sans omniscience.
 - [RESTE] Soins/diagnostic plus riches des recrues, blessures nommées seulement lorsque les faits de combat les justifient ; traumatismes lourds uniquement après événements graves.
 - [PARTIEL V3.51.66] WorldRumorCatalog couvre maintenant aussi guildes, réseaux criminels, chasseurs de primes et premiers boss visibles. RESTE : autres grandes factions, héros, créatures célèbres et événements historiques ; toujours séparer récit entendu, preuve et vérité.

@@ -305,8 +305,8 @@ bool AdventurerRecruitPoolSystem::trySetRomanceSearchMode(Player& player, Romanc
     if (mode == RomanceSearchMode::Open && !canEnableRomanceSearch(player))
     {
         player.grantTitle("Le niveau, ça sert à quoi ?");
-        reason = "Les flirts et la recherche de couple sont désactivés par défaut et se débloquent à partir du niveau "
-            + std::to_string(MinLevelForRomanceSearch) + " (mariage/conjoint au niveau 30 ; niveau actuel : " + std::to_string(player.getLevel()) + ").";
+        reason = "La recherche de couple est désactivée par défaut et se débloque à partir du niveau "
+            + std::to_string(MinLevelForRomanceSearch) + " (niveau actuel : " + std::to_string(player.getLevel()) + ").";
         return false;
     }
     setRomanceSearchMode(player, mode);

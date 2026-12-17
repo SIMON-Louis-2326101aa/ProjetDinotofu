@@ -18,6 +18,11 @@ namespace GameUiSupport
         const char* what() const noexcept override { return "return_to_activity_menu"; }
     };
 
+    struct ReturnToCharacterSelectionRequest final : public std::exception
+    {
+        const char* what() const noexcept override { return "return_to_character_selection"; }
+    };
+
     struct QuitGameRequest final : public std::exception
     {
         const char* what() const noexcept override { return "quit_game"; }

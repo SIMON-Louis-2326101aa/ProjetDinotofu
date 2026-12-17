@@ -194,28 +194,56 @@ namespace
 
     InventoryNoticeStream inventoryNotice;
 
-    void showWeaponInspectionScreen(const Weapon& weapon)
+    void showWeaponInspectionScreen(const Player& player, const Weapon& weapon)
     {
         std::vector<std::string> lines;
         lines.push_back("Nom : " + weapon.getName());
         lines.push_back("Description : " + weapon.getDescription());
         lines.push_back("Bonus dégâts : +" + std::to_string(weapon.getMinDamageBonus()) + " à +" + std::to_string(weapon.getMaxDamageBonus()));
         lines.push_back("Bonus critique : +" + std::to_string(weapon.getCriticalBonus()));
-        lines.push_back("Durabilité : " + InventoryUtils::weaponDurabilityText(weapon));
-        lines.push_back("État : " + yesNoText(weapon.isBroken(), "Cassée, ses bonus ne s'appliquent plus.", "Utilisable"));
+        const int durPct = weapon.getMaxDurability() > 0 ? (weapon.getDurability() * 100 / weapon.getMaxDurability()) : 100;
+        lines.push_back("Durabilité : " + InventoryUtils::weaponDurabilityText(weapon) + " (" + std::to_string(durPct) + " %)");
+        lines.push_back("État : " + yesNoText(weapon.isBroken(), "Cassée, ses bonus et compétences d'arme ne s'appliquent plus.", "Utilisable"));
+        if (player.hasEquippedWeapon())
+        {
+            const Weapon& eq = player.getEquippedWeapon();
+            const int deltaMax = weapon.getMaxDamageBonus() - eq.getMaxDamageBonus();
+            const int deltaCrit = weapon.getCriticalBonus() - eq.getCriticalBonus();
+            lines.push_back("Comparaison vs équipée (" + eq.getName() + ") : dégâts max "
+                + (deltaMax >= 0 ? "+" : "") + std::to_string(deltaMax)
+                + " | critique " + (deltaCrit >= 0 ? "+" : "") + std::to_string(deltaCrit) + ".");
+        }
+        if (!weapon.getPersistentId().empty())
+        {
+            lines.push_back("Identité persistante : enregistrée dans la mémoire d'équipement.");
+        }
         lines.push_back("Valeur estimée : " + Money::formatEconomyUnits(weapon.getValue()));
         MessageScreen::show("INSPECTION - ARME", "inventory.weapon.inspect.details", lines);
     }
 
-    void showArmorInspectionScreen(const Armor& armor)
+    void showArmorInspectionScreen(const Player& player, const Armor& armor)
     {
         std::vector<std::string> lines;
         lines.push_back("Nom : " + armor.getName());
         lines.push_back("Description : " + armor.getDescription());
         lines.push_back("Bonus PV max : +" + std::to_string(armor.getMaxHpBonus()));
         lines.push_back("Réduction dégâts : " + std::to_string(armor.getDamageReduction()));
-        lines.push_back("Durabilité : " + InventoryUtils::armorDurabilityText(armor));
+        const int durPct = armor.getMaxDurability() > 0 ? (armor.getDurability() * 100 / armor.getMaxDurability()) : 100;
+        lines.push_back("Durabilité : " + InventoryUtils::armorDurabilityText(armor) + " (" + std::to_string(durPct) + " %)");
         lines.push_back("État : " + yesNoText(armor.isBroken(), "Cassée, ses bonus ne s'appliquent plus.", "Utilisable"));
+        if (player.hasEquippedArmor())
+        {
+            const Armor& eq = player.getEquippedArmor();
+            const int deltaHp = armor.getMaxHpBonus() - eq.getMaxHpBonus();
+            const int deltaDr = armor.getDamageReduction() - eq.getDamageReduction();
+            lines.push_back("Comparaison vs équipée (" + eq.getName() + ") : PV max "
+                + (deltaHp >= 0 ? "+" : "") + std::to_string(deltaHp)
+                + " | réduction " + (deltaDr >= 0 ? "+" : "") + std::to_string(deltaDr) + ".");
+        }
+        if (!armor.getPersistentId().empty())
+        {
+            lines.push_back("Identité persistante : enregistrée dans la mémoire d'équipement.");
+        }
         lines.push_back("Valeur estimée : " + Money::formatEconomyUnits(armor.getValue()));
         MessageScreen::show("INSPECTION - ARMURE", "inventory.armor.inspect.details", lines);
     }
@@ -223,6 +251,7 @@ namespace
     void showConsumableInspectionScreen(const Consumable& consumable, int amount = 1)
     {
         amount = std::max(1, amount);
+        const long long totalValue = static_cast<long long>(consumable.getValue()) * amount;
 
         MessageScreen::show(
             "INSPECTION - CONSOMMABLE",
@@ -233,7 +262,8 @@ namespace
                 "Description : " + consumable.getDescription(),
                 "Type : " + InventoryUtils::consumableTypeToText(consumable.getType()),
                 "Puissance : " + consumable.getPowerDisplayText(),
-                "Valeur estimée : " + Money::formatEconomyUnits(consumable.getValue())
+                "Valeur unitaire : " + Money::formatEconomyUnits(consumable.getValue())
+                    + " | Valeur totale de la pile : " + Money::formatEconomyUnits(totalValue)
             }
         );
     }
@@ -1289,7 +1319,7 @@ bool InventorySelection::openWeapons(Player& player)
 
         if (action == 1)
         {
-            showWeaponInspectionScreen(weapon);
+            showWeaponInspectionScreen(player, weapon);
             continue;
         }
 
@@ -1461,7 +1491,7 @@ bool InventorySelection::openArmors(Player& player)
 
         if (action == 1)
         {
-            showArmorInspectionScreen(armor);
+            showArmorInspectionScreen(player, armor);
             continue;
         }
 

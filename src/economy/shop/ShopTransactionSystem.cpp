@@ -1338,6 +1338,21 @@ int ShopTransactionSystem::getSellPriceForEntry(
         finalPrice = std::max(1, (finalPrice * (100 + chaSellMod) + 50) / 100);
     }
 
+    // Garde-fou anti-arbitrage P0.5 : même en cumulant spécialiste, demande locale, race et Charisme,
+    // la revente d'un matériau ou consommable ne peut pas dépasser un plafond cohérent avec le prix d'achat.
+    if (isMaterialShop(shopType) && player.getInventory().hasMaterial(index))
+    {
+        const Material& material = player.getInventory().getMaterial(index);
+        const int referenceValue = std::max(1, material.getValue() * material.getQualityPricePercent() / 100);
+        const int maxSafeSell = std::max(1, (referenceValue * 165 + 50) / 100);
+        finalPrice = std::min(finalPrice, maxSafeSell);
+    }
+    else if (shopType == ShopType::Consumable && player.getInventory().hasConsumable(index))
+    {
+        const int maxSafeSell = std::max(1, player.getInventory().getConsumable(index).getValue() * 65 / 100);
+        finalPrice = std::min(finalPrice, maxSafeSell);
+    }
+
     return finalPrice;
 }
 

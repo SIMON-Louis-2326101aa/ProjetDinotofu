@@ -24,6 +24,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -322,6 +323,86 @@ bool DndSystem::finalizeInitialAttributes(
     );
     outLines.push_back(raceAttributeModifiers(player.getRace()).summary);
     outLines.push_back(classAttributeModifiers(player.getType()).summary);
+    return true;
+}
+
+void DndSystem::saveInitialStatPool(Player& player, const std::vector<int>& pool)
+{
+    std::string serialized;
+    for (std::size_t i = 0; i < pool.size(); ++i)
+    {
+        if (i > 0) serialized += ",";
+        serialized += std::to_string(pool[i]);
+    }
+    if (!serialized.empty())
+    {
+        player.recordCanonicalEvent("attributs_dnd", "initial_pool", serialized, 1);
+    }
+}
+
+std::vector<int> DndSystem::savedInitialStatPool(const Player& player)
+{
+    const std::string raw = canonicalKeyLabel(player, "attributs_dnd", "initial_pool");
+    std::vector<int> pool;
+    if (!raw.empty())
+    {
+        std::size_t start = 0;
+        while (start < raw.size())
+        {
+            std::size_t comma = raw.find(',', start);
+            if (comma == std::string::npos) comma = raw.size();
+            const std::string tok = raw.substr(start, comma - start);
+            try
+            {
+                pool.push_back(std::clamp(std::stoi(tok), MIN_STAT_FLOOR, 18));
+            }
+            catch (...) {}
+            start = comma + 1;
+        }
+    }
+    if (pool.size() == 6)
+    {
+        std::sort(pool.begin(), pool.end(), std::greater<int>());
+        return pool;
+    }
+    const DndAttributes& a = player.getAttributes();
+    pool = {a.getStrength(), a.getDexterity(), a.getConstitution(), a.getIntelligence(), a.getWisdom(), a.getCharisma()};
+    std::sort(pool.begin(), pool.end(), std::greater<int>());
+    return pool;
+}
+
+bool DndSystem::canReallocateInitialAttributes(const Player& player)
+{
+    return player.getLevel() < 3 && !needsInitialAttributeRoll(player);
+}
+
+bool DndSystem::reallocateInitialAttributes(
+    Player& player,
+    const DndAttributes& newSpawnAttributes,
+    std::vector<std::string>& outLines
+)
+{
+    if (!canReallocateInitialAttributes(player))
+    {
+        outLines.push_back("La réattribution gratuite des attributs de départ n'est possible qu'avant d'atteindre le niveau 3.");
+        return false;
+    }
+    const int totalEarned = totalExpectedPointsForLevel(player.getLevel());
+    player.setLoadedAttributes(newSpawnAttributes, totalEarned);
+    player.recordCanonicalEvent("attributs_dnd", "early_respec", "Réattribution gratuite avant le niveau 3", 1);
+    outLines.push_back(
+        "Attributs de départ replacés (gratuit avant niv. 3) : "
+        + std::string("FOR ") + std::to_string(newSpawnAttributes.getStrength())
+        + " | DEX " + std::to_string(newSpawnAttributes.getDexterity())
+        + " | CON " + std::to_string(newSpawnAttributes.getConstitution())
+        + " | INT " + std::to_string(newSpawnAttributes.getIntelligence())
+        + " | SAG " + std::to_string(newSpawnAttributes.getWisdom())
+        + " | CHA " + std::to_string(newSpawnAttributes.getCharisma()) + "."
+    );
+    if (totalEarned > 0)
+    {
+        outLines.push_back("Tes " + std::to_string(totalEarned) + " point(s) d'attribut de montée de niveau ont aussi été rendus pour être replacés.");
+    }
     return true;
 }
 
@@ -1103,28 +1184,67 @@ RangedWeaponStyle DndSystem::rangedWeaponStyle(const Weapon& weapon)
     return RangedWeaponStyle::None;
 }
 
+namespace
+{
+    bool gHasBowDrawOverride = false;
+    BowDrawStance gBowDrawOverride = BowDrawStance::PowerDraw;
+}
+
+DndSystem::BowDrawStanceOverrideGuard::BowDrawStanceOverrideGuard(BowDrawStance stance)
+    : previousHasOverride_(gHasBowDrawOverride), previousStance_(gBowDrawOverride)
+{
+    gHasBowDrawOverride = true;
+    gBowDrawOverride = stance;
+}
+
+DndSystem::BowDrawStanceOverrideGuard::~BowDrawStanceOverrideGuard()
+{
+    gHasBowDrawOverride = previousHasOverride_;
+    gBowDrawOverride = previousStance_;
+}
+
 BowDrawStance DndSystem::bowDrawStanceFor(const Player& player)
 {
     const std::string lbl = canonicalKeyLabel(player, "posture_tir", "mode");
     if (lbl == "precise_aim") return BowDrawStance::PreciseAim;
+    if (lbl == "ask_each_shot") return BowDrawStance::AskEachShot;
     return BowDrawStance::PowerDraw;
+}
+
+BowDrawStance DndSystem::effectiveBowDrawStanceFor(const Player& player)
+{
+    if (gHasBowDrawOverride)
+    {
+        return gBowDrawOverride;
+    }
+    const BowDrawStance stored = bowDrawStanceFor(player);
+    return stored == BowDrawStance::AskEachShot ? BowDrawStance::PowerDraw : stored;
 }
 
 void DndSystem::setBowDrawStance(Player& player, BowDrawStance stance)
 {
+    std::string modeTag = "power_draw";
+    if (stance == BowDrawStance::PreciseAim) modeTag = "precise_aim";
+    else if (stance == BowDrawStance::AskEachShot) modeTag = "ask_each_shot";
     player.recordCanonicalEvent(
         "posture_tir",
         "mode",
-        stance == BowDrawStance::PreciseAim ? "precise_aim" : "power_draw",
+        modeTag,
         1
     );
 }
 
 std::string DndSystem::bowDrawStanceLabel(BowDrawStance stance)
 {
-    return stance == BowDrawStance::PreciseAim
-        ? "Tir précis (visée DEX pure, dégâts modérés)"
-        : "Tir tendu (compromis -DEX/4 précision / +FOR/2 tension de corde)";
+    if (stance == BowDrawStance::PreciseAim)
+    {
+        return "Tir précis (visée DEX pure, dégâts modérés)";
+    }
+    if (stance == BowDrawStance::AskEachShot)
+    {
+        return "Demander à chaque tir en combat";
+    }
+    return "Tir tendu (compromis -DEX/4 précision / +FOR/2 tension de corde)";
 }
 
 int DndSystem::nightVisibilityAccuracyModifier(const Player& player, bool meleeAttack)
@@ -1168,7 +1288,7 @@ RangedWeaponCombatProfile DndSystem::evaluateRangedWeaponProfile(const Player& p
 
     if (profile.style == RangedWeaponStyle::BowTension)
     {
-        const BowDrawStance stance = bowDrawStanceFor(player);
+        const BowDrawStance stance = effectiveBowDrawStanceFor(player);
         if (stance == BowDrawStance::PreciseAim)
         {
             const int weakpointDamage = std::clamp(std::max(0, dexMod / 3) + masteryWeakpoint, 0, 10);

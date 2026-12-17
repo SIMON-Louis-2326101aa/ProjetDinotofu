@@ -1,5 +1,27 @@
 # Dinotofu changelog   
 
+## V3.70.03 — Terminal ergonomics (auto 0-9 pagination, in-place redraw, contextual colors, unified Ctrl+C/Ctrl+D), Dinotofu guidance, 12 localized quest chains, and P0 consolidation   
+
+- **Terminal navigation, automatic 0-9 pagination, and signals (`TerminalInterface`, `Console`, `TerminalColorizer`, `RuntimeLog`)**:   
+  - Subtle dark charcoal selection highlight (` >> `) and in-place menu redraws (`\r\033[<N>A\033[J`, or `\033[H\033[J` on small viewports) preserving output printed above menus without spamming terminal scrollback.   
+  - Global automatic pagination whenever a menu exceeds 9 regular choices: regular items always display as `1`–`9` per page, `0` stays pinned as Back, special action numbers remain intact, selectable `[<] Page précédente` / `[>] Page suivante` rows work alongside Left/Right arrows strictly limited to paginated menus.   
+  - Unified `Ctrl+D` with `Ctrl+C` (same `(o/N)` confirmation prompt, with anti-bypass protection if `Ctrl+D` or `Ctrl+C` is pressed during confirmation).   
+  - Context-aware colors (`General`, `Combat`, `ShopOrLoot`, `CharacterCreation`, `Quest`): blue allies restricted to active party members, red enemy/monster words restricted to combat/quest contexts, dedicated equipment/material/consumable colors in shop/loot contexts only.   
+  - Silent technical session log (`logs/dinotofu_session_latest.txt`: key inputs, signals, actions) plus anonymized diagnostic report export excluding private saves, player/account names, and hidden spoilers.   
+- **Settings, D&D flow, detailed inspection, and player guidance (`GameSettingsAndGuideMenu`, `Game`, `AttributeMenu`, `DndSystem`, `CombatAttack`, `ShopMenu`, `InventoryDisplay`, `InventorySelection`)**:   
+  - Direct submenus with `[actif]` markers for all multi-value settings; `Save and disembody (switch character)` option in Save options; removed marriage/flirt spoilers from settings and early social menus.   
+  - D&D initial attribute prompt triggered right after all character/party selections and before the main menu; free reassignment of the 6 rolled starting stats while below level 3.   
+  - Bow draw stance moved out of Attributes into Settings, adding an `Ask on every shot` option in combat.   
+  - Enriched `Inspect in detail` in shops and inventory (equipped gear stat comparison, full economic/reputation/charisma breakdown, durability %, unit & stack value).   
+  - Removed non-RP beta-tester notes and upgraded the **Dinotofu Companion** into an interactive hub with **"What can I do now?" (3 spoiler-free tracks)**.   
+- **Content & P0 consolidation (`LocalizedQuestChainSystem`, `QuestWorldMenuSupport`, `ShopTransactionSystem`, `docs/SYSTEMES_PREVUS.txt`, `EndToEndProgressionAndSaveIntegrityTest`)**:   
+  - Added **12 multi-step (3–4 stages) localized quest chains** spanning all 10 cities, with D&D stat checks plus fallback paths, 2 lasting endings each, canonical-journal persistence (save schema 26 unchanged), and strict anti-repeat guards.   
+  - Added anti-arbitrage resale caps for materials and consumables, reconciled `docs/SYSTEMES_PREVUS.txt` to `V3.70.03`, and added an automated end-to-end 1 -> 15 -> 30 -> 50 progression + long-session save/load integrity test.   
+- **Linux / Windows installers & updaters (`DinotofuInstaller.sh`, `Lancer-Dinotofu.sh`, `DinotofuLauncher.sh`, `DinotofuLauncher.ps1`)**:   
+  - Auto-launches a visible terminal emulator when double-clicked on Linux, prompts `O/n` before updating instead of forcing it, shows `v<local> -> v<remote>`, and prints numbered `[1/4]`–`[4/4]` progress steps.   
+
+---   
+
 ## V3.70.02 — Title catalog audit (624 unique titles, lossless rename aliases, wired triggers), Ubuntu 22.04 header fixes, and CI / release speedup   
 
 - **Title catalog expanded from 607 to 624 unique titles (`TitleCatalog`, `TitleProgressSystem`, `Player`, `SaveManager`, `ActionMasterySystem`, `HomeLifeAndRomanceSystem`, `ArtisanWorkshopMenu`, `InventoryMenu`, `PlayerWaveTacticalActionMenu`)**:   

@@ -192,6 +192,7 @@ apply_launcher_update() {
     local release_json="$1"
     local target_dir="$2"
     local target_version="$3"
+    local previous_version="${4:-0.00.00}"
 
     local asset_info
     mapfile -t asset_info < <(python3 - "$release_json" "$ASSET_PATTERN" <<'PY_ASSET' 2>/dev/null || true
@@ -240,6 +241,7 @@ asset_name="$2"
 asset_url="$3"
 target_version="$4"
 launch_mode="$5"
+previous_version="${6:-0.00.00}"
 
 update_tmp="$(mktemp -d /tmp/dinotofu_update_pkg.XXXXXX)"
 archive_file="${update_tmp}/${asset_name}"
@@ -275,8 +277,13 @@ extract_archive() {
     fi
 }
 
+echo ""
+echo "================================================="
+echo " Mise a jour Dinotofu : v${previous_version} -> v${target_version}"
+echo "================================================="
+
+echo "[1/4] Sauvegarde des donnees joueur..."
 if [[ -d "$target_dir" ]]; then
-    echo "==> Sauvegarde des donnees joueur"
     for p in assets/saves data/assets/saves saves accounts characters exported_accounts import_accounts; do
         if [[ -e "${target_dir}/${p}" ]]; then
             mkdir -p "${backup_dir}/$(dirname "$p")"
@@ -285,14 +292,14 @@ if [[ -d "$target_dir" ]]; then
     done
 fi
 
-echo "==> Telechargement de la mise a jour (${target_version})..."
+echo "[2/4] Telechargement de v${target_version} (${asset_name})..."
 if ! curl -L --progress-bar -H "User-Agent: DinotofuLauncher" "$asset_url" -o "$archive_file"; then
     echo "Erreur : echec du telechargement de la mise a jour." >&2
     rm -rf "$update_tmp"
     exit 1
 fi
 
-echo "==> Extraction de la mise a jour..."
+echo "[3/4] Extraction de la mise a jour..."
 extract_archive "$archive_file" "$extract_dir"
 
 source_dir="$extract_dir"
@@ -301,12 +308,11 @@ if [[ -n "$sub_cand" && ( -f "${sub_cand}/Dinotofu" || -f "${sub_cand}/output/Di
     source_dir="$sub_cand"
 fi
 
-echo "==> Application de la mise a jour dans ${target_dir}..."
+echo "[4/4] Application dans ${target_dir} et restauration des sauvegardes..."
 mkdir -p "$target_dir"
 cp -a "${source_dir}/." "$target_dir/"
 
 if [[ -d "$backup_dir" ]]; then
-    echo "==> Restauration des donnees joueur"
     cp -a "${backup_dir}/." "$target_dir/" 2>/dev/null || true
 fi
 
@@ -320,7 +326,7 @@ rm -f "$0" 2>/dev/null || true
 
 echo ""
 echo "================================================="
-echo " Mise a jour terminee avec succes !"
+echo " Mise a jour terminee : v${previous_version} -> v${target_version} !"
 echo "================================================="
 echo ""
 if [[ -t 0 ]]; then
@@ -334,7 +340,7 @@ WORKER_EOF
 
     chmod +x "$worker_script"
     stop_dinotofu_background_processes "$target_dir" 2>/dev/null || true
-    exec "$worker_script" "$target_dir" "$asset_name" "$asset_url" "$target_version" "$LAUNCH_MODE"
+    exec "$worker_script" "$target_dir" "$asset_name" "$asset_url" "$target_version" "$LAUNCH_MODE" "$previous_version"
 }
 
 run_installer_repair() {
@@ -466,15 +472,28 @@ PY
 )"
         remote_version="$(normalize_version "$remote_tag")"
         if [[ -n "$remote_version" ]] && version_is_older "$local_version" "$remote_version"; then
-            echo "Mise a jour obligatoire disponible : ${local_version} -> ${remote_version}"
-            if apply_launcher_update "$tmp_json" "$INSTALL_DIR" "$remote_version"; then
-                UPDATE_APPLIED="true"
-            elif run_installer_repair; then
-                UPDATE_APPLIED="true"
+            echo ""
+            echo "================================================="
+            echo " Mise a jour disponible : v${local_version} -> v${remote_version}"
+            echo "================================================="
+            do_update="true"
+            if [[ -t 0 ]]; then
+                read -r -p "Voulez-vous mettre a jour maintenant ? (O/n) [Defaut: O] : " update_ans || true
+                if [[ -n "$update_ans" && ! "$update_ans" =~ ^[oOyY]$ ]]; then
+                    do_update="false"
+                    echo "Mise a jour ignoree. Lancement de la version locale v${local_version}..."
+                fi
+            fi
+            if [[ "$do_update" == "true" ]]; then
+                if apply_launcher_update "$tmp_json" "$INSTALL_DIR" "$remote_version" "$local_version"; then
+                    UPDATE_APPLIED="true"
+                elif run_installer_repair; then
+                    UPDATE_APPLIED="true"
+                fi
             fi
         elif [[ -n "$remote_version" ]] && ! installed_runnable_exists; then
-            echo "Installation incomplete : aucun executable local trouve malgre une version a jour. Reparation depuis la release GitHub."
-            if apply_launcher_update "$tmp_json" "$INSTALL_DIR" "$remote_version"; then
+            echo "Installation incomplete : aucun executable local trouve malgre une version a jour. Reparation depuis la release GitHub (v${remote_version})."
+            if apply_launcher_update "$tmp_json" "$INSTALL_DIR" "$remote_version" "$local_version"; then
                 UPDATE_APPLIED="true"
             elif run_installer_repair; then
                 UPDATE_APPLIED="true"

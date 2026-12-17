@@ -3,6 +3,7 @@
 
 #include "core/Console.hpp"
 #include "core/UiLocalizationSystem.hpp"
+#include "diagnostic/RuntimeLog.hpp"
 
 #include "interface/GuiDebugExporter.hpp"
 #include "interface/TerminalColorizer.hpp"
@@ -18,6 +19,7 @@
 #include <algorithm>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <vector>
 #include <cctype>
 #include <cerrno>
@@ -37,6 +39,7 @@
 #else
 #include <unistd.h>
 #include <termios.h>
+#include <sys/ioctl.h>
 #include <sys/select.h>
 #endif
 
@@ -121,55 +124,85 @@ namespace
         return answer == "o" || answer == "oui" || answer == "y" || answer == "yes" || answer == "q" || answer == "quit";
     }
 
-    bool confirmQuitOnInterrupt()
+    bool confirmQuitOnInterrupt(const char* triggerLabel = "Ctrl+C")
     {
+        const bool fromCtrlD = (std::string(triggerLabel) == "Ctrl+D");
         pendingInterruptFlag = 0;
         resetStdinErrorState();
+        RuntimeLog::recordSignal(triggerLabel, "Demande de confirmation d'interruption");
 
-        std::cout << "\n\n[Ctrl+C] Interruption détectée. Quitter Dinotofu ? (o/N) : " << std::flush;
+        std::cout << "\n\n[" << triggerLabel << "] Interruption détectée. Quitter Dinotofu ? (o/N) : " << std::flush;
 
-        std::string answer;
-        bool readOk = false;
+        int consecutivePromptEofs = 0;
+        while (true)
+        {
+            std::string answer;
+            bool readOk = false;
+            errno = 0;
 #if defined(_WIN32)
-        if (std::cin.rdbuf() == originalCinBuffer && isWindowsConsoleHandle(GetStdHandle(STD_INPUT_HANDLE)))
-        {
-            readOk = readUtf8LineFromWindowsConsole(answer);
-        }
-        else
-        {
-            readOk = static_cast<bool>(std::getline(std::cin, answer));
-        }
+            if (std::cin.rdbuf() == originalCinBuffer && isWindowsConsoleHandle(GetStdHandle(STD_INPUT_HANDLE)))
+            {
+                readOk = readUtf8LineFromWindowsConsole(answer);
+            }
+            else
+            {
+                readOk = static_cast<bool>(std::getline(std::cin, answer));
+            }
 #else
-        readOk = static_cast<bool>(std::getline(std::cin, answer));
+            readOk = static_cast<bool>(std::getline(std::cin, answer));
 #endif
+            const int savedErrno = errno;
 
-        if (pendingInterruptFlag != 0)
-        {
-            pendingInterruptFlag = 0;
-            std::cout << "\nFermeture propre demandée (double Ctrl+C).\n" << std::flush;
-            return true;
+            if (pendingInterruptFlag != 0)
+            {
+                pendingInterruptFlag = 0;
+                resetStdinErrorState();
+                RuntimeLog::recordSignal("Ctrl+C", "Recu pendant confirmation : nouvelle demande o/N");
+                std::cout << "\nRéponds par 'o' (quitter) ou 'n' (continuer) : " << std::flush;
+                continue;
+            }
+
+            if (!readOk)
+            {
+                resetStdinErrorState();
+                if (!isUsingInteractiveStdin() || savedErrno == EIO || savedErrno == EBADF)
+                {
+                    RuntimeLog::recordSignal(triggerLabel, "EOF non-interactif ou terminal ferme -> sortie");
+                    return true;
+                }
+                ++consecutivePromptEofs;
+                RuntimeLog::recordSignal("Ctrl+D", "Recu pendant confirmation : ignore (attend o/N)");
+                if (consecutivePromptEofs >= 6)
+                {
+                    RuntimeLog::recordSignal("Ctrl+D", "Terminal ferme detecte apres EOF repetes -> sortie");
+                    return true;
+                }
+                ctrlDProtectionTriggered = true;
+                std::cout << "\n[Ctrl+D] Réponds par 'o' (quitter) ou 'n' (continuer) : " << std::flush;
+                continue;
+            }
+
+            if (!answer.empty() && answer.back() == '\r')
+            {
+                answer.pop_back();
+            }
+
+            if (isYesConfirmation(answer))
+            {
+                RuntimeLog::recordSignal(triggerLabel, "Sortie confirmee par l'utilisateur");
+                std::cout << "Fermeture propre de Dinotofu...\n" << std::flush;
+                return true;
+            }
+
+            cancelledCtrlCOccurred = true;
+            if (fromCtrlD)
+            {
+                ctrlDProtectionTriggered = true;
+            }
+            RuntimeLog::recordSignal(triggerLabel, "Sortie annulee -> reprise");
+            std::cout << "Reprise de la partie.\n> " << std::flush;
+            return false;
         }
-
-        if (!readOk)
-        {
-            resetStdinErrorState();
-            return true;
-        }
-
-        if (!answer.empty() && answer.back() == '\r')
-        {
-            answer.pop_back();
-        }
-
-        if (isYesConfirmation(answer))
-        {
-            std::cout << "Fermeture propre de Dinotofu...\n" << std::flush;
-            return true;
-        }
-
-        cancelledCtrlCOccurred = true;
-        std::cout << "Reprise de la partie.\n> " << std::flush;
-        return false;
     }
 
     void resetConsoleAttributesOnExit()
@@ -912,12 +945,15 @@ void Console::printLine(const std::string& text)
 void Console::useNormalTheme()
 {
     activeConsoleTheme = ConsoleTheme::Normal;
+    TerminalColorizer::setContext(TerminalColorContext::General);
+    TerminalColorizer::clearEnemyNames();
     applyConsoleTheme();
 }
 
 void Console::useCombatTheme()
 {
     activeConsoleTheme = ConsoleTheme::Combat;
+    TerminalColorizer::setContext(TerminalColorContext::Combat);
     applyConsoleTheme();
 }
 
@@ -1075,10 +1111,55 @@ bool Console::isInteractiveArrowMenuAvailable()
 #endif
 }
 
-void Console::handleInteractiveInterruptPrompt()
+void Console::reapplyActiveTheme()
+{
+    applyConsoleTheme();
+}
+
+int Console::terminalWidth()
+{
+#if defined(_WIN32)
+    CONSOLE_SCREEN_BUFFER_INFO csbi{};
+    if (GetConsoleScreenBufferInfo(GetStdHandle(STD_OUTPUT_HANDLE), &csbi) != 0)
+    {
+        const int w = static_cast<int>(csbi.srWindow.Right - csbi.srWindow.Left + 1);
+        if (w >= 40) return w;
+    }
+    return 100;
+#else
+    winsize ws{};
+    if (::ioctl(STDOUT_FILENO, TIOCGWINSZ, &ws) == 0 && ws.ws_col >= 40)
+    {
+        return static_cast<int>(ws.ws_col);
+    }
+    return 100;
+#endif
+}
+
+int Console::terminalHeight()
+{
+#if defined(_WIN32)
+    CONSOLE_SCREEN_BUFFER_INFO csbi{};
+    if (GetConsoleScreenBufferInfo(GetStdHandle(STD_OUTPUT_HANDLE), &csbi) != 0)
+    {
+        const int h = static_cast<int>(csbi.srWindow.Bottom - csbi.srWindow.Top + 1);
+        if (h >= 12) return h;
+    }
+    return 30;
+#else
+    winsize ws{};
+    if (::ioctl(STDOUT_FILENO, TIOCGWINSZ, &ws) == 0 && ws.ws_row >= 12)
+    {
+        return static_cast<int>(ws.ws_row);
+    }
+    return 30;
+#endif
+}
+
+void Console::handleInteractiveInterruptPrompt(bool fromCtrlD)
 {
     pendingInterruptFlag = 1;
-    if (confirmQuitOnInterrupt())
+    if (confirmQuitOnInterrupt(fromCtrlD ? "Ctrl+D" : "Ctrl+C"))
     {
         throw ExitRequested();
     }
@@ -1325,7 +1406,10 @@ bool Console::readLine(std::string& line, bool trimLeadingWhitespace)
                 }
 
                 ctrlDProtectionTriggered = true;
-                std::cout << "\n[Ctrl+D] Fin de saisie ignorée. Utilise 0 / retour pour revenir ou Ctrl+C pour quitter proprement.\n> " << std::flush;
+                if (confirmQuitOnInterrupt("Ctrl+D"))
+                {
+                    throw ExitRequested();
+                }
                 continue;
             }
 

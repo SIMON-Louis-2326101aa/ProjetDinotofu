@@ -1344,23 +1344,40 @@ if (-not $NoUpdateCheck -and (Is-RepoConfigured)) {
         $mustRepairInstall = -not $installationRunnable
 
         if ((Compare-VersionText $localVersion $remoteVersion) -lt 0 -or $mustRepairInstall) {
+            $shouldUpdate = $true
             if ($mustRepairInstall -and (Compare-VersionText $localVersion $remoteVersion) -ge 0) {
                 Write-Warning "Installation incomplete : aucun executable local trouve malgre une version a jour. Reparation depuis la release GitHub."
             }
-
-            $asset = Select-ReleaseAsset -Release $release -Pattern $AssetPattern
-            if ($asset) {
-                Apply-Update -Release $release -Asset $asset
-                $updateApplied = $true
-            }
             else {
-                Write-Warning "Mise a jour ou reparation necessaire, mais aucun asset Windows ne correspond a $AssetPattern."
-                Write-Warning "La release GitHub doit contenir Dinotofu-Windows-v*.zip ou Dinotofu-Windows-v*.7z, pas seulement le ZIP source."
                 Write-Host ""
-                Write-Host "Astuce : Si la mise a jour automatique ne fonctionne pas, tu peux telecharger directement l'archive" -ForegroundColor Cyan
-                Write-Host "depuis GitHub : https://github.com/$Repo/releases/latest" -ForegroundColor Cyan
-                Write-Host "puis la decompresser dans ton dossier ProjetDinotofu." -ForegroundColor Cyan
-                Write-Host ""
+                Write-Host "=================================================" -ForegroundColor Cyan
+                Write-Host " Mise a jour disponible : v$localVersion -> v$remoteVersion" -ForegroundColor Cyan
+                Write-Host "=================================================" -ForegroundColor Cyan
+                try {
+                    $ans = Read-Host "Voulez-vous installer cette mise a jour maintenant ? (O/n) [Defaut: O]"
+                    if (-not [string]::IsNullOrWhiteSpace($ans) -and ($ans.Trim() -notmatch '^[oOyY]')) {
+                        $shouldUpdate = $false
+                        Write-Host "Mise a jour ignoree. Lancement de la version locale v$localVersion..." -ForegroundColor Yellow
+                    }
+                } catch { }
+            }
+
+            if ($shouldUpdate) {
+                $asset = Select-ReleaseAsset -Release $release -Pattern $AssetPattern
+                if ($asset) {
+                    Write-Step "Progression mise a jour : v$localVersion -> v$remoteVersion"
+                    Apply-Update -Release $release -Asset $asset
+                    $updateApplied = $true
+                }
+                else {
+                    Write-Warning "Mise a jour ou reparation necessaire, mais aucun asset Windows ne correspond a $AssetPattern."
+                    Write-Warning "La release GitHub doit contenir Dinotofu-Windows-v*.zip ou Dinotofu-Windows-v*.7z, pas seulement le ZIP source."
+                    Write-Host ""
+                    Write-Host "Astuce : Si la mise a jour automatique ne fonctionne pas, tu peux telecharger directement l'archive" -ForegroundColor Cyan
+                    Write-Host "depuis GitHub : https://github.com/$Repo/releases/latest" -ForegroundColor Cyan
+                    Write-Host "puis la decompresser dans ton dossier ProjetDinotofu." -ForegroundColor Cyan
+                    Write-Host ""
+                }
             }
         }
         else {

@@ -26,11 +26,16 @@ namespace
     constexpr const char* kAllyAnsi = "\033[1;38;5;75m";
     constexpr const char* kAllyAltAnsi = "\033[1;38;5;81m";
     constexpr const char* kEnemyAnsi = "\033[1;91m";
+    constexpr const char* kItemEquipAnsi = "\033[1;38;5;215m";
+    constexpr const char* kMaterialAnsi = "\033[1;38;5;115m";
+    constexpr const char* kConsumableAnsi = "\033[1;38;5;147m";
 
     std::string gPlayerColorId = "cyan";
     std::string gPlayerName;
-    std::vector<std::string> gAllyNames = {"Hestia", "Jean-Michel Test", "Cobaye", "cobaye"};
+    // Active allies only (Cobaye / Jean-Michel Test kept friendly in tutorial/combat; Hestia & recruits only when in team).
+    std::vector<std::string> gAllyNames = {"Jean-Michel Test", "Cobaye", "cobaye"};
     std::vector<std::string> gEnemyNames;
+    TerminalColorContext gActiveContext = TerminalColorContext::General;
 
     struct Span
     {
@@ -58,8 +63,7 @@ namespace
     bool isBuiltInFriendlyName(const std::string& name)
     {
         const std::string low = TextUtils::toLowerUtf8(name);
-        return low == "hestia"
-            || low.find("cobaye") != std::string::npos
+        return low.find("cobaye") != std::string::npos
             || low.find("jean-michel test") != std::string::npos;
     }
 
@@ -376,7 +380,7 @@ namespace
                     i = uEnd;
                     continue;
                 }
-                if (unit == "ca" || unit == "ac" || unit == "défense" || unit == "defense" || unit == "armure" || unit == "bouclier" || unit == "réduction")
+                if (unit == "ca" || unit == "ac" || unit == "défense" || unit == "defense" || unit == "réduction")
                 {
                     spans.push_back({start, uEnd, 78, kDefenseAnsi});
                     i = uEnd;
@@ -401,7 +405,7 @@ namespace
         }
     }
 
-    std::string applySpans(const std::string& text)
+    std::string applySpans(const std::string& text, TerminalColorContext context)
     {
         if (text.empty()) return text;
 
@@ -415,56 +419,90 @@ namespace
         std::vector<Span> spans;
         spans.reserve(16);
 
-        // 1. Entity names (highest priority: Player > Allies/Cobaye/Hestia > Registered Enemies > Hostile Monster Families)
+        // 1. Player name (always colored) & active party allies (only in active team, never in race creation)
         addExactEntitySpans(text, gPlayerName, TerminalColorizer::currentPlayerColorAnsi(), 100, spans);
 
-        const std::string allyColor = (gPlayerColorId == "sky") ? kAllyAltAnsi : kAllyAnsi;
-        for (const std::string& ally : gAllyNames)
+        if (context != TerminalColorContext::CharacterCreation)
         {
-            if (ally != gPlayerName)
+            const std::string allyColor = (gPlayerColorId == "sky") ? kAllyAltAnsi : kAllyAnsi;
+            for (const std::string& ally : gAllyNames)
             {
-                addExactEntitySpans(text, ally, allyColor, 95, spans);
+                if (ally != gPlayerName)
+                {
+                    addExactEntitySpans(text, ally, allyColor, 95, spans);
+                }
             }
         }
-        for (const std::string& enemy : gEnemyNames)
-        {
-            if (enemy != gPlayerName && !isBuiltInFriendlyName(enemy))
-            {
-                addExactEntitySpans(text, enemy, kEnemyAnsi, 92, spans);
-            }
-        }
-        addMonsterFamilySpans(text, lower, spans);
 
-        // 2. Numeric stat + HP gradient spans ("45/100 PV", "PV : 12/100", "+24 PV", "-12 PV", "18 dégâts", "CA 16", "40 XP", "150 PC")
+        // 2. Red enemies ONLY in Combat or Quest contexts (never during race selection or generic menus!)
+        if (context == TerminalColorContext::Combat || context == TerminalColorContext::Quest)
+        {
+            for (const std::string& enemy : gEnemyNames)
+            {
+                if (enemy != gPlayerName && !isBuiltInFriendlyName(enemy))
+                {
+                    addExactEntitySpans(text, enemy, kEnemyAnsi, 92, spans);
+                }
+            }
+            addMonsterFamilySpans(text, lower, spans);
+        }
+
+        // 3. Numeric stat + money + HP gradient spans (money, XP, PV/HP, CA stay consistent across contexts)
         addNumericStatSpans(text, lower, spans);
 
-        // 3. Semantic RPG keywords
+        // 4. Context-specific semantic keywords
         if (lower.size() == text.size())
         {
-            static const std::vector<std::string> kHealWords = {
-                "soin", "soins", "soigne", "soigné", "soignée", "guéri", "guérit",
-                "guérison", "régénère", "régénération", "heal", "healed", "avantage"
-            };
-            static const std::vector<std::string> kCritWords = {
-                "coup critique", "critique", "critical", "désavantage", "desavantage"
-            };
-            static const std::vector<std::string> kDamageWords = {
-                "dégât", "dégâts", "degat", "degats", "damage", "saignement",
-                "empoisonné", "poison", "brûlure", "échec critique"
-            };
-            static const std::vector<std::string> kDefenseWords = {
-                "défense", "defense", "défend", "parade", "paré", "esquive",
-                "esquivé", "bouclier", "armure", "bloqué", "bloque", "protection"
-            };
-            static const std::vector<std::string> kManaWords = {
-                "mana", "arcanique", "sortilège"
-            };
+            if (context == TerminalColorContext::Combat)
+            {
+                static const std::vector<std::string> kHealWords = {
+                    "soin", "soins", "soigne", "soigné", "soignée", "guéri", "guérit",
+                    "guérison", "régénère", "régénération", "heal", "healed", "avantage"
+                };
+                static const std::vector<std::string> kCritWords = {
+                    "coup critique", "critique", "critical", "désavantage", "desavantage"
+                };
+                static const std::vector<std::string> kDamageWords = {
+                    "dégât", "dégâts", "degat", "degats", "damage", "saignement",
+                    "empoisonné", "poison", "brûlure", "échec critique"
+                };
+                // Objects ("bouclier", "armure") intentionally excluded from blue defense action words.
+                static const std::vector<std::string> kDefenseWords = {
+                    "défense", "defense", "défend", "parade", "paré", "esquive",
+                    "esquivé", "bloqué", "bloque", "garde"
+                };
+                static const std::vector<std::string> kManaWords = {
+                    "mana", "arcanique", "sortilège"
+                };
 
-            addKeywordSpans(lower, kCritWords, kOrangeAnsi, 70, spans);
-            addKeywordSpans(lower, kHealWords, kHealAnsi, 65, spans);
-            addKeywordSpans(lower, kDamageWords, kDamageAnsi, 62, spans);
-            addKeywordSpans(lower, kDefenseWords, kDefenseAnsi, 60, spans);
-            addKeywordSpans(lower, kManaWords, kManaAnsi, 55, spans);
+                addKeywordSpans(lower, kCritWords, kOrangeAnsi, 70, spans);
+                addKeywordSpans(lower, kHealWords, kHealAnsi, 65, spans);
+                addKeywordSpans(lower, kDamageWords, kDamageAnsi, 62, spans);
+                addKeywordSpans(lower, kDefenseWords, kDefenseAnsi, 60, spans);
+                addKeywordSpans(lower, kManaWords, kManaAnsi, 55, spans);
+            }
+            else if (context == TerminalColorContext::ShopOrLoot)
+            {
+                // Dedicated item / armor / material / consumable colors ONLY inside shop, inventory, equipment & loot screens.
+                static const std::vector<std::string> kEquipmentWords = {
+                    "épée", "epee", "hache", "dague", "arc", "arbalète", "arbalete",
+                    "lance", "marteau", "bâton", "baton", "baguette", "bouclier",
+                    "armure", "plastron", "tunique", "robe", "casque", "bottes", "cape"
+                };
+                static const std::vector<std::string> kMaterialWords = {
+                    "cuir", "minerai", "lingot", "acier", "herbe", "feuille",
+                    "écaille", "ecaille", "croc", "peau", "poussière", "poussiere",
+                    "cristal", "braise", "noyau", "résidu", "residu"
+                };
+                static const std::vector<std::string> kConsumableWords = {
+                    "potion", "potions", "fiole", "antidote", "baume", "parchemin",
+                    "grimoire", "flèche", "flèches", "carreau", "carreaux"
+                };
+
+                addKeywordSpans(lower, kEquipmentWords, kItemEquipAnsi, 58, spans);
+                addKeywordSpans(lower, kMaterialWords, kMaterialAnsi, 56, spans);
+                addKeywordSpans(lower, kConsumableWords, kConsumableAnsi, 57, spans);
+            }
         }
 
         if (spans.empty()) return text;
@@ -573,9 +611,65 @@ void TerminalColorizer::setPlayerName(const std::string& name)
     gPlayerName = name;
 }
 
+TerminalColorizer::ScopedContext::ScopedContext(TerminalColorContext context)
+    : previous_(gActiveContext)
+{
+    gActiveContext = context;
+}
+
+TerminalColorizer::ScopedContext::~ScopedContext()
+{
+    gActiveContext = previous_;
+}
+
+void TerminalColorizer::setContext(TerminalColorContext context)
+{
+    gActiveContext = context;
+}
+
+TerminalColorContext TerminalColorizer::currentContext()
+{
+    return gActiveContext;
+}
+
+TerminalColorContext TerminalColorizer::inferContextForScreenId(const std::string& screenId)
+{
+    if (screenId.empty()) return gActiveContext;
+    if (screenId.rfind("character.creation", 0) == 0
+        || screenId.find(".race") != std::string::npos
+        || screenId.find("appearance") != std::string::npos)
+    {
+        return TerminalColorContext::CharacterCreation;
+    }
+    if (screenId.rfind("combat.", 0) == 0
+        || screenId.rfind("wave.", 0) == 0
+        || screenId.rfind("boss.", 0) == 0
+        || screenId.rfind("potions.", 0) == 0
+        || screenId.rfind("utility.settings.player_color", 0) == 0)
+    {
+        return TerminalColorContext::Combat;
+    }
+    if (screenId.rfind("shop.", 0) == 0
+        || screenId.rfind("inventory.", 0) == 0
+        || screenId.rfind("equipment.", 0) == 0
+        || screenId.rfind("loot.", 0) == 0
+        || screenId.rfind("craft.", 0) == 0)
+    {
+        return TerminalColorContext::ShopOrLoot;
+    }
+    if (screenId.rfind("quest.", 0) == 0
+        || screenId.rfind("bounty.", 0) == 0)
+    {
+        return TerminalColorContext::Quest;
+    }
+    return gActiveContext == TerminalColorContext::Combat
+        ? TerminalColorContext::Combat
+        : TerminalColorContext::General;
+}
+
 void TerminalColorizer::setAllyNames(const std::vector<std::string>& names)
 {
-    gAllyNames = {"Hestia", "Jean-Michel Test", "Cobaye", "cobaye"};
+    gAllyNames = {"Jean-Michel Test", "Cobaye", "cobaye"};
     for (const std::string& name : names)
     {
         registerAllyName(name);
@@ -590,7 +684,7 @@ void TerminalColorizer::registerAllyName(const std::string& name)
         gAllyNames.push_back(name);
         if (gAllyNames.size() > 28)
         {
-            gAllyNames.erase(gAllyNames.begin() + 4); // preserve Hestia & Cobaye defaults
+            gAllyNames.erase(gAllyNames.begin() + 3); // preserve Cobaye defaults
         }
     }
 }
@@ -625,7 +719,7 @@ void TerminalColorizer::clearEnemyNames()
 void TerminalColorizer::clearAllEntities()
 {
     gPlayerName.clear();
-    gAllyNames = {"Hestia", "Jean-Michel Test", "Cobaye", "cobaye"};
+    gAllyNames = {"Jean-Michel Test", "Cobaye", "cobaye"};
     gEnemyNames.clear();
 }
 
@@ -640,10 +734,10 @@ std::string TerminalColorizer::colorize(const std::string& text)
     {
         return text;
     }
-    return applySpans(text);
+    return applySpans(text, gActiveContext);
 }
 
-std::string TerminalColorizer::colorizeForced(const std::string& text)
+std::string TerminalColorizer::colorizeForced(const std::string& text, TerminalColorContext context)
 {
-    return applySpans(text);
+    return applySpans(text, context);
 }

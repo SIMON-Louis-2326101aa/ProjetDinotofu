@@ -9,7 +9,7 @@
 
 std::string VersionInfo::currentVersion()
 {
-    return "3.70.02";
+    return "3.70.03";
 }
 
 std::string VersionInfo::recreateRecommendedBeforeVersion()

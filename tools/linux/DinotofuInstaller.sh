@@ -24,6 +24,33 @@ for arg in "$@"; do
     esac
 done
 
+# Si double-clique depuis un gestionnaire de fichiers sans terminal, rouvrir dans un vrai terminal visible.
+if [[ ! -t 0 && "$NO_PROMPT" != "true" && "${DINOTOFU_IN_TERMINAL:-0}" != "1" && -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]]; then
+    SELF_PATH="$(readlink -f "${BASH_SOURCE[0]}" 2>/dev/null || echo "${BASH_SOURCE[0]}")"
+    launch_in_terminal() {
+        local term_cmd
+        for term_cmd in konsole kitty alacritty ghostty xfce4-terminal gnome-terminal mate-terminal tilix wezterm foot xterm x-terminal-emulator; do
+            command -v "$term_cmd" >/dev/null 2>&1 || continue
+            case "$term_cmd" in
+                konsole|xfce4-terminal|mate-terminal|tilix|alacritty|xterm|x-terminal-emulator)
+                    exec "$term_cmd" -e env DINOTOFU_IN_TERMINAL=1 bash "$SELF_PATH" "$@"
+                    ;;
+                gnome-terminal)
+                    exec "$term_cmd" -- env DINOTOFU_IN_TERMINAL=1 bash "$SELF_PATH" "$@"
+                    ;;
+                kitty|ghostty|foot)
+                    exec "$term_cmd" env DINOTOFU_IN_TERMINAL=1 bash "$SELF_PATH" "$@"
+                    ;;
+                wezterm)
+                    exec "$term_cmd" start -- env DINOTOFU_IN_TERMINAL=1 bash "$SELF_PATH" "$@"
+                    ;;
+            esac
+        done
+        return 1
+    }
+    launch_in_terminal "$@" || true
+fi
+
 normalize_version() {
     echo "${1#v}" | tr -d '[:space:]'
 }
@@ -372,9 +399,24 @@ PY
         echo "Release trouvee : ${TAG_NAME}"
     fi
 
-    echo "Fichier : ${ASSET_NAME}"
-    echo "Installation finale : ${INSTALL_DIR}"
-    echo "==> Telechargement / copie locale"
+    EXISTING_VER=""
+    if [[ -f "${INSTALL_DIR}/version.txt" ]]; then
+        EXISTING_VER="$(normalize_version "$(cat "${INSTALL_DIR}/version.txt" 2>/dev/null || true)")"
+    fi
+    TARGET_VER="$(normalize_version "${TAG_NAME:-}")"
+    echo ""
+    echo "================================================="
+    if [[ -n "$EXISTING_VER" && -n "$TARGET_VER" ]]; then
+        echo " Dinotofu : mise a jour v${EXISTING_VER} -> v${TARGET_VER}"
+    elif [[ -n "$TARGET_VER" ]]; then
+        echo " Dinotofu : installation v${TARGET_VER}"
+    else
+        echo " Dinotofu : installation"
+    fi
+    echo " Fichier   : ${ASSET_NAME}"
+    echo " Dossier   : ${INSTALL_DIR}"
+    echo "================================================="
+    echo "[1/4] Telechargement / preparation de l'archive..."
     if [[ -n "$LOCAL_ARCHIVE" ]]; then
         ARCHIVE_PATH="$LOCAL_ARCHIVE"
     else
@@ -386,8 +428,8 @@ PY
         curl -L --progress-bar -H "User-Agent: DinotofuInstaller" "$ASSET_URL" -o "$ARCHIVE_PATH"
     fi
 
+    echo "[2/4] Sauvegarde des donnees joueur..."
     if [[ -d "$INSTALL_DIR" ]]; then
-        echo "==> Sauvegarde des donnees joueur"
         for p in assets/saves data/assets/saves saves accounts characters exported_accounts import_accounts; do
             if [[ -e "${INSTALL_DIR}/${p}" ]]; then
                 mkdir -p "${BACKUP_DIR}/$(dirname "$p")"
@@ -396,13 +438,14 @@ PY
         done
     fi
 
-    echo "==> Installation dans ${INSTALL_DIR}"
+    echo "[3/4] Extraction de l'archive..."
     mkdir -p "$INSTALL_DIR"
     extract_archive "$ARCHIVE_PATH" "$EXTRACT_DIR"
     ROOT_DIR="$(find "$EXTRACT_DIR" -mindepth 1 -maxdepth 1 -type d | head -n 1)"
     if [[ -z "$ROOT_DIR" ]]; then
         ROOT_DIR="$EXTRACT_DIR"
     fi
+    echo "[4/4] Application dans ${INSTALL_DIR} et restauration des sauvegardes..."
     cp -a "${ROOT_DIR}/." "$INSTALL_DIR/"
 
     if [[ -d "$BACKUP_DIR" ]]; then

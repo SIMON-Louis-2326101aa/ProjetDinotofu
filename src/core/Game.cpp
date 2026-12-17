@@ -12,6 +12,7 @@
 #include "core/ExchangeTransferSystem.hpp"
 #include "class_system/ClassCatalog.hpp"
 #include "combat/Combat.hpp"
+#include "combat/ally/RecruitedAllyCombatRoster.hpp"
 #include "combat/system/CombatClassSystem.hpp"
 #include "combat/modes/pve/MonsterPveMode.hpp"
 #include "boss/BossCatalog.hpp"
@@ -479,120 +480,164 @@ void Game::run()
         );
     }
 
-    askPlayerName();
-
-    if (!characterLoaded)
+    bool characterSelectionLoop = true;
+    while (characterSelectionLoop)
     {
-        chooseDifficulty();
-        chooseDeathRule();
+        characterSelectionLoop = false;
+        partyPlayers.clear();
+        partyAccountNames.clear();
+        partyDifficulties.clear();
+        partyDeathRules.clear();
+        characterLoaded = false;
+        specialIdentityValidated = false;
+        TerminalColorizer::clearAllEntities();
 
-        if (!specialIdentityValidated)
+        askPlayerName();
+
+        if (!characterLoaded)
         {
-            choosePlayerRace();
-            choosePlayerAppearance();
+            chooseDifficulty();
+            chooseDeathRule();
+
+            if (!specialIdentityValidated)
+            {
+                choosePlayerRace();
+                choosePlayerAppearance();
+            }
+
+            choosePlayerClass();
         }
 
-        choosePlayerClass();
+        const std::vector<std::string> titlesBeforeLaunch = mainPlayer.getTitles();
+        mainPlayer.grantTitle("Bienvenue dans Dinotofu");
+        mainPlayer.grantTitle("Voix du terminal");
+
+        std::vector<std::string> newLaunchTitles;
+        for (const std::string& title : mainPlayer.getTitles())
+        {
+            if (std::find(titlesBeforeLaunch.begin(), titlesBeforeLaunch.end(), title) == titlesBeforeLaunch.end())
+            {
+                newLaunchTitles.push_back(title);
+            }
+        }
+
+        if (!newLaunchTitles.empty())
+        {
+            std::vector<std::string> lines;
+            lines.push_back("Le registre a reconnu ce lancement de session.");
+            for (const std::string& title : newLaunchTitles)
+            {
+                lines.push_back("Titre obtenu : " + title + ".");
+            }
+            lines.push_back("Rappel : les titres équipés restent surtout lore/dialogues/réputation, avec bonus très faibles.");
+            MessageScreen::show("TITRES DE SESSION", "titles.session.launch", lines, false);
+            saveCurrentProgress("Titres de lancement");
+        }
+
+        configurePartyMode();
+
+        // Demande de répartition / synchronisation des attributs D&D juste après toutes les sélections,
+        // et avant d'entrer dans le menu principal (valable création ET chargement).
         AttributeMenu::runInitialRollIfNeeded(mainPlayer);
-    }
-
-    const std::vector<std::string> titlesBeforeLaunch = mainPlayer.getTitles();
-    mainPlayer.grantTitle("Bienvenue dans Dinotofu");
-    mainPlayer.grantTitle("Voix du terminal");
-
-    std::vector<std::string> newLaunchTitles;
-    for (const std::string& title : mainPlayer.getTitles())
-    {
-        if (std::find(titlesBeforeLaunch.begin(), titlesBeforeLaunch.end(), title) == titlesBeforeLaunch.end())
+        if (!characterLoaded)
         {
-            newLaunchTitles.push_back(title);
+            saveCurrentProgress("Attributs D&D initiaux");
         }
-    }
 
-    if (!newLaunchTitles.empty())
-    {
-        std::vector<std::string> lines;
-        lines.push_back("Le registre a reconnu ce lancement de session.");
-        for (const std::string& title : newLaunchTitles)
+        TerminalColorizer::setPlayerName(mainPlayer.getName());
         {
-            lines.push_back("Titre obtenu : " + title + ".");
+            std::vector<std::string> activeAllies;
+            for (const Player& member : partyPlayers)
+            {
+                activeAllies.push_back(member.getName());
+            }
+            for (const RecruitedAllyCombatSupport& recruit : RecruitedAllyCombatRoster::collectActive(mainPlayer))
+            {
+                activeAllies.push_back(recruit.name);
+            }
+            if (mainPlayer.getHestiaStoryState().rescued && mainPlayer.getHestiaStoryState().residence == "active_party")
+            {
+                activeAllies.push_back("Hestia");
+            }
+            TerminalColorizer::setAllyNames(activeAllies);
         }
-        lines.push_back("Rappel : les titres équipés restent surtout lore/dialogues/réputation, avec bonus très faibles.");
-        MessageScreen::show("TITRES DE SESSION", "titles.session.launch", lines, false);
-        saveCurrentProgress("Titres de lancement");
-    }
+        LegacyAndScarSystem::syncLocalTombRumorsForCity(mainPlayer, accountName);
 
-    configurePartyMode();
-    TerminalColorizer::setPlayerName(mainPlayer.getName());
-    {
-        std::vector<std::string> activeAllies;
-        for (const Player& member : partyPlayers)
+        bool sessionOpen = true;
+        while (sessionOpen)
         {
-            activeAllies.push_back(member.getName());
-        }
-        TerminalColorizer::setAllyNames(activeAllies);
-    }
-    LegacyAndScarSystem::syncLocalTombRumorsForCity(mainPlayer, accountName);
-
-    bool sessionOpen = true;
-    while (sessionOpen)
-    {
-        try
-        {
-            chooseGameMode();
-            if (Console::consumeCancelledCtrlCFlag())
+            try
             {
-                mainPlayer.grantTitle("J'ai failli quitter... non finalement");
-            }
-            if (Console::consumeCtrlDProtectedFlag())
-            {
-                mainPlayer.grantTitle("Pas de spam ici");
-            }
-            if (Console::consumeArrowNavigationUsedFlag())
-            {
-                mainPlayer.grantTitle("Maître des flèches (du clavier)");
-            }
-            displaySelectedMode();
-            launchSelectedMode();
-            if (Console::consumeCancelledCtrlCFlag())
-            {
-                mainPlayer.grantTitle("J'ai failli quitter... non finalement");
-            }
-            if (Console::consumeCtrlDProtectedFlag())
-            {
-                mainPlayer.grantTitle("Pas de spam ici");
-            }
-            if (Console::consumeArrowNavigationUsedFlag())
-            {
-                mainPlayer.grantTitle("Maître des flèches (du clavier)");
-            }
-            sessionOpen = false;
-        }
-        catch (const ReturnToActivityMenuRequest&)
-        {
-            Console::clear();
-            MessageScreen::show(
-                "BIENVENUE DANS DINOTOFU",
-                "game.return.activity_menu",
+                chooseGameMode();
+                if (Console::consumeCancelledCtrlCFlag())
                 {
-                    "Progression sauvegardée.",
-                    "Retour au Menu de voyage.",
-                    "Le personnage reste chargé : cet écran ne recrée pas le personnage."
-                },
-                false
-            );
-        }
-        catch (const QuitGameRequest&)
-        {
-            sessionOpen = false;
-        }
-        catch (const Console::ExitRequested&)
-        {
-            if (!accountName.empty() && !mainPlayer.getName().empty())
-            {
-                saveCurrentProgress("Sortie demandée");
+                    mainPlayer.grantTitle("J'ai failli quitter... non finalement");
+                }
+                if (Console::consumeCtrlDProtectedFlag())
+                {
+                    mainPlayer.grantTitle("Pas de spam ici");
+                }
+                if (Console::consumeArrowNavigationUsedFlag())
+                {
+                    mainPlayer.grantTitle("Maître des flèches (du clavier)");
+                }
+                displaySelectedMode();
+                launchSelectedMode();
+                if (Console::consumeCancelledCtrlCFlag())
+                {
+                    mainPlayer.grantTitle("J'ai failli quitter... non finalement");
+                }
+                if (Console::consumeCtrlDProtectedFlag())
+                {
+                    mainPlayer.grantTitle("Pas de spam ici");
+                }
+                if (Console::consumeArrowNavigationUsedFlag())
+                {
+                    mainPlayer.grantTitle("Maître des flèches (du clavier)");
+                }
+                sessionOpen = false;
             }
-            sessionOpen = false;
+            catch (const ReturnToActivityMenuRequest&)
+            {
+                Console::clear();
+                MessageScreen::show(
+                    "BIENVENUE DANS DINOTOFU",
+                    "game.return.activity_menu",
+                    {
+                        "Progression sauvegardée.",
+                        "Retour au Menu de voyage.",
+                        "Le personnage reste chargé : cet écran ne recrée pas le personnage."
+                    },
+                    false
+                );
+            }
+            catch (const ReturnToCharacterSelectionRequest&)
+            {
+                Console::clear();
+                MessageScreen::show(
+                    "CHANGEMENT DE PERSONNAGE",
+                    "game.return.character_selection",
+                    {
+                        "Progression sauvegardée.",
+                        "Tu te désincarnes proprement et retournes à la sélection des personnages."
+                    },
+                    false
+                );
+                sessionOpen = false;
+                characterSelectionLoop = true;
+            }
+            catch (const QuitGameRequest&)
+            {
+                sessionOpen = false;
+            }
+            catch (const Console::ExitRequested&)
+            {
+                if (!accountName.empty() && !mainPlayer.getName().empty())
+                {
+                    saveCurrentProgress("Sortie demandée");
+                }
+                sessionOpen = false;
+            }
         }
     }
 }

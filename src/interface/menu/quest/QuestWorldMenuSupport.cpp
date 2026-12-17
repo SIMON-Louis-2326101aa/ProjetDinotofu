@@ -13,6 +13,7 @@
 #include "core/Random.hpp"
 #include "quest/QuestCatalog.hpp"
 #include "quest/IntercityQuestSystem.hpp"
+#include "quest/LocalizedQuestChainSystem.hpp"
 #include "item/material/MaterialCatalog.hpp"
 #include "item/inventory/CarryLoadSystem.hpp"
 #include "entity/MonsterCatalog.hpp"
@@ -809,7 +810,16 @@ int total = player.getCanonicalJournalCategoryTotal(category.id);
             screen.addBackOption("Retour", "quest.city_hub.menu.back");
             screen.addOption(90, "Résumé de la ville", "Identité locale, ressources, stocks, bâtiments et conditions.", true, "quest.city_hub.summary");
             screen.addOption(91, "Boutiques et comptoirs", "Accès unique : catégories rapides ou liste complète sans doublon.", true, "quest.city_hub.shops.shortcut");
-            screen.addOption(92, "Rencontres en ville & Relations", "Croiser les habitants, rencontrer de nouveaux visages, découvrir leurs affinités et préparer la Bague de Lien avant même d'acheter une maison.", true, "quest.city_hub.social_encounters");
+            screen.addOption(92, "Rencontres en ville & Relations", "Croiser les habitants, rencontrer de nouveaux visages et découvrir leurs affinités.", true, "quest.city_hub.social_encounters");
+            {
+                const int availChains = LocalizedQuestChainSystem::availableChainCountInCity(player, city->getId());
+                const std::string chainBadge = availChains > 0
+                    ? (" (" + std::to_string(availChains) + " disponible(s))")
+                    : "";
+                screen.addOption(93, "Histoires locales & Chaînes de quêtes" + chainBadge,
+                    "Mini-arcs en 3-4 étapes propres à " + city->getName() + " avec choix durables et plusieurs issues.",
+                    true, "quest.city_hub.localized_chains");
+            }
             for (std::size_t i = 0; i < buildings.size(); ++i)
             {
                 const CityBuildingPreview& building = buildings[i];
@@ -833,6 +843,11 @@ int total = player.getCanonicalJournalCategoryTotal(category.id);
             if (choice == 92)
             {
                 openCitySocialEncountersMenu(player, city->getId());
+                continue;
+            }
+            if (choice == 93)
+            {
+                LocalizedQuestChainSystem::openCityQuestChainsMenu(player, city->getId());
                 continue;
             }
             if (choice < 1 || choice > static_cast<int>(buildings.size())) continue;
@@ -1048,8 +1063,8 @@ int total = player.getCanonicalJournalCategoryTotal(category.id);
             const RomanceSearchMode romMode = AdventurerRecruitPoolSystem::romanceSearchMode(player);
             rom.addLine("Recherche de couple : " + AdventurerRecruitPoolSystem::romanceSearchModeLabel(romMode)
                 + (AdventurerRecruitPoolSystem::canEnableRomanceSearch(player)
-                    ? (player.getLevel() >= HomeLifeAndRomanceSystem::MinLevelForMarriage ? "." : " (flirts ouverts ; mariage débloqué au niveau 30).")
-                    : " (flirts au niveau 25, mariage au niveau 30)."));
+                    ? "."
+                    : " (déblocable au niveau 25)."));
             if (!player.getHomeState().npcSpouseName.empty())
             {
                 rom.addLine("Conjoint actuel au foyer : " + player.getHomeState().npcSpouseName + ".");

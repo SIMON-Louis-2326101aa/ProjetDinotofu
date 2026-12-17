@@ -2,7 +2,10 @@
 #include "core/Console.hpp"
 #include "core/TextUtils.hpp"
 #include "core/UiLocalizationSystem.hpp"
+#include "diagnostic/RuntimeLog.hpp"
+#include "entity/Player.hpp"
 #include "interface/TerminalColorizer.hpp"
+#include "progression/DndSystem.hpp"
 
 #include <cassert>
 #include <chrono>
@@ -230,6 +233,65 @@ int main()
         TerminalColorizer::registerEnemyName("Jean-Michel Test");
         const std::string cobayeLine = TerminalColorizer::colorizeForced("Jean-Michel Test encaisse le choc.");
         assert(cobayeLine.find("\033[1;38;5;75mJean-Michel Test\033[22;97m") != std::string::npos);
+
+        // Verify context-aware rules:
+        // - CharacterCreation: never color monster races red or 'bouclier' blue.
+        TerminalColorizer::clearAllEntities();
+        TerminalColorizer::setPlayerName("FireFlight");
+        const std::string raceLine = TerminalColorizer::colorizeForced(
+            "Slime éveillé / Gobelin / Orc / Hestia / bouclier en bois",
+            TerminalColorContext::CharacterCreation
+        );
+        assert(raceLine.find("\033[1;91m") == std::string::npos);
+        assert(raceLine.find("\033[1;38;5;75m") == std::string::npos);
+        assert(raceLine.find("\033[1;94m") == std::string::npos);
+
+        // - General: Hestia is NOT colored blue unless registered in active party; 'bouclier' is NOT blue.
+        const std::string generalLine = TerminalColorizer::colorizeForced(
+            "FireFlight parle à Hestia pour 120 PC avec un bouclier.",
+            TerminalColorContext::General
+        );
+        assert(generalLine.find("\033[1;93mFireFlight\033[22;97m") != std::string::npos);
+        assert(generalLine.find("\033[1;93m120 PC\033[22;97m") != std::string::npos);
+        assert(generalLine.find("\033[1;38;5;75mHestia") == std::string::npos);
+        assert(generalLine.find("\033[1;94mbouclier") == std::string::npos);
+
+        // - ShopOrLoot: distinct item/material/consumable colors apply ONLY in ShopOrLoot context.
+        const std::string shopLine = TerminalColorizer::colorizeForced(
+            "Bouclier en cuir + Potion pour 250 PC",
+            TerminalColorContext::ShopOrLoot
+        );
+        assert(shopLine.find("\033[1;38;5;215mBouclier\033[22;97m") != std::string::npos);
+        assert(shopLine.find("\033[1;38;5;115mcuir\033[22;97m") != std::string::npos);
+        assert(shopLine.find("\033[1;38;5;147mPotion\033[22;97m") != std::string::npos);
+        assert(shopLine.find("\033[1;93m250 PC\033[22;97m") != std::string::npos);
+
+        // Verify silent RuntimeLog input/signal/action hooks + D&D early respec (< lv3) + AskEachShot stance.
+        RuntimeLog::recordInput("key", "Up", "test.screen");
+        RuntimeLog::recordSignal("Ctrl+D", "test");
+        RuntimeLog::recordAction("menu_choice", "test -> 1");
+        {
+            Player rookie;
+            assert(rookie.getLevel() == 1);
+            std::vector<int> pool = {15, 14, 13, 12, 10, 9};
+            DndSystem::saveInitialStatPool(rookie, pool);
+            assert(DndSystem::savedInitialStatPool(rookie) == pool);
+            std::vector<std::string> logLines;
+            DndAttributes initAttrs = DndSystem::autoAssignInitialAttributes(pool, rookie.getRace(), rookie.getType());
+            assert(DndSystem::finalizeInitialAttributes(rookie, initAttrs, logLines));
+            assert(DndSystem::canReallocateInitialAttributes(rookie));
+            DndAttributes swapped;
+            swapped.setValues(10, 15, 12, 14, 13, 9);
+            assert(DndSystem::reallocateInitialAttributes(rookie, swapped, logLines));
+            assert(rookie.getAttributes().getDexterity() == 15);
+            while (rookie.getLevel() < 3)
+            {
+                rookie.gainExperience(1000);
+            }
+            assert(!DndSystem::canReallocateInitialAttributes(rookie));
+            DndSystem::setBowDrawStance(rookie, BowDrawStance::AskEachShot);
+            assert(DndSystem::bowDrawStanceFor(rookie) == BowDrawStance::AskEachShot);
+        }
 
         // Verify preference persistence round-trip in global_preferences.json.
         const std::filesystem::path tempPrefDir = "/tmp/dinotofu_color_pref_test";

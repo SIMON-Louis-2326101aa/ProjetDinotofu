@@ -66,6 +66,9 @@ public:
     static void clear();
     static void useNormalTheme();
     static void useCombatTheme();
+    static void reapplyActiveTheme();
+    static int terminalWidth();
+    static int terminalHeight();
     static void pauseSeconds(int seconds);
     static void waitForEnter();
 
@@ -95,9 +98,9 @@ public:
     // FR: Lit une touche en mode temporaire non-canonique (flèches, Entrée, Retour arrière, Échap, caractères, Ctrl+C/D).
     static ConsoleMenuKey readInteractiveMenuKey(char& outChar);
 
-    // EN: Runs the standard Ctrl+C quit confirmation prompt in canonical mode; throws ExitRequested if confirmed.
-    // FR: Lance la confirmation standard Ctrl+C en mode canonique ; lève ExitRequested si confirmée.
-    static void handleInteractiveInterruptPrompt();
+    // EN: Runs the unified Ctrl+C / Ctrl+D quit confirmation prompt in canonical mode; throws ExitRequested if confirmed.
+    // FR: Lance la confirmation unifiée Ctrl+C / Ctrl+D en mode canonique ; lève ExitRequested si confirmée.
+    static void handleInteractiveInterruptPrompt(bool fromCtrlD = false);
 
     // EN: Triggers the standard Ctrl+D anti-spam message and tracks the easter-egg flag.
     // FR: Déclenche la protection anti-spam Ctrl+D et note le drapeau associé.

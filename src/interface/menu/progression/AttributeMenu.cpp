@@ -119,13 +119,17 @@ namespace
             "attributes.bonus_class_100"
         );
 
-        const BowDrawStance bowStance = DndSystem::bowDrawStanceFor(player);
+        const bool canEarlyRespec = DndSystem::canReallocateInitialAttributes(player);
         screen.addOption(
             10,
-            "Posture de tir à l'arc : " + std::string(bowStance == BowDrawStance::PreciseAim ? "Tir précis" : "Tir tendu"),
-            DndSystem::bowDrawStanceLabel(bowStance) + " (cliquer pour basculer).",
-            true,
-            "attributes.bow_stance"
+            canEarlyRespec
+                ? "Re-répartir mes attributs de départ (gratuit avant niv. 3)"
+                : "Re-répartir les attributs de départ [verrouillé dès le niv. 3]",
+            canEarlyRespec
+                ? "Permet de replacer tes 6 jets initiaux (et récupérer tes points dépensés) en cas d'erreur avant d'atteindre le niveau 3."
+                : "Disponible uniquement tant que ton personnage n'a pas atteint le niveau 3 (ensuite utilise l'échange tous les 20 niveaux).",
+            canEarlyRespec,
+            "attributes.early_respec"
         );
 
         return screen;
@@ -202,9 +206,12 @@ namespace
         DndSystem::chooseLevel50BonusClass(player, choices[static_cast<std::size_t>(pick - 1)], lines);
         MessageScreen::show("CLASSE BONUS NIVEAU 50", "attributes.bonus50.result", lines);
     }
-    void runInteractiveInitialRoll(Player& player, Random& random)
+    DndAttributes askAttributeAssignmentForPool(
+        const Player& player,
+        const std::vector<int>& pool,
+        const std::string& screenTitle
+    )
     {
-        const std::vector<int> pool = DndSystem::rollInitialStatPool(random);
         std::string poolText;
         for (std::size_t i = 0; i < pool.size(); ++i)
         {
@@ -212,7 +219,7 @@ namespace
             poolText += std::to_string(pool[i]);
         }
 
-        MenuScreen modeScreen("TIRAGE INITIAL DES ATTRIBUTS D&D", "attributes.initial_roll.mode");
+        MenuScreen modeScreen(screenTitle, "attributes.initial_roll.mode");
         modeScreen.addLine("Tes 6 jets 4d6 équilibrés (triés) : " + poolText + ".");
         modeScreen.addLine(DndSystem::raceAttributeModifiers(player.getRace()).summary);
         modeScreen.addLine(DndSystem::classAttributeModifiers(player.getType()).summary);
@@ -224,51 +231,72 @@ namespace
         const int mode = TerminalInterface::askMenuChoiceFromOptions(modeScreen, "Choisis comment répartir tes 6 jets.");
         Console::clear();
 
-        DndAttributes finalAttrs;
         if (mode == 2)
         {
-            finalAttrs = DndSystem::autoAssignInitialAttributes(pool, player.getRace(), player.getType());
+            return DndSystem::autoAssignInitialAttributes(pool, player.getRace(), player.getType());
         }
-        else
+
+        std::vector<int> assigned(6, 10);
+        std::vector<bool> taken(6, false);
+        for (std::size_t step = 0; step < pool.size(); ++step)
         {
-            std::vector<int> assigned(6, 10);
-            std::vector<bool> taken(6, false);
-            for (std::size_t step = 0; step < pool.size(); ++step)
+            const int val = pool[step];
+            MenuScreen pickScreen("PLACER LE JET : " + std::to_string(val), "attributes.initial_roll.assign");
+            pickScreen.addLine("Jet " + std::to_string(step + 1) + "/6 à placer : " + std::to_string(val) + " (avant bonus/malus de race et classe).");
+            pickScreen.addLine(DndSystem::raceAttributeModifiers(player.getRace()).summary);
+            pickScreen.addLine(DndSystem::classAttributeModifiers(player.getType()).summary);
+            for (int i = 0; i < 6; ++i)
             {
-                const int val = pool[step];
-                MenuScreen pickScreen("PLACER LE JET : " + std::to_string(val), "attributes.initial_roll.assign");
-                pickScreen.addLine("Jet " + std::to_string(step + 1) + "/6 à placer : " + std::to_string(val) + " (avant bonus/malus de race et classe).");
-                pickScreen.addLine(DndSystem::raceAttributeModifiers(player.getRace()).summary);
-                pickScreen.addLine(DndSystem::classAttributeModifiers(player.getType()).summary);
-                for (int i = 0; i < 6; ++i)
-                {
-                    const std::string label = DndAttributes::getChoiceName(i + 1)
-                        + (taken[static_cast<std::size_t>(i)]
-                            ? (" [déjà reçu : " + std::to_string(assigned[static_cast<std::size_t>(i)]) + "]")
-                            : " [libre]");
-                    pickScreen.addOption(
-                        i + 1,
-                        label,
-                        DndAttributes::getChoiceDescription(i + 1),
-                        !taken[static_cast<std::size_t>(i)],
-                        "attributes.initial_roll.slot." + std::to_string(i + 1)
-                    );
-                }
-                const int slot = TerminalInterface::askMenuChoiceFromOptions(pickScreen, "Choisis un attribut libre.");
-                Console::clear();
-                if (slot >= 1 && slot <= 6 && !taken[static_cast<std::size_t>(slot - 1)])
-                {
-                    assigned[static_cast<std::size_t>(slot - 1)] = val;
-                    taken[static_cast<std::size_t>(slot - 1)] = true;
-                }
+                const std::string label = DndAttributes::getChoiceName(i + 1)
+                    + (taken[static_cast<std::size_t>(i)]
+                        ? (" [déjà reçu : " + std::to_string(assigned[static_cast<std::size_t>(i)]) + "]")
+                        : " [libre]");
+                pickScreen.addOption(
+                    i + 1,
+                    label,
+                    DndAttributes::getChoiceDescription(i + 1),
+                    !taken[static_cast<std::size_t>(i)],
+                    "attributes.initial_roll.slot." + std::to_string(i + 1)
+                );
             }
-            finalAttrs = DndSystem::buildSpawnAttributesFromAssignedPool(assigned, player.getRace(), player.getType());
+            const int slot = TerminalInterface::askMenuChoiceFromOptions(pickScreen, "Choisis un attribut libre.");
+            Console::clear();
+            if (slot >= 1 && slot <= 6 && !taken[static_cast<std::size_t>(slot - 1)])
+            {
+                assigned[static_cast<std::size_t>(slot - 1)] = val;
+                taken[static_cast<std::size_t>(slot - 1)] = true;
+            }
         }
+        return DndSystem::buildSpawnAttributesFromAssignedPool(assigned, player.getRace(), player.getType());
+    }
+
+    void runInteractiveInitialRoll(Player& player, Random& random)
+    {
+        const std::vector<int> pool = DndSystem::rollInitialStatPool(random);
+        DndSystem::saveInitialStatPool(player, pool);
+        const DndAttributes finalAttrs = askAttributeAssignmentForPool(player, pool, "TIRAGE INITIAL DES ATTRIBUTS D&D");
 
         std::vector<std::string> lines;
         DndSystem::finalizeInitialAttributes(player, finalAttrs, lines);
         DndSystem::ensureInitialRollAndRetroactivePoints(player, random, lines);
+        lines.push_back("Astuce : tu pourras encore replacer ces attributs gratuitement depuis Personnage > Attributs tant que tu n'as pas atteint le niveau 3.");
         MessageScreen::show("ATTRIBUTS DE DÉPART GRAVÉS", "attributes.initial_roll.done", lines);
+    }
+
+    void runEarlyAttributeReallocation(Player& player)
+    {
+        if (!DndSystem::canReallocateInitialAttributes(player))
+        {
+            MessageScreen::show("RÉATTRIBUTION VERROUILLÉE", "attributes.early_respec.locked", {
+                "La réattribution gratuite des attributs initiaux n'est disponible qu'avant le niveau 3."
+            });
+            return;
+        }
+        const std::vector<int> pool = DndSystem::savedInitialStatPool(player);
+        const DndAttributes reassigned = askAttributeAssignmentForPool(player, pool, "RE-RÉPARTIR MES ATTRIBUTS (AVANT NIV. 3)");
+        std::vector<std::string> lines;
+        DndSystem::reallocateInitialAttributes(player, reassigned, lines);
+        MessageScreen::show("ATTRIBUTS REPLACÉS", "attributes.early_respec.done", lines);
     }
 }
 
@@ -332,13 +360,7 @@ void AttributeMenu::open(Player& player)
 
         if (choice == 10)
         {
-            const BowDrawStance nextStance = DndSystem::bowDrawStanceFor(player) == BowDrawStance::PowerDraw
-                ? BowDrawStance::PreciseAim
-                : BowDrawStance::PowerDraw;
-            DndSystem::setBowDrawStance(player, nextStance);
-            MessageScreen::show("POSTURE DE TIR", "attributes.bow_stance.done", {
-                "Nouvelle posture d'arc : " + DndSystem::bowDrawStanceLabel(nextStance) + "."
-            });
+            runEarlyAttributeReallocation(player);
             continue;
         }
 

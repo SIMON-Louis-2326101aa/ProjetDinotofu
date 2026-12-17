@@ -21,10 +21,14 @@
 #include "item/weapon/WeaponType.hpp"
 #include "item/inventory/CarryLoadSystem.hpp"
 #include "story/HestiaSoulArtifactSystem.hpp"
+#include "core/Console.hpp"
 #include "interface/TerminalColorizer.hpp"
+#include "interface/TerminalInterface.hpp"
 #include "interface/menu/common/MessageScreen.hpp"
+#include "interface/model/MenuScreen.hpp"
 
 #include <iostream>
+#include <memory>
 #include <sstream>
 #include <ostream>
 #include <algorithm>
@@ -772,6 +776,23 @@ void CombatAttack::executeBoostedAttack(
         {
             rawDamage = std::max(1, rawDamage * 112 / 100);
         }
+    }
+
+    std::unique_ptr<DndSystem::BowDrawStanceOverrideGuard> shotBowStanceGuard;
+    if (attackingPlayerIdentity != nullptr
+        && (dynamic_cast<Monster*>(&defender) != nullptr || dynamic_cast<Boss*>(&defender) != nullptr)
+        && attackingPlayerIdentity->hasEquippedWeapon()
+        && DndSystem::rangedWeaponStyle(attackingPlayerIdentity->getEquippedWeapon()) == RangedWeaponStyle::BowTension
+        && DndSystem::bowDrawStanceFor(*attackingPlayerIdentity) == BowDrawStance::AskEachShot
+        && Console::isInteractiveArrowMenuAvailable())
+    {
+        MenuScreen stanceScreen("POSTURE DE TIR À L'ARC", "combat.bow.stance_choice");
+        stanceScreen.addSubtitle("Arme : " + attackingPlayerIdentity->getEquippedWeapon().getName());
+        stanceScreen.addOption(1, "Tir précis (visée DEX pure)", "Meilleure précision, dégâts points faibles modérés.", true, "combat.bow.precise");
+        stanceScreen.addOption(2, "Tir tendu (puissance FOR/DEX)", "Compromis -DEX/4 précision contre +FOR/2 dégâts de tension.", true, "combat.bow.power");
+        const int stancePick = TerminalInterface::askMenuChoiceFromOptions(stanceScreen, "Choisis le mode de tir.");
+        const BowDrawStance chosen = (stancePick == 1) ? BowDrawStance::PreciseAim : BowDrawStance::PowerDraw;
+        shotBowStanceGuard = std::make_unique<DndSystem::BowDrawStanceOverrideGuard>(chosen);
     }
 
     std::vector<std::string> dndHitNotes;

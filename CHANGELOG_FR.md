@@ -1,5 +1,27 @@
 # Journal des modifications Dinotofu   
 
+## V3.70.03 — Ergonomie terminal (pagination auto 0-9, redessin sur place, couleurs contextuelles, Ctrl+C/Ctrl+D unifiés), guidage Dinotofu, 12 chaînes de quêtes locales et consolidation P0   
+
+- **Navigation terminal, pagination automatique 0-9 et signaux (`TerminalInterface`, `Console`, `TerminalColorizer`, `RuntimeLog`)** :   
+  - Surlignage discret (` >> ` cyan + fond gris charbon) et redessin sur place des menus (`\r\033[<N>A\033[J`, ou `\033[H\033[J` sur fenêtre réduite) préservant les infos affichées au-dessus sans spammer l'historique du terminal.   
+  - Pagination automatique globale pour tout menu dépassant 9 choix réguliers : choix normaux toujours numérotés de `1` à `9` par page, `0` conservé en retour, gros numéros spéciaux intacts, boutons sélectionnables `[<] Page précédente` / `[>] Page suivante` + flèches Gauche/Droite strictement limitées aux menus paginés.   
+  - Unification `Ctrl+D` = `Ctrl+C` (même confirmation `(o/N)` + blocage anti-contournement si `Ctrl+D` ou `Ctrl+C` est pressé pendant la demande).   
+  - Couleurs contextuelles (`General`, `Combat`, `ShopOrLoot`, `CharacterCreation`, `Quest`) : bleu allié réservé aux membres réellement actifs de l'équipe, rouge ennemi/monstres uniquement en combat/quête, couleurs dédiées équipement/matériau/consommable en boutique/butin.   
+  - Journal technique silencieux (`logs/dinotofu_session_latest.txt` : entrées clavier, signaux, actions) + export de **rapport de diagnostic anonymisé** sans sauvegardes privées, noms ni spoilers.   
+- **Paramètres, D&D, inspection détaillée et confort joueur (`GameSettingsAndGuideMenu`, `Game`, `AttributeMenu`, `DndSystem`, `CombatAttack`, `ShopMenu`, `InventoryDisplay`, `InventorySelection`)** :   
+  - Sous-menus directs avec marqueur `[actif]` pour tous les réglages multi-valeurs ; option `Sauvegarder et se désincarner (changer de personnage)` dans Sauvegarde ; suppression des spoilers de mariage/flirt dans les réglages et rencontres avant déblocage.   
+  - Demande des attributs D&D déclenchée juste après toutes les sélections et avant le menu principal ; **réattribution gratuite** des 6 tirages d'attributs tant que le niveau 3 n'est pas atteint.   
+  - Posture de tir à l'arc déplacée hors d'Attributs vers `Paramètres`, avec nouveau mode **`Demander à chaque tir`**.   
+  - Écran `Inspecter en détail` enrichi en boutique et inventaire (comparaison vs arme/armure équipée, modificateurs économiques détaillés, durabilité en %, valeur unitaire et totale du lot).   
+  - Nettoyage des mentions « retour bêta » hors-RP et transformation du **Compagnon Dinotofu** en menu interactif avec **« Que puis-je faire maintenant ? (3 pistes adaptées) »**.   
+- **Contenu & consolidation P0 (`LocalizedQuestChainSystem`, `QuestWorldMenuSupport`, `ShopTransactionSystem`, `docs/SYSTEMES_PREVUS.txt`, `EndToEndProgressionAndSaveIntegrityTest`)** :   
+  - Ajout de **12 chaînes de quêtes locales en 3-4 étapes** réparties sur les 10 villes, avec jets D&D + voies alternatives, 2 issues durables par arc et traces persistantes dans le journal canonique (schéma 26 conservé, sans répétition infinie).   
+  - Garde-fou anti-arbitrage sur la revente des matériaux et consommables, réconciliation complète de `docs/SYSTEMES_PREVUS.txt` à `V3.70.03` et ajout du test automatisé end-to-end 1 -> 15 -> 30 -> 50 + intégrité save/load.   
+- **Installateurs & mise à jour Linux / Windows (`DinotofuInstaller.sh`, `Lancer-Dinotofu.sh`, `DinotofuLauncher.sh`, `DinotofuLauncher.ps1`)** :   
+  - Ouverture automatique dans un terminal graphique lors d'un double-clic sous Linux, confirmation `O/n` avant mise à jour (plus imposée), affichage `v<locale> -> v<cible>` et progression `[1/4]` à `[4/4]`.   
+
+---   
+
 ## V3.70.02 — Audit des titres (624 uniques, alias sans perte, déclencheurs câblés), correctifs headers Ubuntu 22.04 et accélération CI / releases   
 
 - **Catalogue de titres porté de 607 à 624 titres uniques (`TitleCatalog`, `TitleProgressSystem`, `Player`, `SaveManager`, `ActionMasterySystem`, `HomeLifeAndRomanceSystem`, `ArtisanWorkshopMenu`, `InventoryMenu`, `PlayerWaveTacticalActionMenu`)** :   

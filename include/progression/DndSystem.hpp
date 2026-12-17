@@ -80,7 +80,8 @@ enum class RangedWeaponStyle
 enum class BowDrawStance
 {
     PowerDraw,
-    PreciseAim
+    PreciseAim,
+    AskEachShot
 };
 
 struct RangedWeaponCombatProfile
@@ -142,6 +143,14 @@ public:
         const DndAttributes& finalSpawnAttributes,
         std::vector<std::string>& outLines
     );
+    static void saveInitialStatPool(Player& player, const std::vector<int>& pool);
+    static std::vector<int> savedInitialStatPool(const Player& player);
+    static bool canReallocateInitialAttributes(const Player& player);
+    static bool reallocateInitialAttributes(
+        Player& player,
+        const DndAttributes& newSpawnAttributes,
+        std::vector<std::string>& outLines
+    );
     static bool ensureInitialRollAndRetroactivePoints(Player& player, Random& random, std::vector<std::string>& outLines);
 
     // Attribute spending & level-20 swaps
@@ -179,11 +188,25 @@ public:
         bool previousActive_ = false;
     };
 
+    class BowDrawStanceOverrideGuard
+    {
+    public:
+        explicit BowDrawStanceOverrideGuard(BowDrawStance stance);
+        ~BowDrawStanceOverrideGuard();
+        BowDrawStanceOverrideGuard(const BowDrawStanceOverrideGuard&) = delete;
+        BowDrawStanceOverrideGuard& operator=(const BowDrawStanceOverrideGuard&) = delete;
+
+    private:
+        bool previousHasOverride_ = false;
+        BowDrawStance previousStance_ = BowDrawStance::PowerDraw;
+    };
+
     static int activeCombatAlliesCount();
     static bool isArcaneAttackActive();
     static bool isRangedWeapon(const Weapon& weapon);
     static RangedWeaponStyle rangedWeaponStyle(const Weapon& weapon);
     static BowDrawStance bowDrawStanceFor(const Player& player);
+    static BowDrawStance effectiveBowDrawStanceFor(const Player& player);
     static void setBowDrawStance(Player& player, BowDrawStance stance);
     static std::string bowDrawStanceLabel(BowDrawStance stance);
     static RangedWeaponCombatProfile evaluateRangedWeaponProfile(const Player& player, const Weapon& weapon);

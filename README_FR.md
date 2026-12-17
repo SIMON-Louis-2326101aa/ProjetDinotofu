@@ -4,7 +4,7 @@ Dinotofu est un RPG / jeu d'arène en C++23. La version terminal reste le socle 
 
 ## Version actuelle   
 
-- Version actuelle : **V3.70.02**   
+- Version actuelle : **V3.70.03**   
 - Point de sauvegarde important : **V3.70.00**. Tout personnage dont la dernière adaptation est antérieure à ce jalon doit effectuer explicitement le rituel de transition avant un chargement normal. Ce jalon protège les sauvegardes antérieures avant l'adaptation aux 18 maîtrises organiques, au QG paliers 1–5, aux traits Origins (26 races), au catalogue de 607 titres (+ Ultime de l'Ultime multi-runs), aux interactions Hestia/foyer/QG et aux paliers équipe (niv. 15), flirts (niv. 25) et mariage (niv. 30).   
 - Avant cette transition, Dinotofu crée une copie de sécurité pré-mise-à-jour dédiée qui n'est jamais écrasée. Les très anciennes sauvegardes — y compris celles sans métadonnée de version — conservent l’alerte historique forte, mais ne peuvent plus contourner le backup + rituel obligatoire du jalon V3.70.00.   
 
