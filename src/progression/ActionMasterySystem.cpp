@@ -452,6 +452,41 @@ std::string ActionMasterySystem::recordPractice(Player& player, ActionMasteryKin
         {
             player.grantTitle("Couteau suisse vivant");
         }
+        if (afterRank >= 3)
+        {
+            const auto& attrs = player.getAttributes();
+            bool compensatesWeakStat = false;
+            switch (kind)
+            {
+                case ActionMasteryKind::DetailObservation:
+                case ActionMasteryKind::WildernessForaging:
+                case ActionMasteryKind::FieldFirstAid:
+                case ActionMasteryKind::TrapSense:
+                case ActionMasteryKind::NightInstinct:
+                    compensatesWeakStat = attrs.getWisdom() <= 9;
+                    break;
+                case ActionMasteryKind::CounterBargaining:
+                    compensatesWeakStat = attrs.getCharisma() <= 9;
+                    break;
+                case ActionMasteryKind::AcrobaticEvasion:
+                case ActionMasteryKind::InstinctiveAim:
+                case ActionMasteryKind::QuickFootwork:
+                    compensatesWeakStat = attrs.getDexterity() <= 9;
+                    break;
+                case ActionMasteryKind::ReflexParry:
+                    compensatesWeakStat = attrs.getStrength() <= 9;
+                    break;
+                case ActionMasteryKind::ArtisanEye:
+                    compensatesWeakStat = attrs.getIntelligence() <= 9;
+                    break;
+                default:
+                    break;
+            }
+            if (compensatesWeakStat)
+            {
+                player.grantTitle("Les chiffres ne font pas tout");
+            }
+        }
         if (afterRank >= 4)
         {
             if (kind == ActionMasteryKind::DetailObservation && player.getAttributes().getWisdom() <= 9)

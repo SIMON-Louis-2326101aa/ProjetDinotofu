@@ -33,6 +33,7 @@
 #include "core/Console.hpp"
 #include <algorithm>
 #include <cctype>
+#include <cstdint>
 #include <cstddef>
 #include <numeric>
 #include <string>

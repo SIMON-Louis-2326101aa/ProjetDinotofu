@@ -479,6 +479,7 @@ namespace
             target.revealStats();
             target.applyVulnerability(trained ? 2 : 1, trained ? 10 : 6);
             player.recordCanonicalEvent("actions_tactiques_combat", "observation_active", "Observation active", 1);
+            player.recordCanonicalEvent("observations_combat", targetName, "Observation tactique de " + targetName, 1);
             if (rogueReader)
             {
                 player.recordCanonicalEvent("actions_tactiques_combat", "lecture_voleur", "Lecture de voleur", 1);

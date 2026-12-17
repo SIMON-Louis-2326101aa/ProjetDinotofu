@@ -213,12 +213,14 @@ bool InventoryMenu::open(Player& player)
 
         if (menuChoice == 1)
         {
+            player.recordCanonicalEvent("encyclopedie_bestiaire_consultee", "bestiary", "Consultation du bestiaire", 1);
             BestiaryMenu::openBestiary();
             continue;
         }
 
         if (menuChoice == 2)
         {
+            player.recordCanonicalEvent("encyclopedie_bestiaire_consultee", "encyclopedia", "Consultation de l'encyclopédie", 1);
             BestiaryMenu::openEncyclopedia();
             continue;
         }

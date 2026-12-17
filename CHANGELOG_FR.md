@@ -1,5 +1,20 @@
 # Journal des modifications Dinotofu   
 
+## V3.70.02 — Audit des titres (624 uniques, alias sans perte, déclencheurs câblés), correctifs headers Ubuntu 22.04 et accélération CI / releases   
+
+- **Catalogue de titres porté de 607 à 624 titres uniques (`TitleCatalog`, `TitleProgressSystem`, `Player`, `SaveManager`, `ActionMasterySystem`, `HomeLifeAndRomanceSystem`, `ArtisanWorkshopMenu`, `InventoryMenu`, `PlayerWaveTacticalActionMenu`)** :   
+  - **Alias canoniques sans perte (`TitleCatalog::canonicalizeTitleName`)** : renommage de 4 titres (`Le niveau, ça sert à quoi ?`, `C'est moi ou ça brille ?`, `La pharmacie ambulante`, `365 jours de mauvaises décisions avec Dinotofu`) avec migration transparente sur les personnages et les comptes sauvegardés, sans incrémenter le schéma de sauvegarde (`26`).   
+  - **18 promotions vérifiées vers l'Ultime 1-run** (`Complétionniste de l'impossible`) : 7 jalons compagnon/stockage/paliers 200-300 + 11 jalons audités dont 6 nouvellement câblés (`Chasseur de légendes`, `Mémoire photographique`, `Rat de bibliothèque`, `Comme d'habitude, patron`, `Toujours à l'heure (pour une fois)`, `Ami de tout le monde (ou presque)`).   
+  - **Câblage réel de `Ça tenait avec du fil` et `La pharmacie ambulante`** (réparation d'équipement sous 10 % de durabilité et transport de 20+ consommables/potions).   
+  - **17 nouveaux titres câblés sur de vrais événements moteur** (5 nouveaux requis Ultime 1-run : `La ville se souviendra`, `Une livraison, zéro détour`, `Le registre est vivant`, `Un atelier, trois savoir-faire`, `Pour une fois, tout s'est bien passé` ; 12 nouveaux bonus multi-runs dont `L'équipement a une histoire`, `Le dîner a encore brûlé`, `C'était une journée normale`, `Encore un caillou ?`, `On peut rester amis` et `Les chiffres ne font pas tout`).   
+  - Version du catalogue synchronisée en **`V3.70.02`** (**621 titres légitimes** pour l'Ultime de compte multi-runs *Légende absolue du registre*).   
+- **Correctifs de portabilité C++23 & accélération des compilations / releases (`ClanHeadquartersSystem`, `TitleCatalog`, `BestiaryMenu`, `package_linux_release.sh`, `package_windows_release.sh`, workflows CI & Release)** :   
+  - Ajout de `#include <array>` dans `ClanHeadquartersSystem.cpp` (corrige la compilation Linux Ubuntu 22.04 / libstdc++ 12) ainsi que de 14 headers standard explicites manquants sur l'ensemble du projet.   
+  - Conversion des gros tableaux statiques de `TitleCatalog.cpp` et `BestiaryMenu.cpp` en tables `static constexpr` POD (compilation `-O3` de `TitleCatalog.cpp` ~18× à 21× plus rapide) et comparaison `std::string_view` sans allocation dans `BestiaryMenu.cpp`.   
+  - Alignement de la CI Linux sur `ubuntu-22.04` + `-O2` pour partager le cache `ccache` avec la release Linux, conservation du linker rapide `mold`/`lld` dans le packaging Linux, et compression `7z -mx=5 -mmt=on` pour Linux et Windows.   
+
+---   
+
 ## V3.70.01 — Correctif référence logo site 512 dans l'écran Qt6 (`InDevelopmentScreen`)   
 
 - **Contrôle branding Qt6 (`InDevelopmentScreen`)** :   

@@ -149,7 +149,14 @@ namespace
             return;
         }
 
+        const bool bareThreadRepair = weapon->getDurability() > 0
+            && weapon->getMaxDurability() > 0
+            && weapon->getDurability() * 10 <= weapon->getMaxDurability();
         weapon->repair(missing);
+        if (bareThreadRepair)
+        {
+            player.grantTitle("Ça tenait avec du fil");
+        }
         player.recordCanonicalEvent("reparations_forge_locale", player.getCurrentCityId(), "Réparation d'arme à " + currentCityDisplayName(player), 1);
         std::vector<std::string> doneLines = {
             "Le forgeron de " + currentCityDisplayName(player) + " remet " + weapon->getName() + " en état.",
@@ -266,7 +273,14 @@ namespace
             return;
         }
 
+        const bool bareThreadRepair = armor->getDurability() > 0
+            && armor->getMaxDurability() > 0
+            && armor->getDurability() * 10 <= armor->getMaxDurability();
         armor->repair(missing);
+        if (bareThreadRepair)
+        {
+            player.grantTitle("Ça tenait avec du fil");
+        }
         player.recordCanonicalEvent("reparations_forge_locale", player.getCurrentCityId(), "Réparation d'armure à " + currentCityDisplayName(player), 1);
         showLocalServiceResult(
             "ARMURE RÉPARÉE",

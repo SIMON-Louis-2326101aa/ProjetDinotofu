@@ -24,6 +24,7 @@ namespace TitleCatalog
 
     const std::vector<TitleDefinition>& availableTitleDefinitions();
     std::string catalogVersion();
+    std::string canonicalizeTitleName(const std::string& titleName);
     const TitleDefinition* findTitleDefinition(const std::string& titleName);
     std::string unlockHintFor(const std::string& titleName);
     std::string effectFor(const std::string& titleName);

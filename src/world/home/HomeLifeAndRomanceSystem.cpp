@@ -762,6 +762,14 @@ bool HomeLifeAndRomanceSystem::spendTimeWithNpc(
         }
     }
 
+    if (const PlayerJournalRecord* orient = findRecord(player, "affinite_orientation_connue", npcId))
+    {
+        if (orient->label.find("compatible=0") != std::string::npos && affinityWith(player, npcId) >= 25)
+        {
+            player.grantTitle("On peut rester amis");
+        }
+    }
+
     reason = "Moment partagé avec " + npc.name + ".";
     return true;
 }
@@ -829,7 +837,7 @@ bool HomeLifeAndRomanceSystem::startRingQuest(
     }
     if (player.getLevel() < MinLevelForMarriage)
     {
-        player.grantTitle("Trop pressé pour attendre");
+        player.grantTitle("Le niveau, ça sert à quoi ?");
         reason = "Les flirts sont autorisés dès le niveau " + std::to_string(MinLevelForFlirt)
             + ", mais le mariage et la quête de la Bague de Lien se débloquent à partir du niveau "
             + std::to_string(MinLevelForMarriage) + " (niveau actuel : " + std::to_string(player.getLevel()) + ").";
@@ -1184,6 +1192,15 @@ bool HomeLifeAndRomanceSystem::takeHomeCookedMeal(Player& player, int& healedHp,
     healedHp = std::min(missing, std::max(6, player.getMaxHp() * 20 / 100));
     if (healedHp > 0) player.heal(healedHp);
     player.recordCanonicalEvent("foyer_repas_maison", dayKey, "Repas maison préparé par " + home.npcSpouseName, 1);
+    const int totalMeals = player.getCanonicalJournalCategoryTotal("foyer_repas_maison");
+    if ((player.getWorldDaysElapsed() + totalMeals) % 7 == 0)
+    {
+        player.grantTitle("Le dîner a encore brûlé");
+        reason = "Tu as voulu aider en cuisine et le gratin a légèrement cramé sur les bords... mais "
+            + home.npcSpouseName + " en rit et sauve le repas avec du pain chaud et du fromage"
+            + (healedHp > 0 ? (" (+" + std::to_string(healedHp) + " PV, aucune pénalité).") : " (aucune pénalité, bon moment au foyer).");
+        return true;
+    }
     reason = home.npcSpouseName + " t'a préparé un vrai repas chaud"
         + (healedHp > 0 ? (" (+" + std::to_string(healedHp) + " PV, aucun buff de combat artificiel).") : " (tu étais déjà en forme, bon moment au foyer).");
     return true;

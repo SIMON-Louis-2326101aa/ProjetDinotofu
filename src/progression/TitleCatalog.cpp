@@ -46,30 +46,49 @@ namespace
         return generic;
     }
 
-    TitleDefinition title(
-        const std::string& name,
-        const std::string& category,
-        const std::string& unlockHint,
+    struct RawTitleDef
+    {
+        const char* name;
+        const char* category;
+        const char* unlockHint;
+        bool visibleBeforeUnlock;
+        const char* effect;
+        bool requiredForUltimate;
+        const char* ultimateAlternativeGroup;
+    };
+
+    constexpr RawTitleDef title(
+        const char* name,
+        const char* category,
+        const char* unlockHint,
         bool visibleBeforeUnlock,
-        const std::string& effect = "",
+        const char* effect = "",
         bool requiredForUltimate = true,
-        const std::string& ultimateAlternativeGroup = ""
+        const char* ultimateAlternativeGroup = ""
     )
     {
-        TitleDefinition definition;
-        definition.name = name;
-        definition.category = category;
-        definition.unlockHint = unlockHint;
-        definition.effect = effect.empty() ? genericEffectForCategory(category) : effect;
-        definition.visibleBeforeUnlock = visibleBeforeUnlock;
-        definition.requiredForUltimate = requiredForUltimate;
-        definition.ultimateAlternativeGroup = ultimateAlternativeGroup;
-        return definition;
+        return RawTitleDef{
+            name,
+            category,
+            unlockHint,
+            visibleBeforeUnlock,
+            effect,
+            requiredForUltimate,
+            ultimateAlternativeGroup
+        };
     }
 
     bool containsTitle(const std::vector<std::string>& titles, const std::string& titleName)
     {
-        return std::find(titles.begin(), titles.end(), titleName) != titles.end();
+        const std::string canonicalTarget = TitleCatalog::canonicalizeTitleName(titleName);
+        for (const std::string& owned : titles)
+        {
+            if (TitleCatalog::canonicalizeTitleName(owned) == canonicalTarget)
+            {
+                return true;
+            }
+        }
+        return false;
     }
 }
 
@@ -77,13 +96,13 @@ namespace TitleCatalog
 {
     const std::vector<TitleDefinition>& availableTitleDefinitions()
     {
-        static const std::vector<TitleDefinition> titles = {
+        static constexpr RawTitleDef kRawTitles[] = {
             // Titres visibles : repères simples que le joueur peut comprendre sans spoiler un secret.
             title("Bienvenue dans Dinotofu", "Système", "Lancer le jeu avec un personnage chargé ou créé.", true, "Titre de session : prouve que le personnage a ouvert le registre du jeu. Effet très faible : peut déclencher de petites lignes d'accueil."),
             title("Voix du terminal", "Système", "Lancer le jeu depuis la version terminal.", true, "Titre de session : identité terminal/console assumée. Effet très faible : peut modifier certaines répliques d'interface ou de registre."),
             title("Rencontre avec notre cobaye", "Système / tutoriel", "Lancer le tutoriel avec Jean-Michel Test au moins une fois.", true, "Trophée de compte : prouve que tu as rencontré le cobaye officiel. Aucun bonus de combat ; Jean-Michel a déjà assez de problèmes comme ça."),
             title("J'ai lu le manuel", "Système / tutoriel", "Terminer le tutoriel de Jean-Michel Test.", true, "Trophée de compte : confirme que les bases de la ville, des contrats, de l'exploration et du combat ont été vues."),
-            title("Ami du petit Dinotofu", "Système / compagnon", "Consulter le compagnon Dinotofu au moins une fois.", true, "Titre de confort : le petit Dinotofu sait désormais que tu viens parfois demander conseil. Aucun bonus de combat direct.", false),
+            title("Ami du petit Dinotofu", "Système / compagnon", "Consulter le compagnon Dinotofu au moins une fois.", true, "Titre de confort : le petit Dinotofu sait désormais que tu viens parfois demander conseil. Aucun bonus de combat direct.", true),
             title("Œil de serrure", "Combat / observation", "Avec un profil discret, répéter l'observation tactique jusqu'à apprendre à lire serrures, pièges et failles.", false, "Titre d'apprentissage : marque l'acquisition de la lecture des serrures et failles. Il reste hors complétion ultime car son accès dépend du profil joué.", false),
             title("Une sorte de titre ?", "Système", "Obtenir son premier titre, quel qu'il soit.", true, "Et une sorte de description..."),
             title("On ne dira rien...", "Système / altération", "Altérer volontairement au moins un personnage du compte avec un code de triche officiel.", false, "Trophée spécial de compte : le registre a parfaitement vu ce qui s'est passé. Il reste le seul trophée de compte accordé par la triche et ne compte jamais pour la complétion ultime.", false),
@@ -421,10 +440,10 @@ namespace TitleCatalog
 
             // V3.51.51 — stockage, encombrement, sacs et morphologies.
             // Ces titres décrivent des styles de jeu parfois incompatibles entre eux : aucun n'est requis pour la complétion ultime.
-            title("Enfin de la place", "Économie / stockage", "Acheter son premier coffre municipal.", true, "Trophée logistique : marque l'accès au stockage municipal local.", false),
-            title("On pousse les murs", "Économie / stockage", "Améliorer un coffre municipal pour la première fois.", true, "Trophée logistique : marque le premier agrandissement d'un coffre.", false),
-            title("Chaque chose à sa place", "Économie / stockage", "Installer l'amélioration Place optimisée sur un coffre de niveau 2 ou plus.", true, "Trophée logistique : récompense l'optimisation physique du rangement.", false),
-            title("Optimisation maximale", "Économie / stockage", "Cumuler Place optimisée et Rangement anticipé sur un coffre niveau 5.", false, "Trophée logistique : le coffre utilise exactement 25 % de place en moins qu'à rangement brut.", false),
+            title("Enfin de la place", "Économie / stockage", "Acheter son premier coffre municipal.", true, "Trophée logistique : marque l'accès au stockage municipal local.", true),
+            title("On pousse les murs", "Économie / stockage", "Améliorer un coffre municipal pour la première fois.", true, "Trophée logistique : marque le premier agrandissement d'un coffre.", true),
+            title("Chaque chose à sa place", "Économie / stockage", "Installer l'amélioration Place optimisée sur un coffre de niveau 2 ou plus.", true, "Trophée logistique : récompense l'optimisation physique du rangement.", true),
+            title("Optimisation maximale", "Économie / stockage", "Cumuler Place optimisée et Rangement anticipé sur un coffre niveau 5.", false, "Trophée logistique : le coffre utilise exactement 25 % de place en moins qu'à rangement brut.", true),
             title("Plein à craquer", "Inventaire / encombrement", "Atteindre au moins 100 % de la capacité portée.", true, "Trophée d'encombrement, sans bonus direct.", false),
             title("Ça rentre encore.", "Inventaire / encombrement", "Atteindre au moins 200 % de la capacité portée.", false, "Trophée drôle : le personnage doit s'alléger avant de pouvoir repartir.", false),
             title("Mule de compétition", "Inventaire / encombrement", "Terminer une exploration avec plus de 150 % de charge.", false, "Trophée de transport extrême.", false),
@@ -433,7 +452,7 @@ namespace TitleCatalog
             title("Ça respire enfin", "Inventaire / stockage", "Passer d'une charge supérieure à 150 % à moins de 50 % grâce à une vente ou un stockage réel.", false, "Trophée de rangement radical.", false),
             title("Pas un espace de perdu", "Économie / stockage", "Remplir réellement un coffre municipal à 100 % de sa capacité effective.", false, "Trophée de stockage compact.", false),
             title("Conservateur", "Économie / stockage", "Remplir à 100 % un coffre municipal de niveau 5.", false, "Trophée prestigieux de collection et de conservation.", false),
-            title("Réseau de stockage", "Économie / stockage", "Posséder des coffres municipaux dans au moins trois villes différentes.", false, "Trophée logistique multi-ville.", false),
+            title("Réseau de stockage", "Économie / stockage", "Posséder des coffres municipaux dans au moins trois villes différentes.", false, "Trophée logistique multi-ville.", true),
             title("Empire logistique", "Économie / stockage", "Posséder des coffres municipaux dans au moins cinq villes différentes.", false, "Trophée logistique avancé.", false),
             title("Partout chez moi", "Économie / stockage", "Posséder un coffre dans un grand nombre de villes principales.", false, "Trophée de réseau de stockage étendu.", false),
             title("Collectionneur itinérant", "Économie / stockage", "Posséder plusieurs coffres municipaux de niveau 5 dans des villes différentes.", false, "Trophée de collection multi-ville.", false),
@@ -444,11 +463,11 @@ namespace TitleCatalog
             title("Sous le matelas", "Économie / stockage", "Stocker une très grosse fortune en monnaie physique dans un coffre.", false, "Trophée futur de monnaie physique stockée ; le coffre doit réellement contenir les pièces.", false),
             title("Je préfère le tangible", "Économie / monnaie", "Conserver une très grande fortune sous forme de pièces physiques plutôt que de soldes abstraits.", false, "Trophée de monnaie physique.", false),
             title("Ça pèse moins comme ça", "Économie / monnaie", "Réduire fortement le nombre de pièces physiques transportées par un change vers de grosses dénominations.", false, "Trophée de change et de logistique monétaire.", false),
-            title("Prêt pour le long voyage", "Inventaire / sacs", "Acheter le sac à dos de capacité maximale actuelle.", true, "Trophée de progression du sac.", false),
+            title("Prêt pour le long voyage", "Inventaire / sacs", "Acheter le sac à dos de capacité maximale actuelle.", true, "Trophée de progression du sac.", true),
             title("Même ça, j'ai rempli", "Inventaire / sacs", "Atteindre 100 % de capacité avec le plus grand sac disponible.", false, "Trophée d'encombrement avancé.", false),
             title("Collection de sacs", "Inventaire / sacs", "Acheter successivement tous les paliers de sacs disponibles.", false, "Trophée de progression logistique.", false),
-            title("Voyageur organisé", "Biomes / exploration", "Réaliser une exploration en restant sous 50 % d'encombrement malgré les trouvailles.", false, "Trophée de préparation légère.", false),
-            title("Préparation impeccable", "Biomes / exploration", "Enchaîner plusieurs explorations sans jamais dépasser 85 % de capacité.", false, "Trophée de discipline logistique.", false),
+            title("Voyageur organisé", "Biomes / exploration", "Réaliser une exploration en restant sous 50 % d'encombrement malgré les trouvailles.", false, "Trophée de préparation légère.", true),
+            title("Préparation impeccable", "Biomes / exploration", "Enchaîner plusieurs explorations sans jamais dépasser 85 % de capacité.", false, "Trophée de discipline logistique.", true),
             title("Minimaliste", "Biomes / exploration", "Partir en exploration avec moins de 10 % de la capacité d'inventaire utilisée.", true, "Trophée de départ volontairement léger.", false),
             title("L'essentiel seulement", "Biomes / exploration", "Partir sous 10 % et terminer la sortie sans dépasser 50 % de charge.", false, "Trophée de minimalisme tenu pendant toute une sortie.", false),
             title("Je voyage léger", "Biomes / exploration", "Enchaîner plusieurs sorties en restant sous 50 % de charge.", false, "Trophée de constance légère.", false),
@@ -608,7 +627,7 @@ namespace TitleCatalog
             title("Coupeur de fil rouge", "Maîtrises organiques", "Atteindre le rang 5 en Sixième sens des pièges.", false, "Les pièges d'exploration perdent leur effet de surprise.", true, "mastery_rank5_branch"),
             title("L'arme dure plus longtemps que les ennemis", "Maîtrises organiques", "Atteindre le rang 5 en Œil d'artisan.", false, "Les forgerons s'étonnent de la longévité de ton équipement.", true, "mastery_rank5_branch"),
             title("Jamais bredouille", "Maîtrises organiques", "Atteindre le rang 5 en Cueillette & pistage.", false, "Les herboristes t'achètent toujours tes récoltes avec le sourire.", true, "mastery_rank5_branch"),
-            title("Encyclopédie vivante du terrain", "Maîtrises organiques", "Atteindre le rang 5 dans au moins 5 maîtrises organiques différentes.", false, "Respect absolu des maîtres d'armes et d'académie.", false),
+            title("Encyclopédie vivante du terrain", "Maîtrises organiques", "Atteindre le rang 5 dans au moins 5 maîtrises organiques différentes.", false, "Respect absolu des maîtres d'armes et d'académie.", true),
 
             // 6. QG de clan paliers 1 -> 5, alchimiste & convois
             title("Le château fort de la famille", "Guilde / clan", "Amener son QG de clan jusqu'au palier maximum (niveau 5).", true, "Prestige majeur auprès de toutes les guildes du continent."),
@@ -657,7 +676,7 @@ namespace TitleCatalog
 
             // 10. Système, couleurs, multilingue & clins d'œil dev
             title("Hablo Dinotofu", "Système / drôle", "Changer la langue d'affichage du jeu (FR / EN / ES ou pack externe .lang).", false, "Petit clin d'œil multilingue sans aucun impact gameplay.", false),
-            title("Fashion victim du terminal", "Système / drôle", "Personnaliser la couleur de son nom joueur dans Paramètres.", false, "Tu brilles littéralement dans la console.", false),
+            title("C'est moi ou ça brille ?", "Système / drôle", "Personnaliser la couleur de son nom joueur dans Paramètres.", false, "Tu brilles littéralement dans la console.", false),
             title("J'ai failli quitter... non finalement", "Système / drôle", "Faire Ctrl+C puis répondre n pour reprendre la partie.", false, "Le jeu est content que tu sois resté !", false),
             title("Pas de spam ici", "Système / drôle", "Déclencher la protection anti-spam Ctrl+D sur le terminal sans crasher.", false, "Hommage discret à un bug historique désormais vaincu.", false),
             title("Vie bien remplie", "Complétion", "Débloquer 150 titres différents sur un même personnage.", true, "Le registre commence à manquer de place pour écrire tes titres."),
@@ -670,7 +689,7 @@ namespace TitleCatalog
             title("CV classé sans suite. Reviens quand tu auras plus d'auras", "Social / drôle", "Essuyer un refus d'un aventurier ou d'un habitant à cause de son niveau minimum requis.", false, "Ça pique un peu l'ego, mais ça donne une bonne raison d'aller taper des monstres.", false),
             title("Qui c'est le bleu maintenant ?", "Social / progression", "Se faire recaler par un PNJ pour niveau insuffisant, monter en niveau, puis revenir et réussir.", false, "Le PNJ reconnaît humblement qu'il t'avait sous-estimé."),
             title("Pas besoin d'équipe, j'ai mon inventaire", "Guilde / drôle", "Atteindre le niveau 30 en ayant laissé le statut d'équipe sur Solo (OFF) depuis le début.", false, "Respect silencieux des mercenaires indépendants.", false),
-            title("Trop pressé pour attendre", "Système / drôle", "Tenter d'activer la recherche d'équipe, les flirts ou le mariage avant le niveau requis (15, 25 ou 30).", false, "Clin d'œil du registre sur ton enthousiasme précoce.", false),
+            title("Le niveau, ça sert à quoi ?", "Système / drôle", "Tenter d'activer la recherche d'équipe, les flirts ou le mariage avant le niveau requis (équipe 15, flirt 25, mariage 30).", false, "Clin d'œil du registre sur ton enthousiasme précoce.", false),
 
             // 2. Combat absurde, survie à 1 PV, coups de chance & double renforts
             title("Il m'en restait largement assez (1 PV)", "Combat / survie", "Terminer et gagner un combat avec exactement 1 PV restant.", false, "Les soigneurs refusent de te laisser repartir sans bandage.", false),
@@ -700,7 +719,7 @@ namespace TitleCatalog
 
             // 4. Exploration, voyages, temps qui passe & pièges
             title("Le temps passe vite quand on survit", "Exploration / monde", "Dépasser 100 jours écoulés en jeu sur un même personnage.", true, "Les aubergistes remarquent que tu fais presque partie du décor."),
-            title("Une année avec Dinotofu", "Exploration / monde", "Dépasser 365 jours écoulés en jeu sur un même personnage.", false, "Prestige discret de voyageur au long cours.", false),
+            title("365 jours de mauvaises décisions avec Dinotofu", "Exploration / monde", "Dépasser 365 jours écoulés en jeu sur un même personnage.", false, "Prestige discret de voyageur au long cours.", false),
             title("Aimant à pièges", "Exploration / drôle", "Déclencher 3 pièges d'exploration au cours d'une même sortie et rentrer vivant.", false, "Tes alliés te laissent volontiers passer devant... ou pas.", false),
             title("Démineur au pas de velours", "Exploration / tactique", "Détecter ou déjouer 10 pièges d'exploration au total.", true, "Les éclaireurs saluent ton œil aiguisé."),
             title("Pas peur du noir", "Exploration / nuit", "Effectuer 15 explorations ou combats de nuit.", false, "Les gardes de nuit connaissent déjà ta silhouette.", false),
@@ -716,9 +735,9 @@ namespace TitleCatalog
             title("Démonteur de squelettes", "Bestiaire / chasse", "Vaincre 20 morts-vivants ou squelettes.", false, "Les clercs apprécient ton ménage dans les cryptes.", false),
             title("Pas touche à mon sac !", "Bestiaire / drôle", "Vaincre 25 gobelins ou pillards mineurs.", false, "Les campements gobelins font circuler ton portrait-robot.", false),
             title("Bestiaire bien garni", "Bestiaire", "Enregistrer au moins 30 espèces ou variantes différentes dans le bestiaire.", true, "Les érudits de la guilde consultent tes notes de terrain."),
-            title("Chasseur de légendes", "Boss / chasse", "Vaincre 5 boss différents sur un même personnage.", false, "Les bardes commencent à exagérer tes exploits dans les tavernes.", false),
+            title("Chasseur de légendes", "Boss / chasse", "Vaincre 5 boss différents sur un même personnage.", true, "Les bardes commencent à exagérer tes exploits dans les tavernes.", true),
             title("La science attendra", "Boss / drôle", "Vaincre un boss sans avoir utilisé l'action Observer une seule fois.", false, "Les tacticiens soupireront, mais le résultat est là.", false),
-            title("Mémoire photographique", "Bestiaire / tactique", "Utiliser l'observation tactique sur 30 ennemis différents.", false, "Tu repères les failles d'armure avant même le premier coup.", false),
+            title("Mémoire photographique", "Bestiaire / tactique", "Utiliser l'observation tactique sur 30 ennemis différents.", true, "Tu repères les failles d'armure avant même le premier coup.", true),
 
             // 6. Équipe, camaraderie, clan & foyer
             title("La bande est réunie", "Guilde / équipe", "Avoir 5 recrues actives en même temps dans son équipe (groupe complet de 6 avec le joueur).", true, "Les aubergistes poussent deux tables dès que vous entrez."),
@@ -732,9 +751,9 @@ namespace TitleCatalog
 
             // 7. Méta, humour Dinotofu & clins d'œil
             title("Traducteur officiel de Dinotofu", "Système / drôle", "Tester au moins 3 langues différentes (FR, EN, ES ou pack .lang) dans les paramètres.", false, "Ton personnage semble comprendre tous les panneaux du continent.", false),
-            title("Rat de bibliothèque", "Système / drôle", "Consulter le guide/aide complet et le journal d'encyclopédie.", false, "Rare joueur qui lit les explications avant de foncer dans le tas.", false),
+            title("Rat de bibliothèque", "Système / drôle", "Consulter le guide/aide complet et le journal d'encyclopédie.", true, "Rare joueur qui lit les explications avant de foncer dans le tas.", true),
             title("Valeur sentimentale", "Équipement / drôle", "Atteindre le niveau 15 en utilisant encore son arme de départ (réparée si besoin).", false, "Les forgerons sont partagés entre admiration et stupeur.", false),
-            title("Annonce-moi pendant dix minutes", "Complétion / drôle", "Débloquer 200 titres différents sur un même personnage.", false, "Les hérauts prennent une grande inspiration avant de te présenter.", false),
+            title("Annonce-moi pendant dix minutes", "Complétion / drôle", "Débloquer 200 titres différents sur un même personnage.", true, "Les hérauts prennent une grande inspiration avant de te présenter.", true),
             title("Indécis chromatique", "Système / drôle", "Changer la couleur de son nom joueur 5 fois dans les paramètres.", false, "Ton nom brille plus fort que les lanternes de Port-Lanterne.", false),
             title("Mode turbo enclenché", "Système / drôle", "Régler la vitesse des pauses sur Instantané et le combat en mode concis.", false, "Clin d'œil aux joueurs pressés qui connaissent déjà les menus par cœur.", false),
             title("Et c'est reparti !", "Système / fidélité", "Charger sa sauvegarde et jouer sur au moins 10 sessions différentes.", false, "Le registre reconnaît un vrai habitué du continent.", false),
@@ -759,14 +778,14 @@ namespace TitleCatalog
             title("Une fiole pour eux, une fiole pour moi", "Combat / alchimie", "Utiliser à la fois une potion offensive et une potion de soin dans le même combat.", false, "L'alchimiste du QG prend des notes sur tes mélanges.", false),
             title("Ça tenait avec du fil", "Équipement / drôle", "Faire réparer une arme ou une armure tombée à moins de 10 % de durabilité avant qu'elle ne casse.", false, "Le forgeron siffle d'admiration en voyant l'état de la lame.", false),
             title("Réaction en chaîne", "Combat / éléments", "Déclencher 15 réactions ou synergies d'états élémentaires en combat.", true, "Les érudits de l'académie saluent ta maîtrise des effets combinés."),
-            title("Trop de potions, pas assez de poches", "Inventaire / drôle", "Transporter simultanément au moins 20 potions dans ton inventaire.", false, "Ton sac fait un bruit de carillon à chaque pas.", false),
+            title("La pharmacie ambulante", "Inventaire / drôle", "Transporter simultanément au moins 20 potions dans ton inventaire.", false, "Ton sac fait un bruit de carillon à chaque pas.", false),
             title("À la dure", "Combat / survie", "Enchaîner 10 combats victorieux sans boire une seule potion de soin.", false, "Ton apothicaire s'inquiète pour son chiffre d'affaires.", false),
 
             // 10. Rumeurs, réputation, tavernes & humour
             title("Radio taverne officielle", "Villes / rumeurs", "Recueillir 20 rumeurs ou informations locales dans les villes et auberges.", true, "Rien ne se passe dans le coin sans que tu l'apprennes."),
-            title("Comme d'habitude, patron", "Villes / exploration", "Discuter ou se reposer dans les auberges de 8 villes différentes.", false, "Les aubergistes te servent sans même attendre ta commande.", false),
-            title("Toujours à l'heure (pour une fois)", "Guilde / contrats", "Terminer 10 contrats ou livraisons inter-villes avant l'échéance.", false, "Le comptoir de la guilde te confie les missions urgentes les yeux fermés.", false),
-            title("Ami de tout le monde (ou presque)", "Villes / réputation", "Avoir une réputation positive dans au moins 6 villes en même temps.", false, "Les portes des citadelles s'ouvrent plus vite quand on annonce ton nom.", false),
+            title("Comme d'habitude, patron", "Villes / exploration", "Discuter ou se reposer dans les auberges de 8 villes différentes.", true, "Les aubergistes te servent sans même attendre ta commande.", true),
+            title("Toujours à l'heure (pour une fois)", "Guilde / contrats", "Terminer 10 contrats ou livraisons inter-villes avant l'échéance.", true, "Le comptoir de la guilde te confie les missions urgentes les yeux fermés.", true),
+            title("Ami de tout le monde (ou presque)", "Villes / réputation", "Avoir une réputation positive dans au moins 6 villes en même temps.", true, "Les portes des citadelles s'ouvrent plus vite quand on annonce ton nom.", true),
             title("Pas touche à mes affaires !", "Monde / rivaux", "Récupérer un objet ou de l'argent volé par un rival ou un voleur.", false, "La rumeur conseille désormais aux pickpockets d'éviter tes poches.", false),
             title("Ça compte pas, je m'échauffais", "JcJ / drôle", "Disputer un combat amical ou JcJ local / IA sans rancune.", false, "Poignée de main respectueuse à la fin du duel.", false),
             title("Banni de la chance", "D&D / drôle", "Faire au moins 5 échecs critiques naturels (1 sur d20) au cours de ta carrière.", false, "Les rôlistes compatissent sincèrement avec ta malédiction de dés.", false),
@@ -774,23 +793,73 @@ namespace TitleCatalog
             title("Pas besoin d'armure, j'esquive", "Combat / défi", "Gagner un vrai combat contre un ennemi de niveau supérieur ou égal à 10 sans armure équipée.", false, "Soit tu es très doué, soit tu as oublié de t'habiller ce matin.", false),
             title("Le panneau est vide, chef", "Guilde / contrats", "Valider 5 contrats de guilde dans la même journée de jeu.", false, "La réceptionniste doit déjà re-remplir le tableau d'affichage.", false),
             title("Encore entier, c'est l'essentiel", "Exploration / survie", "Rentrer en ville avec moins de 10 % de tes PV max après une exploration.", false, "Les gardes de la porte te tendent directement un verre d'eau.", false),
-            title("Le jeu tourne encore ?", "Complétion / drôle", "Débloquer 300 titres différents sur un même personnage.", false, "Le registre de la guilde vient d'ouvrir un tome dédié rien qu'à toi.", false)
+            title("Le jeu tourne encore ?", "Complétion / drôle", "Débloquer 300 titres différents sur un même personnage.", true, "Le registre de la guilde vient d'ouvrir un tome dédié rien qu'à toi.", true),
+
+            // 11. Lot audit & complétion V3.70.02 (17 titres câblés sur de vrais événements moteur)
+            title("La ville se souviendra", "Ville / reconstruction", "Aider une ville frappée par une perturbation à retrouver un état stable après avoir réellement participé à sa reprise.", true, "Les commerçants locaux citent ton nom quand la place retrouve son calme.", true),
+            title("Une livraison, zéro détour", "Quêtes / logistique", "Terminer une vraie mission de relais inter-ville sans détour personnel ni retard.", true, "Le comptoir logistique te confie volontiers ses courriers sensibles.", true),
+            title("Le registre est vivant", "Journal / mémoire", "Inscrire 100 événements de gameplay distincts dans le journal canonique.", true, "Ton journal de carrière ressemble désormais à une vraie chronique.", true),
+            title("Un atelier, trois savoir-faire", "Artisanat / villes", "Utiliser trois services d'artisans professionnels distincts (commande d'atelier, forge locale, alchimie locale).", true, "Les corporations d'artisans reconnaissent ton sérieux sur l'équipement.", true),
+            title("Pour une fois, tout s'est bien passé", "Guilde / contrats", "Terminer trois types de contrats distincts sans échec ni incident non résolu.", true, "La réceptionniste coche enfin un dossier sans sortir l'encre rouge.", true),
+            title("Ni victime ni bourreau", "Primes / justice", "Rendre un dossier de prime recevable grâce à une vraie enquête et capturer la cible vivante sans condamner un innocent.", false, "Les magistrats de guilde respectent ta rigueur sur les dossiers de primes.", false),
+            title("C'était pas dans le contrat", "Quêtes / incidents", "Surmonter un incident commercial ou de convoi imprévu puis mener à bien un contrat inter-ville.", false, "Rien ne t'arrête, même quand la route décide de compliquer les choses.", false),
+            title("Le dernier mot au contremaître", "QG / artisans", "Terminer un vrai service important grâce à une spécialisation d'artisan du QG.", false, "L'atelier du QG tourne comme une horloge sous ta bannière.", false),
+            title("La salle commune est pleine", "QG / camaraderie", "Vivre au moins cinq moments quotidiens ou sociaux au QG du clan.", false, "La salle commune du QG est devenue un vrai lieu de vie.", false),
+            title("Le meilleur contrat : rentrer", "Équipe / survie", "Terminer dix missions d'équipe sans laisser un membre tomber définitivement.", false, "Les recrues savent qu'avec toi, on revient entier.", false),
+            title("L'équipement a une histoire", "Équipement / mémoire", "Conserver et entretenir ton équipement assez longtemps pour y inscrire plusieurs traces de mémoire persistantes.", true, "Même les forgerons lisent tes campagnes sur les marques de ton acier.", false),
+            title("On en parlera à la taverne", "Récit / monde vivant", "Déclencher et confirmer une vraie rumeur de monde racontant tes actions sur le terrain.", false, "Les voyageurs racontent ton passage — parfois presque sans exagérer.", false),
+            title("Le dîner a encore brûlé", "Foyer / quotidien", "Vivre une petite maladresse culinaire au foyer sans drame ni pénalité.", false, "Au moins, personne ne pourra dire que tu n'as pas essayé.", false),
+            title("C'était une journée normale", "Foyer / liens", "Partager dans la même journée un moment au foyer (conjoint ou colocataire) et un moment quotidien au QG.", false, "Entre maison et clan, ton monde respire enfin hors des donjons.", false),
+            title("Encore un caillou ?", "Hestia / quotidien", "Découvrir plusieurs petites trouvailles différentes d'Hestia au foyer et les accueillir avec bienveillance.", false, "L'étagère du salon commence à ressembler à un musée de cailloux polis.", false),
+            title("On peut rester amis", "Social / relations", "Respecter un refus romantique et entretenir ensuite une vraie relation amicale avec ce PNJ.", false, "Maturité rare dans un RPG : zéro drame, vraie amitié.", false),
+            title("Les chiffres ne font pas tout", "Maîtrises / progression", "Développer une maîtrise organique assez haut pour compenser un attribut D&D naturellement faible.", false, "L'expérience de terrain finit toujours par rattraper les dés.", false)
         };
+
+        static const std::vector<TitleDefinition> titles = []() {
+            std::vector<TitleDefinition> built;
+            built.reserve(sizeof(kRawTitles) / sizeof(kRawTitles[0]));
+            for (const RawTitleDef& raw : kRawTitles)
+            {
+                TitleDefinition definition;
+                definition.name = raw.name;
+                definition.category = raw.category;
+                definition.unlockHint = raw.unlockHint;
+                definition.effect = (raw.effect != nullptr && raw.effect[0] != '\0')
+                    ? std::string(raw.effect)
+                    : genericEffectForCategory(definition.category);
+                definition.visibleBeforeUnlock = raw.visibleBeforeUnlock;
+                definition.requiredForUltimate = raw.requiredForUltimate;
+                definition.ultimateAlternativeGroup = raw.ultimateAlternativeGroup;
+                built.push_back(std::move(definition));
+            }
+            return built;
+        }();
 
         return titles;
     }
 
     std::string catalogVersion()
     {
-        return "V3.70.00";
+        return "V3.70.02";
+    }
+
+    std::string canonicalizeTitleName(const std::string& titleName)
+    {
+        if (titleName == "Premier titre du registre") return "Une sorte de titre ?";
+        if (titleName == "Trop pressé pour attendre") return "Le niveau, ça sert à quoi ?";
+        if (titleName == "Fashion victim du terminal") return "C'est moi ou ça brille ?";
+        if (titleName == "Trop de potions, pas assez de poches") return "La pharmacie ambulante";
+        if (titleName == "Une année avec Dinotofu") return "365 jours de mauvaises décisions avec Dinotofu";
+        return titleName;
     }
 
     const TitleDefinition* findTitleDefinition(const std::string& titleName)
     {
+        const std::string canonical = canonicalizeTitleName(titleName);
         const std::vector<TitleDefinition>& titles = availableTitleDefinitions();
         for (const TitleDefinition& definition : titles)
         {
-            if (definition.name == titleName)
+            if (definition.name == canonical)
             {
                 return &definition;
             }

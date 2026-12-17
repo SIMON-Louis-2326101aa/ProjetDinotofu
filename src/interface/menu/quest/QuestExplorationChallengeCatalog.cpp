@@ -5,6 +5,8 @@
 #include "interface/menu/quest/QuestMenuInternalSupport.hpp"
 #include "quest/QuestObjectiveSystem.hpp"
 
+#include <cctype>
+#include <sstream>
 #include <string>
 #include <utility>
 #include <vector>

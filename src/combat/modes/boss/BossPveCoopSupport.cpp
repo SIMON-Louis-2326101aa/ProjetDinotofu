@@ -16,6 +16,9 @@
 #include "interface/model/MenuScreen.hpp"
 
 #include <algorithm>
+#include <cstdint>
+#include <numeric>
+#include <sstream>
 #include <string>
 #include <vector>
 

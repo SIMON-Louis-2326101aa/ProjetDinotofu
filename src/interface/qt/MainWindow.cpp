@@ -15,6 +15,7 @@
 #include <QVBoxLayout>
 #include <QWidget>
 
+#include <functional>
 #include <utility>
 
 MainWindow::MainWindow(QWidget* parent)

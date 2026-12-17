@@ -54,8 +54,15 @@ PY_JSON
 mkdir -p "${PACKAGE_DIR}"
 rm -rf "${STAGING_DIR}" "${PACKAGE_PATH}" "${INSTALLER_STAGING_DIR}" "${INSTALLER_PACKAGE_PATH}"
 
+FAST_LD_FLAG=""
+if command -v mold >/dev/null 2>&1; then
+    FAST_LD_FLAG="-fuse-ld=mold"
+elif command -v lld >/dev/null 2>&1; then
+    FAST_LD_FLAG="-fuse-ld=lld"
+fi
+
 make clean >/dev/null 2>&1 || true
-make -j"$(nproc 2>/dev/null || echo 2)" TARGET_ARCH="${TARGET_ARCH:-x86-64}" OPT_LEVEL="${OPT_LEVEL:--O3}" LDFLAGS="-static-libstdc++ -static-libgcc -s"
+make -j"$(nproc 2>/dev/null || echo 2)" TARGET_ARCH="${TARGET_ARCH:-x86-64}" OPT_LEVEL="${OPT_LEVEL:--O2}" LDFLAGS="-static-libstdc++ -static-libgcc -s ${FAST_LD_FLAG}"
 
 # -----------------------------------------------------------------------------
 # Technical game payload. The historical Dinotofu-<OS>-v* prefix is preserved for old launcher/updater wildcard compatibility; the visible suffix marks it as technical.
@@ -80,7 +87,7 @@ chmod +x "${STAGING_DIR}/Dinotofu" "${STAGING_DIR}/Installer-Dinotofu.sh" "${STA
 
 (
     cd "${PACKAGE_DIR}"
-    7z a -t7z -m0=lzma2 -mx=9 -ms=on "$(basename "${PACKAGE_PATH}")" "$(basename "${STAGING_DIR}")" \
+    7z a -t7z -m0=lzma2 -mx=5 -mmt=on "$(basename "${PACKAGE_PATH}")" "$(basename "${STAGING_DIR}")" \
         -xr!saves -xr!accounts -xr!characters -xr!exported_accounts -xr!import_accounts \
         -xr!*.o -xr!*.d -xr!*.log -xr!*.tmp
 )
@@ -105,7 +112,7 @@ if [[ "$(find "${INSTALLER_STAGING_DIR}" -mindepth 1 -maxdepth 1 | wc -l)" -ne 2
 fi
 (
     cd "${INSTALLER_STAGING_DIR}"
-    7z a -t7z -m0=lzma2 -mx=9 -ms=on "../$(basename "${INSTALLER_PACKAGE_PATH}")" INSTALLER-DINOTOFU.sh Documentation >/dev/null
+    7z a -t7z -m0=lzma2 -mx=5 -mmt=on "../$(basename "${INSTALLER_PACKAGE_PATH}")" INSTALLER-DINOTOFU.sh Documentation >/dev/null
 )
 rm -rf "${INSTALLER_STAGING_DIR}"
 

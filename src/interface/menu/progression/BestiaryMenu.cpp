@@ -24,6 +24,7 @@
 #include <iostream>
 #include <sstream>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -71,9 +72,9 @@ namespace
         return output;
     }
 
-    bool containsText(const std::string& haystack, const std::string& needle)
+    bool containsText(std::string_view haystackLower, std::string_view needleLower)
     {
-        return lowerCopy(haystack).find(lowerCopy(needle)) != std::string::npos;
+        return haystackLower.find(needleLower) != std::string_view::npos;
     }
 
     KnowledgeHints buildKnowledgeHints(
@@ -240,11 +241,32 @@ namespace
         return hints;
     }
 
+    struct RawBestiaryPreviewEntry
+    {
+        const char* category;
+        const char* name;
+        const char* simpleDescription;
+        const char* detailedDescription;
+        const char* status;
+        int encounters;
+        int kills;
+    };
+
+    struct RawSpecialDiscoveryEntry
+    {
+        const char* name;
+        const char* knownLabel;
+        const char* hiddenLabel;
+        const char* family;
+        const char* unlockHint;
+        bool knownFromStart;
+    };
+
     // EN: getEntries declares or implements a focused behavior used by this module.
     // FR: getEntries déclare ou implémente un comportement précis utilisé par ce module.
     const std::vector<BestiaryPreviewEntry>& getEntries()
     {
-        static const std::vector<BestiaryPreviewEntry> entries = {
+        static constexpr RawBestiaryPreviewEntry kRawEntries[] = {
             {"Races", "Humain", "Race commune, adaptable et ambitieuse.", "Les humains sont présents dans beaucoup de villes. Ils servent de base pour les aventuriers, bandits, chevaliers et mages.", "Connu", 0, 0},
             {"Races", "Elfe noir", "Race discrète, souvent liée aux ombres.", "Les elfes noirs peuvent être craints selon les régions. Hazak représente une version très dangereuse de cette race.", "Partiellement connu", 0, 0},
             {"Races", "Kitsune", "Race semi-humaine liée aux illusions et aux flammes.", "Les kitsunes gardent souvent un lien naturel avec la magie, la ruse et les flammes. Aoi en est un exemple spécial.", "Partiellement connu", 0, 0},
@@ -423,6 +445,24 @@ namespace
             {"Quêtes / guilde", "Contrats de bestiaire", "Missions de connaissance.", "Elles ne demandent pas toujours de tuer : observer, confirmer une famille ou récupérer un indice suffit parfois à faire progresser le registre.", "Règle de progression", 0, 0},
             {"Légendes / contes", "Objets qui racontent", "Un meuble, une porte ou un outil peut devenir une trace lore.", "Les objets peuvent porter des récits courts : une trace, une rumeur, un souvenir ou une vieille peur sans forcer une lecture constante.", "Archive", 0, 0}
         };
+
+        static const std::vector<BestiaryPreviewEntry> entries = []() {
+            std::vector<BestiaryPreviewEntry> out;
+            out.reserve(sizeof(kRawEntries) / sizeof(kRawEntries[0]));
+            for (const RawBestiaryPreviewEntry& raw : kRawEntries)
+            {
+                out.push_back({
+                    raw.category,
+                    raw.name,
+                    raw.simpleDescription,
+                    raw.detailedDescription,
+                    raw.status,
+                    raw.encounters,
+                    raw.kills
+                });
+            }
+            return out;
+        }();
 
         return entries;
     }
@@ -838,9 +878,9 @@ namespace
         displayEntrySelectionList(category, filterEntries(category));
     }
 
-    std::vector<SpecialDiscoveryEntry> getSpecialDiscoveryEntries()
+    const std::vector<SpecialDiscoveryEntry>& getSpecialDiscoveryEntries()
     {
-        return {
+        static constexpr RawSpecialDiscoveryEntry kRawEntries[] = {
             {"Les bras cassés", "Les bras cassés", "Groupe de héros déjà connu", "Groupe connu", "Déjà présent dans les rumeurs publiques et les contes de taverne.", true},
             {"Hazak", "Hazak", "Assassin elfe noir", "Bras cassés", "Connu de base avec le groupe, puis complété par rencontre, victoire ou rumeur fiable.", true},
             {"Fail", "Fail", "Mage fou de race fée", "Bras cassés", "Connu de base avec le groupe, puis complété par rencontre, victoire ou rumeur fiable.", true},
@@ -858,6 +898,25 @@ namespace
             {"Dwarf", "Dwarf", "Guerrier nain non confirmé", "Voyageurs indépendants", "Rencontre ou rumeur fiable avant de révéler son profil complet.", false},
             {"Badr", "Badr", "Clerc semi-humain non confirmé", "Voyageurs indépendants", "Rencontre ou rumeur fiable avant de révéler son état réel et l'existence de Second.", false}
         };
+
+        static const std::vector<SpecialDiscoveryEntry> entries = []() {
+            std::vector<SpecialDiscoveryEntry> out;
+            out.reserve(sizeof(kRawEntries) / sizeof(kRawEntries[0]));
+            for (const RawSpecialDiscoveryEntry& raw : kRawEntries)
+            {
+                out.push_back({
+                    raw.name,
+                    raw.knownLabel,
+                    raw.hiddenLabel,
+                    raw.family,
+                    raw.unlockHint,
+                    raw.knownFromStart
+                });
+            }
+            return out;
+        }();
+
+        return entries;
     }
 
     bool tryFindBestiaryEntryByName(const std::string& name, BestiaryPreviewEntry& output)

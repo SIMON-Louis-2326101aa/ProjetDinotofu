@@ -14,6 +14,7 @@
 #include "interface/model/MenuScreen.hpp"
 
 #include <algorithm>
+#include <cctype>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>

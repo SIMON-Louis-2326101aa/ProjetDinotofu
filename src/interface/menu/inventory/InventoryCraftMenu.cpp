@@ -26,6 +26,7 @@
 #include "progression/material/MaterialKnowledgeProgress.hpp"
 
 #include <algorithm>
+#include <cctype>
 #include <cstddef>
 #include <functional>
 #include <ostream>

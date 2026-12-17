@@ -1,5 +1,20 @@
 # Dinotofu changelog   
 
+## V3.70.02 — Title catalog audit (624 unique titles, lossless rename aliases, wired triggers), Ubuntu 22.04 header fixes, and CI / release speedup   
+
+- **Title catalog expanded from 607 to 624 unique titles (`TitleCatalog`, `TitleProgressSystem`, `Player`, `SaveManager`, `ActionMasterySystem`, `HomeLifeAndRomanceSystem`, `ArtisanWorkshopMenu`, `InventoryMenu`, `PlayerWaveTacticalActionMenu`)**:   
+  - **Lossless canonical title aliases (`TitleCatalog::canonicalizeTitleName`)**: renamed 4 titles (`Le niveau, ça sert à quoi ?`, `C'est moi ou ça brille ?`, `La pharmacie ambulante`, `365 jours de mauvaises décisions avec Dinotofu`) with transparent migration across character saves and account trophies without bumping save schema (`26`).   
+  - **18 audited promotions into 1-run Ultimate** (`Complétionniste de l'impossible`): 7 companion/storage/200-300 title milestones + 11 audited milestones including 6 newly wired triggers (`Chasseur de légendes`, `Mémoire photographique`, `Rat de bibliothèque`, `Comme d'habitude, patron`, `Toujours à l'heure (pour une fois)`, `Ami de tout le monde (ou presque)`).   
+  - **Real triggers wired for `Ça tenait avec du fil` and `La pharmacie ambulante`** (repairing gear at <= 10% durability and carrying 20+ consumables/potions).   
+  - **17 new titles wired to real engine events** (5 new 1-run Ultimate milestones: `La ville se souviendra`, `Une livraison, zéro détour`, `Le registre est vivant`, `Un atelier, trois savoir-faire`, `Pour une fois, tout s'est bien passé`; 12 new multi-run bonus titles including `L'équipement a une histoire`, `Le dîner a encore brûlé`, `C'était une journée normale`, `Encore un caillou ?`, `On peut rester amis`, and `Les chiffres ne font pas tout`).   
+  - Title catalog version synchronized to **`V3.70.02`** (**621 legitimate titles** tracked for the account-wide multi-run *Légende absolue du registre*).   
+- **C++23 header portability fixes & build / release speedup (`ClanHeadquartersSystem`, `TitleCatalog`, `BestiaryMenu`, `package_linux_release.sh`, `package_windows_release.sh`, CI & Release workflows)**:   
+  - Added missing `#include <array>` in `ClanHeadquartersSystem.cpp` (fixing Ubuntu 22.04 / libstdc++ 12 Linux release builds) plus 14 explicit standard headers across the codebase.   
+  - Converted large static catalog vectors in `TitleCatalog.cpp` and `BestiaryMenu.cpp` to `static constexpr` POD tables (~18x–21x faster `-O3` compile on `TitleCatalog.cpp`) and zero-allocation `std::string_view` matching in `BestiaryMenu.cpp`.   
+  - Aligned Linux CI with `ubuntu-22.04` + `-O2` so release builds share a warm `ccache`, preserved fast `mold`/`lld` linker in Linux release packaging, and switched Linux/Windows `7z` archiving to multi-threaded `-mx=5 -mmt=on`.   
+
+---   
+
 ## V3.70.01 — Fix Qt6 site logo 512 path reference for branding/CI validation   
 
 - **Qt6 branding check (`InDevelopmentScreen`)**:   

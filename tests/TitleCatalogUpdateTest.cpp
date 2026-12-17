@@ -1,8 +1,10 @@
 #include "progression/TitleCatalog.hpp"
 #include "entity/Player.hpp"
+#include "item/consumable/ConsumableCatalog.hpp"
 #include "save/SaveManager.hpp"
 #include "progression/DifficultyMode.hpp"
 #include "progression/DeathRuleMode.hpp"
+#include "world/City.hpp"
 
 #include <cassert>
 #include <filesystem>
@@ -14,16 +16,26 @@ int main()
     namespace fs = std::filesystem;
     fs::remove_all("assets/saves");
 
-    assert(TitleCatalog::catalogVersion() == "V3.70.00");
+    assert(TitleCatalog::catalogVersion() == "V3.70.02");
     const auto& titles = TitleCatalog::availableTitleDefinitions();
-    assert(titles.size() == 607);
+    assert(titles.size() == 624);
 
-    // Ensure zero duplicate title names across all 515 entries
+    // Ensure zero duplicate title names across all 624 entries
     std::set<std::string> uniqueNames;
     for (const auto& def : titles)
     {
         assert(uniqueNames.insert(def.name).second);
     }
+
+    // Lossless canonical rename alias verification
+    assert(TitleCatalog::canonicalizeTitleName("Trop pressé pour attendre") == "Le niveau, ça sert à quoi ?");
+    assert(TitleCatalog::canonicalizeTitleName("Fashion victim du terminal") == "C'est moi ou ça brille ?");
+    assert(TitleCatalog::canonicalizeTitleName("Trop de potions, pas assez de poches") == "La pharmacie ambulante");
+    assert(TitleCatalog::canonicalizeTitleName("Une année avec Dinotofu") == "365 jours de mauvaises décisions avec Dinotofu");
+    assert(TitleCatalog::findTitleDefinition("Trop pressé pour attendre") == TitleCatalog::findTitleDefinition("Le niveau, ça sert à quoi ?"));
+    assert(TitleCatalog::findTitleDefinition("Fashion victim du terminal") == TitleCatalog::findTitleDefinition("C'est moi ou ça brille ?"));
+    assert(TitleCatalog::findTitleDefinition("Trop de potions, pas assez de poches") == TitleCatalog::findTitleDefinition("La pharmacie ambulante"));
+    assert(TitleCatalog::findTitleDefinition("Une année avec Dinotofu") == TitleCatalog::findTitleDefinition("365 jours de mauvaises décisions avec Dinotofu"));
 
     // Spot-check V3.68.00 additions (including Louis's custom selections & alternative groups)
     const char* v36800Titles[] = {
@@ -88,16 +100,10 @@ int main()
         assert(definition->requiredForUltimate);
     }
 
-    const char* profileOrOptionalTitles[] = {
-        "Ami du petit Dinotofu",
-        "Œil de serrure"
-    };
-    for (const char* titleName : profileOrOptionalTitles)
-    {
-        const auto* definition = TitleCatalog::findTitleDefinition(titleName);
-        assert(definition != nullptr);
-        assert(!definition->requiredForUltimate);
-    }
+    const auto* guideCompanion = TitleCatalog::findTitleDefinition("Ami du petit Dinotofu");
+    assert(guideCompanion != nullptr && guideCompanion->requiredForUltimate);
+    const auto* lockEye = TitleCatalog::findTitleDefinition("Œil de serrure");
+    assert(lockEye != nullptr && !lockEye->requiredForUltimate);
 
     const char* v35702Titles[] = {
         "On a un QG !", "Ça devient sérieux", "Prix d'ami",
@@ -134,13 +140,38 @@ int main()
     assert(TitleCatalog::findTitleDefinition("Reaper-13") == nullptr);
     assert(TitleCatalog::findTitleDefinition("Cible prioritaire") != nullptr);
 
-    // Inventory / storage / morphology title family added in V3.51.51.
+    // Storage & preparation progression milestones promoted to Ultimate 1-run in V3.70.02.
+    const char* promotedUltimateTitles[] = {
+        "Ami du petit Dinotofu", "Enfin de la place", "On pousse les murs",
+        "Chaque chose à sa place", "Optimisation maximale", "Réseau de stockage",
+        "Prêt pour le long voyage", "Voyageur organisé", "Préparation impeccable",
+        "Encyclopédie vivante du terrain", "Chasseur de légendes", "Mémoire photographique",
+        "Rat de bibliothèque", "Annonce-moi pendant dix minutes", "Comme d'habitude, patron",
+        "Toujours à l'heure (pour une fois)", "Ami de tout le monde (ou presque)",
+        "Le jeu tourne encore ?", "La ville se souviendra", "Une livraison, zéro détour",
+        "Le registre est vivant", "Un atelier, trois savoir-faire",
+        "Pour une fois, tout s'est bien passé"
+    };
+    for (const char* titleName : promotedUltimateTitles)
+    {
+        const auto* definition = TitleCatalog::findTitleDefinition(titleName);
+        assert(definition != nullptr);
+        assert(definition->requiredForUltimate);
+    }
+
+    // Lifestyle / surcharge / optional titles remain outside 1-run Ultimate.
     const char* expectedLifestyleTitles[] = {
-        "Enfin de la place", "On pousse les murs", "Chaque chose à sa place",
-        "Optimisation maximale", "Plein à craquer", "Ça rentre encore.",
-        "Minimaliste", "Conservateur", "Réseau de stockage",
+        "Plein à craquer", "Ça rentre encore.",
+        "Minimaliste", "Conservateur",
         "Plus léger qu'avant", "Taillé pour porter", "Silhouette travaillée",
-        "Déménageur", "Sous le matelas", "Prêt pour le long voyage"
+        "Déménageur", "Sous le matelas", "Convoi sans rayure",
+        "Ça tenait avec du fil", "Ni victime ni bourreau",
+        "C'était pas dans le contrat", "Le dernier mot au contremaître",
+        "La salle commune est pleine", "Le meilleur contrat : rentrer",
+        "L'équipement a une histoire", "On en parlera à la taverne",
+        "Le dîner a encore brûlé", "C'était une journée normale",
+        "Encore un caillou ?", "On peut rester amis",
+        "Les chiffres ne font pas tout"
     };
     for (const char* titleName : expectedLifestyleTitles)
     {
@@ -150,6 +181,75 @@ int main()
     }
 
     Player player;
+    // Verify legacy title alias preservation on Player & account merge.
+    player.setLoadedTitles({"Trop pressé pour attendre", "Fashion victim du terminal"}, "Trop pressé pour attendre");
+    assert(player.hasTitle("Le niveau, ça sert à quoi ?"));
+    assert(player.hasTitle("C'est moi ou ça brille ?"));
+
+    // Verify real canonical triggers for Groupe B & new V3.70.02 titles.
+    for (int i = 1; i <= 5; ++i)
+        player.recordCanonicalEvent("boss_tues", "boss_" + std::to_string(i), "Boss vaincu", 1);
+    assert(player.hasTitle("Chasseur de légendes"));
+
+    for (int i = 1; i <= 30; ++i)
+        player.recordCanonicalEvent("observations_combat", "mob_" + std::to_string(i), "Observation", 1);
+    assert(player.hasTitle("Mémoire photographique"));
+
+    player.recordCanonicalEvent("compagnon_dinotofu", "consultation", "Guide", 1);
+    player.recordCanonicalEvent("encyclopedie_bestiaire_consultee", "bestiary", "Bestiaire", 1);
+    assert(player.hasTitle("Rat de bibliothèque"));
+
+    for (int i = 1; i <= 8; ++i)
+        player.recordCanonicalEvent("repos_auberge", "city_" + std::to_string(i), "Repos auberge", 1);
+    assert(player.hasTitle("Comme d'habitude, patron"));
+
+    for (int i = 1; i <= 10; ++i)
+        player.recordCanonicalEvent("contrats_interville_termines", "delivery_" + std::to_string(i), "Livraison", 1);
+    assert(player.hasTitle("Toujours à l'heure (pour une fois)"));
+    assert(player.hasTitle("Une livraison, zéro détour"));
+
+    const auto& cities = City::getCatalog();
+    for (std::size_t i = 0; i < 6 && i < cities.size(); ++i)
+    {
+        player.setCurrentCityId(cities[i].getId());
+        player.recordCanonicalEvent("services_locaux_reussis", cities[i].getId(), "Service local", 3);
+    }
+    assert(player.hasTitle("Ami de tout le monde (ou presque)"));
+
+    player.recordCanonicalEvent("rehabilitations_locales", cities[0].getId(), "Réhabilitation locale", 1);
+    assert(player.hasTitle("La ville se souviendra"));
+
+    player.recordCanonicalEvent("atelier_ville_commandes", "c1", "Commande", 1);
+    player.recordCanonicalEvent("reparations_forge_locale", "c1", "Forge", 1);
+    player.recordCanonicalEvent("preparations_alchimie_locale", "c1", "Alchimie", 1);
+    assert(player.hasTitle("Un atelier, trois savoir-faire"));
+
+    player.recordCanonicalEvent("types_quetes_completees", "chasse", "Chasse", 1);
+    player.recordCanonicalEvent("types_quetes_completees", "escorte", "Escorte", 1);
+    player.recordCanonicalEvent("types_quetes_completees", "enquete", "Enquête", 1);
+    assert(player.hasTitle("Pour une fois, tout s'est bien passé"));
+
+    player.recordCanonicalEvent("objets_avec_memoire", "sword_1", "Entretien", 3);
+    assert(player.hasTitle("L'équipement a une histoire"));
+
+    player.recordCanonicalEvent("foyer_moments_conjoint", "total", "Foyer", 1);
+    player.recordCanonicalEvent("clan_hq_daily_moments", "total", "QG", 1);
+    assert(player.hasTitle("C'était une journée normale"));
+
+    player.recordCanonicalEvent("hestia_trouvailles", "find_1", "Caillou 1", 1);
+    player.recordCanonicalEvent("hestia_trouvailles", "find_2", "Ruban", 1);
+    player.recordCanonicalEvent("hestia_trouvailles", "find_3", "Fleur", 1);
+    assert(player.hasTitle("Encore un caillou ?"));
+
+    for (int i = 0; i < 20; ++i)
+        player.getInventory().addConsumable(ConsumableCatalog::createBasicHealingPotion());
+    player.recordCanonicalEvent("achats_boutique", "potion_check", "Vérification stock potions", 1);
+    assert(player.hasTitle("La pharmacie ambulante"));
+
+    for (int i = 1; i <= 60; ++i)
+        player.recordCanonicalEvent("journal_divers_test", "ev_" + std::to_string(i), "Événement", 1);
+    assert(player.hasTitle("Le registre est vivant"));
+
     assert(!player.areHiddenTitlesRevealed());
     player.setRevealHiddenTitles(true);
     assert(player.areHiddenTitlesRevealed());

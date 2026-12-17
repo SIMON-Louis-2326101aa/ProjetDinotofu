@@ -334,7 +334,7 @@ void Player::advanceWorldDays(int days)
     }
     if (worldDaysElapsed >= 365)
     {
-        grantTitle("Une année avec Dinotofu");
+        grantTitle("365 jours de mauvaises décisions avec Dinotofu");
     }
 }
 

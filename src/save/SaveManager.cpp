@@ -18,6 +18,7 @@
 #include "progression/bestiary/BestiaryRuntimeProgress.hpp"
 #include "progression/material/MaterialKnowledgeProgress.hpp"
 #include "progression/DeathRuleRules.hpp"
+#include "progression/TitleCatalog.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -272,7 +273,22 @@ std::vector<std::string> SaveManager::getAccountUnlockedTitles(const std::string
 
 std::vector<AccountUnlockedTitleInfo> SaveManager::getAccountUnlockedTitleDetails(const std::string& accountName)
 {
-    return extractAccountTitleObjects(readFileContent(getAccountSavePath(accountName)));
+    const std::vector<AccountUnlockedTitleInfo> raw = extractAccountTitleObjects(readFileContent(getAccountSavePath(accountName)));
+    std::vector<AccountUnlockedTitleInfo> canonicalized;
+    canonicalized.reserve(raw.size());
+    for (AccountUnlockedTitleInfo info : raw)
+    {
+        info.name = TitleCatalog::canonicalizeTitleName(info.name);
+        if (info.name.empty()) continue;
+        const auto existing = std::find_if(canonicalized.begin(), canonicalized.end(), [&](const AccountUnlockedTitleInfo& item) {
+            return item.name == info.name;
+        });
+        if (existing == canonicalized.end())
+        {
+            canonicalized.push_back(std::move(info));
+        }
+    }
+    return canonicalized;
 }
 
 bool SaveManager::mergeAccountUnlockedTitles(
@@ -292,11 +308,36 @@ bool SaveManager::mergeAccountUnlockedTitles(
     }
 
     std::string content = readFileContent(accountPath);
-    std::vector<AccountUnlockedTitleInfo> merged = extractAccountTitleObjects(content);
+    std::vector<AccountUnlockedTitleInfo> rawMerged = extractAccountTitleObjects(content);
+    std::vector<AccountUnlockedTitleInfo> merged;
+    merged.reserve(rawMerged.size());
     bool changed = false;
 
-    for (const std::string& title : titles)
+    for (AccountUnlockedTitleInfo info : rawMerged)
     {
+        const std::string canonical = TitleCatalog::canonicalizeTitleName(info.name);
+        if (canonical != info.name)
+        {
+            info.name = canonical;
+            changed = true;
+        }
+        if (info.name.empty()) continue;
+        const auto existing = std::find_if(merged.begin(), merged.end(), [&](const AccountUnlockedTitleInfo& item) {
+            return item.name == info.name;
+        });
+        if (existing == merged.end())
+        {
+            merged.push_back(std::move(info));
+        }
+        else
+        {
+            changed = true;
+        }
+    }
+
+    for (const std::string& rawTitle : titles)
+    {
+        const std::string title = TitleCatalog::canonicalizeTitleName(rawTitle);
         if (title.empty()) continue;
         const auto found = std::find_if(merged.begin(), merged.end(), [&](const AccountUnlockedTitleInfo& info) {
             return info.name == title;

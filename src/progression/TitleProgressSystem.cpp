@@ -1,8 +1,11 @@
 #include "progression/TitleProgressSystem.hpp"
 
 #include "entity/Player.hpp"
+#include "world/City.hpp"
+#include "world/LocalReputationSystem.hpp"
 
 #include <algorithm>
+#include <set>
 #include <string>
 
 namespace
@@ -34,6 +37,45 @@ namespace
             if (record.category == category && record.count > 0) ++count;
         }
         return count;
+    }
+
+    int lastDayForCategory(const Player& player, const std::string& category)
+    {
+        int latest = -1;
+        for (const PlayerJournalRecord& record : player.getCanonicalJournalRecords())
+        {
+            if (record.category == category && record.count > 0)
+            {
+                latest = std::max(latest, record.lastDay);
+            }
+        }
+        return latest;
+    }
+
+    int countPositiveReputationCities(const Player& player)
+    {
+        int positiveCities = 0;
+        for (const City& city : City::getCatalog())
+        {
+            if (LocalReputationSystem::score(player, city.getId()) > 0)
+            {
+                ++positiveCities;
+            }
+        }
+        return positiveCities;
+    }
+
+    int distinctInnCities(const Player& player)
+    {
+        std::set<std::string> cities;
+        for (const PlayerJournalRecord& record : player.getCanonicalJournalRecords())
+        {
+            if ((record.category == "repos_auberge" || record.category == "repas_auberge") && record.count > 0)
+            {
+                if (!record.key.empty()) cities.insert(record.key);
+            }
+        }
+        return static_cast<int>(cities.size());
     }
 }
 
@@ -223,4 +265,107 @@ void TitleProgressSystem::onCanonicalEvent(
         player.grantTitle("Il manquait quelque chose au chargement");
     if (category == "tensions_economiques_aidees" && total(player, category) > 0)
         player.grantTitle("Commis de crise");
+
+    // Groupe B & audit V3.70.02 wired triggers.
+    if (category == "boss_tues" && distinctKeys(player, category) >= 5)
+        player.grantTitle("Chasseur de légendes");
+    if (category == "observations_combat" && distinctKeys(player, category) >= 30)
+        player.grantTitle("Mémoire photographique");
+    if ((category == "compagnon_dinotofu" || category == "encyclopedie_bestiaire_consultee")
+        && total(player, "compagnon_dinotofu") > 0
+        && total(player, "encyclopedie_bestiaire_consultee") > 0)
+    {
+        player.grantTitle("Rat de bibliothèque");
+    }
+    if ((category == "repos_auberge" || category == "repas_auberge") && distinctInnCities(player) >= 8)
+        player.grantTitle("Comme d'habitude, patron");
+    if (category == "contrats_interville_termines" && total(player, category) >= 10)
+        player.grantTitle("Toujours à l'heure (pour une fois)");
+    if (category == "reputation_locale_positive" || category == "services_locaux_reussis"
+        || category == "rehabilitations_locales" || category == "crime_local_stabilizations"
+        || category == "incidents_commerciaux_resolus" || category == "pnj_servis"
+        || category == "types_quetes_completees" || category == "lieux_visites"
+        || category == "coffres_achetes" || category == "coffres_ameliores")
+    {
+        if (countPositiveReputationCities(player) >= 6)
+        {
+            player.grantTitle("Ami de tout le monde (ou presque)");
+        }
+    }
+    if ((category == "rehabilitations_locales" || category == "crime_local_stabilizations"
+            || category == "incidents_commerciaux_resolus")
+        && total(player, category) > 0
+        && LocalReputationSystem::score(player, player.getCurrentCityId()) > 0)
+    {
+        player.grantTitle("La ville se souviendra");
+    }
+    if ((category == "contrats_interville_relais_multiples" && total(player, category) > 0)
+        || (category == "contrats_interville_termines" && total(player, category) > 0 && key != "late"))
+    {
+        player.grantTitle("Une livraison, zéro détour");
+    }
+    if (player.getCanonicalJournalRecords().size() >= 100u)
+        player.grantTitle("Le registre est vivant");
+    if ((category == "atelier_ville_commandes" || category == "reparations_forge_locale"
+            || category == "preparations_alchimie_locale")
+        && total(player, "atelier_ville_commandes") > 0
+        && total(player, "reparations_forge_locale") > 0
+        && total(player, "preparations_alchimie_locale") > 0)
+    {
+        player.grantTitle("Un atelier, trois savoir-faire");
+    }
+    if (category == "types_quetes_completees" && distinctKeys(player, category) >= 3)
+        player.grantTitle("Pour une fois, tout s'est bien passé");
+    if ((category == "primes_enquetes" || category == "primes_capturees_vivantes")
+        && total(player, "primes_enquetes") > 0
+        && total(player, "primes_capturees_vivantes") > 0)
+    {
+        player.grantTitle("Ni victime ni bourreau");
+    }
+    if ((category == "incidents_commerciaux_resolus" || category == "contrats_interville_termines")
+        && total(player, "incidents_commerciaux_resolus") > 0
+        && total(player, "contrats_interville_termines") > 0)
+    {
+        player.grantTitle("C'était pas dans le contrat");
+    }
+    if ((category == "clan_hq_blacksmith_jobs" && total(player, "clan_hq_blacksmith_specializations") > 0)
+        || (category == "clan_hq_alchemist_jobs" && total(player, "clan_hq_alchemist_specialization") > 0))
+    {
+        player.grantTitle("Le dernier mot au contremaître");
+    }
+    if ((category == "clan_hq_daily_moments" || category == "clan_hq_social_moments")
+        && (total(player, "clan_hq_daily_moments") + total(player, "clan_hq_social_moments")) >= 5)
+    {
+        player.grantTitle("La salle commune est pleine");
+    }
+    if ((category == "team_employment_missions_completed" || category == "quetes_groupe_terminees")
+        && (total(player, "team_employment_missions_completed") + total(player, "quetes_groupe_terminees")) >= 10
+        && total(player, "recrues_tombees_combat") == 0)
+    {
+        player.grantTitle("Le meilleur contrat : rentrer");
+    }
+    if (category == "objets_avec_memoire" && total(player, category) >= 3)
+        player.grantTitle("L'équipement a une histoire");
+    if ((category == "world_rumor_confirmations" || category == "rumeurs_route_confirmees")
+        && total(player, category) > 0)
+    {
+        player.grantTitle("On en parlera à la taverne");
+    }
+    if (category == "foyer_moments_conjoint" || category == "foyer_moments_coloc" || category == "clan_hq_daily_moments")
+    {
+        const int today = player.getWorldDaysElapsed();
+        const int homeDay = std::max(
+            lastDayForCategory(player, "foyer_moments_conjoint"),
+            lastDayForCategory(player, "foyer_moments_coloc")
+        );
+        const int hqDay = lastDayForCategory(player, "clan_hq_daily_moments");
+        if (homeDay == today && hqDay == today)
+        {
+            player.grantTitle("C'était une journée normale");
+        }
+    }
+    if (category == "hestia_trouvailles" && distinctKeys(player, category) >= 3)
+        player.grantTitle("Encore un caillou ?");
+    if (player.getInventory().getConsumableCount() >= 20)
+        player.grantTitle("La pharmacie ambulante");
 }

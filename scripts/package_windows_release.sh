@@ -70,8 +70,8 @@ make -j"$(nproc 2>/dev/null || echo 2)" \
     CXX="${CROSS_CXX}" \
     APP_NAME="Dinotofu.exe" \
     TARGET_ARCH="${TARGET_ARCH:-x86-64}" \
-    OPT_LEVEL="${OPT_LEVEL:--O3}" \
-    CXXFLAGS="${CXX_STD_FLAG} ${OPT_LEVEL:--O3} -march=${TARGET_ARCH:-x86-64} -pipe -Wall -Wextra -Iinclude -MMD -MP -finput-charset=UTF-8 -fexec-charset=UTF-8" \
+    OPT_LEVEL="${OPT_LEVEL:--O2}" \
+    CXXFLAGS="${CXX_STD_FLAG} ${OPT_LEVEL:--O2} -march=${TARGET_ARCH:-x86-64} -pipe -Wall -Wextra -Iinclude -MMD -MP -finput-charset=UTF-8 -fexec-charset=UTF-8" \
     LDFLAGS="-s -static -static-libgcc -static-libstdc++"
 
 # -----------------------------------------------------------------------------
@@ -100,7 +100,7 @@ echo "${VERSION}" > "${STAGING_DIR}/version.txt"
 
 (
     cd "${PACKAGE_DIR}"
-    7z a -tzip -mx=9 -mpass=15 -mfb=258 "$(basename "${PACKAGE_PATH}")" "$(basename "${STAGING_DIR}")" \
+    7z a -tzip -mx=5 -mmt=on "$(basename "${PACKAGE_PATH}")" "$(basename "${STAGING_DIR}")" \
         -xr!saves -xr!accounts -xr!characters -xr!exported_accounts -xr!import_accounts \
         -xr!*.o -xr!*.d -xr!*.log -xr!*.tmp
 )
@@ -146,7 +146,7 @@ if [[ "$(find "${INSTALLER_STAGING_DIR}" -mindepth 1 -maxdepth 1 | wc -l)" -ne 2
 fi
 (
     cd "${INSTALLER_STAGING_DIR}"
-    7z a -tzip -mx=9 "../$(basename "${INSTALLER_PACKAGE_PATH}")" INSTALLER-DINOTOFU.cmd Documentation >/dev/null
+    7z a -tzip -mx=5 -mmt=on "../$(basename "${INSTALLER_PACKAGE_PATH}")" INSTALLER-DINOTOFU.cmd Documentation >/dev/null
 )
 rm -rf "${INSTALLER_STAGING_DIR}"
 

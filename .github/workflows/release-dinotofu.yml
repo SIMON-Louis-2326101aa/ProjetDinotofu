@@ -146,11 +146,12 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.cache/ccache
-          key: ccache-linux-release-${{ github.ref }}-${{ github.sha }}
+          key: ccache-linux-u22-o2-release-${{ github.ref }}-${{ github.sha }}
           restore-keys: |
-            ccache-linux-release-${{ github.ref }}-
-            ccache-linux-release-
-            ccache-linux-
+            ccache-linux-u22-o2-release-${{ github.ref }}-
+            ccache-linux-u22-o2-release-
+            ccache-linux-u22-o2-${{ github.ref }}-
+            ccache-linux-u22-o2-
 
       - name: Make scripts executable
         run: chmod +x scripts/*.sh
@@ -158,7 +159,12 @@ jobs:
       - name: Package Linux release
         env:
           DINOTOFU_REPO: ${{ github.repository }}
-        run: ./scripts/package_linux_release.sh
+          CCACHE_COMPRESS: "true"
+          CCACHE_MAXSIZE: "500M"
+        run: |
+          ccache -z
+          ./scripts/package_linux_release.sh
+          ccache -s
 
       - name: Upload Linux release artifact
         uses: actions/upload-artifact@v4
@@ -188,11 +194,12 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.cache/ccache
-          key: ccache-windows-release-${{ github.ref }}-${{ github.sha }}
+          key: ccache-windows-o2-release-${{ github.ref }}-${{ github.sha }}
           restore-keys: |
-            ccache-windows-release-${{ github.ref }}-
-            ccache-windows-release-
-            ccache-windows-
+            ccache-windows-o2-release-${{ github.ref }}-
+            ccache-windows-o2-release-
+            ccache-windows-o2-${{ github.ref }}-
+            ccache-windows-o2-
 
       - name: Make scripts executable
         run: chmod +x scripts/*.sh
@@ -200,7 +207,12 @@ jobs:
       - name: Package Windows release
         env:
           DINOTOFU_REPO: ${{ github.repository }}
-        run: ./scripts/package_windows_release.sh
+          CCACHE_COMPRESS: "true"
+          CCACHE_MAXSIZE: "500M"
+        run: |
+          ccache -z
+          ./scripts/package_windows_release.sh
+          ccache -s
 
       - name: Upload Windows release artifact
         uses: actions/upload-artifact@v4

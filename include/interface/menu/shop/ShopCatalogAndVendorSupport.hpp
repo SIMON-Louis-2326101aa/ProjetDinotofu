@@ -10,6 +10,7 @@
 #include "item/weapon/Weapon.hpp"
 #include "world/LocalReputationSystem.hpp"
 
+#include <algorithm>
 #include <string>
 #include <vector>
 

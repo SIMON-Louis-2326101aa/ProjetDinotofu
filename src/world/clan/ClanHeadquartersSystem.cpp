@@ -12,6 +12,7 @@
 #include "world/clan/ClanBlacksmithSystem.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cctype>
 #include <sstream>
 

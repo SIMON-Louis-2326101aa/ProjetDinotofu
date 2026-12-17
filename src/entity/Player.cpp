@@ -98,11 +98,7 @@ namespace
 
     std::string normalizeLegacyTitleName(const std::string& title)
     {
-        if (title == "Premier titre du registre")
-        {
-            return "Une sorte de titre ?";
-        }
-        return title;
+        return TitleCatalog::canonicalizeTitleName(title);
     }
 
 }

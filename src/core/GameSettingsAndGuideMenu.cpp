@@ -20,6 +20,7 @@
 #include "progression/DifficultyRules.hpp"
 #include "save/SaveManager.hpp"
 
+#include <algorithm>
 #include <cctype>
 #include <string>
 #include <vector>
@@ -649,7 +650,7 @@ void Game::openInterfaceSettingsMenu()
                 const std::string chosenColorId = colors[static_cast<std::size_t>(colorChoice - 1)].id;
                 TerminalColorizer::setPlayerColorId(chosenColorId, true);
                 mainPlayer.recordCanonicalEvent("couleurs_nom_changees", chosenColorId, "Couleur du nom joueur changée", 1);
-                mainPlayer.grantTitle("Fashion victim du terminal");
+                mainPlayer.grantTitle("C'est moi ou ça brille ?");
                 saveCurrentProgress("Couleur du nom joueur");
                 MessageScreen::show(
                     "COULEUR DU NOM JOUEUR",

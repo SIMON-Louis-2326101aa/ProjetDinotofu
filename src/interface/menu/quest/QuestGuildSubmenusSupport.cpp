@@ -16,6 +16,7 @@
 #include "world/crime/CrimeLocalOpportunitySystem.hpp"
 #include "world/crime/CrimeLocalStabilizationSystem.hpp"
 
+#include <algorithm>
 #include <string>
 #include <vector>
 

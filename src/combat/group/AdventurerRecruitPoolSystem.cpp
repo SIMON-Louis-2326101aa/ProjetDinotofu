@@ -304,7 +304,7 @@ bool AdventurerRecruitPoolSystem::trySetRomanceSearchMode(Player& player, Romanc
 {
     if (mode == RomanceSearchMode::Open && !canEnableRomanceSearch(player))
     {
-        player.grantTitle("Trop pressé pour attendre");
+        player.grantTitle("Le niveau, ça sert à quoi ?");
         reason = "Les flirts et la recherche de couple sont désactivés par défaut et se débloquent à partir du niveau "
             + std::to_string(MinLevelForRomanceSearch) + " (mariage/conjoint au niveau 30 ; niveau actuel : " + std::to_string(player.getLevel()) + ").";
         return false;
@@ -351,7 +351,7 @@ bool AdventurerRecruitPoolSystem::trySetTeamRecruitmentMode(Player& player, Team
 {
     if (mode != TeamRecruitmentMode::SoloOnly && !canEnableTeamSearch(player))
     {
-        player.grantTitle("Trop pressé pour attendre");
+        player.grantTitle("Le niveau, ça sert à quoi ?");
         reason = "La recherche d'équipe et le recrutement sont désactivés par défaut et se débloquent à partir du niveau "
             + std::to_string(MinLevelForTeamSearch) + " (niveau actuel : " + std::to_string(player.getLevel()) + ").";
         return false;
