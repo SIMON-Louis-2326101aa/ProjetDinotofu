@@ -30,11 +30,14 @@
 #if defined(_WIN32)
 #define NOMINMAX
 #include <windows.h>
+#include <conio.h>
 #ifndef ENABLE_VIRTUAL_TERMINAL_PROCESSING
 #define ENABLE_VIRTUAL_TERMINAL_PROCESSING 0x0004
 #endif
 #else
 #include <unistd.h>
+#include <termios.h>
+#include <sys/select.h>
 #endif
 
 namespace
@@ -53,6 +56,9 @@ namespace
     int consecutiveNonTtyEofs = 0;
     int consecutiveRapidTtyEofs = 0;
     std::chrono::steady_clock::time_point lastTtyEofTime{};
+    bool cancelledCtrlCOccurred = false;
+    bool ctrlDProtectionTriggered = false;
+    bool arrowNavigationUsed = false;
     std::streambuf* const originalCinBuffer = std::cin.rdbuf();
 #if defined(_WIN32)
     bool windowsAnsiVirtualTerminalEnabled = false;
@@ -161,6 +167,7 @@ namespace
             return true;
         }
 
+        cancelledCtrlCOccurred = true;
         std::cout << "Reprise de la partie.\n> " << std::flush;
         return false;
     }
@@ -1030,6 +1037,182 @@ void Console::flushAvailableInputBuffer()
     }
 }
 
+bool Console::consumeCancelledCtrlCFlag()
+{
+    const bool hit = cancelledCtrlCOccurred;
+    cancelledCtrlCOccurred = false;
+    return hit;
+}
+
+bool Console::consumeCtrlDProtectedFlag()
+{
+    const bool hit = ctrlDProtectionTriggered;
+    ctrlDProtectionTriggered = false;
+    return hit;
+}
+
+bool Console::consumeArrowNavigationUsedFlag()
+{
+    const bool hit = arrowNavigationUsed;
+    arrowNavigationUsed = false;
+    return hit;
+}
+
+bool Console::isInteractiveArrowMenuAvailable()
+{
+    if (guiInputModeEnabled() || activeCaptureDepth > 0)
+    {
+        return false;
+    }
+    if (!isUsingInteractiveStdin())
+    {
+        return false;
+    }
+#if defined(_WIN32)
+    return isWindowsConsoleHandle(GetStdHandle(STD_OUTPUT_HANDLE));
+#else
+    return isatty(STDOUT_FILENO) != 0;
+#endif
+}
+
+void Console::handleInteractiveInterruptPrompt()
+{
+    pendingInterruptFlag = 1;
+    if (confirmQuitOnInterrupt())
+    {
+        throw ExitRequested();
+    }
+}
+
+void Console::notifyInteractiveCtrlDBlocked()
+{
+    ctrlDProtectionTriggered = true;
+}
+
+ConsoleMenuKey Console::readInteractiveMenuKey(char& outChar)
+{
+    outChar = '\0';
+    if (!isInteractiveArrowMenuAvailable())
+    {
+        return ConsoleMenuKey::None;
+    }
+
+#if defined(_WIN32)
+    const int ch = _getch();
+    if (ch == 3) return ConsoleMenuKey::CtrlC;
+    if (ch == 4) return ConsoleMenuKey::CtrlD;
+    if (ch == '\r' || ch == '\n') return ConsoleMenuKey::Enter;
+    if (ch == 8 || ch == 127) return ConsoleMenuKey::Backspace;
+    if (ch == 27) return ConsoleMenuKey::Escape;
+    if (ch == 0 || ch == 224)
+    {
+        const int ext = _getch();
+        if (ext == 72) { arrowNavigationUsed = true; return ConsoleMenuKey::Up; }
+        if (ext == 80) { arrowNavigationUsed = true; return ConsoleMenuKey::Down; }
+        if (ext == 75) { arrowNavigationUsed = true; return ConsoleMenuKey::Left; }
+        if (ext == 77) { arrowNavigationUsed = true; return ConsoleMenuKey::Right; }
+        return ConsoleMenuKey::None;
+    }
+    if (ch >= 32 && ch <= 126)
+    {
+        outChar = static_cast<char>(ch);
+        return ConsoleMenuKey::Character;
+    }
+    return ConsoleMenuKey::None;
+#else
+    struct TermiosGuard
+    {
+        termios saved{};
+        bool active = false;
+        TermiosGuard()
+        {
+            if (::tcgetattr(STDIN_FILENO, &saved) == 0)
+            {
+                termios raw = saved;
+                raw.c_lflag &= static_cast<tcflag_t>(~(ICANON | ECHO | ISIG));
+                raw.c_cc[VMIN] = 1;
+                raw.c_cc[VTIME] = 0;
+                if (::tcsetattr(STDIN_FILENO, TCSANOW, &raw) == 0)
+                {
+                    active = true;
+                }
+            }
+        }
+        ~TermiosGuard()
+        {
+            if (active)
+            {
+                ::tcsetattr(STDIN_FILENO, TCSANOW, &saved);
+            }
+        }
+    };
+
+    auto readByteWithTimeoutMs = [](unsigned char& out, int timeoutMs) -> bool {
+        fd_set set;
+        FD_ZERO(&set);
+        FD_SET(STDIN_FILENO, &set);
+        timeval tv{};
+        tv.tv_sec = timeoutMs / 1000;
+        tv.tv_usec = (timeoutMs % 1000) * 1000;
+        const int ready = ::select(STDIN_FILENO + 1, &set, nullptr, nullptr, &tv);
+        if (ready <= 0) return false;
+        return ::read(STDIN_FILENO, &out, 1) == 1;
+    };
+
+    TermiosGuard guard;
+    if (!guard.active)
+    {
+        return ConsoleMenuKey::None;
+    }
+
+    unsigned char ch = 0;
+    errno = 0;
+    const ssize_t n = ::read(STDIN_FILENO, &ch, 1);
+    if (pendingInterruptFlag != 0 || (n < 0 && errno == EINTR))
+    {
+        return ConsoleMenuKey::CtrlC;
+    }
+    if (n <= 0)
+    {
+        return ConsoleMenuKey::CtrlD;
+    }
+
+    if (ch == 3) return ConsoleMenuKey::CtrlC;
+    if (ch == 4) return ConsoleMenuKey::CtrlD;
+    if (ch == '\r' || ch == '\n') return ConsoleMenuKey::Enter;
+    if (ch == 127 || ch == 8) return ConsoleMenuKey::Backspace;
+
+    if (ch == 27)
+    {
+        unsigned char seq1 = 0;
+        if (!readByteWithTimeoutMs(seq1, 35))
+        {
+            return ConsoleMenuKey::Escape;
+        }
+        if (seq1 == '[' || seq1 == 'O')
+        {
+            unsigned char seq2 = 0;
+            if (readByteWithTimeoutMs(seq2, 35))
+            {
+                if (seq2 == 'A') { arrowNavigationUsed = true; return ConsoleMenuKey::Up; }
+                if (seq2 == 'B') { arrowNavigationUsed = true; return ConsoleMenuKey::Down; }
+                if (seq2 == 'C') { arrowNavigationUsed = true; return ConsoleMenuKey::Right; }
+                if (seq2 == 'D') { arrowNavigationUsed = true; return ConsoleMenuKey::Left; }
+            }
+        }
+        return ConsoleMenuKey::None;
+    }
+
+    if (ch >= 32 && ch <= 126)
+    {
+        outChar = static_cast<char>(ch);
+        return ConsoleMenuKey::Character;
+    }
+
+    return ConsoleMenuKey::None;
+#endif
+}
+
 bool Console::readLine(std::string& line, bool trimLeadingWhitespace)
 {
     if (guiInputModeEnabled())
@@ -1141,6 +1324,7 @@ bool Console::readLine(std::string& line, bool trimLeadingWhitespace)
                     throw ExitRequested();
                 }
 
+                ctrlDProtectionTriggered = true;
                 std::cout << "\n[Ctrl+D] Fin de saisie ignorée. Utilise 0 / retour pour revenir ou Ctrl+C pour quitter proprement.\n> " << std::flush;
                 continue;
             }

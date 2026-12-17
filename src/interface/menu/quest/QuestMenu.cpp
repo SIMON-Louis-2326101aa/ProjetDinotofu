@@ -2703,10 +2703,30 @@ void QuestMenu::openGuild(Player& player)
                 }
                 else if (h.residence == "guild_diane" && hChoice == 1)
                 {
-                    Random random;
-                    std::vector<std::string> lines = HestiaArcSystem::visit(player, player.getWorldDaysElapsed(), random);
-                    lines.push_back("Tu peux repartir sans conséquence : Hestia ne possède aucune jauge d'entretien cachée.");
-                    MessageScreen::show("HESTIA", "quest.guild.hestia.visit.done", lines, false);
+                    MenuScreen moment("MOMENT AVEC HESTIA", "quest.guild.hestia.moment");
+                    moment.addLine("Choisis un moment simple et facultatif à partager avec Hestia (100 % amical, zéro obligation).");
+                    moment.addBackOption("Retour", "quest.guild.hestia.moment.back");
+                    moment.addOption(1, "Discuter tranquillement", "Partager un moment calme et écouter ses questions du jour.", true, "quest.guild.hestia.moment.chat");
+                    moment.addOption(2, "Lui raconter une aventure", "Lui raconter tes derniers donjons, villes ou monstres croisés.", true, "quest.guild.hestia.moment.story");
+                    moment.addOption(3, "Préparer un petit goûter", "Partager un goûter simple avec elle près de l'accueil de Diane.", true, "quest.guild.hestia.moment.snack");
+                    moment.addOption(4, "Regarder sa boîte à trésors", "Découvrir ses cailloux lisses, rubans et dessins au charbon.", true, "quest.guild.hestia.moment.treasures");
+                    moment.addOption(5, "Arroser les fleurs & observer la nature", "S'occuper des plantes devant la guilde (attention aux bottes !).", true, "quest.guild.hestia.moment.garden");
+                    moment.addOption(6, "Leçon de carte & noms des villes", "Regarder la carte du continent avec elle et écouter ses itinéraires.", true, "quest.guild.hestia.moment.map");
+                    const int mChoice = TerminalInterface::askMenuChoiceFromOptions(moment, "Choix invalide.");
+                    Console::clear();
+                    if (mChoice >= 1 && mChoice <= 6)
+                    {
+                        HestiaActivityKind kind = HestiaActivityKind::GentleChat;
+                        if (mChoice == 2) kind = HestiaActivityKind::TellAdventureStory;
+                        else if (mChoice == 3) kind = HestiaActivityKind::CookSnackTogether;
+                        else if (mChoice == 4) kind = HestiaActivityKind::AdmireTreasures;
+                        else if (mChoice == 5) kind = HestiaActivityKind::GardenAndNature;
+                        else if (mChoice == 6) kind = HestiaActivityKind::MapLesson;
+                        Random random;
+                        std::vector<std::string> lines = HestiaArcSystem::shareActivity(player, player.getWorldDaysElapsed(), kind, random);
+                        lines.push_back("Tu peux repartir sans conséquence : Hestia ne possède aucune jauge d'entretien cachée.");
+                        MessageScreen::show("HESTIA", "quest.guild.hestia.visit.done", lines, false);
+                    }
                 }
                 else if (h.residence == "guild_diane" && hChoice == 2)
                 {

@@ -49,6 +49,26 @@ int main()
     }
     assert(TitleCatalog::hasAllUltimatePrerequisites(owned));
 
+    // Ultimate of Ultimates (account-wide multi-run): requires EVERY legitimate title across the account,
+    // excluding only cheat ("On ne dira rien..."), "La fin ???", and itself.
+    assert(!TitleCatalog::hasAllAccountUltimateOfUltimatesPrerequisites(owned));
+    std::vector<std::string> allLegitAccountTitles;
+    for (const auto& definition : TitleCatalog::availableTitleDefinitions())
+    {
+        if (!TitleCatalog::isRequiredForAccountUltimateOfUltimates(definition)) continue;
+        allLegitAccountTitles.push_back(definition.name);
+    }
+    assert(TitleCatalog::hasAllAccountUltimateOfUltimatesPrerequisites(allLegitAccountTitles));
+
+    // Verify automatic grant on a player belonging to an account that has unlocked all legitimate titles across multiple runs!
+    const std::string absoluteAccount = "account_ultimate_of_ultimates_test";
+    assert(SaveManager::saveAccountSnapshot(absoluteAccount));
+    assert(SaveManager::mergeAccountUnlockedTitles(absoluteAccount, allLegitAccountTitles, "MultiRunHero"));
+    Player veteran;
+    veteran.setOwnershipMetadata(absoluteAccount, absoluteAccount);
+    assert(veteran.grantTitle("Bienvenue dans Dinotofu"));
+    assert(veteran.hasTitle(TitleCatalog::accountUltimateOfUltimatesTitleName()));
+
     fs::remove_all("assets/saves");
     return 0;
 }

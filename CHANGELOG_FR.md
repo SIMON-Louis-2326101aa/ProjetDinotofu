@@ -1,5 +1,56 @@
 # Journal des modifications Dinotofu   
 
+## V3.70.00 — Point de sauvegarde important, catalogue porté à 607 titres (+54 titres câblés), paliers équipe/flirts/mariage (15 / 25 / 30) et interactions quotidiennes enrichies (Hestia, conjoint, colocataire & QG)   
+
+- **Point de sauvegarde important `V3.70.00` (`VersionInfo`, `SaveManager`, `CharacterMenu`)** :   
+  - `V3.70.00` devient le nouveau jalon de sauvegarde important (schéma 26 conservé compatible) avec sauvegarde de sécurité dédiée et rituel de transition explicite pour les sauvegardes antérieures.   
+- **Paliers sociaux rééquilibrés (`AdventurerRecruitPoolSystem`, `HomeLifeAndRomanceSystem`, `GameSettingsAndGuideMenu`, `PlayerProgressionAndDisplay`)** :   
+  - **Recherche d'équipe / recrutement** : OFF par défaut, débloqué à partir du **niveau 15** (vétérans exigeants de niveau 16 à 35).   
+  - **Flirts & recherche de couple** : OFF par défaut, débloqués à partir du **niveau 25** (découverte d'affinités et flirts possibles sans mariage).   
+  - **Conjoint / Quête de la Bague de Lien & mariage** : débloqués à partir du **niveau 30** (habitants exigeants de niveau 26 à 42), laissant le temps de découvrir Hestia et l'aventure avant le mariage.   
+
+- **Catalogue de titres porté de 553 à 607 titres (`TitleCatalog`, `TitleProgressSystem`, `Player`, `MonsterPveMode`, `CombatActions`, `GameSettingsAndGuideMenu`, `Console`, `Game`)** :   
+  - Ajout de **54 nouveaux titres** (bestiaire & boss, camaraderie/escouade/QG/foyer, méta & ergonomie clavier/langues/couleurs/turbo, liens & trouvailles d'Hestia, armes cassées, 3 appels de renforts, synergies élémentaires, rumeurs & humour D&D, paliers 200 et 300 titres).   
+  - Version du catalogue de titres mise à jour en **`V3.70.00`** ; **604 titres légitimes** désormais comptés dans l'Ultime de l'Ultime multi-runs (*Légende absolue du registre*).   
+- **Interactions quotidiennes vivantes étendues (zéro pénalité, zéro usine à bonus OP)** :   
+  - **Hestia (`HestiaArcSystem`, `QuestMenu`, `QuestWorldMenuSupport`)** : 2 nouvelles activités (*Jardinage & nature* et *Leçon de carte du continent*, soit **6 activités / 40 scènes d'innocence**) + clins d'œil croisés au foyer quand ton conjoint ou ton meilleur ami colocataire vit aussi dans la maison.   
+  - **Conjoint PNJ (`HomeLifeAndRomanceSystem`, `QuestWorldMenuSupport`)** : 4 nouvelles activités au foyer (*Discuter de sa journée de métier*, *Balade en ville*, *Soirée au coin du feu*, *Aménager/bricoler la maison*), avec réactions vivantes à la présence d'Hestia et du colocataire.   
+  - **Meilleur ami colocataire (`HomeLifeAndRomanceSystem`, `QuestWorldMenuSupport`)** : 4 activités de camaraderie à la maison (*Refaire les derniers combats*, *Entretenir l'équipement ensemble* avec petite pratique `Œil d'artisan` 1x/jour, *Partie amicale de dés/cartes*, *Rigoler sur la vie de coloc*).   
+  - **QG de clan (`ClanHeadquartersSystem`, `QuestClanHeadquartersMenu`)** : nouvelle entrée *Vie quotidienne & moments au QG* avec 4 activités (*Discuter avec les résidents*, *Tour des ateliers*, *Petits mots et anecdotes du tableau*, *Soirée calme en salle commune*).   
+
+---   
+
+## V3.69.00 — Navigation clavier par flèches dans les menus terminal, blocage des compétences d'arme si l'arme est cassée, moments d'innocence d'Hestia, Ultime de l'Ultime multi-runs et catalogue porté à 553 titres   
+
+- **Navigation hybride au clavier en terminal (`Console`, `TerminalInterface`)** :   
+  - Ajout de la navigation par **flèches Haut/Bas + Entrée** (avec curseur visuel sur l'option sélectionnée) et changement de page instantané par **flèches Gauche/Droite** sur tous les menus paginés du jeu.   
+  - La saisie directe par **numéros**, `r`/`retour`, `?`, `Échap`, `Ctrl+C` (confirmation `(o/N)`) et `Ctrl+D` (anti-spam) reste entièrement fonctionnelle en parallèle.   
+- **Blocage des compétences d'arme quand l'arme est cassée (`CombatActions`, `CombatWeaponAndAIActions`, `HumanCombatTurn`)** :   
+  - Les techniques d'arme (`Technique d'arme`) et compétences de classe reposant sur une arme physique sont désormais bloquées avec message clair tant que l'arme équipée est cassée (sans consommer le tour) ; les actions à mains nues, changements d'arme, soins, défense, fuite et sorts de mages purs restent accessibles.   
+- **Interactions quotidiennes d'innocence pour Hestia (`HestiaArcSystem`, `QuestMenu`, `QuestWorldMenuSupport`)** :   
+  - Ajout de **4 activités facultatives** chez Diane et à la maison (*Discuter tranquillement*, *Lui raconter une aventure*, *Préparer un petit goûter*, *Regarder sa boîte à trésors*) regroupant **30 scènes quotidiennes d'innocence** et **12 petites trouvailles** au foyer.   
+- **Ultime de l'Ultime multi-runs & catalogue porté de 515 à 553 titres (`TitleCatalog`, `Player`, `AccountMenu`, `MonsterPveMode`, `EnemyCombatQueue`, `AdventurerRecruitPoolSystem`, `HomeLifeAndRomanceSystem`)** :   
+  - Ajout de **37 nouveaux titres** (paliers niv. 5/10 & recalages par niveau, exploits/gaffes de combat dont *Il m'en restait largement assez (1 PV)*, *Mon arme ? Mes phalanges.*, *Combat d'usure assumé*, économie/radinerie, exploration 100/365 jours, et **Amenez toute la famille tant que vous y êtes !** pour gagner un combat malgré au moins 2 appels de renforts ennemis).   
+  - Ajout de l'**Ultime de l'Ultime de compte multi-runs** : **`Légende absolue du registre`** (exige tous les titres légitimes du catalogue cumulés sur le compte à travers toutes les runs/races/classes, hors triche `On ne dira rien...` et `La fin ???`), avec suivi dédié dans le menu Compte.   
+  - Version du catalogue de titres mise à jour en **`V3.69.00`**.   
+
+---   
+
+## V3.68.00 — Catalogue de titres étendu à 515 entrées (+96 titres), préférences couple/équipe OFF par défaut avec paliers niv. 5 / niv. 10 et critères de niveau minimum sur les PNJ   
+
+- **Catalogue de titres porté de 419 à 515 titres (`TitleCatalog`, `TitleProgressSystem`, `ActionMasterySystem`, `HomeLifeAndRomanceSystem`, `AdventurerRecruitPoolSystem`, `Console`, `Player`)** :   
+  - Ajout de **96 nouveaux titres** couvrant les systèmes récents (Villes & artisans, Serments d'église, Mort racontée/cicatrices/Veille, D&D 2014 & classes bonus 50/100, 18 maîtrises organiques & rang 5, QG paliers 1–5 & 4 bannières de spécialisation, Foyer/Romance/Divorce, Réseau d'aventuriers, Traits environnementaux Origins des 26 races, clins d'œil système `Hablo Dinotofu`, `Fashion victim du terminal`, `J'ai failli quitter... non finalement`, `Pas de spam ici`, `Vie bien remplie`).   
+  - Groupes alternatifs `mastery_rank5_branch` et `clan_spec_choice` + titres dépendant d'une race ou négatifs classés hors Ultime afin de préserver la faisabilité à 100 % de *Complétionniste de l'impossible* en une seule partie.   
+  - Version du catalogue de titres mise à jour en **`V3.68.00`**.   
+- **Préférences couple & équipe OFF par défaut + déblocage par niveau (`AdventurerRecruitPoolSystem`, `HomeLifeAndRomanceSystem`, `GameSettingsAndGuideMenu`, `QuestTeamMenu`, `QuestWorldMenuSupport`)** :   
+  - **Recherche d'équipe** réglée sur **Solo / OFF par défaut**, activable à partir du **niveau 5**.   
+  - **Recherche de couple** réglée sur **Fermée / OFF par défaut**, activable à partir du **niveau 10** (y compris la quête de la Bague de Lien).   
+  - Rappels dédiés lors des montées aux niveaux 5 et 10 (`Player::levelUp`).   
+- **Critère de niveau minimum requis sur certains PNJ (romance et aventuriers)** :   
+  - Une partie des habitants romantiques (5 figures signatures + ~55 % des profils nommés/procéduraux) et des aventuriers de taverne (~55 %, profils aguerris) demandent désormais un **niveau minimum du joueur**, avec motif de refus roleplay clair tant que le seuil n'est pas atteint.   
+
+---   
+
 ## V3.67.00 — Dégradé continu RGB des PV (60 % orange / 30 % rouge), traduction UI approfondie (+ pack `es.lang`, paramètre `Language` fixe en anglais) et traits environnementaux Origins (26 races)   
 
 - **Vrai dégradé continu RGB 24-bit sur les PV (`TerminalColorizer`)** :   

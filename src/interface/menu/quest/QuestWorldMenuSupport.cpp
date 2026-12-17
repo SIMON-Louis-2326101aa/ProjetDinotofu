@@ -1044,9 +1044,12 @@ int total = player.getCanonicalJournalCategoryTotal(category.id);
             MenuScreen rom("RENCONTRES & RELATIONS LOCALES", "quest.city_hub.social_encounters.menu");
             rom.addSubtitle("Page " + std::to_string(page + 1) + "/" + std::to_string(totalPages)
                 + " | " + std::to_string(locals.size()) + " personne(s) connue(s) dans cette ville");
-            rom.addLine("Chaque habitant a sa race, son métier, son orientation romantique et parfois ses propres préjugés ou préférences, découverts naturellement en discutant.");
+            rom.addLine("Chaque habitant a sa race, son métier, son orientation romantique et parfois ses propres critères (niveau, préjugés ou préférences), découverts naturellement en discutant.");
             const RomanceSearchMode romMode = AdventurerRecruitPoolSystem::romanceSearchMode(player);
-            rom.addLine("Recherche de couple : " + AdventurerRecruitPoolSystem::romanceSearchModeLabel(romMode) + ".");
+            rom.addLine("Recherche de couple : " + AdventurerRecruitPoolSystem::romanceSearchModeLabel(romMode)
+                + (AdventurerRecruitPoolSystem::canEnableRomanceSearch(player)
+                    ? (player.getLevel() >= HomeLifeAndRomanceSystem::MinLevelForMarriage ? "." : " (flirts ouverts ; mariage débloqué au niveau 30).")
+                    : " (flirts au niveau 25, mariage au niveau 30)."));
             if (!player.getHomeState().npcSpouseName.empty())
             {
                 rom.addLine("Conjoint actuel au foyer : " + player.getHomeState().npcSpouseName + ".");
@@ -1137,7 +1140,12 @@ int total = player.getCanonicalJournalCategoryTotal(category.id);
             if (rc == 86)
             {
                 const RomanceSearchMode next = (romMode == RomanceSearchMode::Open) ? RomanceSearchMode::Closed : RomanceSearchMode::Open;
-                AdventurerRecruitPoolSystem::setRomanceSearchMode(player, next);
+                std::string reason;
+                if (!AdventurerRecruitPoolSystem::trySetRomanceSearchMode(player, next, reason))
+                {
+                    MessageScreen::show("RECHERCHE DE COUPLE", "quest.city_hub.social.toggle_romance.locked", {reason}, false);
+                    continue;
+                }
                 MessageScreen::show("RECHERCHE DE COUPLE", "quest.city_hub.social.toggle_romance.done",
                     {"Statut romance réglé sur : " + AdventurerRecruitPoolSystem::romanceSearchModeLabel(next) + "."}, false);
                 continue;
@@ -1359,12 +1367,32 @@ int total = player.getCanonicalJournalCategoryTotal(category.id);
                 }
                 else
                 {
-                    Random random;
-                    std::vector<std::string> lines = HestiaArcSystem::visit(player, player.getWorldDaysElapsed(), random);
-                    HestiaSmallFind find = HestiaArcSystem::maybeBringSmallFind(player, player.getWorldDaysElapsed(), random);
-                    lines.insert(lines.end(), find.lines.begin(), find.lines.end());
-                    lines.push_back("Cette visite est entièrement facultative : ne pas revenir ne provoque aucune pénalité.");
-                    MessageScreen::show("HESTIA", "quest.city_hub.home.hestia.visit.done", lines, false);
+                    MenuScreen moment("MOMENT AVEC HESTIA À LA MAISON", "quest.city_hub.home.hestia.moment");
+                    moment.addLine("Choisis un moment simple à partager avec Hestia au foyer (facultatif, zéro pénalité d'absence).");
+                    moment.addBackOption("Retour", "quest.city_hub.home.hestia.moment.back");
+                    moment.addOption(1, "Discuter tranquillement", "Prendre un moment calme avec elle au coin du feu.", true, "quest.city_hub.home.hestia.moment.chat");
+                    moment.addOption(2, "Lui raconter une aventure", "Lui raconter tes voyages, donjons et rencontres.", true, "quest.city_hub.home.hestia.moment.story");
+                    moment.addOption(3, "Cuisiner un goûter ensemble", "Préparer un goûter ou une soupe simple avec son aide enthousiaste.", true, "quest.city_hub.home.hestia.moment.snack");
+                    moment.addOption(4, "Regarder sa boîte à trésors", "Découvrir ses cailloux, dessins au charbon et petites trouvailles.", true, "quest.city_hub.home.hestia.moment.treasures");
+                    moment.addOption(5, "Jardinage & arroser les fleurs", "S'occuper des plantes sur le rebord de fenêtre et saluer Barnabé.", true, "quest.city_hub.home.hestia.moment.garden");
+                    moment.addOption(6, "Leçon de carte du continent", "Lui montrer les 10 royaumes sur la carte de la maison.", true, "quest.city_hub.home.hestia.moment.map");
+                    const int mChoice = TerminalInterface::askMenuChoiceFromOptions(moment, "Choix invalide.");
+                    Console::clear();
+                    if (mChoice >= 1 && mChoice <= 6)
+                    {
+                        HestiaActivityKind kind = HestiaActivityKind::GentleChat;
+                        if (mChoice == 2) kind = HestiaActivityKind::TellAdventureStory;
+                        else if (mChoice == 3) kind = HestiaActivityKind::CookSnackTogether;
+                        else if (mChoice == 4) kind = HestiaActivityKind::AdmireTreasures;
+                        else if (mChoice == 5) kind = HestiaActivityKind::GardenAndNature;
+                        else if (mChoice == 6) kind = HestiaActivityKind::MapLesson;
+                        Random random;
+                        std::vector<std::string> lines = HestiaArcSystem::shareActivity(player, player.getWorldDaysElapsed(), kind, random);
+                        HestiaSmallFind find = HestiaArcSystem::maybeBringSmallFind(player, player.getWorldDaysElapsed(), random);
+                        lines.insert(lines.end(), find.lines.begin(), find.lines.end());
+                        lines.push_back("Cette visite est entièrement facultative : ne pas revenir ne provoque aucune pénalité.");
+                        MessageScreen::show("HESTIA", "quest.city_hub.home.hestia.visit.done", lines, false);
+                    }
                 }
                 continue;
             }
@@ -1386,14 +1414,29 @@ int total = player.getCanonicalJournalCategoryTotal(category.id);
                     MenuScreen rmScreen("COLOCATION — " + colocAlly, "quest.city_hub.home.coloc.manage");
                     rmScreen.addLine(colocAlly + " partage actuellement la seule place d'allié proche du foyer.");
                     rmScreen.addBackOption("Retour", "quest.city_hub.home.coloc.back");
-                    rmScreen.addOption(1, "Libérer la place de " + colocAlly, "Sans aucune baisse d'amitié.", true, "quest.city_hub.home.coloc.remove");
-                    if (TerminalInterface::askMenuChoiceFromOptions(rmScreen, "Choix invalide.") == 1)
+                    rmScreen.addOption(1, "Refaire les derniers combats autour d'un verre", "Moments complices, taquineries et tactique détendue.", true, "quest.city_hub.home.coloc.battles");
+                    rmScreen.addOption(2, "Entretenir l'équipement ensemble", "Vérifier lames, sangles et armures autour de la table (petite pratique Œil d'artisan 1/jour).", true, "quest.city_hub.home.coloc.gear");
+                    rmScreen.addOption(3, "Partie amicale de dés / cartes", "Bluff catastrophique, revanches et paris symboliques.", true, "quest.city_hub.home.coloc.dice");
+                    rmScreen.addOption(4, "Rigoler sur la vie de coloc", "Règles de la maison, anecdotes et camaraderie du quotidien.", true, "quest.city_hub.home.coloc.life");
+                    rmScreen.addOption(5, "Libérer la place de " + colocAlly, "Sans aucune baisse d'amitié.", true, "quest.city_hub.home.coloc.remove");
+                    const int colChoice = TerminalInterface::askMenuChoiceFromOptions(rmScreen, "Choix invalide.");
+                    Console::clear();
+                    if (colChoice >= 1 && colChoice <= 4)
                     {
-                        Console::clear();
+                        RoommateActivity act = RoommateActivity::ReminisceBattles;
+                        if (colChoice == 2) act = RoommateActivity::MaintainGearTogether;
+                        else if (colChoice == 3) act = RoommateActivity::DiceOrCardGame;
+                        else if (colChoice == 4) act = RoommateActivity::LaughAboutHousehold;
+                        std::vector<std::string> bfLines;
+                        std::string bfReason;
+                        if (!HomeLifeAndRomanceSystem::shareBestFriendMoment(player, act, bfLines, bfReason)) bfLines.push_back(bfReason);
+                        MessageScreen::show("COLOCATION — " + colocAlly, "quest.city_hub.home.coloc.moment.done", bfLines, false);
+                    }
+                    else if (colChoice == 5)
+                    {
                         HomeLifeAndRomanceSystem::removeClosestAllyResident(player, reason);
                         MessageScreen::show("COLOCATION", "quest.city_hub.home.coloc.removed", {reason}, false);
                     }
-                    else Console::clear();
                 }
                 else
                 {
@@ -1428,13 +1471,28 @@ int total = player.getCanonicalJournalCategoryTotal(category.id);
                 {
                     MenuScreen spScreen("VIE DE FOYER — " + home.npcSpouseName, "quest.city_hub.home.spouse.info");
                     spScreen.addLine(home.npcSpouseName + " partage ta maison principale à " + cityName + ".");
-                    spScreen.addLine("Tu peux partager un repas maison par jour et récupérer sa contribution dans le coffre domestique.");
+                    spScreen.addLine("Tu peux partager des moments au foyer, un repas maison par jour et récupérer sa contribution dans le coffre domestique.");
                     spScreen.addLine("Aucune pénalité ne tombe si tu pars longtemps en expédition.");
                     spScreen.addBackOption("Retour", "quest.city_hub.home.spouse.back");
-                    spScreen.addOption(1, "Mettre fin à l'union (séparation / divorce)", "Décision définitive et posée : " + home.npcSpouseName + " quittera le foyer et tu redeviendras libre.", true, "quest.city_hub.home.spouse.divorce");
+                    spScreen.addOption(1, "Discuter de sa journée de métier", "Échanger calmement sur le quartier, son travail et tes sorties.", true, "quest.city_hub.home.spouse.talk");
+                    spScreen.addOption(2, "Se balader ensemble en ville", "Flâner sur les places et les étals sans aucun contrat ni chrono.", true, "quest.city_hub.home.spouse.stroll");
+                    spScreen.addOption(3, "Passer une soirée calme au coin du feu", "Tisane chaude, souvenirs complices et vrai repos au foyer.", true, "quest.city_hub.home.spouse.fire");
+                    spScreen.addOption(4, "Aménager / bricoler un coin de la maison", "Installer une étagère, ranger et personnaliser le salon ensemble.", true, "quest.city_hub.home.spouse.arrange");
+                    spScreen.addOption(5, "Mettre fin à l'union (séparation / divorce)", "Décision définitive et posée : " + home.npcSpouseName + " quittera le foyer et tu redeviendras libre.", true, "quest.city_hub.home.spouse.divorce");
                     const int spChoice = TerminalInterface::askMenuChoiceFromOptions(spScreen, "Choix invalide.");
                     Console::clear();
-                    if (spChoice == 1)
+                    if (spChoice >= 1 && spChoice <= 4)
+                    {
+                        SpouseDailyActivity act = SpouseDailyActivity::TalkAboutDay;
+                        if (spChoice == 2) act = SpouseDailyActivity::StrollInCity;
+                        else if (spChoice == 3) act = SpouseDailyActivity::CozyEveningByFire;
+                        else if (spChoice == 4) act = SpouseDailyActivity::ArrangeHomeTogether;
+                        std::vector<std::string> spLines;
+                        std::string spReason;
+                        if (!HomeLifeAndRomanceSystem::shareSpouseMoment(player, act, spLines, spReason)) spLines.push_back(spReason);
+                        MessageScreen::show("FOYER — " + home.npcSpouseName, "quest.city_hub.home.spouse.moment.done", spLines, false);
+                    }
+                    else if (spChoice == 5)
                     {
                         const bool confirm = MessageScreen::askKeywordConfirmation(
                             "CONFIRMATION DE SÉPARATION",

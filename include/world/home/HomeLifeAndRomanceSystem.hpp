@@ -49,6 +49,7 @@ struct RomanceableNpcProfile
     CharacterRace race = CharacterRace::Human;
     NpcRacialPreferencePolicy racialPolicy = NpcRacialPreferencePolicy::OpenToAll;
     std::vector<CharacterRace> dislikedRaces;
+    int minPlayerLevel = 0; // 0 = aucun prérequis supplémentaire au-delà du déblocage général (flirts niv. 25 / mariage niv. 30)
     bool procedural = false;
 };
 
@@ -77,11 +78,29 @@ struct HomeDomesticIncomeReport
     long long capCopper = 900;
 };
 
+enum class SpouseDailyActivity
+{
+    TalkAboutDay,
+    StrollInCity,
+    CozyEveningByFire,
+    ArrangeHomeTogether
+};
+
+enum class RoommateActivity
+{
+    ReminisceBattles,
+    MaintainGearTogether,
+    DiceOrCardGame,
+    LaughAboutHousehold
+};
+
 class HomeLifeAndRomanceSystem
 {
 public:
     static constexpr int RequiredAffinityForProposal = 3;
     static constexpr int RequiredSharedMissionsForPlayerGuest = 3;
+    static constexpr int MinLevelForFlirt = 25;
+    static constexpr int MinLevelForMarriage = 30;
     static constexpr long long RingCraftingCostCopper = 1200;
     static constexpr long long RingBlessingCostCopper = 250;
     static constexpr long long HouseholdChestCapCopper = 900;
@@ -140,6 +159,10 @@ public:
     static bool takeHomeCookedMeal(Player& player, int& healedHp, std::string& reason);
     static HomeDomesticIncomeReport refreshHouseholdIncome(Player& player);
     static bool collectHouseholdIncome(Player& player, long long& collectedCopper, std::string& reason);
+
+    // Rich optional everyday RP moments with spouse and closest ally roommate (zero obligation / zero combat farm)
+    static bool shareSpouseMoment(Player& player, SpouseDailyActivity activity, std::vector<std::string>& outLines, std::string& reason);
+    static bool shareBestFriendMoment(Player& player, RoommateActivity activity, std::vector<std::string>& outLines, std::string& reason);
 };
 
 #endif

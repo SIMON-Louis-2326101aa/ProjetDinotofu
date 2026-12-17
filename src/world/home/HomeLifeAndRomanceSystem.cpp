@@ -316,6 +316,18 @@ namespace
             prof.dislikedRaces = buildDislikedRacesFor(prof.race, s5);
         }
 
+        // Minimum player level requirement on ~55% of romanceable NPCs (0 = accessible as soon as level 25 unlocks flirts / 30 marriage)
+        const std::uint32_t lvlBucket = (s5 >> 16) % 100u;
+        if (lvlBucket < 45u)
+        {
+            prof.minPlayerLevel = 0;
+        }
+        else
+        {
+            static const std::array<int, 7> levelTiers = {26, 28, 30, 32, 35, 38, 42};
+            prof.minPlayerLevel = levelTiers[(s5 >> 20) % levelTiers.size()];
+        }
+
         return prof;
     }
 
@@ -330,16 +342,16 @@ const std::vector<RomanceableNpcProfile>& HomeLifeAndRomanceSystem::catalog()
     static const std::vector<RomanceableNpcProfile> profiles = []() {
         // 10 handcrafted signature NPCs preserved at the front + 110 seeded residents across all 10 cities = 120 accessible named NPCs!
         std::vector<RomanceableNpcProfile> list = {
-            {"claire_herboriste", "Claire Valmont", "valebrume", "Herboriste de comptoir", NpcGenderPresentation::Female, NpcRomanticOrientation::Heterosexual, 15, "Chaleureuse, pragmatique et très attachée aux plantes médicinales.", CharacterRace::Human, NpcRacialPreferencePolicy::OpenToAll, {}, false},
-            {"matthieu_menuisier", "Matthieu Dorin", "valebrume", "Charpentier-menuisier", NpcGenderPresentation::Male, NpcRomanticOrientation::Heterosexual, 16, "Calme, adroit de ses mains, toujours prêt à réparer une poutre ou un meuble.", CharacterRace::Human, NpcRacialPreferencePolicy::OpenToAll, {}, false},
-            {"elena_cartographe", "Éléna Verneuil", "valebrume", "Cartographe itinérante", NpcGenderPresentation::Female, NpcRomanticOrientation::Bisexual, 17, "Curieuse, vive d'esprit et passionnée par les routes anciennes.", CharacterRace::Elf, NpcRacialPreferencePolicy::OpenToAll, {}, false},
-            {"soren_archiviste", "Soren Delacroix", "port_lanterne", "Copiste d'archives", NpcGenderPresentation::Male, NpcRomanticOrientation::Homosexual, 16, "Discret, raffiné et passionné par les manuscrits rares.", CharacterRace::Human, NpcRacialPreferencePolicy::OpenToAll, {}, false},
-            {"nadia_forgeronne", "Nadia Ferrand", "rocheveille", "Forgeronne de précision", NpcGenderPresentation::Female, NpcRomanticOrientation::Heterosexual, 18, "Directe, franche et fière de son métier.", CharacterRace::Dwarf, NpcRacialPreferencePolicy::KindredOnly, {}, false},
-            {"noa_apothicaire", "Noa Clairval", "port_lanterne", "Apothicaire libre", NpcGenderPresentation::NonBinary, NpcRomanticOrientation::Pansexual, 16, "Libre, attentif aux gens au-delà des étiquettes, expert en infusions et baumes.", CharacterRace::SemiFox, NpcRacialPreferencePolicy::OpenToAll, {}, false},
-            {"hugo_marchand", "Hugo Marchal", "rocheveille", "Négociant de convois", NpcGenderPresentation::Male, NpcRomanticOrientation::Heterosexual, 17, "Organisé, bon vivant et toujours au courant des prix locaux.", CharacterRace::Human, NpcRacialPreferencePolicy::DislikesSpecificRaces, {CharacterRace::Demon, CharacterRace::Vampire}, false},
-            {"camille_barde", "Camille Lorient", "port_lanterne", "Barde et tisseuse", NpcGenderPresentation::Female, NpcRomanticOrientation::Homosexual, 15, "Drôle, loyale et très appréciée dans les auberges du port.", CharacterRace::Human, NpcRacialPreferencePolicy::OpenToAll, {}, false},
-            {"thomas_eclaireur", "Thomas Brume", "lys_de_givre", "Guide de montagne", NpcGenderPresentation::Male, NpcRomanticOrientation::Heterosexual, 16, "Endurant, protecteur et habitué aux nuits froides.", CharacterRace::Human, NpcRacialPreferencePolicy::SameRaceOnly, {}, false},
-            {"ines_enlumineuse", "Inès Solier", "palentopia", "Enlumineuse et relieuse", NpcGenderPresentation::Female, NpcRomanticOrientation::Pansexual, 17, "Douce, observatrice et fascinée par les récits d'aventure.", CharacterRace::Aasimar, NpcRacialPreferencePolicy::OpenToAll, {}, false}
+            {"claire_herboriste", "Claire Valmont", "valebrume", "Herboriste de comptoir", NpcGenderPresentation::Female, NpcRomanticOrientation::Heterosexual, 15, "Chaleureuse, pragmatique et très attachée aux plantes médicinales.", CharacterRace::Human, NpcRacialPreferencePolicy::OpenToAll, {}, 0, false},
+            {"matthieu_menuisier", "Matthieu Dorin", "valebrume", "Charpentier-menuisier", NpcGenderPresentation::Male, NpcRomanticOrientation::Heterosexual, 16, "Calme, adroit de ses mains, toujours prêt à réparer une poutre ou un meuble.", CharacterRace::Human, NpcRacialPreferencePolicy::OpenToAll, {}, 0, false},
+            {"elena_cartographe", "Éléna Verneuil", "valebrume", "Cartographe itinérante", NpcGenderPresentation::Female, NpcRomanticOrientation::Bisexual, 17, "Curieuse, vive d'esprit et passionnée par les routes anciennes.", CharacterRace::Elf, NpcRacialPreferencePolicy::OpenToAll, {}, 0, false},
+            {"soren_archiviste", "Soren Delacroix", "port_lanterne", "Copiste d'archives", NpcGenderPresentation::Male, NpcRomanticOrientation::Homosexual, 16, "Discret, raffiné et passionné par les manuscrits rares.", CharacterRace::Human, NpcRacialPreferencePolicy::OpenToAll, {}, 28, false},
+            {"nadia_forgeronne", "Nadia Ferrand", "rocheveille", "Forgeronne de précision", NpcGenderPresentation::Female, NpcRomanticOrientation::Heterosexual, 18, "Directe, franche et fière de son métier.", CharacterRace::Dwarf, NpcRacialPreferencePolicy::KindredOnly, {}, 28, false},
+            {"noa_apothicaire", "Noa Clairval", "port_lanterne", "Apothicaire libre", NpcGenderPresentation::NonBinary, NpcRomanticOrientation::Pansexual, 16, "Libre, attentif aux gens au-delà des étiquettes, expert en infusions et baumes.", CharacterRace::SemiFox, NpcRacialPreferencePolicy::OpenToAll, {}, 0, false},
+            {"hugo_marchand", "Hugo Marchal", "rocheveille", "Négociant de convois", NpcGenderPresentation::Male, NpcRomanticOrientation::Heterosexual, 17, "Organisé, bon vivant et toujours au courant des prix locaux.", CharacterRace::Human, NpcRacialPreferencePolicy::DislikesSpecificRaces, {CharacterRace::Demon, CharacterRace::Vampire}, 32, false},
+            {"camille_barde", "Camille Lorient", "port_lanterne", "Barde et tisseuse", NpcGenderPresentation::Female, NpcRomanticOrientation::Homosexual, 15, "Drôle, loyale et très appréciée dans les auberges du port.", CharacterRace::Human, NpcRacialPreferencePolicy::OpenToAll, {}, 0, false},
+            {"thomas_eclaireur", "Thomas Brume", "lys_de_givre", "Guide de montagne", NpcGenderPresentation::Male, NpcRomanticOrientation::Heterosexual, 16, "Endurant, protecteur et habitué aux nuits froides.", CharacterRace::Human, NpcRacialPreferencePolicy::SameRaceOnly, {}, 35, false},
+            {"ines_enlumineuse", "Inès Solier", "palentopia", "Enlumineuse et relieuse", NpcGenderPresentation::Female, NpcRomanticOrientation::Pansexual, 17, "Douce, observatrice et fascinée par les récits d'aventure.", CharacterRace::Aasimar, NpcRacialPreferencePolicy::OpenToAll, {}, 26, false}
         };
 
         static const std::array<const char*, 10> allCities = {
@@ -604,6 +616,14 @@ bool HomeLifeAndRomanceSystem::isRomanticallyCompatible(
     std::string& rpExplanation
 )
 {
+    // 0. Check NPC minimum level expectation (some seasoned residents expect a proven adventurer)
+    if (npc.minPlayerLevel > 0 && player.getLevel() < npc.minPlayerLevel)
+    {
+        rpExplanation = npc.name + " apprécie ton enthousiasme, mais cherche quelqu'un de déjà plus aguerri (niveau "
+            + std::to_string(npc.minPlayerLevel) + " minimum requis ; ton niveau : " + std::to_string(player.getLevel()) + ").";
+        return false;
+    }
+
     // 1. Check racial preference / prejudice condition first
     std::string racialRp;
     if (!isRaciallyCompatible(player, npc, racialRp))
@@ -695,7 +715,12 @@ bool HomeLifeAndRomanceSystem::spendTimeWithNpc(
     // Non-omniscient discovery: both romantic orientation and racial stance emerge naturally around affinity 2+.
     if (aff >= 2 && !hasDiscoveredRomanticCompatibility(player, npcId))
     {
-        if (AdventurerRecruitPoolSystem::romanceSearchMode(player) == RomanceSearchMode::Closed
+        if (!AdventurerRecruitPoolSystem::canEnableRomanceSearch(player))
+        {
+            outLines.push_back("Votre lien reste amical pour le moment (les flirts se débloquent à partir du niveau "
+                + std::to_string(MinLevelForFlirt) + ", et le mariage à partir du niveau " + std::to_string(MinLevelForMarriage) + ").");
+        }
+        else if (AdventurerRecruitPoolSystem::romanceSearchMode(player) == RomanceSearchMode::Closed
             && !AdventurerRecruitPoolSystem::isStubbornSolicitor(npcId))
         {
             outLines.push_back(npc.name + " respecte que tu ne cherches pas de relation amoureuse : l'échange reste sincèrement amical.");
@@ -712,7 +737,26 @@ bool HomeLifeAndRomanceSystem::spendTimeWithNpc(
             );
             if (AdventurerRecruitPoolSystem::romanceSearchMode(player) == RomanceSearchMode::Closed)
             {
+                player.grantTitle("Tête de mule");
                 outLines.push_back(npc.name + " sait pourtant que tu dis ne chercher personne, mais tente quand même sa chance avec aplomb :");
+            }
+            if (!compat)
+            {
+                std::string racialRp;
+                const bool levelBlocked = npc.minPlayerLevel > 0 && player.getLevel() < npc.minPlayerLevel;
+                if (levelBlocked)
+                {
+                    player.grantTitle("CV classé sans suite. Reviens quand tu auras plus d'auras");
+                    player.recordCanonicalEvent("refus_niveau_pnj", npcId, "Refus niveau insuffisant", 1);
+                }
+                else if (!isRaciallyCompatible(player, npc, racialRp))
+                {
+                    player.grantTitle("Les vieux préjugés ont la vie dure");
+                }
+                else if (!levelBlocked)
+                {
+                    player.grantTitle("Juste amis... vraiment");
+                }
             }
             outLines.push_back("Au fil de la discussion, la nature de votre lien se précise : " + rpCompat);
         }
@@ -783,6 +827,14 @@ bool HomeLifeAndRomanceSystem::startRingQuest(
         reason = "PNJ introuvable.";
         return false;
     }
+    if (player.getLevel() < MinLevelForMarriage)
+    {
+        player.grantTitle("Trop pressé pour attendre");
+        reason = "Les flirts sont autorisés dès le niveau " + std::to_string(MinLevelForFlirt)
+            + ", mais le mariage et la quête de la Bague de Lien se débloquent à partir du niveau "
+            + std::to_string(MinLevelForMarriage) + " (niveau actuel : " + std::to_string(player.getLevel()) + ").";
+        return false;
+    }
     if (affinityWith(player, npcId) < RequiredAffinityForProposal)
     {
         reason = "Construis d'abord une vraie relation avec " + npc.name
@@ -793,12 +845,31 @@ bool HomeLifeAndRomanceSystem::startRingQuest(
     if (!isRomanticallyCompatible(player, npc, rpCompat))
     {
         player.recordCanonicalEvent("affinite_orientation_connue", npcId, "compatible=0", 1);
+        std::string racialRp;
+        const bool levelBlocked = npc.minPlayerLevel > 0 && player.getLevel() < npc.minPlayerLevel;
+        if (levelBlocked)
+        {
+            player.grantTitle("CV classé sans suite. Reviens quand tu auras plus d'auras");
+            player.recordCanonicalEvent("refus_niveau_pnj", npcId, "Refus niveau insuffisant", 1);
+        }
+        else if (!isRaciallyCompatible(player, npc, racialRp))
+        {
+            player.grantTitle("Les vieux préjugés ont la vie dure");
+        }
+        else if (!levelBlocked)
+        {
+            player.grantTitle("Juste amis... vraiment");
+        }
         outLines.push_back(rpCompat);
-        reason = npc.name + " ne peut pas répondre à une demande romantique ; votre lien reste amical ou distant.";
+        reason = npc.name + " ne peut pas répondre à une demande romantique pour l'instant.";
         return false;
     }
 
     player.recordCanonicalEvent("affinite_orientation_connue", npcId, "compatible=1", 1);
+    if (recordCount(player, "refus_niveau_pnj", npcId) > 0)
+    {
+        player.grantTitle("Qui c'est le bleu maintenant ?");
+    }
     player.recordCanonicalEvent(
         "quete_bague_lien",
         "started",
@@ -846,6 +917,10 @@ bool HomeLifeAndRomanceSystem::forgeRingOfBond(
     player.getInventory().removeMaterialQuantityById("arcane_dust", 2);
     player.getInventory().removeMaterialQuantityById("sun_dried_clay", 4);
     player.recordCanonicalEvent("quete_bague_lien", "forged", "Bague de Lien sertie pour " + st.targetNpcName, 1);
+    if (!player.getHomeState().owned)
+    {
+        player.grantTitle("On a la bague, manque les murs");
+    }
 
     outLines.push_back("L'artisan sertit une Bague de Lien sobre et unique, gravée pour " + st.targetNpcName + ".");
     outLines.push_back("Tu peux maintenant faire bénir la bague (facultatif) ou présenter ta demande dès que votre maison est prête.");
@@ -898,6 +973,11 @@ bool HomeLifeAndRomanceSystem::completeMarriageProposal(
         reason = "Il faut d'abord terminer la forge de la Bague de Lien.";
         return false;
     }
+    if (player.getLevel() < MinLevelForMarriage)
+    {
+        reason = "Il faut atteindre le niveau " + std::to_string(MinLevelForMarriage) + " pour officialiser un mariage et accueillir un conjoint au foyer.";
+        return false;
+    }
     if (!player.getHomeState().owned)
     {
         reason = "Tu dois d'abord acheter ou louer une maison principale pour que " + st.targetNpcName + " puisse emménager avec toi.";
@@ -910,6 +990,27 @@ bool HomeLifeAndRomanceSystem::completeMarriageProposal(
     }
     player.recordCanonicalEvent("foyer_revenus_clock", "last_check", "Horloge des revenus du foyer initialisée", 1);
     player.recordCanonicalEvent("quete_bague_lien", "spouse_id", "npc_id=" + st.targetNpcId + " | npc_name=" + st.targetNpcName, 1);
+    player.grantTitle("Un anneau pour les unir");
+    if (st.blessed)
+    {
+        player.grantTitle("Avec l'aval du clocher");
+    }
+    if (closedRingQuestCycles(player) > 0)
+    {
+        player.grantTitle("Jamais deux sans... deux");
+    }
+    RomanceableNpcProfile spouseProf;
+    if (resolveProfile(st.targetNpcId, spouseProf))
+    {
+        if (spouseProf.procedural)
+        {
+            player.grantTitle("L'amour au coin de la rue");
+        }
+        if (spouseProf.race != player.getRace())
+        {
+            player.grantTitle("Union au-delà des lignées");
+        }
+    }
     outLines.push_back(st.targetNpcName + " accepte ta Bague de Lien" + std::string(st.blessed ? " bénie" : "") + " !");
     outLines.push_back(st.targetNpcName + " emménage dans ta maison principale et continue son activité quotidienne.");
     outLines.push_back("Vie de foyer débloquée : 1 repas maison par jour et petits revenus d'activité cumulés dans le coffre domestique (plafonnés, sans usine à bonus).");
@@ -946,6 +1047,7 @@ bool HomeLifeAndRomanceSystem::divorceSpouse(
         "Séparation volontaire d'avec " + formerSpouse + " ; le foyer redevient libre.",
         true
     );
+    player.grantTitle("Retour sur le marché");
 
     outLines.push_back("Après une discussion grave et posée, vos chemins se séparent d'avec " + formerSpouse + ".");
     outLines.push_back(formerSpouse + " rassemble ses affaires et quitte la maison principale.");
@@ -1162,5 +1264,185 @@ bool HomeLifeAndRomanceSystem::collectHouseholdIncome(Player& player, long long&
     player.getInventory().earnCopper(collectedCopper);
     player.recordCanonicalEvent("foyer_coffre_retraits", "funds", "Retrait du coffre domestique", static_cast<int>(collectedCopper));
     reason = home.npcSpouseName + " a mis de côté " + std::to_string(collectedCopper) + " PC de son activité dans le coffre du foyer.";
+    return true;
+}
+
+bool HomeLifeAndRomanceSystem::shareSpouseMoment(
+    Player& player,
+    SpouseDailyActivity activity,
+    std::vector<std::string>& outLines,
+    std::string& reason
+)
+{
+    const PlayerHomeState& home = player.getHomeState();
+    if (!home.owned || home.npcSpouseName.empty())
+    {
+        reason = "Aucun conjoint ne partage actuellement ta maison principale.";
+        return false;
+    }
+
+    const std::string spouse = home.npcSpouseName;
+    const std::string ally = closestAllyResident(player);
+    const bool hestiaHome = player.getHestiaStoryState().rescued && player.getHestiaStoryState().residence == "player_home";
+    const int rollIdx = static_cast<int>(stableHash(
+        player.getName() + ":" + spouse + ":" + std::to_string(player.getWorldDaysElapsed())
+        + ":" + std::to_string(recordCount(player, "foyer_moments_conjoint", "total"))
+        + ":" + std::to_string(static_cast<int>(activity))
+    ) % 5u);
+
+    player.recordCanonicalEvent("foyer_moments_conjoint", "total", "Moment partagé avec " + spouse, 1);
+
+    if (activity == SpouseDailyActivity::TalkAboutDay)
+    {
+        static const std::array<const char*, 5> scenes = {
+            " te raconte les petites anecdotes de son métier aujourd'hui, entre clients pressés et habitués du quartier.",
+            " pose sa tasse fumante sur la table et écoute tranquillement le récit de ta dernière sortie hors des remparts.",
+            " rit doucement en imitant un marchand du marché qui essayait de négocier un demi-cuivre pendant dix minutes.",
+            " te confie qu'avoir un vrai port d'attache change tout quand le soir tombe sur la ville.",
+            " vérifie avec tendresse si tu n'as pas une nouvelle égratignure cachée sous ton manteau."
+        };
+        outLines.push_back(spouse + scenes[static_cast<std::size_t>(rollIdx)]);
+    }
+    else if (activity == SpouseDailyActivity::StrollInCity)
+    {
+        static const std::array<const char*, 5> scenes = {
+            "Vous marchez sans presse le long des étals et des lanternes, sans contrat ni chrono pour une fois.",
+            "Deux commerçants du coin vous saluent en souriant : le quartier commence vraiment à vous connaître tous les deux.",
+            "Vous partagez une pâtisserie chaude sur un muret en regardant les caravanes entrer par la porte principale.",
+            "Une légère brise traverse la place ; vous prenez le temps de flâner par les ruelles calmes loin du panneau de guilde.",
+            "En rentrant de balade, vous ramenez quelques herbes aromatiques et un bouquet tout simple pour la table."
+        };
+        outLines.push_back("Balade en ville avec " + spouse + " :");
+        outLines.push_back(scenes[static_cast<std::size_t>(rollIdx)]);
+    }
+    else if (activity == SpouseDailyActivity::CozyEveningByFire)
+    {
+        static const std::array<const char*, 5> scenes = {
+            "Le feu crépite doucement dans l'âtre. Pour une soirée, les donjons et les monstres semblent à mille lieues d'ici.",
+            "Vous refaites le monde autour d'une tisane chaude en riant des débuts chaotiques de ton aventure.",
+            "Le silence du soir est doux et complice ; rien à prouver, aucune jauge à surveiller, juste un vrai foyer.",
+            "Vous planifiez à voix basse un futur voyage de pure détente — sans aucun boss caché au bout de la route.",
+            "Avant d'aller dormir, une petite couverture bien chaude attend déjà près du fauteuil principal."
+        };
+        outLines.push_back("Soirée au coin du feu avec " + spouse + " :");
+        outLines.push_back(scenes[static_cast<std::size_t>(rollIdx)]);
+    }
+    else
+    {
+        static const std::array<const char*, 5> scenes = {
+            "Vous montez ensemble une nouvelle étagère : elle penche d'un millimètre à gauche, mais vous décidez que ça donne du charme.",
+            "Vous réorganisez le coin entrée pour que tes bottes boueuses ne conquièrent pas le reste du salon.",
+            "Vous accrochez un petit souvenir de voyage près de la fenêtre : la maison vous ressemble de plus en plus.",
+            "Un grand rangement improvisé vous fait retrouver trois pièces de cuivre oubliées derrière un coffre !",
+            "Vous installez des coussins neufs et une lanterne plus chaude près de la table commune."
+        };
+        outLines.push_back("Bricolage & aménagement avec " + spouse + " :");
+        outLines.push_back(scenes[static_cast<std::size_t>(rollIdx)]);
+    }
+
+    if (hestiaHome && ally.empty())
+    {
+        outLines.push_back("Clin d'œil du foyer : Hestia passe la tête par la porte pour s'assurer que vous allez bien avant de retourner ranger ses cailloux.");
+    }
+    else if (hestiaHome && !ally.empty())
+    {
+        outLines.push_back("Maison au complet : entre " + spouse + ", " + ally + " qui bricole dans un coin et Hestia qui fait goûter ses biscuits, il va vraiment falloir acheter des chaises !");
+    }
+    else if (!ally.empty())
+    {
+        outLines.push_back("Clin d'œil du foyer : " + ally + " lève son verre depuis l'autre bout de la pièce avec un sourire complice.");
+    }
+
+    reason = "Beau moment partagé au foyer avec " + spouse + ".";
+    return true;
+}
+
+bool HomeLifeAndRomanceSystem::shareBestFriendMoment(
+    Player& player,
+    RoommateActivity activity,
+    std::vector<std::string>& outLines,
+    std::string& reason
+)
+{
+    const std::string ally = closestAllyResident(player);
+    if (!player.getHomeState().owned || ally.empty())
+    {
+        reason = "Aucun allié proche ne réside actuellement en colocation dans ta maison.";
+        return false;
+    }
+
+    const std::string spouse = player.getHomeState().npcSpouseName;
+    const bool hestiaHome = player.getHestiaStoryState().rescued && player.getHestiaStoryState().residence == "player_home";
+    const int rollIdx = static_cast<int>(stableHash(
+        player.getName() + ":" + ally + ":bestfriend:" + std::to_string(player.getWorldDaysElapsed())
+        + ":" + std::to_string(recordCount(player, "foyer_moments_coloc", "total"))
+        + ":" + std::to_string(static_cast<int>(activity))
+    ) % 5u);
+
+    player.recordCanonicalEvent("foyer_moments_coloc", "total", "Moment partagé avec " + ally, 1);
+
+    if (activity == RoommateActivity::ReminisceBattles)
+    {
+        static const std::array<const char*, 5> scenes = {
+            " refait le film de votre dernier combat en exagérant volontairement la taille du monstre à chaque verre.",
+            " éclate de rire en rappelant ce tour où vous avez tous les deux raté la même cible de deux mètres.",
+            " lève sa chope : \"Franchement, j'ai vu pas mal de chefs d'escouade, mais je ne changerais pas de binôme.\"",
+            " imite la démarche d'un gobelin paniqué devant la table, au grand amusement de la maison.",
+            " discute tactique à voix basse : \"La prochaine fois qu'un boss charge, je couvre le flanc droit et tu prends l'ouverture.\""
+        };
+        outLines.push_back(ally + scenes[static_cast<std::size_t>(rollIdx)]);
+    }
+    else if (activity == RoommateActivity::MaintainGearTogether)
+    {
+        static const std::array<const char*, 5> scenes = {
+            "Vous sortez pierres à aiguiser, chiffons et huile d'armure autour de la grande table.",
+            " vérifie les sangles de ton armure et resserre une boucle qui menaçait de lâcher au prochain donjon.",
+            " te montre une astuce de terrain pour éviter que la rouille ne morde les tranchants par temps humide.",
+            " polit son équipement à côté du tien en sifflotant un air de garnison.",
+            " inspecte les attaches de ton sac : \"Un bon aventurier commence par ne pas perdre ses fioles en courant.\""
+        };
+        outLines.push_back("Entretien d'équipement avec " + ally + " :");
+        outLines.push_back(scenes[static_cast<std::size_t>(rollIdx)]);
+        const std::string dayKey = "gear_day_" + std::to_string(player.getWorldDaysElapsed());
+        if (recordCount(player, "foyer_moments_coloc", dayKey) == 0)
+        {
+            player.recordCanonicalEvent("foyer_moments_coloc", dayKey, "Entretien quotidien en coloc", 1);
+            ActionMasterySystem::recordPractice(player, ActionMasteryKind::ArtisanEye, 1);
+            outLines.push_back("(Pratique organique légère : +1 sur Œil d'artisan aujourd'hui.)");
+        }
+    }
+    else if (activity == RoommateActivity::DiceOrCardGame)
+    {
+        const std::array<std::string, 5> scenes = {
+            "Partie de dés endiablée : " + ally + " sort un bluff tellement mauvais que tu éclates de rire avant même qu'il/elle pose sa main.",
+            "Deux parties de cartes serrées d'affilée : tu gagnes la première d'un cheveu, " + ally + " réclame immédiatement la revanche !",
+            "Vous pariez symboliquement la corvée de bois du lendemain ; un jet de dé catastrophique te coûte trois bûches.",
+            ally + " jure que les dés de la maison sont truqués après avoir fait trois « 1 » naturels en cinq minutes.",
+            "Entre deux tours de cartes, vous inventez une variante absurde où le 2 bat le roi « si on fait une tête sérieuse »."
+        };
+        outLines.push_back(scenes[static_cast<std::size_t>(rollIdx)]);
+    }
+    else
+    {
+        const std::array<std::string, 5> scenes = {
+            "Débat très sérieux sur qui a encore laissé ses bottes en travers du couloir (vous accusez tous les deux les courants d'air).",
+            ally + " te remercie sincèrement pour le toit : \"C'est quand même mieux que de dormir sous la pluie entre deux contrats.\"",
+            "Vous établissez un règlement de colocation en trois règles : « 1. On partage le café. 2. Pas de slimes dans le salon. 3. Règle 1 prioritaire. »",
+            ally + " a fait le ménage du séjour pendant ton absence et te lance fièrement : \"Regarde, on revoit même la couleur du parquet !\"",
+            "Petit moment simple au pas de la porte à regarder la rue s'animer : la vraie camaraderie hors combat."
+        };
+        outLines.push_back(scenes[static_cast<std::size_t>(rollIdx)]);
+    }
+
+    if (hestiaHome)
+    {
+        outLines.push_back("Hestia arbitre officiellement vos débats avec un sérieux imperturbable (et donne toujours raison à celui qui a des biscuits).");
+    }
+    if (!spouse.empty())
+    {
+        outLines.push_back(spouse + " observe vos chamailleries amicales en secouant la tête avec un grand sourire.");
+    }
+
+    reason = "Super moment de camaraderie partagé avec " + ally + ".";
     return true;
 }

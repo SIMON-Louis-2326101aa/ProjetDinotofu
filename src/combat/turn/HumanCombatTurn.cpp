@@ -80,16 +80,25 @@ namespace
         return itemData;
     }
 
-    MenuScreen buildAttackTypeScreen(const std::string& attackerName)
+    MenuScreen buildAttackTypeScreen(const Entity& attacker)
     {
+        const std::string attackerName = attacker.getName();
+        const Player* player = dynamic_cast<const Player*>(&attacker);
+        const bool brokenWeapon = (player != nullptr && CombatActions::hasBrokenEquippedWeapon(*player));
+        const bool classSkillBlockedByBrokenWeapon = (brokenWeapon && player != nullptr && CombatActions::classSkillRequiresIntactWeapon(*player));
+
         MenuScreen screen("TYPE D'ATTAQUE", "combat.attack_type");
         screen.addSubtitle("Action offensive de " + attackerName);
         screen.addLine("Choisis le style d'attaque à exécuter.");
+        if (brokenWeapon)
+        {
+            screen.addLine("Attention : ton arme équipée est cassée (les techniques et compétences d'arme sont bloquées).");
+        }
         screen.addBackOption("Retour", "combat.attack.back");
         screen.addOption(
             1,
             "Attaque simple",
-            "Frappe fiable avec l'arme équipée.",
+            brokenWeapon ? "Frappe de secours à mains nues (arme cassée)." : "Frappe fiable avec l'arme équipée.",
             true,
             "combat.attack.simple",
             buildAttackTypeItemData(attackerName, "attack", "Attaque simple", "Frappe fiable avec l'arme équipée.", "Offense stable", true)
@@ -97,10 +106,12 @@ namespace
         screen.addOption(
             2,
             "Technique d'arme",
-            "Utilise le style propre à ton arme actuelle.",
-            true,
+            brokenWeapon
+                ? "Bloquée : ton arme est cassée (répare-la ou équipe une autre arme)."
+                : "Utilise le style propre à ton arme actuelle.",
+            !brokenWeapon,
             "combat.attack.weapon_technique",
-            buildAttackTypeItemData(attackerName, "attack", "Technique d'arme", "Action liée au type d'arme équipée.", "Dépend de l'arme")
+            buildAttackTypeItemData(attackerName, "attack", "Technique d'arme", "Action liée au type d'arme équipée.", brokenWeapon ? "Arme cassée" : "Dépend de l'arme")
         );
         screen.addOption(
             3,
@@ -121,10 +132,12 @@ namespace
         screen.addOption(
             5,
             "Compétence de classe",
-            "Tente l'action spéciale liée au rôle.",
+            classSkillBlockedByBrokenWeapon
+                ? "Bloquée tant que ton arme équipée est cassée (sauf Observation tactique)."
+                : "Tente l'action spéciale liée au rôle.",
             true,
             "combat.attack.class_skill",
-            buildAttackTypeItemData(attackerName, "attack", "Compétence de classe", "Action spéciale liée à la classe et au cooldown.", "Rôle / classe")
+            buildAttackTypeItemData(attackerName, "attack", "Compétence de classe", "Action spéciale liée à la classe et au cooldown.", classSkillBlockedByBrokenWeapon ? "Arme cassée" : "Rôle / classe")
         );
         return screen;
     }
@@ -315,7 +328,7 @@ bool HumanCombatTurn::play(
 
     if (option == 1)
     {
-        const MenuScreen attackScreen = buildAttackTypeScreen(attacker.getName());
+        const MenuScreen attackScreen = buildAttackTypeScreen(attacker);
         int attackChoice = TerminalInterface::askMenuChoiceFromOptions(attackScreen, "Choix invalide.");
         Console::clear();
 
@@ -337,6 +350,20 @@ bool HumanCombatTurn::play(
 
         if (attackChoice == 2)
         {
+            if (Player* player = dynamic_cast<Player*>(&attacker))
+            {
+                std::string blockedReason;
+                if (!CombatActions::canUseWeaponTechnique(*player, blockedReason))
+                {
+                    MessageScreen::show(
+                        "TECHNIQUE D'ARME BLOQUÉE",
+                        "combat.human.attack.weapon_technique.broken",
+                        {blockedReason, "Répare ton arme ou équipes-en une autre."},
+                        false
+                    );
+                    return false;
+                }
+            }
             return executeTrackedHumanAction(attacker, "skill", [&]() {
                 return executeCapturedHumanAction(
                     "TECHNIQUE D'ARME",

@@ -1290,6 +1290,58 @@ bool CombatActions::hasCompatibleAmmunition(const Player& player)
 
 
 
+bool CombatActions::hasBrokenEquippedWeapon(const Player& player)
+{
+    if (!player.hasEquippedWeapon()) return false;
+    const Weapon& weapon = player.getEquippedWeapon();
+    return weapon.getType() != WeaponType::BareHands && weapon.isBroken();
+}
+
+bool CombatActions::classSkillRequiresIntactWeapon(const Player& player)
+{
+    const ClassArchetype archetype = ClassPowerPackSystem::resolveArchetype(player.getType());
+    switch (archetype)
+    {
+        case ClassArchetype::MartialVanguard:
+        case ClassArchetype::AgileDuelist:
+        case ClassArchetype::HeavyBastion:
+        case ClassArchetype::FuryBreaker:
+        case ClassArchetype::ShadowAssassin:
+        case ClassArchetype::OpportunistRogue:
+        case ClassArchetype::MarksmanTracker:
+        case ClassArchetype::SpellbladeHybrid:
+            return true;
+        case ClassArchetype::ArcaneElementalist:
+        case ClassArchetype::SummonerCaller:
+        case ClassArchetype::SacredSupport:
+        case ClassArchetype::FieldTacticianSupport:
+        case ClassArchetype::AlchemistArtificer:
+        case ClassArchetype::GuildArtisan:
+            return false;
+    }
+    return false;
+}
+
+bool CombatActions::canUseWeaponTechnique(const Player& player, std::string& reason)
+{
+    if (hasBrokenEquippedWeapon(player))
+    {
+        reason = "Ton arme (" + player.getEquippedWeapon().getName() + ") est cassée : les techniques d'arme sont bloquées tant qu'elle n'est pas réparée ou remplacée.";
+        return false;
+    }
+    return true;
+}
+
+bool CombatActions::canUseClassWeaponSkill(const Player& player, std::string& reason)
+{
+    if (hasBrokenEquippedWeapon(player) && classSkillRequiresIntactWeapon(player))
+    {
+        reason = "Ton arme (" + player.getEquippedWeapon().getName() + ") est cassée : les compétences de classe utilisant une arme sont bloquées jusqu'à réparation ou changement d'arme.";
+        return false;
+    }
+    return true;
+}
+
 bool CombatActions::executeClassSkill(
     Entity& attacker,
     Entity& defender,
@@ -1448,6 +1500,25 @@ bool CombatActions::executeClassSkill(
             );
             startCooldown(3);
             return true;
+        }
+    }
+
+    if (player != nullptr)
+    {
+        std::string weaponSkillBlockedReason;
+        if (!canUseClassWeaponSkill(*player, weaponSkillBlockedReason))
+        {
+            showCombatActionMessage(
+                "COMPÉTENCE D'ARME BLOQUÉE",
+                "combat.class_skill.broken_weapon_blocked",
+                {
+                    weaponSkillBlockedReason,
+                    "Tu peux encore utiliser l'attaque à mains nues, changer d'arme, te défendre, boire une potion ou fuir."
+                },
+                false
+            );
+            player->grantTitle("Ça coupe moins bien en deux morceaux");
+            return false;
         }
     }
 

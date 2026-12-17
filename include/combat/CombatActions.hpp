@@ -50,6 +50,12 @@ public:
     // Ranged multi-hit techniques must stop when no physical projectile remains.
     static bool hasCompatibleAmmunition(const Player& player);
 
+    // Weapon-based techniques and martial class skills are blocked while the equipped weapon is broken.
+    static bool hasBrokenEquippedWeapon(const Player& player);
+    static bool classSkillRequiresIntactWeapon(const Player& player);
+    static bool canUseWeaponTechnique(const Player& player, std::string& reason);
+    static bool canUseClassWeaponSkill(const Player& player, std::string& reason);
+
     static void executeWeaponTechnique(
         Entity& attacker,
         Entity& defender,

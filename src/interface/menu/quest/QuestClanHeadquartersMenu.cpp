@@ -834,6 +834,7 @@ namespace
                     const ClanRivalryStatus riv = ClanHeadquartersSystem::rivalryStatusFor(player);
                     screen.addOption(16, riv.stage != ClanRivalryStage::None ? ("Rivalité active : " + riv.rivalClanName) : "Rivalités de clans", "Consulter ou régler les tensions rares avec les autres clans.", true, "team.clan_hq.rivalry");
                 }
+                screen.addOption(17, "Vie quotidienne & moments au QG", "Discuter avec les résidents, faire le tour des ateliers, lire les anecdotes du tableau ou passer la soirée au bastion.", true, "team.clan_hq.daily_life");
             }
 
             const int choice = TerminalInterface::askMenuChoiceFromOptions(screen, "Choisis une action du QG.");
@@ -1062,6 +1063,30 @@ namespace
             if (choice == 16 && status.built && status.buildingLevel >= 3)
             {
                 openRivalryMenu(player);
+                continue;
+            }
+            if (choice == 17 && status.built)
+            {
+                MenuScreen lifeScreen("VIE QUOTIDIENNE DU QG", "team.clan_hq.daily_life.menu");
+                lifeScreen.addLine("Prends un moment pour profiter de l'ambiance de ton bastion (100 % facultatif).");
+                lifeScreen.addBackOption("Retour", "team.clan_hq.daily_life.back");
+                lifeScreen.addOption(1, "Discuter avec les résidents du QG", "Prendre des nouvelles des recrues présentes et de leurs missions.", true, "team.clan_hq.daily_life.residents");
+                lifeScreen.addOption(2, "Faire le tour des ateliers et salles", "Observer la forge, l'alchimie, l'infirmerie, la bibliothèque et le dépôt.", true, "team.clan_hq.daily_life.workshops");
+                lifeScreen.addOption(3, "Lire les petits mots du tableau du QG", "Anecdotes, paris amicaux et notes drôles laissées par le clan.", true, "team.clan_hq.daily_life.notes");
+                lifeScreen.addOption(4, "Soirée calme dans la salle commune", "Ambiance chaleureuse au coin du feu ou du bar thématique.", true, "team.clan_hq.daily_life.evening");
+                const int lc = TerminalInterface::askMenuChoiceFromOptions(lifeScreen, "Choix invalide.");
+                Console::clear();
+                if (lc >= 1 && lc <= 4)
+                {
+                    ClanHqLifeActivity act = ClanHqLifeActivity::ChatWithResidents;
+                    if (lc == 2) act = ClanHqLifeActivity::TourWorkshops;
+                    else if (lc == 3) act = ClanHqLifeActivity::CheckNoticeBoardAnecdotes;
+                    else if (lc == 4) act = ClanHqLifeActivity::EveningCampfireRound;
+                    std::vector<std::string> lines;
+                    std::string reason;
+                    if (!ClanHeadquartersSystem::shareHqDailyLife(player, act, lines, reason)) lines.push_back(reason);
+                    MessageScreen::show("VIE AU QG", "team.clan_hq.daily_life.done", lines, false);
+                }
                 continue;
             }
             if ((choice == 5 && status.built) || (choice == 4 && !status.built))

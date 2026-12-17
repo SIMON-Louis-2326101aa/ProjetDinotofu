@@ -50,13 +50,11 @@ public:
     // EN: getDefeatedEnemyCount declares or implements a focused behavior used by this module.
     // FR: getDefeatedEnemyCount déclare ou implémente un comportement précis utilisé par ce module.
     int getDefeatedEnemyCount() const;
-    // EN: getEscapedEnemyCount declares or implements a focused behavior used by this module.
-    // FR: getEscapedEnemyCount déclare ou implémente un comportement précis utilisé par ce module.
     int getEscapedEnemyCount() const;
     int getSurrenderedEnemyCount() const;
-    // EN: getDamagedAliveEnemyCount declares or implements a focused behavior used by this module.
-    // FR: getDamagedAliveEnemyCount déclare ou implémente un comportement précis utilisé par ce module.
     int getDamagedAliveEnemyCount() const;
+    void recordReinforcementCall();
+    int getReinforcementCallCount() const;
 
     // EN: isActiveIndexValid declares or implements a focused behavior used by this module.
     // FR: isActiveIndexValid déclare ou implémente un comportement précis utilisé par ce module.
@@ -119,6 +117,7 @@ private:
     std::vector<Monster> surrenderedEnemies;
     bool frontLineInitialized;
     int nextCombatInstanceId;
+    int reinforcementCallCount;
 
     // EN: canAddActiveEnemy declares or implements a focused behavior used by this module.
     // FR: canAddActiveEnemy déclare ou implémente un comportement précis utilisé par ce module.

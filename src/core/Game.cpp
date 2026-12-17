@@ -540,8 +540,32 @@ void Game::run()
         try
         {
             chooseGameMode();
+            if (Console::consumeCancelledCtrlCFlag())
+            {
+                mainPlayer.grantTitle("J'ai failli quitter... non finalement");
+            }
+            if (Console::consumeCtrlDProtectedFlag())
+            {
+                mainPlayer.grantTitle("Pas de spam ici");
+            }
+            if (Console::consumeArrowNavigationUsedFlag())
+            {
+                mainPlayer.grantTitle("Maître des flèches (du clavier)");
+            }
             displaySelectedMode();
             launchSelectedMode();
+            if (Console::consumeCancelledCtrlCFlag())
+            {
+                mainPlayer.grantTitle("J'ai failli quitter... non finalement");
+            }
+            if (Console::consumeCtrlDProtectedFlag())
+            {
+                mainPlayer.grantTitle("Pas de spam ici");
+            }
+            if (Console::consumeArrowNavigationUsedFlag())
+            {
+                mainPlayer.grantTitle("Maître des flèches (du clavier)");
+            }
             sessionOpen = false;
         }
         catch (const ReturnToActivityMenuRequest&)

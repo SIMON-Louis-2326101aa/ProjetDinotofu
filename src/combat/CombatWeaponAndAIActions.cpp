@@ -97,6 +97,25 @@ void CombatActions::executeWeaponTechnique(
     Player* player = dynamic_cast<Player*>(&attacker);
     std::string className = CombatClassSystem::normalizeClassText(attacker.getType());
 
+    if (player != nullptr)
+    {
+        std::string blockedReason;
+        if (!canUseWeaponTechnique(*player, blockedReason))
+        {
+            MessageScreen::show(
+                "TECHNIQUE D'ARME BLOQUÉE",
+                "combat.weapon_technique.broken_blocked",
+                {
+                    blockedReason,
+                    "Répare ton arme, équipe-en une autre depuis l'inventaire ou combats à mains nues."
+                },
+                false
+            );
+            player->grantTitle("Ça coupe moins bien en deux morceaux");
+            return;
+        }
+    }
+
     std::vector<std::string> techniqueNotes;
 
     if (player != nullptr && player->hasEquippedWeapon())

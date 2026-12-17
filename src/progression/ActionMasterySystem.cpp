@@ -436,8 +436,53 @@ std::string ActionMasterySystem::recordPractice(Player& player, ActionMasteryKin
         std::string msg = "Maîtrise organique progressée : " + displayNameFor(kind)
             + " passe au rang " + std::to_string(afterRank) + "/" + std::to_string(MaxRank)
             + " (" + effectSummaryFor(kind, afterRank) + ")";
+        if (afterRank >= 2)
+        {
+            player.grantTitle("Mémoire musculaire");
+        }
+        int rank2Count = 0;
+        int rank5Count = 0;
+        for (ActionMasteryKind k : allKinds())
+        {
+            const int r = rankFor(player, k);
+            if (r >= 2) ++rank2Count;
+            if (r >= MaxRank) ++rank5Count;
+        }
+        if (rank2Count >= 6)
+        {
+            player.grantTitle("Couteau suisse vivant");
+        }
+        if (afterRank >= 4)
+        {
+            if (kind == ActionMasteryKind::DetailObservation && player.getAttributes().getWisdom() <= 9)
+            {
+                player.grantTitle("Pas besoin de cerveau quand on a l'habitude");
+            }
+            else if (kind == ActionMasteryKind::CounterBargaining && player.getAttributes().getCharisma() <= 9)
+            {
+                player.grantTitle("Pas besoin de cerveau quand on a l'habitude");
+            }
+        }
         if (afterRank >= MaxRank)
         {
+            player.grantTitle("Maître du geste pur");
+            switch (kind)
+            {
+                case ActionMasteryKind::AcrobaticEvasion: player.grantTitle("Danseur entre les lames"); break;
+                case ActionMasteryKind::ReflexParry: player.grantTitle("Contre-Uno en acier"); break;
+                case ActionMasteryKind::InstinctiveAim: player.grantTitle("Dans le mille les yeux fermés"); break;
+                case ActionMasteryKind::FieldFirstAid: player.grantTitle("Ambulancier de donjon"); break;
+                case ActionMasteryKind::QuickFootwork: player.grantTitle("Premier servi, premier frappé"); break;
+                case ActionMasteryKind::NightInstinct: player.grantTitle("Pas besoin de bougie"); break;
+                case ActionMasteryKind::TrapSense: player.grantTitle("Coupeur de fil rouge"); break;
+                case ActionMasteryKind::ArtisanEye: player.grantTitle("L'arme dure plus longtemps que les ennemis"); break;
+                case ActionMasteryKind::WildernessForaging: player.grantTitle("Jamais bredouille"); break;
+                default: break;
+            }
+            if (rank5Count >= 5)
+            {
+                player.grantTitle("Encyclopédie vivante du terrain");
+            }
             msg += " — " + rank5SignaturePerkFor(kind);
         }
         return msg;

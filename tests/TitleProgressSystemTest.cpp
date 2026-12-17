@@ -74,5 +74,45 @@ int main()
     assert(outrightOwner.hasTitle("Enfin chez moi"));
     assert(outrightOwner.hasTitle("Plus de propriétaire"));
 
+    // V3.68.00 title progress triggers (QG 5, alchemist, banners, convoys, 4 modules, social, network)
+    Player v368;
+    v368.recordCanonicalEvent("clan_hq_building_expansions", "level_2", "QG 2", 1);
+    v368.recordCanonicalEvent("clan_hq_building_expansions", "level_3", "QG 3", 1);
+    v368.recordCanonicalEvent("clan_hq_building_expansions", "level_4", "QG 4", 1);
+    v368.recordCanonicalEvent("clan_hq_building_expansions", "level_5", "QG 5", 1);
+    assert(v368.hasTitle("Le château fort de la famille"));
+
+    v368.recordCanonicalEvent("clan_hq_alchemist_jobs", "completed", "Potion", 1);
+    assert(v368.hasTitle("Cuvée maison du QG"));
+
+    v368.recordCanonicalEvent("clan_hq_specialization", "chosen", "spec=expedition_company", 1);
+    assert(v368.hasTitle("Bannière des expéditions"));
+
+    for (int i = 0; i < 5; ++i)
+        v368.recordCanonicalEvent("clan_hq_convoys", "dispatched", "dest=rocheveille", 1);
+    assert(v368.hasTitle("Livraison express"));
+
+    v368.recordCanonicalEvent("clan_hq_infirmary_upgrades", "level_1", "Infirmerie", 1);
+    v368.recordCanonicalEvent("clan_hq_arcane_library_upgrades", "level_1", "Biblio", 1);
+    v368.recordCanonicalEvent("clan_hq_training_hall_upgrades", "level_1", "Salle", 1);
+    v368.recordCanonicalEvent("clan_hq_logistics_depot_upgrades", "level_1", "Depot", 1);
+    assert(v368.hasTitle("Tout équipé, clé en main"));
+
+    v368.recordCanonicalEvent("foyer_coloc_allie", "active", "name=Aline", 1);
+    assert(v368.hasTitle("Clé sous le paillasson"));
+    for (int i = 0; i < 10; ++i)
+        v368.recordCanonicalEvent("foyer_repas_maison", "day_" + std::to_string(i), "Repas", 1);
+    v368.recordCanonicalEvent("foyer_coffre_retraits", "funds", "Retrait", 45);
+    assert(v368.hasTitle("À table !"));
+
+    v368.recordCanonicalEvent("reseau_aventuriers_retenus", "adv_1", "city=valebrume", 1);
+    v368.recordCanonicalEvent("reseau_aventuriers_retenus", "adv_2", "city=rocheveille", 1);
+    v368.recordCanonicalEvent("reseau_aventuriers_retenus", "adv_3", "city=port_lanterne", 1);
+    assert(v368.hasTitle("Recruteur de terrain"));
+    v368.recordCanonicalEvent("reseau_aventuriers_villes", "valebrume", "Recrutement", 1);
+    v368.recordCanonicalEvent("reseau_aventuriers_villes", "rocheveille", "Recrutement", 1);
+    v368.recordCanonicalEvent("reseau_aventuriers_villes", "port_lanterne", "Recrutement", 1);
+    assert(v368.hasTitle("Recruteur cosmopolite"));
+
     return 0;
 }

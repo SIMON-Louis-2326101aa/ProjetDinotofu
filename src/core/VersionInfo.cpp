@@ -9,7 +9,7 @@
 
 std::string VersionInfo::currentVersion()
 {
-    return "3.67.00";
+    return "3.70.00";
 }
 
 std::string VersionInfo::recreateRecommendedBeforeVersion()
@@ -19,12 +19,12 @@ std::string VersionInfo::recreateRecommendedBeforeVersion()
 
 std::string VersionInfo::importantSaveUpdateVersion()
 {
-    return "3.61.03";
+    return "3.70.00";
 }
 
 std::string VersionInfo::importantSaveUpdateReason()
 {
-    return "V3.61.03 consolide les serments approfondis, la mort narrée/héritage, la passe qualité et le système complet d'attributs D&D 2014 (CA, prérequis d'armures/armes, avantage/désavantage et accès croisé magie/mêlée). Le schéma 26 reste compatible, mais ce checkpoint protège les sauvegardes antérieures avant l'adaptation.";
+    return "V3.70.00 consolide les 18 maîtrises organiques, le QG de clan paliers 1–5, les traits Origins des 26 races, la coloration TrueColor, la navigation flèches en terminal, les 607 titres (+ Ultime de l'Ultime multi-runs), les interactions quotidiennes (Hestia/foyer/coloc/QG) et les paliers équipe (niv. 15), flirts (niv. 25) et mariage (niv. 30). Le schéma 26 reste compatible, mais ce checkpoint protège les sauvegardes antérieures avant l'adaptation.";
 }
 
 

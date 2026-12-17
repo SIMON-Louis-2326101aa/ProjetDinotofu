@@ -29,6 +29,9 @@ namespace TitleCatalog
     std::string effectFor(const std::string& titleName);
     bool isVisibleBeforeUnlock(const std::string& titleName);
     bool hasAllUltimatePrerequisites(const std::vector<std::string>& ownedTitles);
+    std::string accountUltimateOfUltimatesTitleName();
+    bool isRequiredForAccountUltimateOfUltimates(const TitleDefinition& definition);
+    bool hasAllAccountUltimateOfUltimatesPrerequisites(const std::vector<std::string>& accountOwnedTitles);
 }
 
 #endif

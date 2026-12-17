@@ -2287,6 +2287,52 @@ void MonsterPveMode::run(
     CombatRewardSystem::giveRewardToPlayer(player, reward);
     player.recordVictory();
     player.recordEnemyKills(wave.getDefeatedEnemyCount());
+    if (wave.getReinforcementCallCount() >= 2)
+    {
+        player.grantTitle("Amenez toute la famille tant que vous y êtes !");
+    }
+    if (wave.getReinforcementCallCount() >= 3)
+    {
+        player.grantTitle("Ils étaient combien déjà ?");
+    }
+    if (wave.getDefeatedEnemyCount() >= 8)
+    {
+        player.grantTitle("Vague interminable ? Même pas peur");
+    }
+    if (player.getMana() == 0 && player.getMaxMana() > 0)
+    {
+        player.grantTitle("Mage en panne sèche");
+    }
+    if (!player.hasEquippedArmor() && wave.getDefeatedEnemyCount() > 0 && player.getLevel() >= 10)
+    {
+        player.grantTitle("Pas besoin d'armure, j'esquive");
+    }
+    if (player.getHp() == 1)
+    {
+        player.grantTitle("Il m'en restait largement assez (1 PV)");
+    }
+    if (combatTurnCount >= 15)
+    {
+        player.grantTitle("Combat d'usure assumé (bon c'est long là quand même...)");
+    }
+    if (!player.hasEquippedWeapon()
+        || player.getEquippedWeapon().getType() == WeaponType::BareHands
+        || player.getEquippedWeapon().isBroken())
+    {
+        player.grantTitle("Mon arme ? Mes phalanges.");
+    }
+    {
+        int activeStatusCount = 0;
+        if (player.hasBurning()) ++activeStatusCount;
+        if (player.hasPoison()) ++activeStatusCount;
+        if (player.hasBleeding()) ++activeStatusCount;
+        if (player.hasFrost()) ++activeStatusCount;
+        if (player.hasShock()) ++activeStatusCount;
+        if (activeStatusCount >= 2)
+        {
+            player.grantTitle("Je saignerai après le combat");
+        }
+    }
     PveWaveNarrativeSupport::recordWaveKillsInBestiary(wave);
     PveWaveNarrativeSupport::recordWaveKillsInJournal(player, wave);
     LootGenerator::giveDefeatedWaveLoot(player, wave, random, difficulty);
@@ -2862,6 +2908,52 @@ bool MonsterPveMode::runExplorationWave(
     CombatRewardSystem::giveRewardToPlayer(player, reward);
     player.recordVictory();
     player.recordEnemyKills(wave.getDefeatedEnemyCount());
+    if (wave.getReinforcementCallCount() >= 2)
+    {
+        player.grantTitle("Amenez toute la famille tant que vous y êtes !");
+    }
+    if (wave.getReinforcementCallCount() >= 3)
+    {
+        player.grantTitle("Ils étaient combien déjà ?");
+    }
+    if (wave.getDefeatedEnemyCount() >= 8)
+    {
+        player.grantTitle("Vague interminable ? Même pas peur");
+    }
+    if (player.getMana() == 0 && player.getMaxMana() > 0)
+    {
+        player.grantTitle("Mage en panne sèche");
+    }
+    if (!player.hasEquippedArmor() && wave.getDefeatedEnemyCount() > 0 && player.getLevel() >= 10)
+    {
+        player.grantTitle("Pas besoin d'armure, j'esquive");
+    }
+    if (player.getHp() == 1)
+    {
+        player.grantTitle("Il m'en restait largement assez (1 PV)");
+    }
+    if (combatTurnCount >= 15)
+    {
+        player.grantTitle("Combat d'usure assumé (bon c'est long là quand même...)");
+    }
+    if (!player.hasEquippedWeapon()
+        || player.getEquippedWeapon().getType() == WeaponType::BareHands
+        || player.getEquippedWeapon().isBroken())
+    {
+        player.grantTitle("Mon arme ? Mes phalanges.");
+    }
+    {
+        int activeStatusCount = 0;
+        if (player.hasBurning()) ++activeStatusCount;
+        if (player.hasPoison()) ++activeStatusCount;
+        if (player.hasBleeding()) ++activeStatusCount;
+        if (player.hasFrost()) ++activeStatusCount;
+        if (player.hasShock()) ++activeStatusCount;
+        if (activeStatusCount >= 2)
+        {
+            player.grantTitle("Je saignerai après le combat");
+        }
+    }
     PveWaveNarrativeSupport::recordWaveKillsInBestiary(wave);
     PveWaveNarrativeSupport::recordWaveKillsInJournal(player, wave);
     LootGenerator::giveDefeatedWaveLoot(player, wave, random, difficulty, authorizedLootPercent);

@@ -64,6 +64,14 @@ enum class ClanRivalryResolutionKind
     PreparedDefense
 };
 
+enum class ClanHqLifeActivity
+{
+    ChatWithResidents,
+    TourWorkshops,
+    CheckNoticeBoardAnecdotes,
+    EveningCampfireRound
+};
+
 enum class ClanRecruitFieldSpecialty
 {
     None,
@@ -304,6 +312,9 @@ public:
 
     // Slow off-party progression. This deliberately grants much less XP than adventuring with the player.
     static ClanHeadquartersPassiveReport processPassiveActivity(Player& player);
+
+    // Rich optional everyday RP life inside the Clan HQ (residents, workshops, board anecdotes, evening round)
+    static bool shareHqDailyLife(Player& player, ClanHqLifeActivity activity, std::vector<std::string>& outLines, std::string& reason);
 };
 
 #endif

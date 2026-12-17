@@ -1,5 +1,54 @@
 # Dinotofu changelog   
 
+## V3.70.00 — Important save checkpoint, 607-title catalog (+54 wired titles), rebalanced team/flirt/marriage gates (15 / 25 / 30), and rich everyday social interactions (Hestia, spouse, roommate & Clan HQ)   
+
+- **Important save checkpoint `V3.70.00` (`VersionInfo`, `SaveManager`, `CharacterMenu`)**:   
+  - `V3.70.00` is now the mandatory important save checkpoint (keeping save schema 26 compatible) with dedicated non-overwriting pre-update backups and explicit transition ritual for older saves.   
+- **Rebalanced social level gates (`AdventurerRecruitPoolSystem`, `HomeLifeAndRomanceSystem`, `GameSettingsAndGuideMenu`, `PlayerProgressionAndDisplay`)**:   
+  - **Team recruitment / search**: OFF by default, unlocked at **level 15** (seasoned veterans require levels 16–35).   
+  - **Flirting & romance search**: OFF by default, unlocked at **level 25** (affinity discovery & flirting allowed, no marriage yet).   
+  - **Spouse / Ring of Bond quest & marriage**: unlocked at **level 30** (seasoned residents require levels 26–42), giving room to experience Hestia's early arc before settling down.   
+
+- **Title catalog expanded from 553 to 607 titles (`TitleCatalog`, `TitleProgressSystem`, `Player`, `MonsterPveMode`, `CombatActions`, `GameSettingsAndGuideMenu`, `Console`, `Game`)**:   
+  - Added **54 new titles** across bestiary & bosses, squad/HQ/home camaraderie, meta & keyboard/language/color/turbo ergonomics, Hestia bonds & finds, broken weapons, 3+ enemy reinforcement calls, elemental chains, rumors, D&D dice quirks, and 200/300-title milestones.   
+  - Updated title catalog version to **`V3.70.00`** (**604 legitimate titles** tracked for the account-wide multi-run *Légende absolue du registre*).   
+- **Rich optional everyday social interactions (zero penalties, zero combat power creep)**:   
+  - **Hestia (`HestiaArcSystem`, `QuestMenu`, `QuestWorldMenuSupport`)**: added *Gardening & nature* and *Continent map lesson* (**6 activities / 40 innocent scenes**) plus cross-resident household remarks when your spouse or best-friend roommate also lives at home.   
+  - **NPC spouse (`HomeLifeAndRomanceSystem`, `QuestWorldMenuSupport`)**: added 4 daily home activities (*Talk about their workday*, *City stroll*, *Cozy evening by the fire*, *Arrange & decorate the house*).   
+  - **Best-friend roommate (`HomeLifeAndRomanceSystem`, `QuestWorldMenuSupport`)**: added 4 camaraderie activities (*Reminisce battles*, *Maintain gear together* with 1/day light `ArtisanEye` practice, *Friendly dice/card game*, *Household banter*).   
+  - **Clan HQ (`ClanHeadquartersSystem`, `QuestClanHeadquartersMenu`)**: added *HQ daily life & moments* with 4 activities (*Chat with residents*, *Tour workshops*, *Read notice-board anecdotes*, *Quiet evening in the common room*).   
+
+---   
+
+## V3.69.00 — Arrow-key terminal menu navigation, broken-weapon skill blocking, expanded innocent Hestia interactions, account-wide Ultimate-of-Ultimates, and 553-title catalog   
+
+- **Hybrid arrow-key + number navigation in terminal menus (`Console`, `TerminalInterface`)**:   
+  - Added **Up/Down + Enter** selection with live highlight cursor and **Left/Right** instant page switching across all paginated terminal menus while preserving direct number typing, `r`/`back`, `?`, `Escape`, `Ctrl+C` confirmation, and `Ctrl+D` anti-spam protection.   
+- **Broken-weapon combat skill lock (`CombatActions`, `CombatWeaponAndAIActions`, `HumanCombatTurn`)**:   
+  - Weapon techniques and weapon-dependent martial class skills are now blocked without consuming the turn whenever the equipped weapon is broken, while bare-hands attacks, switching weapons, defense, potions, escape, and pure caster spells remain usable.   
+- **Expanded innocent Hestia everyday interactions (`HestiaArcSystem`, `QuestMenu`, `QuestWorldMenuSupport`)**:   
+  - Added **4 optional activities** at Diane's desk and at home (*Gentle chat*, *Tell an adventure story*, *Prepare a snack together*, *Admire her treasure box*) featuring **30 innocent scenes** and **12 small home finds**.   
+- **Account-wide Ultimate of Ultimates & 553-title catalog (`TitleCatalog`, `Player`, `AccountMenu`, `MonsterPveMode`, `EnemyCombatQueue`, `AdventurerRecruitPoolSystem`, `HomeLifeAndRomanceSystem`)**:   
+  - Added **37 new titles** including level 5/10 unlocks & NPC level gates, combat feats (including winning a fight despite 2+ enemy reinforcement calls), economy quirks, and 100/365-day exploration milestones.   
+  - Added **`Légende absolue du registre`** — the **account-wide multi-run Ultimate of Ultimates** requiring every legitimate title across the account (all races, classes, runs, and paths, excluding only cheats and *La fin ???*), with live progress shown in the Account menu.   
+  - Title catalog version updated to **`V3.69.00`**.   
+
+---   
+
+## V3.68.00 — Expanded title catalog to 515 titles (+96 new titles), OFF-by-default team/romance preferences with level 5/10 unlocks, and NPC minimum level criteria   
+
+- **Title catalog expanded from 419 to 515 titles (`TitleCatalog`, `TitleProgressSystem`, `ActionMasterySystem`, `HomeLifeAndRomanceSystem`, `AdventurerRecruitPoolSystem`, `Console`, `Player`)**:   
+  - Added **96 new titles** covering cities & artisans, church oaths, narrated death/scars/Vigil, D&D 2014 & level 50/100 bonus classes, all 18 organic masteries & Rank 5 signatures, Clan HQ tiers 1–5 & 4 specializations, home life/romance/divorce, adventurer network, Origins environmental traits, and terminal/system easter eggs.   
+  - Configured `mastery_rank5_branch` and `clan_spec_choice` alternative groups while keeping race-specific and humorous failure titles outside Ultimate prerequisites so *Complétionniste de l'impossible* remains 100% achievable in a single run.   
+  - Title catalog version updated to **`V3.68.00`**.   
+- **Team & romance search OFF by default with level gates (`AdventurerRecruitPoolSystem`, `HomeLifeAndRomanceSystem`, `GameSettingsAndGuideMenu`, `QuestTeamMenu`, `QuestWorldMenuSupport`)**:   
+  - **Team recruitment/search** defaults to **Solo / OFF** and unlocks at **level 5**.   
+  - **Romance search** defaults to **Closed / OFF** and unlocks at **level 10** (including the Ring of Bond quest).   
+- **Minimum player level criteria on seasoned NPCs (both romance and adventurer pools)**:   
+  - Seasoned residents and veteran tavern adventurers now enforce an optional `minPlayerLevel` requirement with a clear in-character refusal explanation until the player reaches that level.   
+
+---   
+
 ## V3.67.00 — True continuous RGB HP gradient (60% orange / 30% red), deep UI localization (+ `es.lang`, English-anchored `Language` setting), and Origins environmental traits across all 26 races   
 
 - **Continuous 24-bit TrueColor RGB HP gradient (`TerminalColorizer`)**:   

@@ -531,7 +531,8 @@ namespace TitleCatalog
             title("Fin de chapitre", "Histoire", "Terminer le mode histoire principal lorsqu'il sera branché.", false),
             title("Et ce n'était que le début...", "Histoire", "Terminer le mode histoire et révéler que la suite commence seulement.", false),
             title("La fin ???", "Complétion", "Atteindre la vraie conclusion globale du jeu.", false, "Titre de conclusion : volontairement exclu du prérequis du titre ultime.", false),
-            title("Complétionniste de l'impossible", "Complétion", "Posséder tous les titres requis sauf lui-même et La fin ???.", false, "Titre ultime : preuve que le personnage a presque tout accompli dans le registre.", false),
+            title("Complétionniste de l'impossible", "Complétion", "Posséder tous les titres requis d'une aventure légitime sauf lui-même et La fin ???.", false, "Titre ultime (1 aventure) : preuve que le personnage a accompli tous les grands systèmes du registre.", false),
+            title("Légende absolue du registre", "Complétion / compte", "Réunir sur un même compte (multi-runs, toutes races, classes et parcours) l'intégralité des titres légitimes du catalogue, hors triche et La fin ???.", false, "Ultime de l'Ultime (trophée de compte multi-runs) : preuve absolue que le compte a exploré, survécu, raté et conquis absolument tout Dinotofu.", false),
 
             title("J'ai glissé chef", "Drôle", "Tomber ou mourir d'une façon assez ridicule pour que le registre ait honte.", false),
             title("Promis c'était calculé", "Drôle", "Survivre à une situation qui ressemble beaucoup trop à une erreur.", false),
@@ -540,7 +541,240 @@ namespace TitleCatalog
             title("Désolé la guilde", "Drôle", "Accumuler assez d'échecs, de dégâts ou d'anomalies pour embarrasser le comptoir.", false),
             title("Potion avant réflexion", "Drôle", "Abuser des consommables ou survivre grâce à une potion prise au dernier moment.", false),
             title("Inventaire trop lourd", "Drôle", "Accumuler assez d'objets ou matériaux pour que le sac devienne une menace.", false),
-            title("Presque héroïque", "Drôle", "Faire quelque chose d'utile, mais pas assez propre pour que la guilde appelle ça héroïque.", false)
+            title("Presque héroïque", "Drôle", "Faire quelque chose d'utile, mais pas assez propre pour que la guilde appelle ça héroïque.", false),
+
+            // V3.68.00 : 96 nouveaux titres (Villes & artisans, Serments, Mort racontée, D&D 2014,
+            // 18 maîtrises organiques, QG paliers 1-5, Foyer/Romance 120+, Réseau d'aventuriers,
+            // Traits Origins 26 races, Système & clins d'œil dev).
+
+            // 1. Artisans locaux & 10 villes
+            title("Client exigeant", "Artisanat / villes", "Commander une pièce d'artisanat dans un atelier de ville reconnu.", true, "Petit clin d'œil des forgerons et artisans sur ton œil de connaisseur."),
+            title("Pèlerin des comptoirs", "Artisanat / villes", "Utiliser un service d'artisanat ou d'atelier dans 5 villes différentes.", true, "Les artisans locaux te saluent comme un habitué des routes."),
+            title("Ça passe ou ça casse (c'est passé)", "Artisanat / enchantement", "Réussir un enchantement risqué dans une ville à fort aléa sans casser l'objet.", false, "Les enchanteurs mentionnent ton sang-froid autour du brasero."),
+            title("Oups, le marteau a glissé", "Artisanat / drôle", "Subir un incident ou une casse lors d'un enchantement risqué.", false, "Aucun bonus ; l'enchanteur évite de te regarder dans les yeux.", false),
+            title("Connaisseur des terroirs", "Villes / économie", "Acheter ou exploiter les spécialités locales de 6 villes distinctes.", true, "Petites remarques des marchands sur ta connaissance des circuits régionaux."),
+            title("Mieux vaut payer le vrai pro", "Artisanat / drôle", "Faire réparer chez un maître forgeron un équipement abîmé après un service cheap.", false, "Humour de comptoir chez les forgerons de Rocheveille et Karak-Sous-Pierre.", false),
+            title("Citoyen des dix bannières", "Villes / exploration", "Visiter les 10 villes et royaumes du monde dans une même aventure.", true, "Reconnaissance globale dans les auberges et relais."),
+            title("Pas là pour les cartes postales", "Villes / drôle", "Visiter 5 villes tout en transportant un arsenal d'armes et d'armures.", false, "Les gardes aux portes font un double-check amusant.", false),
+
+            // 2. Serments d'église approfondis
+            title("Parole gravée", "Serments", "Prononcer et honorer durablement un premier serment d'église.", true, "Respect discret des sanctuaires locaux."),
+            title("Porteur de trois vœux", "Serments", "Maintenir simultanément 3 serments compatibles actifs.", true, "Les clercs saluent la cohérence de ta discipline."),
+            title("J'ai lu les petites lignes", "Serments / drôle", "Tenter de combiner deux serments incompatibles et recevoir le rappel du sanctuaire.", false, "Les prêtres se méfient de ton talent pour lire entre les lignes.", false),
+            title("Parole en carton", "Serments / drôle", "Rompre volontairement un serment d'église et en assumer la conséquence.", false, "Marque narrative dans les registres paroissiaux.", false),
+            title("Retour à la case prière", "Serments", "Purger une pénitence ou un aveu public après rupture de serment.", false, "L'église reconnaît ton retour dans les rangs sans rancune excessive.", false),
+            title("Encre indélébile", "Serments", "Subir une rupture de serment de famille Tribut de témoin.", false, "Les archivistes religieux baissent la voix à ton passage.", false),
+            title("Équilibre sur le fil", "Serments", "Tenir deux serments en tension spirituelle sans en rompre aucun pendant 15 jours.", true, "Admiration discrète des ordres monastiques."),
+            title("Ciel ouvert, tête en l'air", "Serments / combat", "Toucher un ennemi volant au corps-à-corps grâce au serment du Ciel ouvert.", false, "Les bardes se demandent comment tu as sauté aussi haut.", false),
+            title("Pas très catholique tout ça", "Serments / drôle", "Rompre 2 serments différents au cours d'une même vie.", false, "Les cierges semblent vaciller quand tu entres dans un sanctuaire.", false),
+
+            // 3. Mort racontée, cicatrices, héritage & Veille
+            title("Marqué par le terrain", "Survie / cicatrices", "Recevoir une cicatrice ou un traumatisme durable après un vrai combat critique.", true, "Les vétérans reconnaissent que tu n'as pas appris dans les livres."),
+            title("Thérapeutiquement validé", "Survie / église", "Achever un suivi complet d'apaisement d'un traumatisme à l'église.", true, "Dialogue apaisé auprès des soigneurs et clercs."),
+            title("Pas aujourd'hui la faucheuse", "Survie / Veille", "Mériter la Bénédiction de survie léthale par la voie narrative de la Veille.", true, "Prestige rare auprès des sanctuaires et compagnons."),
+            title("Passage de flambeau", "Héritage / mort", "Recueillir l'héritage d'un ancien personnage tombé en Mortel ou Léthal.", false, "Les habitants de la ville se souviennent du nom gravé sur la stèle.", false),
+            title("L'au-delà était complet", "Survie / anomalie", "Survivre à une mort définitive grâce à une anomalie de survie léthale.", false, "Les gens te regardent avec un mélange de respect et de malaise.", false),
+            title("C'est technique, c'est dans la famille", "Héritage / drôle", "Récupérer un équipement sur la stèle d'un précédent héros du même compte.", false, "Commentaire sarcastique du registre des morts.", false),
+            title("Belle mort, zéro regret (presque)", "Héritage / mort", "Entrer au Registre des morts après avoir dépassé le niveau 30 en Mortel/Léthal.", false, "Trophée de compte conservé pour les héritiers futurs.", false),
+            title("Collectionneur de pansements", "Survie / drôle", "Cumuler 3 cicatrices ou traumatismes actifs sans mourir.", false, "Les infirmiers te proposent une carte de fidélité.", false),
+            title("Mémoire des anciens", "Héritage / ville", "Écouter une rumeur locale liée à une stèle ou consulter les archives des morts.", false, "Petit respect des archivistes de ville."),
+
+            // 4. Système D&D 2014, attributs, CA, cross-training & boss
+            title("Enfant du d20", "Progression / D&D", "Compléter son tirage initial 4d6 et dépenser ses premiers points d'attributs D&D.", true, "Clin d'œil rôliste dans les menus d'attributs."),
+            title("Touche-moi si tu peux", "Combat / D&D", "Atteindre au moins 22 de Classe d'Armure (CA) effective.", true, "Les ennemis ordinaires hésitent visiblement devant ta garde."),
+            title("Boîte de conserve essoufflée", "Équipement / drôle", "Porter une armure lourde sans remplir son prérequis FOR/CON (malus DEX actif).", false, "Bruit de ferraille mentionné avec humour dans le journal.", false),
+            title("L'impossible était en promotion", "Combat / chance", "Toucher un ennemi quasi intouchable grâce à une réussite critique naturelle.", false, "Commentaire ahuri du narrateur de combat.", false),
+            title("Fuite stratégique, ça se respecte", "Combat / tactique", "Recevoir un avertissement d'écart de CA > 5 et choisir la fuite plutôt que le suicide.", false, "La guilde applaudit ton instinct de survie.", false),
+            title("Deux contre un, c'est mathématique", "Combat / tactique", "Profiter de l'Avantage de prise en tenaille avec tes alliés 10 fois en combat.", true, "Petits compliments tactiques de tes recrues."),
+            title("Baratin de comptoir", "Économie / D&D", "Obtenir un vrai rabais boutique grâce au Charisme ou au Flair de comptoir.", true, "Les marchands vérifient deux fois leurs étiquettes."),
+            title("Qui a dit qu'un guerrier ne savait pas lire ?", "Progression / entraînement", "Éveiller son mana en tant que classe non-magique ou finir l'entraînement mêlée en mage pur.", true, "Reconnu comme profil polyvalent à l'académie et au stand."),
+            title("Double vocation", "Progression / classes", "Atteindre le niveau 50 et débloquer sa première classe bonus.", true, "Respect marqué des maîtres de classe."),
+            title("Triple destinée", "Progression / classes", "Atteindre le niveau 100 et recevoir la classe bonus choisie par le monde.", true, "Renommée exceptionnelle dans toutes les guildes."),
+            title("Le boss prend des notes", "Boss / tactique", "Vaincre un boss après qu'il s'est adapté en direct à ta tactique principale.", false, "Les chasseurs de boss saluent ta capacité d'improvisation."),
+            title("L'avertissement était juste décoratif", "Boss / drôle", "Affronter un boss malgré l'avertissement de prévention pré-combat et gagner quand même.", false, "Bravo nerveux de la guilde.", false),
+            title("Corde tendue à bloc", "Combat / archerie", "Utiliser la posture d'arc Tir tendu (FOR/DEX) et réussir un coup décisif.", false, "Les archers remarquent la puissance inhabituelle de tes flèches."),
+
+            // 5. Les 18 maîtrises organiques passives & rang 5
+            title("Mémoire musculaire", "Maîtrises organiques", "Faire progresser n'importe quelle maîtrise organique par la pratique au rang 2.", true, "Confirme que la pratique paie même sans stats parfaites."),
+            title("Couteau suisse vivant", "Maîtrises organiques", "Atteindre au moins le rang 2 dans 6 maîtrises organiques différentes.", true, "Les formateurs du QG citent ton parcours en exemple."),
+            title("Maître du geste pur", "Maîtrises organiques", "Atteindre le rang 5 (effet signature) sur au moins une maîtrise organique.", true, "Reconnu comme spécialiste absolu de cette action."),
+            title("Pas besoin de cerveau quand on a l'habitude", "Maîtrises / drôle", "Atteindre le rang 4+ en Œil du détail ou Flair de comptoir avec une stat de base <= 9.", false, "Preuve vivante qu'un passif travaillé compense une stat catastrophique.", false),
+            title("Danseur entre les lames", "Maîtrises organiques", "Atteindre le rang 5 en Esquive acrobatique.", false, "Les ennemis jurent qu'ils t'avaient pourtant touché.", true, "mastery_rank5_branch"),
+            title("Contre-Uno en acier", "Maîtrises organiques", "Atteindre le rang 5 en Parade réflexe.", false, "Les duellistes respectent ta garde défensive.", true, "mastery_rank5_branch"),
+            title("Dans le mille les yeux fermés", "Maîtrises organiques", "Atteindre le rang 5 en Tir instinctif.", false, "Renommée immédiate sur les stands de tir.", true, "mastery_rank5_branch"),
+            title("Ambulancier de donjon", "Maîtrises organiques", "Atteindre le rang 5 en Premiers secours de terrain.", false, "Les apothicaires admirent ton dosage.", true, "mastery_rank5_branch"),
+            title("Premier servi, premier frappé", "Maîtrises organiques", "Atteindre le rang 5 en Jeu de jambes.", false, "Tu donnes presque toujours le tempo du combat.", true, "mastery_rank5_branch"),
+            title("Pas besoin de bougie", "Maîtrises organiques", "Atteindre le rang 5 en Instinct nocturne.", false, "La nuit ne te fait plus peur même sans vision nocturne innée.", true, "mastery_rank5_branch"),
+            title("Coupeur de fil rouge", "Maîtrises organiques", "Atteindre le rang 5 en Sixième sens des pièges.", false, "Les pièges d'exploration perdent leur effet de surprise.", true, "mastery_rank5_branch"),
+            title("L'arme dure plus longtemps que les ennemis", "Maîtrises organiques", "Atteindre le rang 5 en Œil d'artisan.", false, "Les forgerons s'étonnent de la longévité de ton équipement.", true, "mastery_rank5_branch"),
+            title("Jamais bredouille", "Maîtrises organiques", "Atteindre le rang 5 en Cueillette & pistage.", false, "Les herboristes t'achètent toujours tes récoltes avec le sourire.", true, "mastery_rank5_branch"),
+            title("Encyclopédie vivante du terrain", "Maîtrises organiques", "Atteindre le rang 5 dans au moins 5 maîtrises organiques différentes.", false, "Respect absolu des maîtres d'armes et d'académie.", false),
+
+            // 6. QG de clan paliers 1 -> 5, alchimiste & convois
+            title("Le château fort de la famille", "Guilde / clan", "Amener son QG de clan jusqu'au palier maximum (niveau 5).", true, "Prestige majeur auprès de toutes les guildes du continent."),
+            title("Cuvée maison du QG", "Guilde / clan", "Recruter l'Alchimiste du QG et préparer des potions à l'atelier du clan.", true, "Le QG sent bon les herbes et les élixirs fraîchement distillés."),
+            title("L'enclume et l'apprenti", "Guilde / clan", "Améliorer la Forge II du QG et engager un apprenti en mentorat.", true, "Fierté des artisans du QG."),
+            title("Tournée générale, ambiance garantie !", "Guilde / clan", "Personnaliser le Bar II du QG avec un thème et organiser une fête de QG.", true, "Moral des recrues et blagues de taverne au QG."),
+            title("Bannière des expéditions", "Guilde / clan", "Choisir la spécialisation globale de clan orientée Exploration/Convois.", true, "Les éclaireurs locaux reconnaissent la vocation de ton clan.", true, "clan_spec_choice"),
+            title("Bannière de l'enclume", "Guilde / clan", "Choisir la spécialisation globale de clan orientée Artisanat/Forge.", true, "Les forgerons citent la qualité de ton QG.", true, "clan_spec_choice"),
+            title("Bannière de la lame", "Guilde / clan", "Choisir la spécialisation globale de clan orientée Combat/Entraînement.", true, "Les aventuriers redoutent la discipline de ton escouade.", true, "clan_spec_choice"),
+            title("Bannière du savoir", "Guilde / clan", "Choisir la spécialisation globale de clan orientée Arcane/Bibliothèque.", true, "Les érudit(e)s respectent la bibliothèque de ton bastion.", true, "clan_spec_choice"),
+            title("Livraison express", "Guilde / clan", "Réussir 5 convois inter-villes depuis le Dépôt logistique du QG.", true, "Les négociants de route te saluent au passage."),
+            title("Il ne restera qu'un QG dans ce quartier", "Guilde / clan", "Résoudre une rivalité de clan télégraphée sans perdre l'honneur du bastion.", false, "Les clans concurrents prennent leurs distances."),
+            title("Tout équipé, clé en main", "Guilde / clan", "Construire Infirmerie, Bibliothèque arcanique, Salle d'entraînement et Dépôt logistique au QG.", true, "Ton QG est cité comme modèle par la guilde."),
+
+            // 7. Foyer, romance 120+/infinie, règles raciales & divorce
+            title("Habitué des places publiques", "Foyer / social", "Rencontrer au moins 5 nouveaux visages procéduraux en ville.", true, "Tu te fais facilement des connaissances dans toutes les villes."),
+            title("Un anneau pour les unir", "Foyer / mariage", "Terminer la quête artisanale de la Bague de Lien et célébrer le mariage.", true, "Les voisins félicitaient encore la cérémonie des semaines plus tard."),
+            title("Avec l'aval du clocher", "Foyer / mariage", "Faire bénir la Bague de Lien avant de présenter sa demande.", false, "Douce remarque du sanctuaire sur votre union.", false),
+            title("À table !", "Foyer / vie quotidienne", "Partager 10 repas maison avec ton conjoint et récupérer les revenus du coffre domestique.", true, "Sourire complice à chaque retour à la maison."),
+            title("Clé sous le paillasson", "Foyer / cohabitation", "Accueillir ton allié le plus proche en cohabitation bornée dans ta maison principale.", true, "Le foyer semble plus vivant sans jamais virer à l'auberge espagnole."),
+            title("Juste amis... vraiment", "Foyer / drôle", "Découvrir qu'un PNJ n'est pas romantiquement compatible (orientation) et rester en bons termes.", false, "Aucun bonus ; tu prends le râteau avec classe.", false),
+            title("Les vieux préjugés ont la vie dure", "Social / monde", "Essuyer un refus romantique ou d'équipe fondé sur la race ou les préjugés d'un PNJ.", false, "Rappel que ce monde n'est pas un conte de fées naïf.", false),
+            title("Retour sur le marché", "Foyer / drôle", "Prononcer volontairement un divorce / séparation depuis le foyer.", false, "Trace gravée dans l'historique ; les commères de la ville jasent un peu.", false),
+            title("Jamais deux sans... deux", "Foyer / drôle", "Se remarier après une séparation antérieure.", false, "L'artisan de la Bague de Lien te reconnaît avec un sourire discret.", false),
+            title("Tête de mule", "Social / drôle", "Se faire aborder par un PNJ têtu alors que Recherche de couple ou Statut équipe est sur OFF.", false, "Les 10 % les plus têtus du continent n'écoutent jamais les panneaux.", false),
+            title("L'amour au coin de la rue", "Foyer / mariage", "Épouser un PNJ rencontré procéduralement en ville (hors les 10 figures signatures).", false, "Preuve que les plus belles histoires naissent parfois par hasard.", false),
+            title("On a la bague, manque les murs", "Foyer / drôle", "Forger la Bague de Lien avant d'avoir acheté une maison principale.", false, "L'agent immobilier sourit en te voyant arriver pressé.", false),
+            title("Union au-delà des lignées", "Foyer / mariage", "Épouser un PNJ d'une race différente de la tienne.", false, "Les deux communautés observent votre couple avec curiosité.", false),
+
+            // 8. Réseau d'aventuriers 120+/infini & critères d'équipe
+            title("Recruteur de terrain", "Guilde / équipe", "Retenir 3 aventuriers via le Réseau d'aventuriers locaux (120+ & infini).", true, "Les taverniers te présentent plus vite les profils sérieux."),
+            title("CV refusé à la taverne", "Guilde / drôle", "Se faire décliner par un aventurier à cause d'un critère de synergie ou méfiance de classe.", false, "Humour de recrutement entre mercenaires.", false),
+            title("Retourne au siècle dernier", "Guilde / drôle", "Tomber sur un des rares aventuriers (~8 %) avec un biais de genre au recrutement.", false, "L'auberge entière lève les yeux au ciel avec toi.", false),
+            title("Ne pas déranger", "Guilde / équipe", "Régler son statut d'équipe sur Solo (OFF) ou Recherche d'équipe dans les préférences.", true, "Les recruteurs ordinaires te laissent tranquille."),
+            title("Escouade de rencontres fortuites", "Guilde / équipe", "Retenir et engager un aventurier rencontré procéduralement en taverne.", false, "Montre que les anonymes de taverne cachent parfois des perles.", false),
+            title("Recruteur cosmopolite", "Guilde / équipe", "Retenir des aventuriers dans au moins 3 villes différentes.", true, "Réputé pour mélanger les talents de tout le continent."),
+
+            // 9. Traits environnementaux Origins — 26 races (hors Ultime pour ne jamais bloquer une race)
+            title("Allergique au midi", "Origines / races", "Combattre de nuit en tant que race nocturne (Vampire, Elfe noir, Démon) avec bonus actif.", true, "Les ombres semblent jouer dans ton équipe.", false),
+            title("Crème solaire indice 500", "Origines / drôle", "Gagner un combat en plein midi à découvert en tant que Vampire malgré le malus solaire.", false, "Exploits racontés en chuchotant à Umbra Noctis.", false),
+            title("Comme un lézard dans l'eau", "Origines / races", "Profiter d'un bonus aquatique/humide (Semi-lézard ou Slime éveillé) à Palentopia ou Port-Lanterne.", true, "Aisance naturelle remarquée sur les quais.", false),
+            title("Né sous la roche", "Origines / races", "Profiter d'un bonus souterrain (Nain, Kobold mineur, Automate) à Karak-Sous-Pierre ou en mine.", true, "Tu ne perds jamais le nord sous la montagne.", false),
+            title("Murmure de la canopée", "Origines / races", "Profiter d'un bonus sylvestre (Elfe, Fée, Kitsune, Semi-loup) à Flèche de Lymérie ou en forêt.", true, "Les bois semblent s'écarter sur ton passage.", false),
+            title("Immunisé par manque d'organes", "Origines / drôle", "Encaisser une tentative de saignement ou poison en tant que Squelette lettré ou Automate de forge.", false, "Humour noir très apprécié des nécromanciens et mécanos.", false),
+            title("Gelée comestible", "Origines / drôle", "Résister au poison en tant que Slime éveillé.", false, "Les alchimistes aimeraient prélever un échantillon (refuse poliment).", false),
+
+            // 10. Système, couleurs, multilingue & clins d'œil dev
+            title("Hablo Dinotofu", "Système / drôle", "Changer la langue d'affichage du jeu (FR / EN / ES ou pack externe .lang).", false, "Petit clin d'œil multilingue sans aucun impact gameplay.", false),
+            title("Fashion victim du terminal", "Système / drôle", "Personnaliser la couleur de son nom joueur dans Paramètres.", false, "Tu brilles littéralement dans la console.", false),
+            title("J'ai failli quitter... non finalement", "Système / drôle", "Faire Ctrl+C puis répondre n pour reprendre la partie.", false, "Le jeu est content que tu sois resté !", false),
+            title("Pas de spam ici", "Système / drôle", "Déclencher la protection anti-spam Ctrl+D sur le terminal sans crasher.", false, "Hommage discret à un bug historique désormais vaincu.", false),
+            title("Vie bien remplie", "Complétion", "Débloquer 150 titres différents sur un même personnage.", true, "Le registre commence à manquer de place pour écrire tes titres."),
+            title("Syndicat des cobayes", "Système / drôle", "Lancer le tutoriel après avoir déjà un personnage niveau 20+ sur le compte.", false, "Jean-Michel Test demande une augmentation.", false),
+
+            // V3.69.00 : 37 nouveaux titres (Lot 2 parties 1-4 validées par Louis + 2 demandes de renforts ennemis)
+            // 1. Paliers niv. 5 / niv. 10 & critères de niveau des PNJ
+            title("On peut jouer dans la cour des grands", "Guilde / équipe", "Atteindre le niveau 15 et activer pour la première fois la recherche d'équipe / recrutement.", true, "Les taverniers commencent à te prendre au sérieux."),
+            title("Fin du célibat, et prêt pour les rendez-vous", "Foyer / social", "Atteindre le niveau 25 et activer les flirts / recherche de couple dans les préférences.", true, "Petit sourire des habitants quand tu prends le temps de discuter."),
+            title("CV classé sans suite. Reviens quand tu auras plus d'auras", "Social / drôle", "Essuyer un refus d'un aventurier ou d'un habitant à cause de son niveau minimum requis.", false, "Ça pique un peu l'ego, mais ça donne une bonne raison d'aller taper des monstres.", false),
+            title("Qui c'est le bleu maintenant ?", "Social / progression", "Se faire recaler par un PNJ pour niveau insuffisant, monter en niveau, puis revenir et réussir.", false, "Le PNJ reconnaît humblement qu'il t'avait sous-estimé."),
+            title("Pas besoin d'équipe, j'ai mon inventaire", "Guilde / drôle", "Atteindre le niveau 30 en ayant laissé le statut d'équipe sur Solo (OFF) depuis le début.", false, "Respect silencieux des mercenaires indépendants.", false),
+            title("Trop pressé pour attendre", "Système / drôle", "Tenter d'activer la recherche d'équipe, les flirts ou le mariage avant le niveau requis (15, 25 ou 30).", false, "Clin d'œil du registre sur ton enthousiasme précoce.", false),
+
+            // 2. Combat absurde, survie à 1 PV, coups de chance & double renforts
+            title("Il m'en restait largement assez (1 PV)", "Combat / survie", "Terminer et gagner un combat avec exactement 1 PV restant.", false, "Les soigneurs refusent de te laisser repartir sans bandage.", false),
+            title("Ordonnance pour un gaspilleur imaginaire", "Combat / drôle", "Utiliser une potion de soin alors qu'il te manquait moins de 5 % de tes PV max.", false, "L'apothicaire adore ta façon de faire tourner son commerce.", false),
+            title("Champion de l'escrime aérienne (Le vent a pris cher)", "Combat / drôle", "Rater 3 attaques consécutives dans un même combat.", false, "L'ennemi commence à se demander si tu vises un fantôme.", false),
+            title("Tu tapes où là ?", "Combat / drôle", "Esquiver ou faire rater 3 attaques ennemies consécutives dans un même combat.", false, "Les brigands te maudissent entre deux coups ratés.", false),
+            title("Je saignerai après le combat", "Combat / survie", "Gagner un combat en ayant simultanément au moins 2 altérations actives (poison, saignement, brûlure, etc.).", false, "Les guérisseurs secouent la tête devant ton entêtement.", false),
+            title("Finition économique", "Combat / drôle", "Achever un ennemi (ou boss) avec un coup infligeant 3 dégâts ou moins.", false, "Humiliation maximale dans les archives du bestiaire.", false),
+            title("Sans une égratignure", "Combat", "Gagner 5 combats de suite (hors tutoriel) sans perdre un seul PV.", true, "Ta tenue reste miraculeusement propre après la bataille."),
+            title("Mon arme ? Mes phalanges.", "Combat / survie", "Remporter un vrai combat après que ton arme s'est cassée (ou sans arme équipée).", false, "Les moines de la ville te saluent avec respect.", false),
+            title("Fallait vraiment être sûr qu'il bouge plus", "Combat / drôle", "Infliger un coup critique dépassant 3 fois les PV max d'un ennemi mineur.", false, "Il ne reste même plus assez de loot pour un porte-clés.", false),
+            title("Combat d'usure assumé (bon c'est long là quand même...)", "Combat", "Remporter un combat qui dure au moins 15 tours.", true, "Les spectateurs avaient commandé un repas en attendant la fin."),
+            title("Bonjour, au revoir", "Combat / drôle", "Remporter un combat contre un ennemi de niveau supérieur ou égal au tien en 1 seul tour.", false, "Tu n'as même pas eu le temps de transpirer.", false),
+            title("Bloquer, c'est tout un art", "Combat / tactique", "Utiliser l'action Défendre / Garde 25 fois au total en combat.", false, "Les instructeurs de garde te citent en exemple.", false),
+            title("Amenez toute la famille tant que vous y êtes !", "Combat / survie", "Tenir jusqu'au bout et gagner un combat malgré au moins 2 demandes de renforts ennemis sur le même affrontement.", false, "Les survivants d'en face ne comprendront jamais combien ils devaient être pour te tomber.", false),
+
+            // 3. Économie, radinerie, fortune & loyers
+            title("Compte à zéro, style au max", "Économie / drôle", "Tomber à exactement 0 pièce de cuivre (hors début de partie).", false, "Même les pickpockets passent leur chemin par compassion.", false),
+            title("Radin olympique. Il y a pas de petites économies !", "Économie / drôle", "Faire jouer un rabais (Charisme / Flair de comptoir) sur un achat de moins de 20 PC.", false, "Le marchand te laisse les 2 pièces de cuivre juste pour que tu partes.", false),
+            title("Client VIP du continent", "Économie", "Accumuler l'équivalent de 100 pièces d'or (100 000 PC) en liquide ou banque.", true, "Les banquiers et marchands déroulent le tapis rouge."),
+            title("L'argent, c'est fait pour brûler", "Économie / drôle", "Dépenser plus de 10 000 PC en une seule visite de boutique.", false, "Le marchand vient de financer ses vacances grâce à toi.", false),
+            title("Vide-grenier ambulant", "Économie / drôle", "Vendre 30 objets ou lots de matériaux en une seule journée de jeu.", false, "Le comptoir déborde derrière le marchand.", false),
+            title("Le propriétaire avait déjà les clés en main", "Économie / foyer", "Régler son loyer de maison juste avant la suspension des services (ou juste après rappel).", false, "Petit soupir de soulagement de l'intendant immobilier.", false),
+            title("Écureuil prévoyant", "Économie", "Déposer de l'argent ou des objets dans le coffre de ville / banque 10 fois.", true, "Les commis de banque connaissent ton numéro de coffre par cœur."),
+            title("Sponsor officiel de l'apothicaire", "Économie / drôle", "Acheter 50 potions ou consommables au fil de ta carrière.", false, "L'apothicaire garde toujours ta fiole préférée sous le comptoir.", false),
+            title("Lèche-vitrine", "Économie / drôle", "Ouvrir 5 boutiques différentes d'affilée sans rien acheter.", false, "Les vendeurs murmurent que tu fais une étude de marché.", false),
+
+            // 4. Exploration, voyages, temps qui passe & pièges
+            title("Le temps passe vite quand on survit", "Exploration / monde", "Dépasser 100 jours écoulés en jeu sur un même personnage.", true, "Les aubergistes remarquent que tu fais presque partie du décor."),
+            title("Une année avec Dinotofu", "Exploration / monde", "Dépasser 365 jours écoulés en jeu sur un même personnage.", false, "Prestige discret de voyageur au long cours.", false),
+            title("Aimant à pièges", "Exploration / drôle", "Déclencher 3 pièges d'exploration au cours d'une même sortie et rentrer vivant.", false, "Tes alliés te laissent volontiers passer devant... ou pas.", false),
+            title("Démineur au pas de velours", "Exploration / tactique", "Détecter ou déjouer 10 pièges d'exploration au total.", true, "Les éclaireurs saluent ton œil aiguisé."),
+            title("Pas peur du noir", "Exploration / nuit", "Effectuer 15 explorations ou combats de nuit.", false, "Les gardes de nuit connaissent déjà ta silhouette.", false),
+            title("Semelles usées jusqu'à la corde", "Exploration / villes", "Effectuer 25 voyages entre villes différentes.", true, "Les cochers et guides te font un signe amical."),
+            title("Cueilleur compulsif", "Exploration / récolte", "Ramasser 50 lots d'herbes, plantes ou matériaux sauvages en exploration.", false, "Ton sac sent bon la menthe, la mousse et la poudre arcanique.", false),
+            title("Encore cinq minutes...", "Exploration / drôle", "Passer 30 nuits à l'auberge ou à la maison.", false, "On te garde toujours l'oreiller le plus moelleux.", false),
+            title("C'était un raccourci, promis", "Exploration / drôle", "Déclencher une embuscade ou un événement imprévu en zone dangereuse et s'en sortir vivant.", false, "Tes compagnons vérifient désormais la carte deux fois.", false),
+
+            // V3.70.00 : 54 nouveaux titres (fin Lot 2 parties 5-7 + Lot 3 parties 8-10 validés par Louis)
+            // 5. Bestiaire, chasse & monstres iconiques
+            title("Ça colle aux bottes", "Bestiaire / drôle", "Vaincre 25 slimes au cours de l'aventure.", false, "Tes bottes font un petit bruit suspect quand tu marches.", false),
+            title("Plus un os pour les loups", "Bestiaire / chasse", "Vaincre 20 loups ou bêtes de meute.", false, "Les bergers de Val-Brume t'offrent volontiers un verre.", false),
+            title("Démonteur de squelettes", "Bestiaire / chasse", "Vaincre 20 morts-vivants ou squelettes.", false, "Les clercs apprécient ton ménage dans les cryptes.", false),
+            title("Pas touche à mon sac !", "Bestiaire / drôle", "Vaincre 25 gobelins ou pillards mineurs.", false, "Les campements gobelins font circuler ton portrait-robot.", false),
+            title("Bestiaire bien garni", "Bestiaire", "Enregistrer au moins 30 espèces ou variantes différentes dans le bestiaire.", true, "Les érudits de la guilde consultent tes notes de terrain."),
+            title("Chasseur de légendes", "Boss / chasse", "Vaincre 5 boss différents sur un même personnage.", false, "Les bardes commencent à exagérer tes exploits dans les tavernes.", false),
+            title("La science attendra", "Boss / drôle", "Vaincre un boss sans avoir utilisé l'action Observer une seule fois.", false, "Les tacticiens soupireront, mais le résultat est là.", false),
+            title("Mémoire photographique", "Bestiaire / tactique", "Utiliser l'observation tactique sur 30 ennemis différents.", false, "Tu repères les failles d'armure avant même le premier coup.", false),
+
+            // 6. Équipe, camaraderie, clan & foyer
+            title("La bande est réunie", "Guilde / équipe", "Avoir 5 recrues actives en même temps dans son équipe (groupe complet de 6 avec le joueur).", true, "Les aubergistes poussent deux tables dès que vous entrez."),
+            title("RH exemplaire", "Guilde / équipe", "Verser 10 salaires d'équipe ou d'artisans sans aucun impayé.", true, "Tes recrues vantent ta fiabilité dans toute la guilde."),
+            title("Garde-robe d'escouade", "Guilde / équipement", "Fournir ou améliorer l'équipement de 3 recrues différentes.", false, "Ton clan a fière allure même sous la pluie.", false),
+            title("T'avais pas le droit de tomber", "Combat / équipe", "Soigner un allié tombé sous 15 % de ses PV en combat et gagner la bataille.", false, "Ton allié te doit au moins trois tournées à la taverne.", false),
+            title("On va manquer de chaises", "Foyer / vie quotidienne", "Avoir simultanément au foyer un conjoint PNJ, ton allié proche en coloc et Hestia.", false, "La maison la plus vivante (et la plus bruyante) de la ville.", false),
+            title("Chef de bande internationale", "Guilde / équipe", "Avoir au moins 4 races différentes en même temps dans son équipe active.", false, "Preuve que les compétences comptent plus que les préjugés.", false),
+            title("On se souvient de rien, donc c'était bien", "Guilde / clan", "Organiser 5 fêtes de QG au cours de l'aventure.", false, "Le bar du QG a désormais sa propre réputation en ville.", false),
+            title("Convoi sans rayure", "Guilde / clan", "Réussir 15 convois inter-villes depuis le QG de clan.", false, "Les guildes marchandes te confient leurs routes les plus rentables.", false),
+
+            // 7. Méta, humour Dinotofu & clins d'œil
+            title("Traducteur officiel de Dinotofu", "Système / drôle", "Tester au moins 3 langues différentes (FR, EN, ES ou pack .lang) dans les paramètres.", false, "Ton personnage semble comprendre tous les panneaux du continent.", false),
+            title("Rat de bibliothèque", "Système / drôle", "Consulter le guide/aide complet et le journal d'encyclopédie.", false, "Rare joueur qui lit les explications avant de foncer dans le tas.", false),
+            title("Valeur sentimentale", "Équipement / drôle", "Atteindre le niveau 15 en utilisant encore son arme de départ (réparée si besoin).", false, "Les forgerons sont partagés entre admiration et stupeur.", false),
+            title("Annonce-moi pendant dix minutes", "Complétion / drôle", "Débloquer 200 titres différents sur un même personnage.", false, "Les hérauts prennent une grande inspiration avant de te présenter.", false),
+            title("Indécis chromatique", "Système / drôle", "Changer la couleur de son nom joueur 5 fois dans les paramètres.", false, "Ton nom brille plus fort que les lanternes de Port-Lanterne.", false),
+            title("Mode turbo enclenché", "Système / drôle", "Régler la vitesse des pauses sur Instantané et le combat en mode concis.", false, "Clin d'œil aux joueurs pressés qui connaissent déjà les menus par cœur.", false),
+            title("Et c'est reparti !", "Système / fidélité", "Charger sa sauvegarde et jouer sur au moins 10 sessions différentes.", false, "Le registre reconnaît un vrai habitué du continent.", false),
+            title("Explorateur de menus", "Système / drôle", "Ouvrir tous les sous-menus de Paramètres et de Statistiques au moins une fois.", false, "Tu connais maintenant chaque recoin de l'interface.", false),
+
+            // 8. Hestia (innocence), armes cassées, clavier & renforts
+            title("Gardien du caillou numéro 2", "Hestia / foyer", "Recevoir au moins 5 petites trouvailles d'Hestia au foyer.", false, "Tu gardes un tiroir rien que pour ses cailloux lisses et ses rubans.", false),
+            title("Toujours un œil sur la protégée", "Hestia / lien", "Atteindre 80+ de confiance auprès d'Hestia grâce aux visites et moments partagés.", false, "Diane sourit en voyant à quel point Hestia se sent en sécurité avec toi.", false),
+            title("Ça coupe moins bien en deux morceaux", "Combat / drôle", "Tenter d'utiliser une technique d'arme ou compétence d'arme alors que ton arme est cassée.", false, "Le forgeron t'avait pourtant dit de passer à l'atelier.", false),
+            title("Encore une arme au cimetière", "Équipement / drôle", "Casser 3 armes différentes en plein combat au fil de l'aventure.", false, "Les forgerons du continent t'envoient leurs cartes de vœux.", false),
+            title("Maître des flèches (du clavier)", "Système / drôle", "Naviguer dans les menus au clavier avec les flèches directionnelles.", false, "Petit clin d'œil discret à l'ergonomie terminal.", false),
+            title("Vague interminable ? Même pas peur", "Combat / survie", "Vaincre au moins 8 ennemis dans un seul et même combat de vague (renforts inclus).", false, "Il n'y avait plus assez de place sur la première ligne.", false),
+            title("Ils étaient combien déjà ?", "Combat / survie", "Subir au moins 3 appels de renforts ennemis dans un même combat et en sortir victorieux.", false, "La guilde pense sérieusement à doubler ta prime sur ce secteur.", false),
+            title("Par ici la sortie (de secours)", "Combat / tactique", "Réussir 10 fuites propres en combat sans laisser aucun allié derrière.", false, "Savoir quand partir, c'est aussi ça être un vétéran.", false),
+
+            // 9. Magie, alchimie, artisanat & statuts
+            title("Ça sent le roussi par ici", "Combat / éléments", "Infliger l'état Brûlure à 20 ennemis différents.", false, "Les monstres de forêt te reconnaissent à l'odeur de fumée.", false),
+            title("Reste cool (littéralement)", "Combat / éléments", "Infliger l'état Givre à 20 ennemis différents.", false, "Les taverniers aimeraient t'embaucher l'été pour leurs fûts.", false),
+            title("Coup de jus maison", "Combat / éléments", "Infliger l'état Choc / Foudre à 20 ennemis différents.", false, "Tes cheveux restent légèrement dressés après les gros combats.", false),
+            title("Ça pique un peu, non ?", "Combat / éléments", "Infliger l'état Poison à 20 ennemis différents.", false, "Personne n'ose goûter ta soupe au campement.", false),
+            title("Mage en panne sèche", "Magie / drôle", "Tomber à exactement 0 de mana en combat et finir quand même par gagner.", false, "Quand il n'y a plus de mana, il reste toujours le bâton pour taper.", false),
+            title("Une fiole pour eux, une fiole pour moi", "Combat / alchimie", "Utiliser à la fois une potion offensive et une potion de soin dans le même combat.", false, "L'alchimiste du QG prend des notes sur tes mélanges.", false),
+            title("Ça tenait avec du fil", "Équipement / drôle", "Faire réparer une arme ou une armure tombée à moins de 10 % de durabilité avant qu'elle ne casse.", false, "Le forgeron siffle d'admiration en voyant l'état de la lame.", false),
+            title("Réaction en chaîne", "Combat / éléments", "Déclencher 15 réactions ou synergies d'états élémentaires en combat.", true, "Les érudits de l'académie saluent ta maîtrise des effets combinés."),
+            title("Trop de potions, pas assez de poches", "Inventaire / drôle", "Transporter simultanément au moins 20 potions dans ton inventaire.", false, "Ton sac fait un bruit de carillon à chaque pas.", false),
+            title("À la dure", "Combat / survie", "Enchaîner 10 combats victorieux sans boire une seule potion de soin.", false, "Ton apothicaire s'inquiète pour son chiffre d'affaires.", false),
+
+            // 10. Rumeurs, réputation, tavernes & humour
+            title("Radio taverne officielle", "Villes / rumeurs", "Recueillir 20 rumeurs ou informations locales dans les villes et auberges.", true, "Rien ne se passe dans le coin sans que tu l'apprennes."),
+            title("Comme d'habitude, patron", "Villes / exploration", "Discuter ou se reposer dans les auberges de 8 villes différentes.", false, "Les aubergistes te servent sans même attendre ta commande.", false),
+            title("Toujours à l'heure (pour une fois)", "Guilde / contrats", "Terminer 10 contrats ou livraisons inter-villes avant l'échéance.", false, "Le comptoir de la guilde te confie les missions urgentes les yeux fermés.", false),
+            title("Ami de tout le monde (ou presque)", "Villes / réputation", "Avoir une réputation positive dans au moins 6 villes en même temps.", false, "Les portes des citadelles s'ouvrent plus vite quand on annonce ton nom.", false),
+            title("Pas touche à mes affaires !", "Monde / rivaux", "Récupérer un objet ou de l'argent volé par un rival ou un voleur.", false, "La rumeur conseille désormais aux pickpockets d'éviter tes poches.", false),
+            title("Ça compte pas, je m'échauffais", "JcJ / drôle", "Disputer un combat amical ou JcJ local / IA sans rancune.", false, "Poignée de main respectueuse à la fin du duel.", false),
+            title("Banni de la chance", "D&D / drôle", "Faire au moins 5 échecs critiques naturels (1 sur d20) au cours de ta carrière.", false, "Les rôlistes compatissent sincèrement avec ta malédiction de dés.", false),
+            title("Les dés sont pipés ?", "D&D / chance", "Faire au moins 10 réussites critiques naturelles (20 sur d20) au cours de ta carrière.", false, "Le maître du jeu vérifie discrètement tes dés.", false),
+            title("Pas besoin d'armure, j'esquive", "Combat / défi", "Gagner un vrai combat contre un ennemi de niveau supérieur ou égal à 10 sans armure équipée.", false, "Soit tu es très doué, soit tu as oublié de t'habiller ce matin.", false),
+            title("Le panneau est vide, chef", "Guilde / contrats", "Valider 5 contrats de guilde dans la même journée de jeu.", false, "La réceptionniste doit déjà re-remplir le tableau d'affichage.", false),
+            title("Encore entier, c'est l'essentiel", "Exploration / survie", "Rentrer en ville avec moins de 10 % de tes PV max après une exploration.", false, "Les gardes de la porte te tendent directement un verre d'eau.", false),
+            title("Le jeu tourne encore ?", "Complétion / drôle", "Débloquer 300 titres différents sur un même personnage.", false, "Le registre de la guilde vient d'ouvrir un tome dédié rien qu'à toi.", false)
         };
 
         return titles;
@@ -548,7 +782,7 @@ namespace TitleCatalog
 
     std::string catalogVersion()
     {
-        return "V3.57.02";
+        return "V3.70.00";
     }
 
     const TitleDefinition* findTitleDefinition(const std::string& titleName)
@@ -617,6 +851,35 @@ namespace TitleCatalog
             }
             if (!oneAlternativeOwned) return false;
             validatedAlternativeGroups.push_back(definition.ultimateAlternativeGroup);
+        }
+        return true;
+    }
+
+    std::string accountUltimateOfUltimatesTitleName()
+    {
+        return "Légende absolue du registre";
+    }
+
+    bool isRequiredForAccountUltimateOfUltimates(const TitleDefinition& definition)
+    {
+        if (definition.name == accountUltimateOfUltimatesTitleName()) return false;
+        if (definition.name == "La fin ???") return false;
+        if (definition.name == "On ne dira rien...") return false;
+        return true;
+    }
+
+    bool hasAllAccountUltimateOfUltimatesPrerequisites(const std::vector<std::string>& accountOwnedTitles)
+    {
+        for (const TitleDefinition& definition : availableTitleDefinitions())
+        {
+            if (!isRequiredForAccountUltimateOfUltimates(definition))
+            {
+                continue;
+            }
+            if (!containsTitle(accountOwnedTitles, definition.name))
+            {
+                return false;
+            }
         }
         return true;
     }

@@ -26,8 +26,8 @@ int main()
     const std::string currentVersion = VersionInfo::currentVersion();
     const std::string checkpointVersion = VersionInfo::importantSaveUpdateVersion();
     assert(VersionInfo::compare(currentVersion, checkpointVersion) >= 0);
-    assert(checkpointVersion == "3.61.03");
-    assert(VersionInfo::importantSaveUpdateReason().find("V3.61.03") != std::string::npos);
+    assert(checkpointVersion == "3.70.00");
+    assert(VersionInfo::importantSaveUpdateReason().find("V3.70.00") != std::string::npos);
     assert(VersionInfo::requiresImportantSaveUpdate("3.61.00"));
     assert(VersionInfo::requiresImportantSaveUpdate("3.61.02"));
     assert(VersionInfo::requiresImportantSaveUpdate("3.50.08"));

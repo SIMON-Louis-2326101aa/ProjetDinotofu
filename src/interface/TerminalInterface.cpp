@@ -93,10 +93,62 @@ namespace
         return false;
     }
 
-    void renderOptionLine(const MenuOption& option, const std::string& screenId)
+    bool isPreviousPageOption(const MenuOption& option)
+    {
+        if (!option.isEnabled()) return false;
+        const std::string id = normalizeMenuCommand(option.getActionId());
+        const std::string lbl = normalizeMenuCommand(option.getLabel());
+        return id.find("previous_page") != std::string::npos
+            || id.find("page.previous") != std::string::npos
+            || id.rfind(".prev") == (id.size() >= 5 ? id.size() - 5 : std::string::npos)
+            || lbl.find("pagepr") != std::string::npos
+            || lbl.find("previouspage") != std::string::npos;
+    }
+
+    bool isNextPageOption(const MenuOption& option)
+    {
+        if (!option.isEnabled()) return false;
+        const std::string id = normalizeMenuCommand(option.getActionId());
+        const std::string lbl = normalizeMenuCommand(option.getLabel());
+        return id.find("next_page") != std::string::npos
+            || id.find("page.next") != std::string::npos
+            || id.rfind(".next") == (id.size() >= 5 ? id.size() - 5 : std::string::npos)
+            || lbl.find("pagesuiv") != std::string::npos
+            || lbl.find("nextpage") != std::string::npos;
+    }
+
+    void renderOptionLine(const MenuOption& option, const std::string& screenId, bool highlighted = false)
     {
         const std::string translatedLabel = UiLocalizationSystem::translate(option.getLabel());
-        if (!option.isEnabled())
+        if (highlighted)
+        {
+            const bool ansi = Console::isAnsiStylingEnabled();
+            if (!option.isEnabled())
+            {
+                if (ansi)
+                {
+                    std::cout << "\033[1;7;90m > [" << option.getNumber() << "] " << translatedLabel
+                              << " " << UiLocalizationSystem::translate("[Verrouillé]") << " \033[0m" << std::endl;
+                }
+                else
+                {
+                    std::cout << "> " << option.getNumber() << " : " << translatedLabel
+                              << " " << UiLocalizationSystem::translate("[Verrouillé]") << std::endl;
+                }
+            }
+            else
+            {
+                if (ansi)
+                {
+                    std::cout << "\033[1;7;96m > [" << option.getNumber() << "] " << translatedLabel << " \033[0m" << std::endl;
+                }
+                else
+                {
+                    std::cout << "> " << option.getNumber() << " : " << translatedLabel << std::endl;
+                }
+            }
+        }
+        else if (!option.isEnabled())
         {
             MenuFrame::lockedOption(option.getNumber(), translatedLabel);
         }
@@ -115,6 +167,380 @@ namespace
         if (activeHintFrequency != "null" || shouldShowHintForOption(option, screenId))
         {
             std::cout << std::endl;
+        }
+    }
+
+    void renderMenuScreenWithHighlight(
+        const MenuScreen& screen,
+        bool showPrompt,
+        bool useHighlight,
+        int highlightedOptionNumber,
+        const std::string& typedBuffer,
+        const std::string& statusNotice,
+        bool hasPaginationArrows
+    )
+    {
+        if (GuiDebugExporter::isEnabled())
+        {
+            if (!showPrompt &&
+                screen.getInputMode() == "choice" &&
+                screen.getOptions().empty())
+            {
+                MenuScreen guiScreen = screen;
+                guiScreen.setContinueInput("Appuie sur Entrée pour continuer.");
+                GuiDebugExporter::exportMenu(guiScreen);
+            }
+            else
+            {
+                GuiDebugExporter::exportMenu(screen);
+            }
+        }
+
+        MenuFrame::title(UiLocalizationSystem::translate(screen.getTitle()));
+
+        for (const std::string& subtitle : screen.getSubtitles())
+        {
+            MenuFrame::subtitle(UiLocalizationSystem::translate(subtitle));
+        }
+
+        if (!screen.getSubtitles().empty() && (!screen.getLines().empty() || !screen.getOptions().empty()))
+        {
+            MenuFrame::separator();
+        }
+
+        for (const std::string& line : screen.getLines())
+        {
+            std::cout << TerminalColorizer::colorize(UiLocalizationSystem::translate(line)) << std::endl;
+        }
+
+        if (!screen.getLines().empty() && !screen.getOptions().empty())
+        {
+            MenuFrame::separator();
+        }
+
+        std::vector<MenuOption> utilityOptions;
+
+        for (const MenuOption& option : screen.getOptions())
+        {
+            if (isOutOfCombatUtilityOption(option))
+            {
+                utilityOptions.push_back(option);
+                continue;
+            }
+
+            renderOptionLine(option, screen.getScreenId(), useHighlight && option.getNumber() == highlightedOptionNumber);
+        }
+
+        if (!utilityOptions.empty())
+        {
+            MenuFrame::separator();
+            MenuFrame::subtitle(UiLocalizationSystem::translate("Accès rapides hors combat"));
+            for (const MenuOption& option : utilityOptions)
+            {
+                renderOptionLine(option, screen.getScreenId(), useHighlight && option.getNumber() == highlightedOptionNumber);
+            }
+        }
+
+        std::vector<std::string> contextualFooter;
+        if (showPrompt && !screen.getOptions().empty())
+        {
+            if (useHighlight)
+            {
+                contextualFooter.push_back(
+                    hasPaginationArrows
+                        ? "Clavier : Flèches Haut/Bas + Entrée | Gauche/Droite = pages | ou tape un numéro"
+                        : "Clavier : Flèches Haut/Bas + Entrée | ou tape un numéro (0 / Échap = retour)"
+                );
+            }
+            if (!footerMentionsShortcuts(screen.getFooterLines()))
+            {
+                if (activeHintFrequency == "normal" || activeHintFrequency == "forte")
+                {
+                    contextualFooter.push_back("Raccourcis : 0 / retour = précédent | ? / aide = choix valides");
+                }
+                if (activeHintFrequency == "forte")
+                {
+                    int lockedCount = 0;
+                    for (const MenuOption& option : screen.getOptions())
+                    {
+                        if (!option.isEnabled()) ++lockedCount;
+                    }
+                    std::string extraLine = std::string("Affichage combat actif : ")
+                        + (activeConciseCombatDisplay ? "concis" : "détaillé")
+                        + " | Indications : forte";
+                    if (lockedCount > 0)
+                    {
+                        extraLine += " | " + std::to_string(lockedCount) + " option(s) verrouillée(s)";
+                    }
+                    contextualFooter.push_back(extraLine);
+                }
+            }
+        }
+
+        if (!screen.getFooterLines().empty() || !contextualFooter.empty())
+        {
+            MenuFrame::separator();
+            for (const std::string& line : screen.getFooterLines())
+            {
+                std::cout << TerminalColorizer::colorize(UiLocalizationSystem::translate(line)) << std::endl;
+            }
+            for (const std::string& line : contextualFooter)
+            {
+                MenuFrame::hint(UiLocalizationSystem::translate(line));
+            }
+        }
+
+        MenuFrame::end();
+
+        if (!statusNotice.empty())
+        {
+            std::cout << TerminalColorizer::colorize(statusNotice) << std::endl;
+        }
+
+        if (showPrompt)
+        {
+            MenuFrame::prompt();
+            if (!typedBuffer.empty())
+            {
+                std::cout << typedBuffer << std::flush;
+            }
+        }
+    }
+
+    int runInteractiveArrowMenuLoop(
+        const MenuScreen& screen,
+        const std::vector<int>& allowedChoices,
+        const std::string& invalidMessage,
+        bool allowDisabledOptions
+    )
+    {
+        // Build ordered selectable options matching visual order (normal options first, utility options second)
+        std::vector<MenuOption> orderedOptions;
+        orderedOptions.reserve(screen.getOptions().size());
+        for (const MenuOption& option : screen.getOptions())
+        {
+            if (!isOutOfCombatUtilityOption(option)) orderedOptions.push_back(option);
+        }
+        for (const MenuOption& option : screen.getOptions())
+        {
+            if (isOutOfCombatUtilityOption(option)) orderedOptions.push_back(option);
+        }
+
+        int prevPageOption = -1;
+        int nextPageOption = -1;
+        for (const MenuOption& option : orderedOptions)
+        {
+            if (prevPageOption < 0 && isPreviousPageOption(option)) prevPageOption = option.getNumber();
+            if (nextPageOption < 0 && isNextPageOption(option)) nextPageOption = option.getNumber();
+        }
+        const bool hasPaginationArrows = (prevPageOption >= 0 || nextPageOption >= 0);
+
+        // Start highlight on the first enabled non-back option (fallback to first enabled option)
+        std::size_t selectedIndex = 0;
+        bool foundInitial = false;
+        for (std::size_t i = 0; i < orderedOptions.size(); ++i)
+        {
+            if ((allowDisabledOptions || orderedOptions[i].isEnabled()) && orderedOptions[i].getNumber() != 0)
+            {
+                selectedIndex = i;
+                foundInitial = true;
+                break;
+            }
+        }
+        if (!foundInitial)
+        {
+            for (std::size_t i = 0; i < orderedOptions.size(); ++i)
+            {
+                if (allowDisabledOptions || orderedOptions[i].isEnabled())
+                {
+                    selectedIndex = i;
+                    break;
+                }
+            }
+        }
+
+        std::string typedBuffer;
+        std::string statusNotice;
+        bool needsRedraw = true;
+
+        while (true)
+        {
+            if (needsRedraw)
+            {
+                renderMenuScreenWithHighlight(
+                    screen,
+                    true,
+                    true,
+                    orderedOptions[selectedIndex].getNumber(),
+                    typedBuffer,
+                    statusNotice,
+                    hasPaginationArrows
+                );
+                needsRedraw = false;
+            }
+
+            char ch = '\0';
+            const ConsoleMenuKey key = Console::readInteractiveMenuKey(ch);
+            if (key == ConsoleMenuKey::CtrlC)
+            {
+                Console::handleInteractiveInterruptPrompt();
+                Console::clear();
+                statusNotice = "Reprise de la partie.";
+                needsRedraw = true;
+                continue;
+            }
+            if (key == ConsoleMenuKey::CtrlD)
+            {
+                Console::notifyInteractiveCtrlDBlocked();
+                Console::clear();
+                statusNotice = "[Ctrl+D] Fin de saisie ignorée. Utilise 0 / Échap pour revenir ou Ctrl+C pour quitter proprement.";
+                needsRedraw = true;
+                continue;
+            }
+            if (key == ConsoleMenuKey::Escape)
+            {
+                if (!typedBuffer.empty())
+                {
+                    typedBuffer.clear();
+                    Console::clear();
+                    needsRedraw = true;
+                    continue;
+                }
+                if (hasAllowedChoice(allowedChoices, 0))
+                {
+                    std::cout << std::endl;
+                    return 0;
+                }
+                continue;
+            }
+            if (key == ConsoleMenuKey::Up)
+            {
+                typedBuffer.clear();
+                statusNotice.clear();
+                if (!orderedOptions.empty())
+                {
+                    selectedIndex = (selectedIndex == 0) ? (orderedOptions.size() - 1) : (selectedIndex - 1);
+                }
+                Console::clear();
+                needsRedraw = true;
+                continue;
+            }
+            if (key == ConsoleMenuKey::Down)
+            {
+                typedBuffer.clear();
+                statusNotice.clear();
+                if (!orderedOptions.empty())
+                {
+                    selectedIndex = (selectedIndex + 1) % orderedOptions.size();
+                }
+                Console::clear();
+                needsRedraw = true;
+                continue;
+            }
+            if (key == ConsoleMenuKey::Left)
+            {
+                if (prevPageOption >= 0)
+                {
+                    std::cout << std::endl;
+                    return prevPageOption;
+                }
+                continue;
+            }
+            if (key == ConsoleMenuKey::Right)
+            {
+                if (nextPageOption >= 0)
+                {
+                    std::cout << std::endl;
+                    return nextPageOption;
+                }
+                continue;
+            }
+            if (key == ConsoleMenuKey::Backspace)
+            {
+                if (!typedBuffer.empty())
+                {
+                    typedBuffer.pop_back();
+                    std::cout << "\b \b" << std::flush;
+                }
+                continue;
+            }
+            if (key == ConsoleMenuKey::Character)
+            {
+                if (typedBuffer.size() < 24)
+                {
+                    typedBuffer.push_back(ch);
+                    std::cout << ch << std::flush;
+                }
+                continue;
+            }
+            if (key == ConsoleMenuKey::Enter)
+            {
+                std::cout << std::endl;
+                const std::string command = normalizeMenuCommand(typedBuffer);
+                typedBuffer.clear();
+
+                // Empty buffer -> validate currently highlighted option!
+                if (command.empty())
+                {
+                    const MenuOption& currentOpt = orderedOptions[selectedIndex];
+                    if (allowDisabledOptions || currentOpt.isEnabled())
+                    {
+                        return currentOpt.getNumber();
+                    }
+                    Console::clear();
+                    statusNotice = "Option indisponible — " + currentOpt.getLabel()
+                        + (currentOpt.getHint().empty() ? "." : (" (" + currentOpt.getHint() + ")"));
+                    needsRedraw = true;
+                    continue;
+                }
+
+                if ((command == "r" || command == "retour" || command == "back") && hasAllowedChoice(allowedChoices, 0))
+                {
+                    return 0;
+                }
+                if (command == "?" || command == "aide" || command == "help")
+                {
+                    Console::clear();
+                    statusNotice = "Choix disponibles : " + formatAllowedChoices(allowedChoices)
+                        + " (Flèches Haut/Bas + Entrée, ou tape directement le numéro).";
+                    needsRedraw = true;
+                    continue;
+                }
+
+                std::istringstream stream(command);
+                int choice = 0;
+                char extraCharacter = '\0';
+                if (!(stream >> choice) || (stream >> extraCharacter))
+                {
+                    Console::clear();
+                    statusNotice = invalidMessage + " Choix disponibles : " + formatAllowedChoices(allowedChoices) + ".";
+                    needsRedraw = true;
+                    continue;
+                }
+
+                if (std::find(allowedChoices.begin(), allowedChoices.end(), choice) == allowedChoices.end())
+                {
+                    const auto declaredOption = std::find_if(
+                        screen.getOptions().begin(),
+                        screen.getOptions().end(),
+                        [choice](const MenuOption& option) { return option.getNumber() == choice; }
+                    );
+                    Console::clear();
+                    if (declaredOption != screen.getOptions().end() && !declaredOption->isEnabled() && !allowDisabledOptions)
+                    {
+                        statusNotice = "Option indisponible — " + declaredOption->getLabel()
+                            + (declaredOption->getHint().empty() ? "." : (" (" + declaredOption->getHint() + ")"));
+                    }
+                    else
+                    {
+                        statusNotice = invalidMessage + " Choix disponibles : " + formatAllowedChoices(allowedChoices) + ".";
+                    }
+                    needsRedraw = true;
+                    continue;
+                }
+
+                return choice;
+            }
         }
     }
 }
@@ -147,119 +573,7 @@ void TerminalInterface::syncDisplayPreferences(const std::string& hintFrequency,
 
 void TerminalInterface::renderMenuScreen(const MenuScreen& screen, bool showPrompt)
 {
-    // FR: beaucoup d'écrans d'information sont suivis d'un Console::waitForEnter().
-    // Pour le terminal, rien ne change. Pour l'IG, on exporte alors un vrai bouton
-    // "Continuer" au lieu d'un écran lecture seule sans action. Cela évite les
-    // blocages du type validation de session solo / reprise de partie / résultats.
-    // EN: display screens followed by waitForEnter need an explicit GUI continue action.
-    if (GuiDebugExporter::isEnabled())
-    {
-        if (!showPrompt &&
-            screen.getInputMode() == "choice" &&
-            screen.getOptions().empty())
-        {
-            MenuScreen guiScreen = screen;
-            guiScreen.setContinueInput("Appuie sur Entrée pour continuer.");
-            GuiDebugExporter::exportMenu(guiScreen);
-        }
-        else
-        {
-            GuiDebugExporter::exportMenu(screen);
-        }
-    }
-
-    MenuFrame::title(UiLocalizationSystem::translate(screen.getTitle()));
-
-    for (const std::string& subtitle : screen.getSubtitles())
-    {
-        MenuFrame::subtitle(UiLocalizationSystem::translate(subtitle));
-    }
-
-    if (!screen.getSubtitles().empty() && (!screen.getLines().empty() || !screen.getOptions().empty()))
-    {
-        MenuFrame::separator();
-    }
-
-    for (const std::string& line : screen.getLines())
-    {
-        std::cout << TerminalColorizer::colorize(UiLocalizationSystem::translate(line)) << std::endl;
-    }
-
-    if (!screen.getLines().empty() && !screen.getOptions().empty())
-    {
-        MenuFrame::separator();
-    }
-
-    std::vector<MenuOption> utilityOptions;
-
-    for (const MenuOption& option : screen.getOptions())
-    {
-        if (isOutOfCombatUtilityOption(option))
-        {
-            utilityOptions.push_back(option);
-            continue;
-        }
-
-        renderOptionLine(option, screen.getScreenId());
-    }
-
-    if (!utilityOptions.empty())
-    {
-        MenuFrame::separator();
-        MenuFrame::subtitle(UiLocalizationSystem::translate("Accès rapides hors combat"));
-        for (const MenuOption& option : utilityOptions)
-        {
-            renderOptionLine(option, screen.getScreenId());
-        }
-    }
-
-    std::vector<std::string> contextualFooter;
-    if (showPrompt && !screen.getOptions().empty() && !footerMentionsShortcuts(screen.getFooterLines()))
-    {
-        if (activeHintFrequency == "normal" || activeHintFrequency == "forte")
-        {
-            contextualFooter.push_back("Raccourcis : 0 / retour = précédent | ? / aide = choix valides");
-        }
-        if (activeHintFrequency == "forte")
-        {
-            int lockedCount = 0;
-            for (const MenuOption& option : screen.getOptions())
-            {
-                if (!option.isEnabled())
-                {
-                    ++lockedCount;
-                }
-            }
-            std::string extraLine = std::string("Affichage combat actif : ")
-                + (activeConciseCombatDisplay ? "concis" : "détaillé")
-                + " | Indications : forte";
-            if (lockedCount > 0)
-            {
-                extraLine += " | " + std::to_string(lockedCount) + " option(s) verrouillée(s)";
-            }
-            contextualFooter.push_back(extraLine);
-        }
-    }
-
-    if (!screen.getFooterLines().empty() || !contextualFooter.empty())
-    {
-        MenuFrame::separator();
-        for (const std::string& line : screen.getFooterLines())
-        {
-            std::cout << TerminalColorizer::colorize(UiLocalizationSystem::translate(line)) << std::endl;
-        }
-        for (const std::string& line : contextualFooter)
-        {
-            MenuFrame::hint(UiLocalizationSystem::translate(line));
-        }
-    }
-
-    MenuFrame::end();
-
-    if (showPrompt)
-    {
-        MenuFrame::prompt();
-    }
+    renderMenuScreenWithHighlight(screen, showPrompt, false, -1, "", "", false);
 }
 
 int TerminalInterface::askMenuChoice(
@@ -269,6 +583,16 @@ int TerminalInterface::askMenuChoice(
     const std::string& invalidMessage
 )
 {
+    if (Console::isInteractiveArrowMenuAvailable() && !screen.getOptions().empty())
+    {
+        std::vector<int> allowedChoices;
+        for (int n = minChoice; n <= maxChoice; ++n)
+        {
+            allowedChoices.push_back(n);
+        }
+        return runInteractiveArrowMenuLoop(screen, allowedChoices, invalidMessage, true);
+    }
+
     renderMenuScreen(screen);
 
     while (true)
@@ -329,8 +653,6 @@ int TerminalInterface::askMenuChoiceFromOptions(
     bool allowDisabledOptions
 )
 {
-    renderMenuScreen(screen);
-
     std::vector<int> allowedChoices;
 
     for (const MenuOption& option : screen.getOptions())
@@ -340,6 +662,13 @@ int TerminalInterface::askMenuChoiceFromOptions(
             allowedChoices.push_back(option.getNumber());
         }
     }
+
+    if (Console::isInteractiveArrowMenuAvailable() && !screen.getOptions().empty())
+    {
+        return runInteractiveArrowMenuLoop(screen, allowedChoices, invalidMessage, allowDisabledOptions);
+    }
+
+    renderMenuScreen(screen);
 
     while (true)
     {

@@ -3104,8 +3104,9 @@ void openAdventurerNetworkMenu(Player& player)
         MenuScreen screen("RÉSEAU D'AVENTURIERS — " + currentCityName(player), "team.adventurer_network.menu");
         screen.addSubtitle("Page " + std::to_string(page + 1) + "/" + std::to_string(totalPages)
             + " | " + std::to_string(pool.size()) + " profil(s) dans cette ville (120+ au monde + rencontres infinies)");
-        screen.addLine("Statut d'équipe actif : " + AdventurerRecruitPoolSystem::teamRecruitmentModeLabel(AdventurerRecruitPoolSystem::teamRecruitmentMode(player)) + ".");
-        screen.addLine("Chaque aventurier a ses propres critères de classe, de race (et de rares préjugés), découverts en discutant.");
+        screen.addLine("Statut d'équipe actif : " + AdventurerRecruitPoolSystem::teamRecruitmentModeLabel(AdventurerRecruitPoolSystem::teamRecruitmentMode(player))
+            + (AdventurerRecruitPoolSystem::canEnableTeamSearch(player) ? "." : " (activable à partir du niveau 15)."));
+        screen.addLine("Chaque aventurier a ses propres critères de niveau, de classe, de race (et de rares préjugés), découverts en discutant.");
         screen.addBackOption("Retour", "team.adventurer_network.back");
 
         for (std::size_t i = startIdx; i < endIdx; ++i)
@@ -3149,10 +3150,16 @@ void openAdventurerNetworkMenu(Player& player)
         {
             const TeamRecruitmentMode current = AdventurerRecruitPoolSystem::teamRecruitmentMode(player);
             TeamRecruitmentMode next = TeamRecruitmentMode::OpenBoth;
-            if (current == TeamRecruitmentMode::OpenBoth) next = TeamRecruitmentMode::RecruitingOnly;
+            if (current == TeamRecruitmentMode::SoloOnly) next = TeamRecruitmentMode::OpenBoth;
+            else if (current == TeamRecruitmentMode::OpenBoth) next = TeamRecruitmentMode::RecruitingOnly;
             else if (current == TeamRecruitmentMode::RecruitingOnly) next = TeamRecruitmentMode::SeekingTeamOnly;
-            else if (current == TeamRecruitmentMode::SeekingTeamOnly) next = TeamRecruitmentMode::SoloOnly;
-            AdventurerRecruitPoolSystem::setTeamRecruitmentMode(player, next);
+            else next = TeamRecruitmentMode::SoloOnly;
+            std::string reason;
+            if (!AdventurerRecruitPoolSystem::trySetTeamRecruitmentMode(player, next, reason))
+            {
+                MessageScreen::show("STATUT D'ÉQUIPE", "team.adventurer_network.mode.locked", {reason}, false);
+                continue;
+            }
             MessageScreen::show("STATUT D'ÉQUIPE", "team.adventurer_network.mode.done",
                 {"Statut d'équipe réglé sur : " + AdventurerRecruitPoolSystem::teamRecruitmentModeLabel(next) + "."}, false);
             continue;

@@ -16,6 +16,21 @@ enum class ConsolePauseMode
     Instant
 };
 
+enum class ConsoleMenuKey
+{
+    None,
+    Up,
+    Down,
+    Left,
+    Right,
+    Enter,
+    Backspace,
+    Escape,
+    Character,
+    CtrlC,
+    CtrlD
+};
+
 class Console
 {
 public:
@@ -65,6 +80,28 @@ public:
     static std::vector<std::string> captureLines(const std::function<void()>& action);
 
     static void flushAvailableInputBuffer();
+
+    // EN: Consumes one-shot interactive console easter-egg flags (cancelled Ctrl+C / blocked Ctrl+D).
+    // FR: Consomme les indicateurs uniques d'événements console (Ctrl+C annulé / Ctrl+D protégé).
+    static bool consumeCancelledCtrlCFlag();
+    static bool consumeCtrlDProtectedFlag();
+    static bool consumeArrowNavigationUsedFlag();
+
+    // EN: True when stdin/stdout are a live interactive terminal (outside GUI/capture/pipes) supporting arrow keys.
+    // FR: Vrai quand stdin/stdout forment un vrai terminal interactif (hors IG/capture/pipes) gérant les flèches.
+    static bool isInteractiveArrowMenuAvailable();
+
+    // EN: Reads one keypress in temporary non-canonical mode (arrows, Enter, Backspace, Escape, ASCII chars, Ctrl+C/D).
+    // FR: Lit une touche en mode temporaire non-canonique (flèches, Entrée, Retour arrière, Échap, caractères, Ctrl+C/D).
+    static ConsoleMenuKey readInteractiveMenuKey(char& outChar);
+
+    // EN: Runs the standard Ctrl+C quit confirmation prompt in canonical mode; throws ExitRequested if confirmed.
+    // FR: Lance la confirmation standard Ctrl+C en mode canonique ; lève ExitRequested si confirmée.
+    static void handleInteractiveInterruptPrompt();
+
+    // EN: Triggers the standard Ctrl+D anti-spam message and tracks the easter-egg flag.
+    // FR: Déclenche la protection anti-spam Ctrl+D et note le drapeau associé.
+    static void notifyInteractiveCtrlDBlocked();
 };
 
 #endif

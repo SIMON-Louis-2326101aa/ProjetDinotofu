@@ -862,6 +862,25 @@ bool Player::grantTitleInternal(const std::string& title, bool allowWhenAltered,
             titles.push_back(firstTitle);
         }
 
+        if (allowAutomaticMetaTitles
+            && titles.size() >= 150
+            && !hasTitle("Vie bien remplie"))
+        {
+            titles.push_back("Vie bien remplie");
+        }
+        if (allowAutomaticMetaTitles
+            && titles.size() >= 200
+            && !hasTitle("Annonce-moi pendant dix minutes"))
+        {
+            titles.push_back("Annonce-moi pendant dix minutes");
+        }
+        if (allowAutomaticMetaTitles
+            && titles.size() >= 300
+            && !hasTitle("Le jeu tourne encore ?"))
+        {
+            titles.push_back("Le jeu tourne encore ?");
+        }
+
         if (activeTitles.empty())
         {
             activeTitles.push_back(normalizedTitle);
@@ -894,6 +913,36 @@ bool Player::grantTitleInternal(const std::string& title, bool allowWhenAltered,
         if (TitleCatalog::hasAllUltimatePrerequisites(completionTitles))
         {
             titles.push_back(ultimateTitle);
+            if (std::find(completionTitles.begin(), completionTitles.end(), ultimateTitle) == completionTitles.end())
+            {
+                completionTitles.push_back(ultimateTitle);
+            }
+        }
+    }
+
+    // Account-wide Ultimate of Ultimates (multi-run): requires EVERY legitimate title in the catalog
+    // across all characters on the account (excluding cheats, "La fin ???", and itself).
+    const std::string absoluteUltimateTitle = TitleCatalog::accountUltimateOfUltimatesTitleName();
+    if (allowAutomaticMetaTitles
+        && normalizedTitle != absoluteUltimateTitle
+        && !hasTitle(absoluteUltimateTitle))
+    {
+        std::vector<std::string> accountCompletionTitles = titles;
+        if (!currentOwnerAccountName.empty())
+        {
+            const std::vector<std::string> accountTitles = SaveManager::getAccountUnlockedTitles(currentOwnerAccountName);
+            for (const std::string& accountTitle : accountTitles)
+            {
+                if (std::find(accountCompletionTitles.begin(), accountCompletionTitles.end(), accountTitle) == accountCompletionTitles.end())
+                {
+                    accountCompletionTitles.push_back(accountTitle);
+                }
+            }
+        }
+
+        if (TitleCatalog::hasAllAccountUltimateOfUltimatesPrerequisites(accountCompletionTitles))
+        {
+            titles.push_back(absoluteUltimateTitle);
         }
     }
 

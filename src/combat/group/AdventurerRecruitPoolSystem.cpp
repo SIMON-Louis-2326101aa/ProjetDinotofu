@@ -253,18 +253,41 @@ namespace
         else if (bBucket < 8u) prof.genderBias = AdventurerGenderBias::PrefersFemaleLeader;
         else prof.genderBias = AdventurerGenderBias::NoBias;
 
+        // Minimum player level requirement on ~55% of adventurers (veterans expect an experienced leader >= 16)
+        const std::uint32_t lvlBucket = (s5 >> 22) % 100u;
+        if (lvlBucket < 45u)
+        {
+            prof.minPlayerLevel = 0; // Accessible as soon as team search unlocks (level 15)
+        }
+        else
+        {
+            const int targetMin = 16 + static_cast<int>((s5 >> 24) % 20u);
+            prof.minPlayerLevel = std::clamp(targetMin, 16, 35);
+        }
+
         return prof;
     }
+}
+
+bool AdventurerRecruitPoolSystem::canEnableTeamSearch(const Player& player)
+{
+    return player.getLevel() >= MinLevelForTeamSearch;
+}
+
+bool AdventurerRecruitPoolSystem::canEnableRomanceSearch(const Player& player)
+{
+    return player.getLevel() >= MinLevelForRomanceSearch;
 }
 
 RomanceSearchMode AdventurerRecruitPoolSystem::romanceSearchMode(const Player& player)
 {
     const PlayerJournalRecord* rec = findRecord(player, "preferences_sociales", "romance_mode");
-    if (rec != nullptr && stringField(rec->label, "mode", "open") == "closed")
+    if (rec == nullptr) return RomanceSearchMode::Closed; // OFF by default (unlockable at level 10)
+    if (stringField(rec->label, "mode", "closed") == "open")
     {
-        return RomanceSearchMode::Closed;
+        return RomanceSearchMode::Open;
     }
-    return RomanceSearchMode::Open;
+    return RomanceSearchMode::Closed;
 }
 
 void AdventurerRecruitPoolSystem::setRomanceSearchMode(Player& player, RomanceSearchMode mode)
@@ -272,9 +295,27 @@ void AdventurerRecruitPoolSystem::setRomanceSearchMode(Player& player, RomanceSe
     player.recordCanonicalEvent(
         "preferences_sociales",
         "romance_mode",
-        std::string("mode=") + (mode == RomanceSearchMode::Closed ? "closed" : "open"),
+        std::string("mode=") + (mode == RomanceSearchMode::Open ? "open" : "closed"),
         1
     );
+}
+
+bool AdventurerRecruitPoolSystem::trySetRomanceSearchMode(Player& player, RomanceSearchMode mode, std::string& reason)
+{
+    if (mode == RomanceSearchMode::Open && !canEnableRomanceSearch(player))
+    {
+        player.grantTitle("Trop pressé pour attendre");
+        reason = "Les flirts et la recherche de couple sont désactivés par défaut et se débloquent à partir du niveau "
+            + std::to_string(MinLevelForRomanceSearch) + " (mariage/conjoint au niveau 30 ; niveau actuel : " + std::to_string(player.getLevel()) + ").";
+        return false;
+    }
+    setRomanceSearchMode(player, mode);
+    if (mode == RomanceSearchMode::Open)
+    {
+        player.grantTitle("Fin du célibat, et prêt pour les rendez-vous");
+    }
+    reason = "Statut romance réglé sur : " + romanceSearchModeLabel(mode) + ".";
+    return true;
 }
 
 std::string AdventurerRecruitPoolSystem::romanceSearchModeLabel(RomanceSearchMode mode)
@@ -285,21 +326,43 @@ std::string AdventurerRecruitPoolSystem::romanceSearchModeLabel(RomanceSearchMod
 TeamRecruitmentMode AdventurerRecruitPoolSystem::teamRecruitmentMode(const Player& player)
 {
     const PlayerJournalRecord* rec = findRecord(player, "preferences_sociales", "team_mode");
-    if (rec == nullptr) return TeamRecruitmentMode::OpenBoth;
-    const std::string mode = stringField(rec->label, "mode", "both");
+    if (rec == nullptr) return TeamRecruitmentMode::SoloOnly; // OFF by default (unlockable at level 5)
+    const std::string mode = stringField(rec->label, "mode", "solo");
+    if (mode == "both") return TeamRecruitmentMode::OpenBoth;
     if (mode == "recruiting") return TeamRecruitmentMode::RecruitingOnly;
     if (mode == "seeking") return TeamRecruitmentMode::SeekingTeamOnly;
-    if (mode == "solo") return TeamRecruitmentMode::SoloOnly;
-    return TeamRecruitmentMode::OpenBoth;
+    return TeamRecruitmentMode::SoloOnly;
 }
 
 void AdventurerRecruitPoolSystem::setTeamRecruitmentMode(Player& player, TeamRecruitmentMode mode)
 {
-    std::string tag = "both";
-    if (mode == TeamRecruitmentMode::RecruitingOnly) tag = "recruiting";
+    std::string tag = "solo";
+    if (mode == TeamRecruitmentMode::OpenBoth) tag = "both";
+    else if (mode == TeamRecruitmentMode::RecruitingOnly) tag = "recruiting";
     else if (mode == TeamRecruitmentMode::SeekingTeamOnly) tag = "seeking";
-    else if (mode == TeamRecruitmentMode::SoloOnly) tag = "solo";
     player.recordCanonicalEvent("preferences_sociales", "team_mode", "mode=" + tag, 1);
+    if (mode == TeamRecruitmentMode::SoloOnly || mode == TeamRecruitmentMode::SeekingTeamOnly)
+    {
+        player.grantTitle("Ne pas déranger");
+    }
+}
+
+bool AdventurerRecruitPoolSystem::trySetTeamRecruitmentMode(Player& player, TeamRecruitmentMode mode, std::string& reason)
+{
+    if (mode != TeamRecruitmentMode::SoloOnly && !canEnableTeamSearch(player))
+    {
+        player.grantTitle("Trop pressé pour attendre");
+        reason = "La recherche d'équipe et le recrutement sont désactivés par défaut et se débloquent à partir du niveau "
+            + std::to_string(MinLevelForTeamSearch) + " (niveau actuel : " + std::to_string(player.getLevel()) + ").";
+        return false;
+    }
+    setTeamRecruitmentMode(player, mode);
+    if (mode != TeamRecruitmentMode::SoloOnly)
+    {
+        player.grantTitle("On peut jouer dans la cour des grands");
+    }
+    reason = "Statut d'équipe réglé sur : " + teamRecruitmentModeLabel(mode) + ".";
+    return true;
 }
 
 std::string AdventurerRecruitPoolSystem::teamRecruitmentModeLabel(TeamRecruitmentMode mode)
@@ -311,7 +374,7 @@ std::string AdventurerRecruitPoolSystem::teamRecruitmentModeLabel(TeamRecruitmen
         case TeamRecruitmentMode::SeekingTeamOnly: return "Recherche d'équipe (être recruté)";
         case TeamRecruitmentMode::SoloOnly: return "Aucun / Solo (OFF — sauf ~10 % têtus)";
     }
-    return "Ouvert";
+    return "Aucun / Solo (OFF — sauf ~10 % têtus)";
 }
 
 bool AdventurerRecruitPoolSystem::isStubbornSolicitor(const std::string& npcId)
@@ -321,6 +384,7 @@ bool AdventurerRecruitPoolSystem::isStubbornSolicitor(const std::string& npcId)
 
 bool AdventurerRecruitPoolSystem::willNpcAttemptRomanceApproach(const Player& player, const std::string& npcId)
 {
+    if (!canEnableRomanceSearch(player)) return false;
     if (romanceSearchMode(player) == RomanceSearchMode::Open) return true;
     return isStubbornSolicitor(npcId);
 }
@@ -331,6 +395,7 @@ bool AdventurerRecruitPoolSystem::willNpcAttemptTeamApproach(
     bool npcWantsToRecruitPlayer
 )
 {
+    if (!canEnableTeamSearch(player)) return false;
     const TeamRecruitmentMode mode = teamRecruitmentMode(player);
     if (mode == TeamRecruitmentMode::OpenBoth) return true;
     if (mode == TeamRecruitmentMode::RecruitingOnly && !npcWantsToRecruitPlayer) return true;
@@ -518,6 +583,14 @@ bool AdventurerRecruitPoolSystem::isTeamCompatible(
     std::string& rpExplanation
 )
 {
+    // 0. Minimum level criterion (some veterans expect a proven leader)
+    if (candidate.minPlayerLevel > 0 && player.getLevel() < candidate.minPlayerLevel)
+    {
+        rpExplanation = candidate.name + " estime que tu manques encore d'expérience sur le terrain (niveau "
+            + std::to_string(candidate.minPlayerLevel) + " minimum requis ; ton niveau : " + std::to_string(player.getLevel()) + ").";
+        return false;
+    }
+
     // 1. Racial compatibility
     const CharacterRace playerRace = player.getRace();
     if (candidate.racialPolicy == NpcRacialPreferencePolicy::SameRaceOnly && playerRace != candidate.race)
@@ -599,6 +672,13 @@ bool AdventurerRecruitPoolSystem::attemptRetainCandidate(
         return false;
     }
 
+    if (!canEnableTeamSearch(player))
+    {
+        reason = "La recherche d'équipe et le recrutement se débloquent à partir du niveau "
+            + std::to_string(MinLevelForTeamSearch) + " (niveau actuel : " + std::to_string(player.getLevel()) + ").";
+        return false;
+    }
+
     const TeamRecruitmentMode mode = teamRecruitmentMode(player);
     if (mode == TeamRecruitmentMode::SoloOnly || mode == TeamRecruitmentMode::SeekingTeamOnly)
     {
@@ -608,12 +688,44 @@ bool AdventurerRecruitPoolSystem::attemptRetainCandidate(
                 + ". Passe en mode Recrutement ou Ouvert pour approcher de nouvelles recrues.";
             return false;
         }
+        player.grantTitle("Tête de mule");
         outLines.push_back(candidate.name + " remarque pourtant que tu ne cherches pas à recruter, mais tente culottément sa chance malgré tout !");
     }
 
     std::string rpCompat;
     if (!isTeamCompatible(player, candidate, rpCompat))
     {
+        // Trigger subtle RP titles based on the reason for refusal
+        const CharacterRace playerRace = player.getRace();
+        const bool raceFailed =
+            (candidate.racialPolicy == NpcRacialPreferencePolicy::SameRaceOnly && playerRace != candidate.race)
+            || (candidate.racialPolicy == NpcRacialPreferencePolicy::KindredOnly && raceKindredGroup(playerRace) != raceKindredGroup(candidate.race))
+            || (candidate.racialPolicy == NpcRacialPreferencePolicy::DislikesSpecificRaces
+                && std::find(candidate.dislikedRaces.begin(), candidate.dislikedRaces.end(), playerRace) != candidate.dislikedRaces.end());
+        const bool levelFailed = candidate.minPlayerLevel > 0 && player.getLevel() < candidate.minPlayerLevel;
+        if (levelFailed)
+        {
+            player.grantTitle("CV classé sans suite. Reviens quand tu auras plus d'auras");
+            player.recordCanonicalEvent("refus_niveau_pnj", candidate.id, "Refus niveau insuffisant", 1);
+        }
+        else if (raceFailed)
+        {
+            player.grantTitle("Les vieux préjugés ont la vie dure");
+        }
+        else if (!levelFailed && candidate.genderBias != AdventurerGenderBias::NoBias
+            && rpCompat.find("dirigée") != std::string::npos)
+        {
+            player.grantTitle("Retourne au siècle dernier");
+        }
+        else if (!levelFailed && candidate.genderBias != AdventurerGenderBias::NoBias
+            && rpCompat.find("macho") != std::string::npos)
+        {
+            player.grantTitle("Retourne au siècle dernier");
+        }
+        else if (!levelFailed)
+        {
+            player.grantTitle("CV refusé à la taverne");
+        }
         outLines.push_back(rpCompat);
         reason = candidate.name + " a décliné ta proposition d'équipe.";
         return false;
@@ -626,6 +738,16 @@ bool AdventurerRecruitPoolSystem::attemptRetainCandidate(
         + " | salaire=" + std::to_string(candidate.weeklySalaryCopper)
         + " | profil_seulement=1";
     player.recordCanonicalEvent("pnj_recrutables_retenus", candidate.name, label, 1);
+    player.recordCanonicalEvent("reseau_aventuriers_retenus", candidate.id, "city=" + candidate.cityId, 1);
+    player.recordCanonicalEvent("reseau_aventuriers_villes", candidate.cityId, "Recrutement à " + candidate.cityId, 1);
+    if (candidate.procedural)
+    {
+        player.grantTitle("Escouade de rencontres fortuites");
+    }
+    if (recordCount(player, "refus_niveau_pnj", candidate.id) > 0)
+    {
+        player.grantTitle("Qui c'est le bleu maintenant ?");
+    }
     ActionMasterySystem::recordPractice(player, ActionMasteryKind::CrowdDiplomacy, 1);
 
     outLines.push_back(rpCompat);

@@ -90,6 +90,20 @@ namespace
         std::vector<std::string> lines;
         lines.push_back("Compte : " + accountName);
         lines.push_back("Titres de compte débloqués et conservés : " + std::to_string(unlocked.size()) + ".");
+        {
+            int absoluteTotal = 0;
+            int absoluteOwned = 0;
+            for (const TitleCatalog::TitleDefinition& def : TitleCatalog::availableTitleDefinitions())
+            {
+                if (!TitleCatalog::isRequiredForAccountUltimateOfUltimates(def)) continue;
+                ++absoluteTotal;
+                if (std::find(unlocked.begin(), unlocked.end(), def.name) != unlocked.end()) ++absoluteOwned;
+            }
+            lines.push_back(
+                "Progression Ultime de l'Ultime (compte multi-runs, « " + TitleCatalog::accountUltimateOfUltimatesTitleName()
+                + " ») : " + std::to_string(absoluteOwned) + "/" + std::to_string(absoluteTotal) + " titres légitimes."
+            );
+        }
         lines.push_back("Catalogue des titres : " + TitleCatalog::catalogVersion() + " (dernière mise à jour du catalogue).");
         lines.push_back("Un personnage supprimé ne retire jamais un titre déjà validé sur ce compte.");
         lines.push_back("Un personnage Altéré ne peut plus enrichir la progression normale du compte ; seule la marque spéciale « On ne dira rien... » fait exception.");

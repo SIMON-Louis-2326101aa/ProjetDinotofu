@@ -328,6 +328,14 @@ void Player::advanceWorldDays(int days)
         appendWeeklyRenewalSummaryIfNeeded();
         maybeAppendCurseMalaiseLine(i + 1);
     }
+    if (worldDaysElapsed >= 100)
+    {
+        grantTitle("Le temps passe vite quand on survit");
+    }
+    if (worldDaysElapsed >= 365)
+    {
+        grantTitle("Une année avec Dinotofu");
+    }
 }
 
 void Player::advanceWorldDayUnits(int units)

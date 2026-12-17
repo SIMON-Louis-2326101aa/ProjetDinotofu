@@ -473,13 +473,31 @@ void Player::levelUp()
     {
         levelUpLines.push_back("Palier 20 : +1 crédit d'échange d'attribut (1 point transférable si voulu dans Attributs).");
     }
+    if (level == 15)
+    {
+        levelUpLines.push_back("Palier niveau 15 : la recherche d'équipe et le recrutement sont désormais activables (Paramètres ou Réseau d'aventuriers).");
+    }
+    if (level == 25)
+    {
+        levelUpLines.push_back("Palier niveau 25 : les flirts et la recherche de couple sont désormais activables (Paramètres ou Rencontres locales ; mariage au niveau 30).");
+    }
+    if (level == 30)
+    {
+        levelUpLines.push_back("Palier niveau 30 : l'engagement du mariage et la quête de la Bague de Lien sont désormais débloqués !");
+        if (getCanonicalJournalCategoryTotal("preferences_sociales") == 0)
+        {
+            grantTitle("Pas besoin d'équipe, j'ai mon inventaire");
+        }
+    }
     if (level == 50)
     {
         levelUpLines.push_back("Palier niveau 50 : une classe bonus est maintenant disponible à choisir dans le menu Attributs !");
+        grantTitle("Double vocation");
     }
     if (level >= 100 && !DndSystem::hasLevel100BonusClass(*this))
     {
         DndSystem::maybeGrantLevel100BonusClass(*this, levelUpLines);
+        grantTitle("Triple destinée");
     }
 
     MessageScreen::show(

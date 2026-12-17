@@ -560,10 +560,10 @@ pass "échelle économique physique PC/PF/PE/PO/PP, départ, boutiques, combats 
 wait_bg_test "econ_mig" "migration monétaire schema 24 -> 25 invalide"
 pass "migration monétaire unique 24 -> 25 et conservation du reliquat PC testées"
 
-wait_bg_test "checkpoint" "point de sauvegarde important V3.61.03 invalide"
-grep -q 'return "3.61.03";' src/core/VersionInfo.cpp || fail "jalon de sauvegarde important V3.61.03 absent"
-grep -Fq 'Important save checkpoint: **V3.61.03**' README.md || fail "README anglais désynchronisé du checkpoint important"
-grep -Fq 'Point de sauvegarde important : **V3.61.03**' README_FR.md || fail "README français désynchronisé du checkpoint important"
+wait_bg_test "checkpoint" "point de sauvegarde important V3.70.00 invalide"
+grep -q 'return "3.70.00";' src/core/VersionInfo.cpp || fail "jalon de sauvegarde important V3.70.00 absent"
+grep -Fq 'Important save checkpoint: **V3.70.00**' README.md || fail "README anglais désynchronisé du checkpoint important"
+grep -Fq 'Point de sauvegarde important : **V3.70.00**' README_FR.md || fail "README français désynchronisé du checkpoint important"
 grep -q 'POINT DE SAUVEGARDE IMPORTANT' src/save/menu/CharacterMenu.cpp || fail "rituel de transition obligatoire absent"
 grep -q 'createImportantUpdateBackup' src/save/menu/CharacterMenu.cpp || fail "backup pré-mise-à-jour non branché au chargement"
 pass "point de sauvegarde important, backup non écrasant et rituel de transition testés"
@@ -571,7 +571,7 @@ pass "point de sauvegarde important, backup non écrasant et rituel de transitio
 wait_bg_test "legacy" "migration forcée des anciennes sauvegardes invalide"
 grep -q 'if (!saved.known)' src/core/VersionInfo.cpp || fail "anciennes sauvegardes non versionnées non forcées vers le checkpoint"
 grep -q 'createdForVersion", summary.gameVersion' src/save/SaveManager.cpp || fail "fallback gameVersion des anciennes sauvegardes absent"
-pass "anciennes sauvegardes versionnées ou non forcées vers la migration V3.61.03"
+pass "anciennes sauvegardes versionnées ou non forcées vers la migration V3.70.00"
 
 # Updater compatibility: old configs using the historical placeholder must be repaired automatically.
 grep -q 'TON_COMPTE/TON_REPO' tools/linux/DinotofuLauncher.sh || fail "compatibilité placeholder repo absente du launcher Linux"

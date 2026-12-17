@@ -67,19 +67,29 @@ struct AdventurerCandidateProfile
     NpcRacialPreferencePolicy racialPolicy = NpcRacialPreferencePolicy::OpenToAll;
     std::vector<CharacterRace> dislikedRaces;
     AdventurerGenderBias genderBias = AdventurerGenderBias::NoBias;
+    int minPlayerLevel = 0; // 0 = aucun prérequis supplémentaire au-delà du déblocage général (niv. 15)
     bool procedural = false;
 };
 
 class AdventurerRecruitPoolSystem
 {
 public:
+    static constexpr int MinLevelForTeamSearch = 15;
+    static constexpr int MinLevelForRomanceSearch = 25; // Flirts dès niv. 25 (mariage / conjoint au niv. 30)
+
     // Player social & team availability settings (stored per-character in canonical journal, 0 schema bump)
+    // Default is OFF (Closed / SoloOnly), unlockable at level 15 (team) and level 25 (flirts / romance search).
+    static bool canEnableTeamSearch(const Player& player);
+    static bool canEnableRomanceSearch(const Player& player);
+
     static RomanceSearchMode romanceSearchMode(const Player& player);
     static void setRomanceSearchMode(Player& player, RomanceSearchMode mode);
+    static bool trySetRomanceSearchMode(Player& player, RomanceSearchMode mode, std::string& reason);
     static std::string romanceSearchModeLabel(RomanceSearchMode mode);
 
     static TeamRecruitmentMode teamRecruitmentMode(const Player& player);
     static void setTeamRecruitmentMode(Player& player, TeamRecruitmentMode mode);
+    static bool trySetTeamRecruitmentMode(Player& player, TeamRecruitmentMode mode, std::string& reason);
     static std::string teamRecruitmentModeLabel(TeamRecruitmentMode mode);
 
     // ~10% stubborn NPCs still pitch romance or team offers even when the player toggled OFF.

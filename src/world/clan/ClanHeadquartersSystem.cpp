@@ -2168,3 +2168,116 @@ bool ClanHeadquartersSystem::dispatchIntercityConvoy(
     reason = report.incidentOccurred ? "Convoi revenu avec incident de route." : "Convoi inter-villes réussi.";
     return true;
 }
+
+bool ClanHeadquartersSystem::shareHqDailyLife(
+    Player& player,
+    ClanHqLifeActivity activity,
+    std::vector<std::string>& outLines,
+    std::string& reason
+)
+{
+    const ClanHeadquartersStatus st = statusFor(player);
+    if (!st.built)
+    {
+        reason = "Le QG de clan doit d'abord être construit.";
+        return false;
+    }
+
+    const std::vector<std::string> residents = residentRecruitNames(player);
+    const int roll = static_cast<int>(stableHash(
+        player.getName() + ":hq_life:" + std::to_string(player.getWorldDaysElapsed())
+        + ":" + std::to_string(recordCount(player, "clan_hq_daily_moments", "total"))
+        + ":" + std::to_string(static_cast<int>(activity))
+    ) % 5u);
+    player.recordCanonicalEvent("clan_hq_daily_moments", "total", "Moment de vie quotidienne au QG", 1);
+
+    if (activity == ClanHqLifeActivity::ChatWithResidents)
+    {
+        if (residents.empty())
+        {
+            outLines.push_back("Le QG est calme aujourd'hui : aucune recrue n'y réside encore, mais les bancs et le tableau n'attendent que tes premiers compagnons.");
+        }
+        else
+        {
+            const std::string& speaker = residents[static_cast<std::size_t>(roll) % residents.size()];
+            static const std::array<const char*, 5> lines = {
+                " nettoie son équipement près du tableau de quêtes et te raconte le dernier contrat du quartier avec entrain.",
+                " t'offre un café brûlant : \"Depuis qu'on a ce QG, même la pluie dehors a l'air moins pénible.\"",
+                " compare les itinéraires sur la carte commune et demande quelle sera votre prochaine grande expédition.",
+                " plaisante sur la dernière mission autonome : \"On a failli ramener un slime comme mascotte, puis on s'est ravisé.\"",
+                " vérifie les provisions du garde-manger et te salue avec une vraie fierté d'appartenir au clan."
+            };
+            outLines.push_back("Discussion au QG avec " + speaker + " :");
+            outLines.push_back(speaker + lines[static_cast<std::size_t>(roll)]);
+            if (residents.size() >= 2)
+            {
+                const std::string& other = residents[(static_cast<std::size_t>(roll) + 1u) % residents.size()];
+                outLines.push_back(other + " approuve depuis l'autre bout de la salle commune en levant sa chope.");
+            }
+        }
+    }
+    else if (activity == ClanHqLifeActivity::TourWorkshops)
+    {
+        outLines.push_back("Tu fais le tour complet des pièces et ateliers du bastion (QG niveau " + std::to_string(st.buildingLevel) + ") :");
+        if (st.forgeWorkshopLevel > 0)
+        {
+            outLines.push_back("- Atelier de forge : les braises ronflent régulièrement ; ça sent le métal chaud et le travail bien fait.");
+        }
+        if (st.alchemyWorkshopLevel > 0)
+        {
+            outLines.push_back("- Atelier d'alchimie : deux alambics glougloutent doucement dans une odeur d'herbes médicinales et de menthe.");
+        }
+        if (st.infirmaryLevel > 0)
+        {
+            outLines.push_back("- Infirmerie : bandages roulés au cordeau et armoire à baumes impeccablement rangée.");
+        }
+        if (st.arcaneLibraryLevel > 0)
+        {
+            outLines.push_back("- Bibliothèque arcanique : grimoires annotés, cartes annotées et calme studieux.");
+        }
+        if (st.trainingHallLevel > 0)
+        {
+            outLines.push_back("- Salle d'entraînement : deux mannequins en paille portent déjà les traces des derniers exercices.");
+        }
+        if (st.logisticsDepotLevel > 0)
+        {
+            outLines.push_back("- Dépôt logistique : caisses numérotées, sangles de convoi et rations prêtes pour la route.");
+        }
+        if (st.forgeWorkshopLevel == 0 && st.alchemyWorkshopLevel == 0 && st.infirmaryLevel == 0
+            && st.arcaneLibraryLevel == 0 && st.trainingHallLevel == 0 && st.logisticsDepotLevel == 0)
+        {
+            outLines.push_back("- Le bâtiment principal est propre et accueillant ; dès que tu construiras tes premiers ateliers, le QG s'animera encore davantage !");
+        }
+    }
+    else if (activity == ClanHqLifeActivity::CheckNoticeBoardAnecdotes)
+    {
+        static const std::array<const char*, 5> notes = {
+            "Note épinglée au tableau : « Celui qui a emprunté la grande chope gravée est prié de la rendre avant la prochaine tournée. »",
+            "Petit mot à la craie : « NE PAS boire la fiole vert fluo sur l'étagère du bas. Ce n'est PAS du sirop de menthe. »",
+            "Tableau des paris amicaux : trois recrues parient sur le nombre de tours qu'il te faudra pour tomber ton prochain boss.",
+            "Liste de courses du clan : « Du pain, des chandelles, deux pierres à aiguiser, et quelqu'un pour graisser la porte qui grince. »",
+            "Gribouillage en marge du registre : « Meilleur QG de la région — signé : quelqu'un qui veut garder sa chambre. »"
+        };
+        outLines.push_back("Petits mots et anecdotes du tableau du QG :");
+        outLines.push_back(notes[static_cast<std::size_t>(roll)]);
+    }
+    else
+    {
+        outLines.push_back("Soirée tranquille dans la salle commune du QG :");
+        if (st.commonRoomBarLevel >= 2)
+        {
+            outLines.push_back("L'ambiance « " + barThemeLabel(st.barTheme) + " » donne un cachet fou au bastion ce soir.");
+        }
+        static const std::array<const char*, 5> eveningScenes = {
+            "Quelqu'un sort un luth légèrement désaccordé ; personne ne chante juste, mais tout le monde sourit.",
+            "Autour de la grande table, les histoires de route se croisent pendant que la soupe mijote sur le foyer.",
+            "Les lanternes projettent une lueur dorée sur la bannière du clan : on sent que le QG est devenu une vraie famille.",
+            "Une partie improvisée de bras de fer se termine par un fou rire général et une tournée d'eau fraîche.",
+            "Tu prends une minute de recul en observant tout ce que tu as bâti depuis tes débuts de simple aventurier rang F."
+        };
+        outLines.push_back(eveningScenes[static_cast<std::size_t>(roll)]);
+    }
+
+    reason = "Moment chaleureux partagé au QG du clan.";
+    return true;
+}

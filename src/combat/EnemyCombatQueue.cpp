@@ -17,12 +17,23 @@
 // FR: EnemyCombatQueue déclare ou implémente un comportement précis utilisé par ce module.
 EnemyCombatQueue::EnemyCombatQueue()
     : frontLineInitialized(false),
-      nextCombatInstanceId(1)
+      nextCombatInstanceId(1),
+      reinforcementCallCount(0)
 {
 }
 
 // EN: addWaitingEnemy declares or implements a focused behavior used by this module.
 // FR: addWaitingEnemy déclare ou implémente un comportement précis utilisé par ce module.
+void EnemyCombatQueue::recordReinforcementCall()
+{
+    ++reinforcementCallCount;
+}
+
+int EnemyCombatQueue::getReinforcementCallCount() const
+{
+    return reinforcementCallCount;
+}
+
 void EnemyCombatQueue::addWaitingEnemy(const Monster& monster)
 {
     Monster queued = monster;

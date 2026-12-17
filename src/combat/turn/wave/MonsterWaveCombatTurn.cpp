@@ -914,6 +914,7 @@ namespace
             wave.addWaitingEnemy(reinforcement);
         }
 
+        wave.recordReinforcementCall();
         player.recordCanonicalEvent("pressions_ennemies_variees", "appel_renforts", "Un ennemi a appelé des renforts", reinforcementCount);
 
         showWaveTurnNotice(

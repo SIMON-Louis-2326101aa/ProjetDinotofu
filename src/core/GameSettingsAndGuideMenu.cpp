@@ -468,14 +468,18 @@ void Game::openInterfaceSettingsMenu()
             "Personnalise la couleur de ton nom en terminal (soins=vert, dégâts=rouge, défense=bleu, alliés=bleu ciel, ennemis=rouge).",
             true,
             "settings.player_color");
+        const bool romanceUnlocked = AdventurerRecruitPoolSystem::canEnableRomanceSearch(mainPlayer);
+        const bool teamUnlocked = AdventurerRecruitPoolSystem::canEnableTeamSearch(mainPlayer);
         screen.addOption(12,
-            "Recherche de couple : " + AdventurerRecruitPoolSystem::romanceSearchModeLabel(AdventurerRecruitPoolSystem::romanceSearchMode(mainPlayer)),
-            "Active ou coupe les sollicitations romantiques (environ 10 % de PNJ têtus peuvent quand même tenter leur chance).",
+            "Recherche de couple : " + AdventurerRecruitPoolSystem::romanceSearchModeLabel(AdventurerRecruitPoolSystem::romanceSearchMode(mainPlayer))
+                + (romanceUnlocked ? "" : " [flirts niv. 25 / mariage niv. 30]"),
+            "OFF par défaut, flirts activables au niveau 25 et mariage au niveau 30 (~10 % de PNJ têtus si OFF après niv. 25).",
             true,
             "settings.romance_mode");
         screen.addOption(13,
-            "Statut d'équipe : " + AdventurerRecruitPoolSystem::teamRecruitmentModeLabel(AdventurerRecruitPoolSystem::teamRecruitmentMode(mainPlayer)),
-            "Choisis entre Ouvert, Recrutement uniquement, Cherche une équipe ou Solo (sauf ~10 % d'aventuriers têtus).",
+            "Statut d'équipe : " + AdventurerRecruitPoolSystem::teamRecruitmentModeLabel(AdventurerRecruitPoolSystem::teamRecruitmentMode(mainPlayer))
+                + (teamUnlocked ? "" : " [débloqué niv. 15]"),
+            "OFF/Solo par défaut, activable à partir du niveau 15 (Ouvert, Recrutement, Cherche équipe ou Solo).",
             true,
             "settings.team_mode");
 
@@ -553,6 +557,10 @@ void Game::openInterfaceSettingsMenu()
         {
             mainPlayer.setConciseCombatDisplay(!mainPlayer.usesConciseCombatDisplay());
             TerminalInterface::syncDisplayPreferences(mainPlayer.getInterfaceHintFrequency(), mainPlayer.usesConciseCombatDisplay());
+            if (mainPlayer.usesConciseCombatDisplay() && Console::getPauseMode() == ConsolePauseMode::Instant)
+            {
+                mainPlayer.grantTitle("Mode turbo enclenché");
+            }
             saveCurrentProgress("Affichage combat");
             MessageScreen::show(
                 "AFFICHAGE COMBAT",
@@ -572,6 +580,10 @@ void Game::openInterfaceSettingsMenu()
                 ? ConsolePauseMode::Fast
                 : (current == ConsolePauseMode::Fast ? ConsolePauseMode::Instant : ConsolePauseMode::Normal);
             Console::setPauseMode(next);
+            if (next == ConsolePauseMode::Instant && mainPlayer.usesConciseCombatDisplay())
+            {
+                mainPlayer.grantTitle("Mode turbo enclenché");
+            }
             MessageScreen::show(
                 "VITESSE DES PAUSES",
                 "utility.settings.pause_speed.updated",
@@ -599,7 +611,15 @@ void Game::openInterfaceSettingsMenu()
 
         if (choice == 10)
         {
+            const std::string beforeLang = UiLocalizationSystem::currentLanguageCode();
             UiLocalizationSystem::openLanguageSelector(false);
+            if (UiLocalizationSystem::currentLanguageCode() != beforeLang)
+            {
+                mainPlayer.recordCanonicalEvent("langues_testees", beforeLang, "Langue d'affichage testée", 1);
+                mainPlayer.recordCanonicalEvent("langues_testees", UiLocalizationSystem::currentLanguageCode(), "Langue d'affichage testée", 1);
+                mainPlayer.grantTitle("Hablo Dinotofu");
+                saveCurrentProgress("Langue d'affichage");
+            }
             continue;
         }
 
@@ -626,7 +646,11 @@ void Game::openInterfaceSettingsMenu()
             Console::clear();
             if (colorChoice >= 1 && colorChoice <= static_cast<int>(colors.size()))
             {
-                TerminalColorizer::setPlayerColorId(colors[static_cast<std::size_t>(colorChoice - 1)].id, true);
+                const std::string chosenColorId = colors[static_cast<std::size_t>(colorChoice - 1)].id;
+                TerminalColorizer::setPlayerColorId(chosenColorId, true);
+                mainPlayer.recordCanonicalEvent("couleurs_nom_changees", chosenColorId, "Couleur du nom joueur changée", 1);
+                mainPlayer.grantTitle("Fashion victim du terminal");
+                saveCurrentProgress("Couleur du nom joueur");
                 MessageScreen::show(
                     "COULEUR DU NOM JOUEUR",
                     "utility.settings.player_color.saved",
@@ -644,7 +668,12 @@ void Game::openInterfaceSettingsMenu()
         {
             const RomanceSearchMode current = AdventurerRecruitPoolSystem::romanceSearchMode(mainPlayer);
             const RomanceSearchMode next = (current == RomanceSearchMode::Open) ? RomanceSearchMode::Closed : RomanceSearchMode::Open;
-            AdventurerRecruitPoolSystem::setRomanceSearchMode(mainPlayer, next);
+            std::string reason;
+            if (!AdventurerRecruitPoolSystem::trySetRomanceSearchMode(mainPlayer, next, reason))
+            {
+                MessageScreen::show("RECHERCHE DE COUPLE", "utility.settings.romance_mode.locked", {reason}, false);
+                continue;
+            }
             saveCurrentProgress("Préférence romance");
             MessageScreen::show(
                 "RECHERCHE DE COUPLE",
@@ -664,11 +693,16 @@ void Game::openInterfaceSettingsMenu()
         {
             const TeamRecruitmentMode current = AdventurerRecruitPoolSystem::teamRecruitmentMode(mainPlayer);
             TeamRecruitmentMode next = TeamRecruitmentMode::OpenBoth;
-            if (current == TeamRecruitmentMode::OpenBoth) next = TeamRecruitmentMode::RecruitingOnly;
+            if (current == TeamRecruitmentMode::SoloOnly) next = TeamRecruitmentMode::OpenBoth;
+            else if (current == TeamRecruitmentMode::OpenBoth) next = TeamRecruitmentMode::RecruitingOnly;
             else if (current == TeamRecruitmentMode::RecruitingOnly) next = TeamRecruitmentMode::SeekingTeamOnly;
-            else if (current == TeamRecruitmentMode::SeekingTeamOnly) next = TeamRecruitmentMode::SoloOnly;
-            else next = TeamRecruitmentMode::OpenBoth;
-            AdventurerRecruitPoolSystem::setTeamRecruitmentMode(mainPlayer, next);
+            else next = TeamRecruitmentMode::SoloOnly;
+            std::string reason;
+            if (!AdventurerRecruitPoolSystem::trySetTeamRecruitmentMode(mainPlayer, next, reason))
+            {
+                MessageScreen::show("STATUT D'ÉQUIPE", "utility.settings.team_mode.locked", {reason}, false);
+                continue;
+            }
             saveCurrentProgress("Statut équipe");
             MessageScreen::show(
                 "STATUT D'ÉQUIPE",

@@ -1,6 +1,10 @@
 #include "character/RaceCatalog.hpp"
 #include "class_system/ClassCatalog.hpp"
 #include "combat/group/AdventurerRecruitPoolSystem.hpp"
+#include "combat/CombatActions.hpp"
+#include "combat/EnemyCombatQueue.hpp"
+#include "story/HestiaArcSystem.hpp"
+#include "core/Random.hpp"
 #include "combat/system/ElementalAffinitySystem.hpp"
 #include "entity/Player.hpp"
 #include "item/material/MaterialCatalog.hpp"
@@ -116,10 +120,14 @@ int main()
 
         Player maleHero("Louis", ClassCatalog::createClassByName("Guerrier"));
         maleHero.setAppearanceProfile(22, "Homme", "Morphologie standard");
+        maleHero.setLoadedProgress(30, 0, 0);
+        AdventurerRecruitPoolSystem::setRomanceSearchMode(maleHero, RomanceSearchMode::Open);
         Player femaleHero("Elena", ClassCatalog::createClassByName("Guerrier"));
         femaleHero.setAppearanceProfile(22, "Femme", "Morphologie standard");
+        femaleHero.setLoadedProgress(30, 0, 0);
         Player nbHero("Alex", ClassCatalog::createClassByName("Guerrier"));
         nbHero.setAppearanceProfile(22, "Non-binaire / autre", "Morphologie standard");
+        nbHero.setLoadedProgress(30, 0, 0);
 
         std::string rp;
         assert(HomeLifeAndRomanceSystem::isRomanticallyCompatible(maleHero, *claire, rp));
@@ -217,15 +225,27 @@ int main()
         Player demonWoman("Lilith", ClassCatalog::createClassByName("Guerrier"));
         demonWoman.setRace(CharacterRace::Demon);
         demonWoman.setAppearanceProfile(24, "Femme", "Morphologie standard");
+        demonWoman.setLoadedProgress(40, 0, 0);
         Player elfWoman("Lyra", ClassCatalog::createClassByName("Guerrier"));
         elfWoman.setRace(CharacterRace::Elf);
         elfWoman.setAppearanceProfile(24, "Femme", "Morphologie standard");
+        elfWoman.setLoadedProgress(40, 0, 0);
         Player humanWoman("Marie", ClassCatalog::createClassByName("Guerrier"));
         humanWoman.setRace(CharacterRace::Human);
         humanWoman.setAppearanceProfile(24, "Femme", "Morphologie standard");
+        humanWoman.setLoadedProgress(40, 0, 0);
         Player dwarfMan("Thorin", ClassCatalog::createClassByName("Guerrier"));
         dwarfMan.setRace(CharacterRace::Dwarf);
         dwarfMan.setAppearanceProfile(30, "Homme", "Morphologie standard");
+        dwarfMan.setLoadedProgress(40, 0, 0);
+
+        // Also test NPC minimum level criterion on seasoned romanceable NPCs (e.g. Thomas requires level 35)
+        Player lowLevelHumanWoman("JeuneMarie", ClassCatalog::createClassByName("Guerrier"));
+        lowLevelHumanWoman.setRace(CharacterRace::Human);
+        lowLevelHumanWoman.setAppearanceProfile(20, "Femme", "Morphologie standard");
+        lowLevelHumanWoman.setLoadedProgress(25, 0, 0);
+        assert(!HomeLifeAndRomanceSystem::isRomanticallyCompatible(lowLevelHumanWoman, *thomas, rp));
+        assert(rp.find("niveau 35") != std::string::npos);
 
         assert(!HomeLifeAndRomanceSystem::isRaciallyCompatible(demonWoman, *hugo, rp)); // Prejudice vs Demon
         assert(!HomeLifeAndRomanceSystem::isRomanticallyCompatible(demonWoman, *hugo, rp));
@@ -241,6 +261,8 @@ int main()
         Player traveler("Voyageur", ClassCatalog::createClassByName("Guerrier"));
         traveler.setRace(CharacterRace::Human);
         traveler.setAppearanceProfile(25, "Homme", "Morphologie standard");
+        traveler.setLoadedProgress(25, 0, 0);
+        AdventurerRecruitPoolSystem::setRomanceSearchMode(traveler, RomanceSearchMode::Open);
         traveler.getInventory().earnCopper(40000);
         traveler.getInventory().addMaterial(MaterialCatalog::createById("rusted_metal_fragment", 6));
         traveler.getInventory().addMaterial(MaterialCatalog::createById("arcane_dust", 2));
@@ -256,12 +278,15 @@ int main()
         assert(HomeLifeAndRomanceSystem::resolveProfile(proc1.id, resolvedProc1));
         assert(resolvedProc1.name == proc1.name && resolvedProc1.race == proc1.race);
 
-        // Court Claire BEFORE buying a house: start & forge Ring succeed, marriage waits for home purchase!
+        // Court Claire BEFORE buying a house: at level 25 flirts work, but Ring/marriage waits for level 30!
         for (int d = 0; d < 3; ++d)
         {
             traveler.advanceWorldDays(1);
             assert(HomeLifeAndRomanceSystem::spendTimeWithNpc(traveler, claire->id, lines, reason));
         }
+        assert(HomeLifeAndRomanceSystem::hasDiscoveredRomanticCompatibility(traveler, claire->id)); // Flirt allowed at level 25!
+        assert(!HomeLifeAndRomanceSystem::startRingQuest(traveler, claire->id, lines, reason));     // Marriage locked until level 30!
+        traveler.setLoadedProgress(30, 0, 0);
         assert(HomeLifeAndRomanceSystem::startRingQuest(traveler, claire->id, lines, reason));
         assert(HomeLifeAndRomanceSystem::forgeRingOfBond(traveler, lines, reason));
         assert(!HomeLifeAndRomanceSystem::completeMarriageProposal(traveler, lines, reason)); // Needs a house to move in!
@@ -293,7 +318,7 @@ int main()
         assert(ActionMasterySystem::heavyWeaponMomentumDamageBonus(dwarfAlch) == 6);
     }
 
-    // 7. 120+ named adventurers + infinite procedural adventurers + class/race/rare gender criteria + social ON/OFF + ~10% stubborn NPCs
+    // 7. 120+ named adventurers + infinite procedural adventurers + class/race/rare gender/min-level criteria + OFF defaults & level gates (5 team / 10 romance) + ~10% stubborn NPCs
     {
         const auto& advCatalog = AdventurerRecruitPoolSystem::catalog();
         assert(advCatalog.size() >= 120);
@@ -301,22 +326,67 @@ int main()
         int classRestricted = 0;
         int raceRestricted = 0;
         int genderBiased = 0;
+        int levelGatedAdv = 0;
         int stubbornCount = 0;
         for (const AdventurerCandidateProfile& a : advCatalog)
         {
             if (a.classPreference != AdventurerClassPreference::OpenToAnyClass) ++classRestricted;
             if (a.racialPolicy != NpcRacialPreferencePolicy::OpenToAll) ++raceRestricted;
             if (a.genderBias != AdventurerGenderBias::NoBias) ++genderBiased;
+            if (a.minPlayerLevel > 0) ++levelGatedAdv;
             if (AdventurerRecruitPoolSystem::isStubbornSolicitor(a.id)) ++stubbornCount;
         }
         assert(classRestricted >= 30);
         assert(raceRestricted >= 25);
         assert(genderBiased >= 2 && genderBiased <= 25); // rare ~8% detail
+        assert(levelGatedAdv >= 30); // seasoned adventurers require minimum player level
         assert(stubbornCount >= 3 && stubbornCount <= 28); // ~10% stubborn solicitors
+
+        // Verify OFF defaults and level gates (level 15 for team, level 25 for flirts, level 30 for marriage)
+        Player rookie("Débutant", ClassCatalog::createClassByName("Guerrier"));
+        rookie.setRace(CharacterRace::Human);
+        rookie.setAppearanceProfile(20, "Homme", "Morphologie standard");
+        assert(AdventurerRecruitPoolSystem::romanceSearchMode(rookie) == RomanceSearchMode::Closed);
+        assert(AdventurerRecruitPoolSystem::teamRecruitmentMode(rookie) == TeamRecruitmentMode::SoloOnly);
+        std::string gateReason;
+        assert(!AdventurerRecruitPoolSystem::trySetTeamRecruitmentMode(rookie, TeamRecruitmentMode::OpenBoth, gateReason));
+        assert(!AdventurerRecruitPoolSystem::trySetRomanceSearchMode(rookie, RomanceSearchMode::Open, gateReason));
+        assert(!AdventurerRecruitPoolSystem::willNpcAttemptTeamApproach(rookie, advCatalog.front().id, false));
+        assert(!AdventurerRecruitPoolSystem::willNpcAttemptRomanceApproach(rookie, "claire_herboriste"));
+
+        rookie.setLoadedProgress(14, 0, 0);
+        assert(!AdventurerRecruitPoolSystem::trySetTeamRecruitmentMode(rookie, TeamRecruitmentMode::RecruitingOnly, gateReason));
+        rookie.setLoadedProgress(15, 0, 0);
+        assert(AdventurerRecruitPoolSystem::trySetTeamRecruitmentMode(rookie, TeamRecruitmentMode::RecruitingOnly, gateReason));
+        assert(!AdventurerRecruitPoolSystem::trySetRomanceSearchMode(rookie, RomanceSearchMode::Open, gateReason));
+        rookie.setLoadedProgress(24, 0, 0);
+        assert(!AdventurerRecruitPoolSystem::trySetRomanceSearchMode(rookie, RomanceSearchMode::Open, gateReason));
+        rookie.setLoadedProgress(25, 0, 0);
+        assert(AdventurerRecruitPoolSystem::trySetRomanceSearchMode(rookie, RomanceSearchMode::Open, gateReason));
 
         Player captain("Capitaine", ClassCatalog::createClassByName("Guerrier"));
         captain.setRace(CharacterRace::Human);
         captain.setAppearanceProfile(26, "Homme", "Morphologie standard");
+        captain.setLoadedProgress(40, 0, 0);
+
+        // Verify high-level adventurer rejects under-levelled leader (level 15 vs veteran requiring 20+)
+        Player lvl15Captain("Cap15", ClassCatalog::createClassByName("Guerrier"));
+        lvl15Captain.setRace(CharacterRace::Human);
+        lvl15Captain.setAppearanceProfile(24, "Homme", "Morphologie standard");
+        lvl15Captain.setLoadedProgress(15, 0, 0);
+        bool checkedLevelRejection = false;
+        for (const AdventurerCandidateProfile& a : advCatalog)
+        {
+            if (a.minPlayerLevel >= 20)
+            {
+                std::string lvlRp;
+                assert(!AdventurerRecruitPoolSystem::isTeamCompatible(lvl15Captain, a, lvlRp));
+                assert(lvlRp.find("minimum requis") != std::string::npos);
+                checkedLevelRejection = true;
+                break;
+            }
+        }
+        assert(checkedLevelRejection);
 
         // Infinite procedural adventurer generation & persistence
         AdventurerCandidateProfile pAdv1, pAdv2, resolved;
@@ -395,6 +465,71 @@ int main()
         automaton.setRace(CharacterRace::ForgeAutomaton);
         assert(ElementalAffinitySystem::getElementalModifierPercent(automaton, "bleeding") < 100);
         assert(ElementalAffinitySystem::getElementalModifierPercent(automaton, "shock") > 100);
+    }
+
+    // 9. Broken weapon blocks weapon techniques & martial class skills (while pure casters stay usable),
+    //    enemy reinforcement call counter, and innocent Hestia everyday visit moments!
+    {
+        Player warrior("LameBrisée", ClassCatalog::createClassByName("Guerrier"));
+        Weapon sword("Épée d'acier", "Lame de test", 100, WeaponType::Sword, 10, 15, 2, 10);
+        sword.loseDurability(10);
+        assert(sword.isBroken());
+        warrior.getInventory().addWeapon(sword);
+        assert(warrior.equipWeapon(warrior.getInventory().getWeaponCount() - 1));
+
+        std::string blockReason;
+        assert(CombatActions::hasBrokenEquippedWeapon(warrior));
+        assert(!CombatActions::canUseWeaponTechnique(warrior, blockReason));
+        assert(!CombatActions::canUseClassWeaponSkill(warrior, blockReason));
+
+        Player mage("Arcaniste", ClassCatalog::createClassByName("Mage"));
+        Weapon brokenStaff("Bâton usé", "Catalyseur de test", 80, WeaponType::Staff, 5, 8, 1, 5);
+        brokenStaff.loseDurability(5);
+        assert(brokenStaff.isBroken());
+        mage.getInventory().addWeapon(brokenStaff);
+        assert(mage.equipWeapon(mage.getInventory().getWeaponCount() - 1));
+        assert(!CombatActions::canUseWeaponTechnique(mage, blockReason));
+        assert(CombatActions::canUseClassWeaponSkill(mage, blockReason)); // Pure caster can still cast spells!
+
+        EnemyCombatQueue wave;
+        assert(wave.getReinforcementCallCount() == 0);
+        wave.recordReinforcementCall();
+        wave.recordReinforcementCall();
+        assert(wave.getReinforcementCallCount() == 2);
+
+        Player protector("Protecteur", ClassCatalog::createClassByName("Guerrier"));
+        assert(HestiaArcSystem::completeMainStoryRescue(protector, "guild_diane", false));
+        Random rng;
+        const std::vector<std::string> visitLines = HestiaArcSystem::visit(protector, 1, rng);
+        assert(visitLines.size() >= 3); // Includes base line + innocent everyday scene + trust!
+        assert(HestiaArcSystem::shareActivity(protector, 2, HestiaActivityKind::TellAdventureStory, rng).size() >= 3);
+        assert(HestiaArcSystem::shareActivity(protector, 3, HestiaActivityKind::CookSnackTogether, rng).size() >= 3);
+        assert(HestiaArcSystem::shareActivity(protector, 4, HestiaActivityKind::AdmireTreasures, rng).size() >= 3);
+        assert(HestiaArcSystem::shareActivity(protector, 5, HestiaActivityKind::GardenAndNature, rng).size() >= 3);
+        assert(HestiaArcSystem::shareActivity(protector, 6, HestiaActivityKind::MapLesson, rng).size() >= 3);
+
+        // Rich daily interactions for spouse, best friend roommate, and Clan HQ!
+        protector.setLoadedProgress(20, 0, 0);
+        protector.setAppearanceProfile(24, "Homme", "Morphologie standard");
+        protector.getInventory().earnCopper(60000);
+        assert(PlayerHomeSystem::registerPurchase(protector, "valebrume", true, 1));
+        assert(PlayerHomeSystem::registerNpcSpouse(protector, "Claire Valmont", true));
+        protector.recordCanonicalEvent("pnj_recrutables_retenus", "Benoit", "Benoit | profil_seulement=1", 1);
+        protector.recordCanonicalEvent("recrues_engagees", "Benoit", "Benoit engagé", 1);
+        std::string socialReason;
+        assert(HomeLifeAndRomanceSystem::setClosestAllyResident(protector, "Benoit", socialReason));
+
+        std::vector<std::string> spLines, bfLines, hqLines;
+        assert(HomeLifeAndRomanceSystem::shareSpouseMoment(protector, SpouseDailyActivity::TalkAboutDay, spLines, socialReason) && !spLines.empty());
+        assert(HomeLifeAndRomanceSystem::shareSpouseMoment(protector, SpouseDailyActivity::StrollInCity, spLines, socialReason));
+        assert(HomeLifeAndRomanceSystem::shareBestFriendMoment(protector, RoommateActivity::MaintainGearTogether, bfLines, socialReason) && !bfLines.empty());
+        assert(HomeLifeAndRomanceSystem::shareBestFriendMoment(protector, RoommateActivity::DiceOrCardGame, bfLines, socialReason));
+
+        protector.recordCanonicalEvent("clan_hq_state", "built", "city=valebrume | QG construit", 1);
+        assert(ClanHeadquartersSystem::shareHqDailyLife(protector, ClanHqLifeActivity::ChatWithResidents, hqLines, socialReason) && !hqLines.empty());
+        assert(ClanHeadquartersSystem::shareHqDailyLife(protector, ClanHqLifeActivity::TourWorkshops, hqLines, socialReason));
+        assert(ClanHeadquartersSystem::shareHqDailyLife(protector, ClanHqLifeActivity::CheckNoticeBoardAnecdotes, hqLines, socialReason));
+        assert(ClanHeadquartersSystem::shareHqDailyLife(protector, ClanHqLifeActivity::EveningCampfireRound, hqLines, socialReason));
     }
 
     std::cout << "HomeRomanceAndExpansionTest: PASS\n";
