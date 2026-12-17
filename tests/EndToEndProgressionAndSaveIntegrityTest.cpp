@@ -1,18 +1,28 @@
 // EN: EndToEndProgressionAndSaveIntegrityTest.cpp validates P0.2 (1-15-30-50 progression), P0.3 (long-session save/load diff), P0.5 (anti-exploit economy), P1.2 (12 localized quest chains), and P2.1 (anonymized diagnostic report).
 // FR: EndToEndProgressionAndSaveIntegrityTest.cpp valide P0.2 (parcours 1-15-30-50), P0.3 (intégrité save/load longue durée), P0.5 (anti-exploit économique), P1.2 (12 chaînes de quêtes locales) et P2.1 (rapport diagnostic anonymisé).
 
+#include "character/RaceCatalog.hpp"
+#include "character/RandomCharacterGenerator.hpp"
+#include "class_system/ClassCatalog.hpp"
+#include "class_system/ClassPowerPackSystem.hpp"
+#include "combat/action/CombatPotion.hpp"
+#include "combat/ai/CombatAI.hpp"
 #include "combat/group/AdventurerRecruitPoolSystem.hpp"
 #include "core/Random.hpp"
 #include "diagnostic/RuntimeLog.hpp"
 #include "economy/shop/ShopCatalog.hpp"
 #include "economy/shop/ShopTransactionSystem.hpp"
 #include "entity/Player.hpp"
+#include "interface/menu/PostCombatMenu.hpp"
 #include "item/material/MaterialCatalog.hpp"
 #include "progression/ActionMasterySystem.hpp"
 #include "progression/DndSystem.hpp"
 #include "progression/OathSystem.hpp"
+#include "progression/TitleCatalog.hpp"
 #include "quest/LocalizedQuestChainSystem.hpp"
+#include "quest/ProceduralChallengeAndQuestSystem.hpp"
 #include "save/SaveManager.hpp"
+#include "world/ArtisanTradeSystem.hpp"
 #include "world/City.hpp"
 #include "world/CityTravelRules.hpp"
 #include "world/home/HomeLifeAndRomanceSystem.hpp"
@@ -222,7 +232,7 @@ int main()
         RuntimeLog::recordAction("e2e_test", "Action de E2E_Voyageur sur compte e2e_secret_acct");
         std::string reportPath;
         assert(RuntimeLog::exportAnonymizedDiagnosticReport(
-            "3.70.03",
+            "3.71.00",
             "Test E2E",
             hero.getLevel(),
             hero.getCurrentCityId(),
@@ -236,6 +246,135 @@ int main()
         assert(full.find("RAPPORT DE DIAGNOSTIC ANONYMISE") != std::string::npos);
         assert(full.find("E2E_Voyageur") == std::string::npos);
         assert(full.find("e2e_secret_acct") == std::string::npos);
+    }
+
+    // =========================================================================
+    // 6. Forced gender, race->class restrictions, Rempart lourd->Colosse,
+    //    AI potion cap, Artisan trade gameplay, and Procedural challenges/quests
+    // =========================================================================
+    {
+        // Forced gender
+        std::string forcedLabel, forcedReason;
+        assert(RaceCatalog::forcedVisualPresentation(CharacterRace::AwakenedSlime, forcedLabel, forcedReason));
+        assert(forcedLabel == "Non-binaire");
+        assert(RaceCatalog::forcedVisualPresentation(CharacterRace::ForgeAutomaton, forcedLabel, forcedReason));
+        assert(RaceCatalog::forcedVisualPresentation(CharacterRace::ScholarSkeleton, forcedLabel, forcedReason));
+        assert(!RaceCatalog::forcedVisualPresentation(CharacterRace::Human, forcedLabel, forcedReason));
+
+        // Starter class restrictions
+        std::string restrictReason;
+        assert(RaceCatalog::isStarterClassRestrictedForRace(CharacterRace::AwakenedSlime, "Rempart lourd", restrictReason));
+        assert(!restrictReason.empty());
+        assert(RaceCatalog::isStarterClassRestrictedForRace(CharacterRace::ScholarSkeleton, "Paladin", restrictReason));
+        assert(RaceCatalog::isStarterClassRestrictedForRace(CharacterRace::Aasimar, "Nécromancien", restrictReason));
+        assert(!RaceCatalog::isStarterClassRestrictedForRace(CharacterRace::Human, "Chevalier", restrictReason));
+
+        // Colosse rebalanced to Rempart lourd at spawn, evolves into Colosse, backward-compatible alias works
+        const PlayerClass slot3 = ClassCatalog::createBaseClass(3);
+        assert(slot3.getName() == "Rempart lourd");
+        assert(slot3.getMaxHp() < 320);
+        const PlayerClass evolvedSlot3 = ClassCatalog::createEvolvedClassFromClass("Rempart lourd");
+        assert(evolvedSlot3.getName() == "Colosse");
+        const PlayerClass legacyColosse = ClassCatalog::createClassByName("Colosse");
+        assert(legacyColosse.getName() == "Colosse");
+
+        // AI opponent keeps its real potion inventory AND genuinely consumes every potion down to 0 (no infinite heal, no forgotten stock!)
+        Player nurseAi = RandomCharacterGenerator::generateClassicOpponentWithClass(
+            ClassCatalog::createClassByName("Infirmier de guilde"),
+            rng
+        );
+        const int initialNursePotions = nurseAi.getInventory().countConsumables(ConsumableType::Healing);
+        assert(initialNursePotions >= 4);
+        nurseAi.takeDamage(nurseAi.getMaxHp() * 75 / 100);
+        int healPicks = 0;
+        int nonHealPicks = 0;
+        for (int roll = 0; roll < 80; ++roll)
+        {
+            if (CombatAI::chooseAIAction(nurseAi, rng) == AIAction::HealingPotion)
+            {
+                ++healPicks;
+            }
+            else
+            {
+                ++nonHealPicks;
+            }
+        }
+        // Uses its real stock logically, yet stays human (can still attack / forget a potion in the heat of battle)
+        assert(healPicks > 0);
+        assert(nonHealPicks > 0);
+
+        // At critical HP (<= 20%), a stocked healer has overwhelming survival instinct to heal
+        nurseAi.takeDamage(nurseAi.getHp() > 12 ? (nurseAi.getHp() - 10) : 0);
+        int criticalHealPicks = 0;
+        for (int roll = 0; roll < 80; ++roll)
+        {
+            if (CombatAI::chooseAIAction(nurseAi, rng) == AIAction::HealingPotion)
+            {
+                ++criticalHealPicks;
+            }
+        }
+        assert(criticalHealPicks >= 60);
+
+        // Title primary category collapses "Catégorie / Type" cleanly to "Catégorie"
+        assert(TitleCatalog::primaryCategoryName("Combat / observation") == "Combat");
+        assert(TitleCatalog::primaryCategoryName("Économie / commerce") == "Économie");
+        assert(TitleCatalog::primaryCategoryName("Villes") == "Ville");
+        assert(TitleCatalog::primaryCategoryName("") == "Autres");
+
+        for (int used = 0; used < initialNursePotions; ++used)
+        {
+            const int idx = nurseAi.getInventory().findFirstConsumable(ConsumableType::Healing);
+            assert(idx >= 0);
+            assert(nurseAi.getInventory().removeConsumable(idx));
+        }
+        assert(nurseAi.getInventory().countConsumables(ConsumableType::Healing) == 0);
+        for (int roll = 0; roll < 40; ++roll)
+        {
+            assert(CombatAI::chooseAIAction(nurseAi, rng) != AIAction::HealingPotion);
+        }
+
+        // Menu rapide must be a special pinned choice (90) rather than sequential 1..N
+        const MenuScreen postScreen = PostCombatMenu::buildScreen(nurseAi, true);
+        bool hasSpecialQuickMenu90 = false;
+        for (const auto& opt : postScreen.getOptions())
+        {
+            if (opt.getNumber() == 90)
+            {
+                hasSpecialQuickMenu90 = true;
+            }
+        }
+        assert(hasSpecialQuickMenu90);
+
+        // Artisan trade gameplay
+        Player smith("ArtisanTest", ClassCatalog::createClassByName("Forgeron"));
+        assert(ArtisanTradeSystem::isArtisanPlayer(smith));
+        const auto jobs = ArtisanTradeSystem::dailyCommissionsFor(smith, "valebrume");
+        assert(jobs.size() >= 2);
+        const auto r1 = ArtisanTradeSystem::fulfillCommission(smith, jobs[0], 2);
+        assert(r1.completed && r1.copperEarned > 0);
+        const auto r2 = ArtisanTradeSystem::fulfillCommission(smith, jobs[1], 1);
+        assert(r2.completed);
+        const auto r3 = ArtisanTradeSystem::fulfillCommission(smith, jobs[0], 2);
+        assert(!r3.completed); // daily cap enforced
+        assert(ArtisanTradeSystem::completedCommissionsCount(smith) == 2);
+
+        // Procedural reflection challenges (anti-repeat window) & procedural contracts
+        ProceduralChallengeAndQuestSystem::clearSessionHistoryForTests();
+        std::set<std::string> seenSigs;
+        for (int i = 0; i < 14; ++i)
+        {
+            const auto ch = ProceduralChallengeAndQuestSystem::generateReflectionChallenge(smith, "test", rng);
+            assert(ch.options.size() == 3);
+            assert(ch.correctChoice >= 1 && ch.correctChoice <= 3);
+            assert(seenSigs.count(ch.signature) == 0);
+            seenSigs.insert(ch.signature);
+            ProceduralChallengeAndQuestSystem::recordAnsweredChallengeSignature(ch.signature);
+        }
+        const auto contracts = ProceduralChallengeAndQuestSystem::dailyContractsForCity(smith, "valebrume");
+        assert(contracts.size() == 4);
+        const auto cRes1 = ProceduralChallengeAndQuestSystem::resolveContract(smith, contracts[0], true);
+        assert(cRes1.completed && cRes1.bonusEarned && cRes1.copperReward > 0);
+        assert(!ProceduralChallengeAndQuestSystem::resolveContract(smith, contracts[0], true).completed); // no duplicate
     }
 
     std::filesystem::remove_all(tempRoot, ec);

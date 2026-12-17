@@ -853,6 +853,32 @@ namespace TitleCatalog
         return titleName;
     }
 
+    std::string primaryCategoryName(const std::string& rawCategory)
+    {
+        if (rawCategory.empty())
+        {
+            return "Autres";
+        }
+
+        std::string base = rawCategory;
+        const std::size_t slashPos = base.find('/');
+        if (slashPos != std::string::npos)
+        {
+            base = base.substr(0, slashPos);
+        }
+
+        const std::size_t first = base.find_first_not_of(" \t\r\n");
+        if (first == std::string::npos)
+        {
+            return "Autres";
+        }
+        const std::size_t last = base.find_last_not_of(" \t\r\n");
+        base = base.substr(first, last - first + 1);
+
+        if (base == "Villes") return "Ville";
+        return base;
+    }
+
     const TitleDefinition* findTitleDefinition(const std::string& titleName)
     {
         const std::string canonical = canonicalizeTitleName(titleName);

@@ -14,6 +14,8 @@
 #include "quest/QuestCatalog.hpp"
 #include "quest/IntercityQuestSystem.hpp"
 #include "quest/LocalizedQuestChainSystem.hpp"
+#include "quest/ProceduralChallengeAndQuestSystem.hpp"
+#include "world/ArtisanTradeSystem.hpp"
 #include "item/material/MaterialCatalog.hpp"
 #include "item/inventory/CarryLoadSystem.hpp"
 #include "entity/MonsterCatalog.hpp"
@@ -820,6 +822,22 @@ int total = player.getCanonicalJournalCategoryTotal(category.id);
                     "Mini-arcs en 3-4 étapes propres à " + city->getName() + " avec choix durables et plusieurs issues.",
                     true, "quest.city_hub.localized_chains");
             }
+            {
+                const int remWork = std::max(0, ArtisanTradeSystem::MaxCommissionsPerDay - ArtisanTradeSystem::commissionsDoneToday(player));
+                screen.addOption(94,
+                    "Métier & Commandes d'atelier (" + std::to_string(remWork) + "/" + std::to_string(ArtisanTradeSystem::MaxCommissionsPerDay) + " ajd.)",
+                    ArtisanTradeSystem::isArtisanPlayer(player)
+                        ? ("Gameplay spécial Artisan (" + ArtisanTradeSystem::tradeBranchLabel(player.getType()) + ") : commandes sur mesure, rang d'atelier et entretien quotidien gratuit.")
+                        : "Travaux d'apprenti au comptoir (bonus complets et entretien gratuit pour les classes d'Artisans).",
+                    true, "quest.city_hub.artisan_trade");
+            }
+            {
+                const int remProc = std::max(0, ProceduralChallengeAndQuestSystem::MaxProceduralContractsPerDay - ProceduralChallengeAndQuestSystem::contractsDoneToday(player));
+                screen.addOption(95,
+                    "Contrats & Épreuves procédurales (" + std::to_string(remProc) + "/" + std::to_string(ProceduralChallengeAndQuestSystem::MaxProceduralContractsPerDay) + " ajd.)",
+                    "Quêtes journalières générées à la volée avec épreuves de réflexion et anti-répétition.",
+                    true, "quest.city_hub.procedural_contracts");
+            }
             for (std::size_t i = 0; i < buildings.size(); ++i)
             {
                 const CityBuildingPreview& building = buildings[i];
@@ -848,6 +866,17 @@ int total = player.getCanonicalJournalCategoryTotal(category.id);
             if (choice == 93)
             {
                 LocalizedQuestChainSystem::openCityQuestChainsMenu(player, city->getId());
+                continue;
+            }
+            if (choice == 94)
+            {
+                ArtisanTradeSystem::openArtisanTradeMenu(player, city->getId());
+                continue;
+            }
+            if (choice == 95)
+            {
+                Random procRng;
+                ProceduralChallengeAndQuestSystem::openProceduralContractsMenu(player, city->getId(), procRng);
                 continue;
             }
             if (choice < 1 || choice > static_cast<int>(buildings.size())) continue;

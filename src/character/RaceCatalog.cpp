@@ -1042,3 +1042,111 @@ RaceOriginsEnvironmentEffect RaceCatalog::evaluateEnvironmentalModifiers(
 
     return eff;
 }
+
+bool RaceCatalog::forcedVisualPresentation(
+    CharacterRace race,
+    std::string& outForcedLabel,
+    std::string& outReason
+)
+{
+    switch (race)
+    {
+        case CharacterRace::AwakenedSlime:
+            outForcedLabel = "Non-binaire";
+            outReason = "Un slime éveillé est un organisme gélatineux fluide sans sexe biologique : sa présentation est fixée à Non-binaire.";
+            return true;
+        case CharacterRace::ForgeAutomaton:
+            outForcedLabel = "Non-binaire";
+            outReason = "Un automate de forge est un corps mécanique assemblé sans sexe biologique : sa présentation est fixée à Non-binaire.";
+            return true;
+        case CharacterRace::ScholarSkeleton:
+            outForcedLabel = "Non-binaire";
+            outReason = "Un squelette lettré ne possède plus d'enveloppe charnelle sexuée : sa présentation est fixée à Non-binaire.";
+            return true;
+        default:
+            outForcedLabel.clear();
+            outReason.clear();
+            return false;
+    }
+}
+
+bool RaceCatalog::isStarterClassRestrictedForRace(
+    CharacterRace race,
+    const std::string& className,
+    std::string& outReason
+)
+{
+    outReason.clear();
+    const std::string low = TextUtils::toLowerUtf8(className);
+    auto hasAny = [&](const std::vector<std::string>& tokens) -> bool {
+        for (const std::string& t : tokens)
+        {
+            if (low.find(t) != std::string::npos) return true;
+        }
+        return false;
+    };
+
+    const bool isPureSacred = hasAny({"paladin", "prêtre", "pretre", "clerc", "lumomancien", "tank sacré", "tank sacre", "aumônier", "aumonier", "moine solaire", "templier"});
+    const bool isDarkOrBlood = hasAny({"nécromancien", "necromancien", "démoniste", "demoniste", "mage de sang", "fauche-âme", "fauche-ame", "occultiste"});
+    const bool isBloodMagic = hasAny({"mage de sang"});
+    const bool isOrganicNature = hasAny({"druide", "shaman", "chaman", "herboriste", "dompteur", "belluaire"});
+    const bool isRigidHeavyPlate = hasAny({"rempart lourd", "colosse", "chevalier bouclier", "tank sacré", "tank sacre"});
+
+    switch (race)
+    {
+        case CharacterRace::AwakenedSlime:
+            if (isRigidHeavyPlate)
+            {
+                outReason = "Impossible en 1re classe pour un Slime éveillé : ton corps gélatineux ne peut pas encore ancrer une cuirasse rigide de départ.";
+                return true;
+            }
+            if (isBloodMagic)
+            {
+                outReason = "Impossible en 1re classe pour un Slime éveillé : tu ne possèdes pas de sang pour canaliser cette magie.";
+                return true;
+            }
+            return false;
+
+        case CharacterRace::ScholarSkeleton:
+            if (isPureSacred)
+            {
+                outReason = "Impossible en 1re classe pour un Squelette lettré : les ordres de lumière sacrée refusent les morts-vivants à l'initiation.";
+                return true;
+            }
+            if (isBloodMagic)
+            {
+                outReason = "Impossible en 1re classe pour un Squelette lettré : aucun sang ne coule dans tes os.";
+                return true;
+            }
+            return false;
+
+        case CharacterRace::ForgeAutomaton:
+            if (isOrganicNature || isBloodMagic)
+            {
+                outReason = "Impossible en 1re classe pour un Automate de forge : ton châssis mécanique ne canalise ni sang ni liens organiques sauvages.";
+                return true;
+            }
+            return false;
+
+        case CharacterRace::Vampire:
+        case CharacterRace::Demon:
+            if (isPureSacred)
+            {
+                outReason = "Impossible en 1re classe pour cette lignée : la magie sacrée de lumière brûle ou rejette ta nature au départ.";
+                return true;
+            }
+            return false;
+
+        case CharacterRace::Aasimar:
+        case CharacterRace::Fairy:
+            if (isDarkOrBlood)
+            {
+                outReason = "Impossible en 1re classe pour cette lignée : ta nature lumineuse/féerique rejette les pactes sombres et la magie de sang au départ.";
+                return true;
+            }
+            return false;
+
+        default:
+            return false;
+    }
+}

@@ -57,6 +57,11 @@ bool CombatPotion::executeHealingPotion(
         if (!player->hasInfiniteConsumables())
         {
             player->getInventory().removeConsumable(potionIndex);
+            // Synchronise aussi le compteur Entity::healingPotionCount avec l'inventaire réel.
+            if (player->getHealingPotionCount() > 0)
+            {
+                player->useHealingPotion(0);
+            }
         }
 
         int hpBefore = player->getHp();
@@ -75,16 +80,14 @@ bool CombatPotion::executeHealingPotion(
         const std::string firstAidMsg = ActionMasterySystem::recordPractice(*player, ActionMasteryKind::FieldFirstAid, 1);
         ThreatSystem::markSelfHealingAction(*player);
 
+        const int remainingHealing = player->getInventory().countConsumables(ConsumableType::Healing);
         std::vector<std::string> healLines = {
             player->getName() + " utilise : " + potion.getName() + ".",
             "Soin annoncé : " + potion.getPowerDisplayText() + "."
         };
-        if (firstAidBonus > 0)
+        if (firstAidBonus > 0 && !firstAidMsg.empty())
         {
-            healLines.push_back("Premiers secours de terrain : +" + std::to_string(firstAidBonus) + "% d'efficacité.");
-        }
-        if (!firstAidMsg.empty())
-        {
+            healLines.push_back("Maîtrise Premiers secours : +" + std::to_string(firstAidBonus) + "% d'efficacité.");
             healLines.push_back(firstAidMsg);
         }
         for (const std::string& note : oathNotes)
@@ -97,6 +100,7 @@ bool CombatPotion::executeHealingPotion(
         }
         healLines.push_back("Soin réel : +" + std::to_string(player->getHp() - hpBefore) + " PV.");
         healLines.push_back("PV : " + std::to_string(hpBefore) + " -> " + std::to_string(player->getHp()) + "/" + std::to_string(player->getMaxHp()) + ".");
+        healLines.push_back("Potions de soin restantes : " + std::to_string(remainingHealing) + ".");
 
         MessageScreen::show(
             "POTION DE SOIN",

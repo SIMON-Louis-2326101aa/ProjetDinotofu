@@ -1,5 +1,31 @@
 # Journal des modifications Dinotofu   
 
+## V3.71.00 — Point de sauvegarde important : rééquilibrage des classes, restrictions raciales, gameplay artisan, défis/contrats procéduraux, correctifs combat/potions/esquive et lisibilité terminal   
+
+- **Point de sauvegarde important (`V3.71.00`, schéma 26 conservé)** :   
+  - Les sauvegardes antérieures à `V3.71.00` passent par le backup pré-mise-à-jour non écrasant et le rituel de transition avant reprise afin de sécuriser les changements sur les classes et profils de départ.   
+- **Classes, races et création de personnage (`ClassCatalog`, `ClassPowerPackSystem`, `RaceCatalog`, `GameSetup`)** :   
+  - Rééquilibrage du tank de départ : le créneau de départ devient **`Rempart lourd`** (290 PV), tandis que **`Colosse`** devient son évolution naturelle (alias rétrocompatible conservé pour les anciennes sauvegardes).   
+  - Restrictions logiques de 1re classe selon la race (ex. Slime, Squelette, Aasimar, etc.) avec raison explicite affichée à la sélection.   
+  - Présentations visuelles forcées cohérentes pour certaines races (`Slime éveillé`, `Automate de forge`, `Squelette érudit` en `Non-binaire`).   
+- **Gameplay artisan, épreuves de réflexion et contrats procéduraux (`ArtisanTradeSystem`, `ProceduralChallengeAndQuestSystem`, `QuestExplorationMenu`, `QuestWorldMenuSupport`, `QuestMenu`)** :   
+  - Nouveau **métier jouable d'Artisan** en ville (`94`) : 2 commandes d'atelier quotidiennes, 3 méthodes de fabrication, progression de rang (`Apprenti` -> `Grand Maître`) et entretien gratuit quotidien pour les classes artisanales.   
+  - **Épreuves procédurales de réflexion / exploration** (8 familles, réponses mélangées, fenêtre anti-répétition de 18 questions) et **contrats procéduraux de ville** (`95`, 4 offres par ville, 3 par jour).   
+  - Examen et amélioration d'inscription à la **Guilde** : ordre des questions et ordre des réponses mélangés à chaque tentative.   
+- **Combat, potions IA, esquive et actions tactiques (`CombatAttack`, `CombatPotion`, `CombatAI`, `HumanCombatTurn`, `MonsterWaveCombatTurn`, `CombatMenu`, `CombatPotionDisplay`, `RandomCharacterGenerator`, `DndSystem`)** :   
+  - Câblage complet des **`Actions tactiques`** en combat 1v1 (`option 10` : 5 actions tactiques réelles au lieu d'un retour silencieux).   
+  - Les potions affichent désormais leur stock réel (`[xN]` / `[0 en stock]`) et la raison explicite lorsqu'une catégorie est indisponible.   
+  - Les adversaires IA conservent leur vrai stock de potions de classe, consomment réellement chaque fiole jusqu'à `0` (stock restant affiché, fin du spam `Premiers secours de terrain : +4%`), possèdent un **instinct de survie très fort à très bas PV** (encore renforcé chez les soigneurs et combattants expérimentés) et un **risque d'erreur/oubli humain non scripté** modulé par le profil, le stock et la lucidité D&D (`SAG`/`INT`). Les soigneurs de vagues de monstres sont bornés à 3 soins par combat.   
+  - Correctif de la double esquive sur les tanks lourds (plus de seconde esquive héritée après la résolution D&D, entraînement `Cran de champ de bataille` au lieu d'esquive acrobatique en armure lourde, ajustement attaque ennemie et CA de plaques).   
+- **Lisibilité terminal, couleurs, pagination et diagnostic (`Console`, `TerminalInterface`, `TerminalColorizer`, `MenuFrame`, `Game`, `PostCombatMenu`, `StatisticsMenu`, `AccountMenu`, `TitleCatalog`, `RuntimeLog`)** :   
+  - Purge complète du scrollback lors des transitions d'écran (`\033[3J\033[2J\033[H`) tout en conservant les redessins sur place sur les flèches Haut/Bas.   
+  - Fond sombre RGB uniforme hors combat (`\033[48;2;18;18;22m`) pour garantir la même lisibilité sur terminaux clairs et sombres ; gris discret éclairci en gris argenté (`\033[38;5;250m`).   
+  - Couleurs ajoutées pour les **coups critiques** (orange vif), les **moments de la journée** (`Aube`/`Matin`, `Midi`, `Après-midi`, `Soir`, `Nuit`) et les **listes de titres** (personnage et compte : nom doré, description/effet en gris argenté, espacement entre titres, regroupement strict par catégorie principale sans sous-type `Catégorie / Type`, et total global affiché tout en haut).   
+  - Extension de la pagination auto `0–9` aux menus utilitaires (`Menu rapide` > 9 entrées) et passage de **`Menu rapide`** en option spéciale épinglée **`90`** (activité principale et après-combat).   
+  - Anonymisation renforcée du rapport de diagnostic (masquage des chemins absolus locaux de sauvegarde).   
+
+---   
+
 ## V3.70.03 — Ergonomie terminal (pagination auto 0-9, redessin sur place, couleurs contextuelles, Ctrl+C/Ctrl+D unifiés), guidage Dinotofu, 12 chaînes de quêtes locales et consolidation P0   
 
 - **Navigation terminal, pagination automatique 0-9 et signaux (`TerminalInterface`, `Console`, `TerminalColorizer`, `RuntimeLog`)** :   

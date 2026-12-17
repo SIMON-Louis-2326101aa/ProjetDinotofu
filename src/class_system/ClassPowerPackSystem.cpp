@@ -76,6 +76,7 @@ namespace
 
         if (normalized == "chevalier") return "Chevalier éveillé";
         if (normalized == "assassin" || normalized == "classe légère" || normalized == "classe legere") return "Assassin éveillé";
+        if (normalized == "rempart lourd") return "Colosse";
         if (normalized == "colosse" || normalized == "classe lourde") return "Colosse éveillé";
         if (normalized == "lancier" || normalized == "hallebardier") return "Maître de la hampe";
         if (normalized == "pyromancien" || normalized == "mage flame") return "Archipyromancien";

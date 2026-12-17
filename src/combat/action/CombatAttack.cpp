@@ -534,6 +534,18 @@ void CombatAttack::executeBoostedAttack(
         ? CarryLoadSystem::incomingAccuracyModifierPercent(*defendingPlayerBeforeAccuracy)
         : 0;
 
+    // Anti double-esquive : quand un monstre ou un boss attaque un joueur, le jet D&D
+    // (resolveEnemyAttackCheck vs CA du joueur) est déjà le jet de touche/esquive officiel.
+    // On évite donc un double rejet artificiel de 15 % par Entity::attack() avant la CA.
+    if (dodged
+        && defendingPlayerBeforeAccuracy != nullptr
+        && (dynamic_cast<Monster*>(&attacker) != nullptr || dynamic_cast<Boss*>(&attacker) != nullptr))
+    {
+        dodged = false;
+        critical = false;
+        rawDamage = random.between(attacker.getMinDamage(), attacker.getMaxDamage()) + damageBonus;
+    }
+
     Player* attackingPlayerBeforeDodge = dynamic_cast<Player*>(&attacker);
     if (dodged
         && attackingPlayerBeforeDodge != nullptr
@@ -738,11 +750,18 @@ void CombatAttack::executeBoostedAttack(
             {
                 parryLines.push_back(psych.rpLine);
             }
+            const bool heavyTankDeflection =
+                (defendingPlayerIdentity->hasEquippedArmor()
+                    && !defendingPlayerIdentity->hasBossEquipmentSeal()
+                    && !defendingPlayerIdentity->getEquippedArmor().isBroken()
+                    && defendingPlayerIdentity->getEquippedArmor().getType() == ArmorType::Plate)
+                || textContainsAny(defendingPlayerIdentity->getType(), {"colosse", "rempart", "gardien", "tank", "bouclier"});
+            const ActionMasteryKind masteryToTrain = defendingPlayerIdentity->isInDefensePosture()
+                ? ActionMasteryKind::ReflexParry
+                : (heavyTankDeflection ? ActionMasteryKind::BattlefieldGrit : ActionMasteryKind::AcrobaticEvasion);
             const std::string dodgeNote = ActionMasterySystem::recordPractice(
                 *defendingPlayerIdentity,
-                defendingPlayerIdentity->isInDefensePosture()
-                    ? ActionMasteryKind::ReflexParry
-                    : ActionMasteryKind::AcrobaticEvasion,
+                masteryToTrain,
                 1
             );
             if (!dodgeNote.empty())

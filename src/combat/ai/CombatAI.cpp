@@ -100,7 +100,7 @@ namespace
 
         if (aiLooksLikeAny(entity, {
             "shaman", "chamane", "oracle", "clerc", "pretre", "prêtre",
-            "medecin", "médecin", "apothicaire", "alchimiste", "soigneur",
+            "medecin", "médecin", "infirmier", "apothicaire", "alchimiste", "soigneur",
             "support", "sorcier", "mage", "chef", "pilleur veteran",
             "pilleur vétéran", "grand shaman", "grand chamane", "bandit apothicaire"
         }))
@@ -231,6 +231,125 @@ namespace
             "invoc", "dresseur", "necro", "nécro",
             "elite", "élite", "veteran", "vétéran", "chef", "oracle", "champion"
         });
+    }
+
+    int countRealHealingPotions(const Entity& entity)
+    {
+        const Player* player = dynamic_cast<const Player*>(&entity);
+        if (player != nullptr)
+        {
+            return player->getInventory().countConsumables(ConsumableType::Healing);
+        }
+
+        return std::max(0, entity.getHealingPotionCount());
+    }
+
+    // FR: Un combattant reste faillible : dans le feu de l'action, il peut oublier
+    // sa potion, se précipiter sur l'attaque ou trop hésiter avec sa dernière fiole.
+    // Ce jet reste 100% organique (non scripté) et modulé par le profil, le stock et la lucidité.
+    int computeHumanPotionSlipChancePercent(const Entity& entity, int hpPercentage, int potionStock)
+    {
+        int slipChance = 16;
+        const int level = inferAILevel(entity);
+        if (level <= 4)
+        {
+            slipChance += 6;
+        }
+        else if (level >= 60)
+        {
+            slipChance -= 12;
+        }
+        else if (level >= 35)
+        {
+            slipChance -= 9;
+        }
+        else if (level >= 15)
+        {
+            slipChance -= 5;
+        }
+
+        const Player* player = dynamic_cast<const Player*>(&entity);
+        if (player != nullptr)
+        {
+            const int mentalAvg =
+                (player->getAttributes().getWisdom() + player->getAttributes().getIntelligence()) / 2;
+            if (mentalAvg >= 14)
+            {
+                slipChance -= 4;
+            }
+            else if (mentalAvg <= 9)
+            {
+                slipChance += 6;
+            }
+        }
+
+        const std::string profile = normalizeAIText(entity.getName() + " " + entity.getType());
+        if (isCredibleHealingProfile(entity))
+        {
+            slipChance -= 7;
+        }
+        if (aiTextContainsAny(profile, {
+            "berserker", "barbare", "briseur", "assassin", "pillard", "orc", "bandit", "brigand"
+        }))
+        {
+            slipChance += 7;
+        }
+        if (aiTextContainsAny(profile, {
+            "apprenti", "novice", "jeune", "petit", "improvisé", "improvise"
+        }))
+        {
+            slipChance += 5;
+        }
+
+        if (potionStock >= 6)
+        {
+            slipChance -= 4;
+        }
+        else if (potionStock == 1)
+        {
+            // Réflexe très humain de garder sa dernière potion "au cas où"
+            slipChance += 5;
+        }
+
+        if (hpPercentage <= 20)
+        {
+            // Instinct de survie très fort à PV critiques : on pense presque toujours à se soigner,
+            // tout en gardant un infime risque d'erreur humaine non scriptée.
+            slipChance -= 12;
+        }
+        else if (hpPercentage <= 35)
+        {
+            slipChance -= 5;
+        }
+
+        return std::clamp(slipChance, 2, 36);
+    }
+
+    AIAction applyHumanPotionSlip(
+        const Entity& entity,
+        AIAction plannedAction,
+        int hpPercentage,
+        int potionStock,
+        bool damageAvailable,
+        Random& random
+    )
+    {
+        if (plannedAction != AIAction::HealingPotion)
+        {
+            return plannedAction;
+        }
+
+        const int slipChance = computeHumanPotionSlipChancePercent(entity, hpPercentage, potionStock);
+        if (random.between(1, 100) <= slipChance)
+        {
+            if (damageAvailable && random.between(1, 100) <= 18)
+            {
+                return AIAction::DamagePotion;
+            }
+            return AIAction::Attack;
+        }
+
+        return plannedAction;
     }
 
 }
@@ -405,29 +524,62 @@ AIAction CombatAI::chooseAIAction(const Entity& ai, Random& random)
     bool healingAvailable = canUseHealingPotion(ai);
     bool damageAvailable = canUseDamagePotion(ai);
     bool classSkillAvailable = canUseClassSkill(ai);
+    const int healingStock = countRealHealingPotions(ai);
 
     int hpPercentage = calculateHpPercentage(ai);
     int roll = random.between(1, 100);
     std::string aiFocus = normalizeAIText(ai.getName() + " " + ai.getType());
 
-    bool supportProfile = aiTextContainsAny(aiFocus, {"shaman", "chamane", "oracle", "clerc", "pretre", "apothicaire", "medecin", "support"});
+    bool supportProfile = aiTextContainsAny(aiFocus, {"shaman", "chamane", "oracle", "clerc", "pretre", "infirmier", "apothicaire", "medecin", "soigneur", "support"});
     bool aggressiveProfile = aiTextContainsAny(aiFocus, {"assassin", "berserker", "barbare", "briseur", "loup", "predateur", "pillard", "orc"});
     bool rangedOrCasterProfile = aiTextContainsAny(aiFocus, {"archer", "tireur", "frondeur", "mage", "sorcier", "arcanique", "elementaire"});
-    bool heavyProfile = aiTextContainsAny(aiFocus, {"tank", "colosse", "gardien", "golem", "armure", "construction"});
+    bool heavyProfile = aiTextContainsAny(aiFocus, {"tank", "colosse", "rempart", "gardien", "golem", "armure", "construction"});
+
+    const int stockConfidenceBonus = (healingStock >= 5) ? 8 : (healingStock == 1 ? -6 : 0);
+    const int aiLevel = inferAILevel(ai);
+
+    // Instinct de survie à très bas PV : énormes chances de penser à se soigner,
+    // encore plus pour un soigneur ou un combattant expérimenté (sans jamais être 100% robotique).
+    if (healingAvailable && hpPercentage <= 20)
+    {
+        int criticalHealChance = 82;
+        if (supportProfile || isCredibleHealingProfile(ai))
+        {
+            criticalHealChance += 10;
+        }
+        if (aiLevel >= 35)
+        {
+            criticalHealChance += 10;
+        }
+        else if (aiLevel >= 15)
+        {
+            criticalHealChance += 6;
+        }
+        if (healingStock >= 4)
+        {
+            criticalHealChance += 4;
+        }
+        criticalHealChance = std::clamp(criticalHealChance, 75, 96);
+
+        if (roll <= criticalHealChance)
+        {
+            return applyHumanPotionSlip(ai, AIAction::HealingPotion, hpPercentage, healingStock, damageAvailable, random);
+        }
+    }
 
     if (classSkillAvailable && roll <= getClassSkillUseChance(ai))
     {
         return AIAction::ClassSkill;
     }
 
-    if (supportProfile && healingAvailable && hpPercentage <= 70 && roll <= 55)
+    if (supportProfile && healingAvailable && hpPercentage <= 55 && roll <= std::clamp(50 + stockConfidenceBonus, 25, 72))
     {
-        return AIAction::HealingPotion;
+        return applyHumanPotionSlip(ai, AIAction::HealingPotion, hpPercentage, healingStock, damageAvailable, random);
     }
 
-    if (heavyProfile && healingAvailable && hpPercentage <= 42 && roll <= 45)
+    if (heavyProfile && healingAvailable && hpPercentage <= 40 && roll <= std::clamp(42 + stockConfidenceBonus, 20, 62))
     {
-        return AIAction::HealingPotion;
+        return applyHumanPotionSlip(ai, AIAction::HealingPotion, hpPercentage, healingStock, damageAvailable, random);
     }
 
     if (aggressiveProfile && damageAvailable && hpPercentage >= 45 && roll <= 32)
@@ -442,19 +594,33 @@ AIAction CombatAI::chooseAIAction(const Entity& ai, Random& random)
 
     if (hpPercentage <= 30)
     {
-        return chooseDangerAIAction(
-            healingAvailable,
+        return applyHumanPotionSlip(
+            ai,
+            chooseDangerAIAction(
+                healingAvailable,
+                damageAvailable,
+                roll
+            ),
+            hpPercentage,
+            healingStock,
             damageAvailable,
-            roll
+            random
         );
     }
 
     if (hpPercentage <= 60)
     {
-        return chooseMidHealthAIAction(
-            healingAvailable,
+        return applyHumanPotionSlip(
+            ai,
+            chooseMidHealthAIAction(
+                healingAvailable,
+                damageAvailable,
+                roll
+            ),
+            hpPercentage,
+            healingStock,
             damageAvailable,
-            roll
+            random
         );
     }
 
@@ -526,6 +692,7 @@ AIAction CombatAI::chooseSpecialCharacterAction(const Entity& ai, Random& random
     bool healingAvailable = canUseHealingPotion(ai);
     bool damageAvailable = canUseDamagePotion(ai);
     bool classSkillAvailable = canUseClassSkill(ai);
+    const int healingStock = countRealHealingPotions(ai);
 
     int hpPercentage = calculateHpPercentage(ai);
     int roll = random.between(1, 100);
@@ -536,44 +703,48 @@ AIAction CombatAI::chooseSpecialCharacterAction(const Entity& ai, Random& random
         return AIAction::ClassSkill;
     }
 
+    auto maybeDrinkHealing = [&]() {
+        return applyHumanPotionSlip(ai, AIAction::HealingPotion, hpPercentage, healingStock, damageAvailable, random);
+    };
+
     if (name == "hestia")
     {
-        if (hpPercentage <= 80 && healingAvailable && roll <= 78) return AIAction::HealingPotion;
+        if (hpPercentage <= 80 && healingAvailable && roll <= 78) return maybeDrinkHealing();
         if (roll <= 85) return AIAction::Attack;
         return AIAction::SkipTurn;
     }
 
     if (name == "sanctus")
     {
-        if (hpPercentage <= 45 && healingAvailable && roll <= 45) return AIAction::HealingPotion;
+        if (hpPercentage <= 45 && healingAvailable && roll <= 45) return maybeDrinkHealing();
         if (damageAvailable && roll <= 38) return AIAction::DamagePotion;
         return AIAction::Attack;
     }
 
     if (name == "hazak" || name == "skuro" || name == "trexof")
     {
-        if (hpPercentage <= 22 && healingAvailable && roll <= 25) return AIAction::HealingPotion;
+        if (hpPercentage <= 22 && healingAvailable && roll <= 25) return maybeDrinkHealing();
         if (damageAvailable && roll <= 55) return AIAction::DamagePotion;
         return AIAction::Attack;
     }
 
     if (name == "fail" || name == "kanade" || name == "aoi" || name == "fire flight")
     {
-        if (hpPercentage <= 35 && healingAvailable && roll <= 35) return AIAction::HealingPotion;
+        if (hpPercentage <= 35 && healingAvailable && roll <= 35) return maybeDrinkHealing();
         if (damageAvailable && roll <= 42) return AIAction::DamagePotion;
         return AIAction::Attack;
     }
 
     if (name == "mattzelda" || name == "henrique")
     {
-        if (hpPercentage <= 30 && healingAvailable && roll <= 35) return AIAction::HealingPotion;
+        if (hpPercentage <= 30 && healingAvailable && roll <= 35) return maybeDrinkHealing();
         if (damageAvailable && roll <= 30) return AIAction::DamagePotion;
         return AIAction::Attack;
     }
 
     if (name == "louis" || name == "matt (pro)")
     {
-        if (hpPercentage <= 35 && healingAvailable && roll <= 40) return AIAction::HealingPotion;
+        if (hpPercentage <= 35 && healingAvailable && roll <= 40) return maybeDrinkHealing();
         if (damageAvailable && roll <= 25) return AIAction::DamagePotion;
         if (roll <= 98) return AIAction::Attack;
         return AIAction::SkipTurn;
@@ -623,12 +794,12 @@ AIAction CombatAI::chooseDangerAIAction(
     int roll
 )
 {
-    if (healingAvailable && roll <= 60)
+    if (healingAvailable && roll <= 72)
     {
         return AIAction::HealingPotion;
     }
 
-    if (damageAvailable && roll <= 75)
+    if (damageAvailable && roll <= 82)
     {
         return AIAction::DamagePotion;
     }

@@ -1178,6 +1178,16 @@ void StatisticsMenu::displayTitleCatalog(Player& player)
         lines.push_back("Titres possédés : " + std::to_string(player.getTitles().size()));
         lines.push_back("");
 
+        const bool ansi = Console::isAnsiStylingEnabled();
+        auto formatTitleHeader = [ansi](const std::string& prefix, const std::string& titleName, const std::string& suffix) -> std::string {
+            if (!ansi) return prefix + titleName + suffix;
+            return prefix + "\033[1;93m" + titleName + "\033[22;97m" + suffix;
+        };
+        auto formatMutedDetail = [ansi](const std::string& text) -> std::string {
+            if (!ansi) return text;
+            return "\033[38;5;250m" + text + "\033[22;97m";
+        };
+
         if (choice == 1)
         {
             lines.push_back("Titres obtenus — simple :");
@@ -1189,7 +1199,9 @@ void StatisticsMenu::displayTitleCatalog(Player& player)
             {
                 for (const std::string& title : player.getTitles())
                 {
-                    lines.push_back("- " + title + (std::find(player.getActiveTitles().begin(), player.getActiveTitles().end(), title) != player.getActiveTitles().end() ? " [équipé]" : ""));
+                    const bool equipped = std::find(player.getActiveTitles().begin(), player.getActiveTitles().end(), title) != player.getActiveTitles().end();
+                    const std::string eqSuffix = equipped ? (ansi ? " \033[1;96m[équipé]\033[22;97m" : " [équipé]") : "";
+                    lines.push_back(formatTitleHeader("- ", title, eqSuffix));
                 }
             }
             showStatisticsScreen("TITRES OBTENUS — SIMPLE", "statistics.titles.owned.simple.detail", lines);
@@ -1197,6 +1209,7 @@ void StatisticsMenu::displayTitleCatalog(Player& player)
         else if (choice == 2)
         {
             lines.push_back("Titres obtenus — détaillé :");
+            lines.push_back("");
             if (player.getTitles().empty())
             {
                 lines.push_back("- Aucun titre obtenu pour l'instant.");
@@ -1205,12 +1218,14 @@ void StatisticsMenu::displayTitleCatalog(Player& player)
             {
                 for (const std::string& title : player.getTitles())
                 {
-                    lines.push_back("- " + title + (std::find(player.getActiveTitles().begin(), player.getActiveTitles().end(), title) != player.getActiveTitles().end() ? " [équipé]" : ""));
-                    lines.push_back("  Obtention : " + TitleCatalog::unlockHintFor(title));
-                    lines.push_back("  Effet : " + TitleCatalog::effectFor(title));
+                    const bool equipped = std::find(player.getActiveTitles().begin(), player.getActiveTitles().end(), title) != player.getActiveTitles().end();
+                    const std::string eqSuffix = equipped ? (ansi ? " \033[1;96m[équipé]\033[22;97m" : " [équipé]") : "";
+                    lines.push_back(formatTitleHeader("- ", title, eqSuffix));
+                    lines.push_back(formatMutedDetail("  Obtention : " + TitleCatalog::unlockHintFor(title)));
+                    lines.push_back(formatMutedDetail("  Effet : " + TitleCatalog::effectFor(title)));
+                    lines.push_back("");
                 }
             }
-            lines.push_back("");
             lines.push_back("Note : l'effet d'un titre reste surtout contextuel/roleplay. Les gros bonus directs seront évités pour ne pas forcer le joueur à optimiser les titres.");
             showStatisticsScreen("TITRES OBTENUS — DÉTAILLÉ", "statistics.titles.owned.detail.detail", lines);
         }
@@ -1222,36 +1237,53 @@ void StatisticsMenu::displayTitleCatalog(Player& player)
                 ? "Mode spoilers volontaire actif : tous les titres cachés sont révélés avec leur condition."
                 : "Les titres visibles affichent seulement comment les obtenir. Les titres secrets restent volontairement cachés.");
             std::string currentCategory;
+            int visibleRemainingCount = 0;
             int hiddenCount = 0;
             std::map<std::string, int> hiddenByCategory;
             for (const TitleCatalog::TitleDefinition& title : TitleCatalog::availableTitleDefinitions())
             {
+                const std::string primaryCat = TitleCatalog::primaryCategoryName(title.category);
                 if (!titleIsRevealed(player, title))
                 {
                     ++hiddenCount;
-                    ++hiddenByCategory[title.category.empty() ? std::string("Autres") : title.category];
+                    ++hiddenByCategory[primaryCat];
                     continue;
                 }
 
-                if (title.category != currentCategory)
+                if (primaryCat != currentCategory)
                 {
-                    currentCategory = title.category;
+                    currentCategory = primaryCat;
                     lines.push_back("");
-                    lines.push_back(currentCategory + " :");
+                    lines.push_back(ansi ? ("\033[1;36m=== " + currentCategory + " ===\033[22;97m") : (currentCategory + " :"));
+                    lines.push_back("");
                 }
 
                 const bool owned = player.hasTitle(title.name);
-                lines.push_back("- " + std::string(owned ? "[obtenu] " : "[visible] ") + title.name);
-                lines.push_back("  Comment l'obtenir : " + title.unlockHint);
+                if (!owned)
+                {
+                    ++visibleRemainingCount;
+                }
+                const std::string statusPrefix = owned
+                    ? (ansi ? "- \033[1;92m[obtenu]\033[22;97m " : "- [obtenu] ")
+                    : (ansi ? "- \033[38;5;250m[visible]\033[22;97m " : "- [visible] ");
+                lines.push_back(formatTitleHeader(statusPrefix, title.name, ""));
+                lines.push_back(formatMutedDetail("  Comment l'obtenir : " + title.unlockHint));
+                lines.push_back("");
             }
 
             if (hiddenCount > 0)
             {
+                const int totalRemaining = visibleRemainingCount + hiddenCount;
                 lines.push_back("");
-                lines.push_back("Titres secrets non découverts : " + std::to_string(hiddenCount));
+                lines.push_back(
+                    "Total des titres restants à débloquer : " + std::to_string(totalRemaining)
+                    + " (" + std::to_string(visibleRemainingCount) + " visible(s) + " + std::to_string(hiddenCount) + " caché(s))."
+                );
+                lines.push_back("Titres cachés restants par catégorie (total : " + std::to_string(hiddenCount) + ") :");
+                lines.push_back("");
                 for (const auto& [category, count] : hiddenByCategory)
                 {
-                    lines.push_back("- " + category + " : +" + std::to_string(count) + " titre(s) caché(s) ???");
+                    lines.push_back("- " + category + " : " + std::to_string(count));
                 }
             }
 

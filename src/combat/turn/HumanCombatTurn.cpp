@@ -503,6 +503,123 @@ bool HumanCombatTurn::play(
         });
     }
 
+    if (option == 9)
+    {
+        MessageScreen::show(
+            "CONSIGNES D'ÉQUIPE",
+            "combat.team_orders.duel_unavailable",
+            {"Aucune recrue alliée n'accompagne ce combat en duel."},
+            false
+        );
+        return false;
+    }
+
+    if (option == 10)
+    {
+        Player* player = dynamic_cast<Player*>(&attacker);
+        const int lanternCount = player != nullptr
+            ? (player->getInventory().countMaterialById("fire_lantern")
+                + player->getInventory().countMaterialById("mycelium_lantern"))
+            : 0;
+
+        MenuScreen tac("ACTIONS TACTIQUES (DUEL)", "combat.duel.tactical_actions");
+        tac.addSubtitle("Terrain, posture et ouvertures contre " + defender.getName());
+        tac.addLine("Chaque geste exécuté consomme ce tour. Retour (0) ne consomme rien.");
+        tac.addBackOption("Retour aux actions de combat", "combat.duel.tactical.back");
+        tac.addOption(1, "Observation active & lecture de garde",
+            "Analyse les appuis adverses : +3 précision sur les 2 prochains tours.",
+            true, "combat.duel.tactical.observe");
+        tac.addOption(2, "Coup de pied / poussée d'équilibre",
+            "Dégâts légers et affaiblit/déstabilise la garde adverse pendant 2 tours.",
+            true, "combat.duel.tactical.push");
+        tac.addOption(3, "Poussière / feinte basse",
+            "Gêne la vision adverse (affaiblissement 2 tours) pour casser son rythme.",
+            true, "combat.duel.tactical.dust");
+        tac.addOption(4, "Lancer une lanterne" + std::string(lanternCount > 0 ? (" [x" + std::to_string(lanternCount) + "]") : " [0 en stock]"),
+            lanternCount > 0
+                ? "Consomme 1 lanterne : brûlure + dégâts immédiats sur " + defender.getName() + "."
+                : "Raison : aucune lanterne à feu ou de mycélium dans ton sac.",
+            lanternCount > 0, "combat.duel.tactical.lantern");
+        tac.addOption(5, "Pansement / souffle de terrain",
+            attacker.getHp() < attacker.getMaxHp()
+                ? "Récupère un peu de souffle (8 à 12 % PV max) sans consommer de potion."
+                : "Raison : tes PV sont déjà au maximum.",
+            attacker.getHp() < attacker.getMaxHp(),
+            "combat.duel.tactical.breathe");
+
+        const int tChoice = TerminalInterface::askMenuChoiceFromOptions(tac, "Choisis une action tactique.");
+        Console::clear();
+        if (tChoice == 0) return false;
+
+        return executeTrackedHumanAction(attacker, "tactical", [&]() {
+            if (tChoice == 1)
+            {
+                attacker.applyPrecisionBoost(2, 3);
+                MessageScreen::show("OBSERVATION ACTIVE", "combat.duel.tactical.observe.ok", {
+                    attacker.getName() + " lit les appuis et l'angle d'arme de " + defender.getName() + ".",
+                    "Bonus : +3 précision sur les 2 prochains tours."
+                }, false);
+                return true;
+            }
+            if (tChoice == 2)
+            {
+                const int dmg = std::max(2, attacker.getMinDamage() / 2 + random.between(1, 4));
+                defender.takeDamage(dmg);
+                defender.applyVulnerability(2, 15);
+                MessageScreen::show("COUP DE PIED TACTIQUE", "combat.duel.tactical.push.ok", {
+                    attacker.getName() + " envoie un coup de pied sec pour casser la posture de " + defender.getName() + ".",
+                    "Dégâts : " + std::to_string(dmg) + " | " + defender.getName() + " devient vulnérable (2 tours)."
+                }, false);
+                return true;
+            }
+            if (tChoice == 3)
+            {
+                defender.applyWeakening(2, 15);
+                MessageScreen::show("FEINTE & POUSSIÈRE", "combat.duel.tactical.dust.ok", {
+                    attacker.getName() + " projette de la poussière et brouille les repères de " + defender.getName() + ".",
+                    defender.getName() + " est affaibli pendant 2 tours."
+                }, false);
+                return true;
+            }
+            if (tChoice == 4 && player != nullptr && lanternCount > 0)
+            {
+                if (!player->hasInfiniteConsumables())
+                {
+                    if (player->getInventory().countMaterialById("fire_lantern") > 0)
+                    {
+                        const int idx = player->getInventory().findMaterialIndexById("fire_lantern");
+                        if (idx >= 0) player->getInventory().removeMaterialQuantity(idx, 1);
+                    }
+                    else
+                    {
+                        const int idx = player->getInventory().findMaterialIndexById("mycelium_lantern");
+                        if (idx >= 0) player->getInventory().removeMaterialQuantity(idx, 1);
+                    }
+                }
+                const int dmg = std::max(8, attacker.getMaxDamage() + random.between(4, 10));
+                defender.takeDamage(dmg);
+                defender.applyBurning(3, std::max(3, dmg / 4));
+                MessageScreen::show("LANTERNE LANCÉE", "combat.duel.tactical.lantern.ok", {
+                    attacker.getName() + " brise une lanterne sur " + defender.getName() + " !",
+                    "Dégâts : " + std::to_string(dmg) + " + Brûlure (3 tours)."
+                }, false);
+                return true;
+            }
+            if (tChoice == 5)
+            {
+                const int before = attacker.getHp();
+                const int healAmt = std::max(5, attacker.getMaxHp() * random.between(8, 12) / 100);
+                attacker.heal(healAmt);
+                MessageScreen::show("SOUFFLE DE TERRAIN", "combat.duel.tactical.breathe.ok", {
+                    attacker.getName() + " reprend son souffle et resserre ses bandages en pleine garde.",
+                    "Soin : +" + std::to_string(attacker.getHp() - before) + " PV (" + std::to_string(attacker.getHp()) + "/" + std::to_string(attacker.getMaxHp()) + ")."
+                }, false);
+                return true;
+            }
+            return false;
+        });
+    }
+
     return false;
 }
 
@@ -661,6 +778,11 @@ bool HumanCombatTurn::playWithEnemySummons(
         return executeTrackedHumanAction(attacker, "escape", [&]() {
             return handleEscape(attacker, defender, random);
         });
+    }
+
+    if (option == 9 || option == 10)
+    {
+        return play(attacker, defender, random, potionHealAmount, potionDamageBonus);
     }
 
     return false;

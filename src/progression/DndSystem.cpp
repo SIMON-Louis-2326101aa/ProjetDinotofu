@@ -864,7 +864,7 @@ int DndSystem::enemyAttackBonus(const Entity& attacker)
     if (monster != nullptr)
     {
         const int lv = std::max(1, monster->getLevel());
-        int bonus = 2 + (lv / 6);
+        int bonus = 3 + (lv / 5);
         if (monster->isElite()) bonus += 2;
         if (monster->isEvolved()) bonus += 2;
         return bonus;
@@ -872,9 +872,9 @@ int DndSystem::enemyAttackBonus(const Entity& attacker)
     if (boss != nullptr)
     {
         const int lv = bossEstimatedLevel(*boss);
-        return 4 + (lv / 6);
+        return 5 + (lv / 5);
     }
-    return 2;
+    return 3;
 }
 
 PlayerAttackCheckResult DndSystem::resolveEnemyAttackCheck(
@@ -1071,8 +1071,8 @@ int DndSystem::playerArmorClass(const Player& player)
             switch (armor.getType())
             {
                 case ArmorType::Plate:
-                    // D&D 2014 heavy armor: high fixed AC, no DEX addition.
-                    ac = 15 + std::min(4, dr / 5);
+                    // D&D 2014 heavy armor: balanced Plate AC (15 on crude plate, up to 18 on high-DR plate), no DEX addition.
+                    ac = 14 + std::min(4, dr / 4);
                     break;
                 case ArmorType::Chainmail:
                     // D&D 2014 medium armor: base AC + DEX mod capped at +2.

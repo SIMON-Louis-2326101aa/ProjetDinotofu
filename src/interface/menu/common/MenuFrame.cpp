@@ -79,7 +79,7 @@ void MenuFrame::hint(const std::string& text)
 {
     if (Console::isAnsiStylingEnabled())
     {
-        std::cout << "\033[2;37m    " << text << fgReset() << std::endl;
+        std::cout << "\033[38;5;250m    " << text << fgReset() << std::endl;
         return;
     }
 

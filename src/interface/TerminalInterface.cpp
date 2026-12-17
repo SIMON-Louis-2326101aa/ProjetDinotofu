@@ -425,7 +425,17 @@ namespace
         const bool alreadyManuallyPaginated =
             screen.getTotalPages() > 1 || manualPrevPageOption >= 0 || manualNextPageOption >= 0;
 
-        // Classify regular options (1..N sequential, < 50) vs pinned 0 (Retour) vs special options (50+, gaps >= 4, or utilities).
+        // Classify regular options (1..N sequential, < 50) vs pinned 0 (Retour) vs special options (50+, gaps >= 4, or bottom utility bar on non-utility screens).
+        bool hasNonUtilityRegular = false;
+        for (const MenuOption& option : rawOrderedOptions)
+        {
+            if (option.getNumber() >= 1 && option.getNumber() < 50 && !isOutOfCombatUtilityOption(option))
+            {
+                hasNonUtilityRegular = true;
+                break;
+            }
+        }
+
         bool hasZeroOption = false;
         MenuOption zeroOption(0, "Retour", "", true, "back");
         std::vector<MenuOption> regularOptions;
@@ -441,8 +451,8 @@ namespace
                 zeroOption = option;
                 continue;
             }
-            const bool isUtility = isOutOfCombatUtilityOption(option);
-            if (!isUtility && !gapDetected && num >= 1 && num < 50)
+            const bool isSeparateUtilityBar = hasNonUtilityRegular && isOutOfCombatUtilityOption(option);
+            if (!isSeparateUtilityBar && !gapDetected && num >= 1 && num < 50)
             {
                 if (lastRegularNumber > 0 && (num - lastRegularNumber) >= 4)
                 {

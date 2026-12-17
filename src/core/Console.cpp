@@ -228,7 +228,7 @@ namespace
         }
         else
         {
-            std::cout << "\033[40m\033[97m";
+            std::cout << "\033[48;2;18;18;22m\033[97m";
         }
     }
 
@@ -1016,7 +1016,9 @@ void Console::clear()
     if (isAnsiStylingEnabled())
     {
         applyConsoleTheme();
-        std::cout << "\033[2J\033[H" << std::flush;
+        // \033[3J vide aussi le tampon de défilement (scrollback) sous Windows Terminal / Linux
+        // pour éviter l'accumulation de kilomètres d'anciens écrans lors des vrais changements de menu.
+        std::cout << "\033[3J\033[2J\033[H" << std::flush;
         return;
     }
 

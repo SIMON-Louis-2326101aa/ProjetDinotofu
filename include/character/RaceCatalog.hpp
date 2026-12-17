@@ -101,6 +101,22 @@ public:
     // FR: getMerchantPurchasePricePercentage calcule le multiplicateur d'achat racial en boutique.
     static int getMerchantPurchasePricePercentage(CharacterRace race);
     static int getMerchantSalePricePercentage(CharacterRace race);
+
+    // EN: Races with a biologically/ontologically fixed visual presentation (e.g. Slime -> Non-binaire).
+    // FR: Races dont la présentation/sexe est fixé par nature (ex. Slime -> Non-binaire).
+    static bool forcedVisualPresentation(
+        CharacterRace race,
+        std::string& outForcedLabel,
+        std::string& outReason
+    );
+
+    // EN: Logical first-class restrictions at character creation depending on racial nature.
+    // FR: Restrictions cohérentes de première classe à la création selon la nature raciale.
+    static bool isStarterClassRestrictedForRace(
+        CharacterRace race,
+        const std::string& className,
+        std::string& outReason
+    );
 };
 
 #endif

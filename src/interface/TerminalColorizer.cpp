@@ -29,6 +29,11 @@ namespace
     constexpr const char* kItemEquipAnsi = "\033[1;38;5;215m";
     constexpr const char* kMaterialAnsi = "\033[1;38;5;115m";
     constexpr const char* kConsumableAnsi = "\033[1;38;5;147m";
+    constexpr const char* kMorningAnsi = "\033[1;38;5;222m";
+    constexpr const char* kNoonAnsi = "\033[1;93m";
+    constexpr const char* kAfternoonAnsi = "\033[1;38;5;214m";
+    constexpr const char* kEveningAnsi = "\033[1;38;5;176m";
+    constexpr const char* kNightAnsi = "\033[1;38;5;105m";
 
     std::string gPlayerColorId = "cyan";
     std::string gPlayerName;
@@ -450,21 +455,42 @@ namespace
         // 3. Numeric stat + money + HP gradient spans (money, XP, PV/HP, CA stay consistent across contexts)
         addNumericStatSpans(text, lower, spans);
 
-        // 4. Context-specific semantic keywords
+        // 4. Universal semantic keywords (critical hits + moments of the day) & context-specific keywords
         if (lower.size() == text.size())
         {
+            static const std::vector<std::string> kCritFailWords = {
+                "échec critique", "echec critique"
+            };
+            static const std::vector<std::string> kUniversalCritWords = {
+                "coups critiques", "coup critique", "dégâts critiques", "degats critiques",
+                "réussite critique", "reussite critique", "critiques", "critique", "critical", "crit"
+            };
+            static const std::vector<std::string> kMorningWords = {"matinée", "matinee", "matin", "aube"};
+            static const std::vector<std::string> kNoonWords = {"midi", "zénith", "zenith"};
+            static const std::vector<std::string> kAfternoonWords = {"après-midi", "apres-midi"};
+            static const std::vector<std::string> kEveningWords = {"crépuscule", "crepuscule", "soirée", "soiree", "soir"};
+            static const std::vector<std::string> kNightWords = {"minuit", "nuit"};
+
+            addKeywordSpans(lower, kCritFailWords, kDamageAnsi, 80, spans);
+            addKeywordSpans(lower, kUniversalCritWords, kOrangeAnsi, 78, spans);
+            addKeywordSpans(lower, kMorningWords, kMorningAnsi, 54, spans);
+            addKeywordSpans(lower, kNoonWords, kNoonAnsi, 54, spans);
+            addKeywordSpans(lower, kAfternoonWords, kAfternoonAnsi, 54, spans);
+            addKeywordSpans(lower, kEveningWords, kEveningAnsi, 54, spans);
+            addKeywordSpans(lower, kNightWords, kNightAnsi, 54, spans);
+
             if (context == TerminalColorContext::Combat)
             {
                 static const std::vector<std::string> kHealWords = {
                     "soin", "soins", "soigne", "soigné", "soignée", "guéri", "guérit",
                     "guérison", "régénère", "régénération", "heal", "healed", "avantage"
                 };
-                static const std::vector<std::string> kCritWords = {
-                    "coup critique", "critique", "critical", "désavantage", "desavantage"
+                static const std::vector<std::string> kDisadvWords = {
+                    "désavantage", "desavantage"
                 };
                 static const std::vector<std::string> kDamageWords = {
                     "dégât", "dégâts", "degat", "degats", "damage", "saignement",
-                    "empoisonné", "poison", "brûlure", "échec critique"
+                    "empoisonné", "poison", "brûlure"
                 };
                 // Objects ("bouclier", "armure") intentionally excluded from blue defense action words.
                 static const std::vector<std::string> kDefenseWords = {
@@ -475,7 +501,7 @@ namespace
                     "mana", "arcanique", "sortilège"
                 };
 
-                addKeywordSpans(lower, kCritWords, kOrangeAnsi, 70, spans);
+                addKeywordSpans(lower, kDisadvWords, kOrangeAnsi, 70, spans);
                 addKeywordSpans(lower, kHealWords, kHealAnsi, 65, spans);
                 addKeywordSpans(lower, kDamageWords, kDamageAnsi, 62, spans);
                 addKeywordSpans(lower, kDefenseWords, kDefenseAnsi, 60, spans);

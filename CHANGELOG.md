@@ -1,5 +1,31 @@
 # Dinotofu changelog   
 
+## V3.71.00 — Important save checkpoint: class rebalancing, race restrictions, artisan gameplay, procedural challenges/contracts, combat/potion/dodge fixes, and terminal readability   
+
+- **Important save checkpoint (`V3.71.00`, save schema 26 preserved)**:   
+  - Characters last adapted before `V3.71.00` now go through the non-overwriting pre-update backup and mandatory transition ritual before normal loading to protect older saves across the class and starter-profile updates.   
+- **Classes, races, and character setup (`ClassCatalog`, `ClassPowerPackSystem`, `RaceCatalog`, `GameSetup`)**:   
+  - Rebalanced starter tank slot #3 into **`Rempart lourd`** (290 HP), promoting **`Colosse`** to its natural evolution (backward-compatible alias preserved for existing saves).   
+  - Added race-based first-class starter restrictions with explicit reasons during character creation.   
+  - Added race-forced visual presentations (`AwakenedSlime`, `ForgeAutomaton`, `ScholarSkeleton` locked to `Non-binaire`).   
+- **Artisan trade gameplay, procedural challenges, and city contracts (`ArtisanTradeSystem`, `ProceduralChallengeAndQuestSystem`, `QuestExplorationMenu`, `QuestWorldMenuSupport`, `QuestMenu`)**:   
+  - Added playable **Artisan trade gameplay** in town (`94`): 2 daily workshop commissions, 3 crafting approaches, artisan rank progression (`Apprenti` -> `Grand Maître`), and daily free self-maintenance for artisan classes.   
+  - Added **procedural reflection/exploration challenges** (8 families, shuffled options, 18-question anti-repeat window) and **procedural city contracts** (`95`, 4 offers per city, up to 3/day).   
+  - Shuffled both question order and answer order on every **Guild registration / rank upgrade exam**.   
+- **Combat, AI potions, tank dodge, and tactical actions (`CombatAttack`, `CombatPotion`, `CombatAI`, `HumanCombatTurn`, `MonsterWaveCombatTurn`, `CombatMenu`, `CombatPotionDisplay`, `RandomCharacterGenerator`, `DndSystem`)**:   
+  - Wired 1v1 **`Tactical actions`** (`option 10`: 5 real tactical combat actions instead of silently returning to the prompt).   
+  - Potions now display real remaining counts (`[xN]` / `[0 en stock]`) and explicit lock reasons when unavailable.   
+  - AI opponents retain their real class potion inventory, genuinely consume each healing potion down to `0` (printing remaining stock and eliminating repeated `+4%` mastery spam), have **strong survival instinct at critical HP** (boosted further for healers and experienced fighters), and retain an **unscripted human-error chance** shaped by role, remaining stock, level, and D&D `WIS`/`INT`. Monster wave healers are capped at 3 heals per fight.   
+  - Fixed double-dodge stacking on heavy tanks (no legacy dodge roll after D&D attack resolution, heavy armor trains `BattlefieldGrit` instead of `AcrobaticEvasion`, tuned enemy attack bonus and plate AC).   
+- **Terminal readability, colors, pagination, and diagnostics (`Console`, `TerminalInterface`, `TerminalColorizer`, `MenuFrame`, `Game`, `PostCombatMenu`, `StatisticsMenu`, `AccountMenu`, `TitleCatalog`, `RuntimeLog`)**:   
+  - `Console::clear()` now clears terminal scrollback (`\033[3J\033[2J\033[H`) on screen transitions while keeping in-place redraws on Up/Down arrow navigation.   
+  - Unified dark RGB canvas outside combat (`\033[48;2;18;18;22m`) so colors stay consistent on both light and dark terminals; brightened dim gray to readable silver-gray (`\033[38;5;250m`).   
+  - Added colors for **critical hits** (vivid orange), **times of day** (`Aube`/`Matin`, `Midi`, `Après-midi`, `Soir`, `Nuit`), and **title lists** (both character and account archives: gold title names, silver-gray descriptions/effects, blank-line spacing, strict primary-category grouping without `Category / Subtype` splitting, and total remaining counts displayed at the top).   
+  - Extended automatic `0–9` pagination to utility menus (`Quick menu` > 9 items) and pinned **`Quick menu`** as fixed special option **`90`** across main activity and post-combat menus.   
+  - Hardened anonymized diagnostic report export to also scrub absolute local save paths.   
+
+---   
+
 ## V3.70.03 — Terminal ergonomics (auto 0-9 pagination, in-place redraw, contextual colors, unified Ctrl+C/Ctrl+D), Dinotofu guidance, 12 localized quest chains, and P0 consolidation   
 
 - **Terminal navigation, automatic 0-9 pagination, and signals (`TerminalInterface`, `Console`, `TerminalColorizer`, `RuntimeLog`)**:   

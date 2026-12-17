@@ -36,7 +36,7 @@ namespace
         static const std::vector<ClassTemplate> classes = {
             {"Chevalier", 210, 7, 22, 34, 4, 3, "équilibré, simple et fiable", ClassCategory::Melee},
             {"Assassin", 145, 12, 31, 52, 6, 3, "rapide, fragile, critique vraiment dangereux", ClassCategory::Melee},
-            {"Colosse", 400, 6, 16, 28, 2, 1, "très tanky, lent, lourd", ClassCategory::Melee},
+            {"Rempart lourd", 290, 6, 16, 28, 3, 1, "tank lourd équilibré, ancrage et défense (évolue en Colosse)", ClassCategory::Melee},
             {"Barbare", 260, 12, 28, 38, 3, 3, "brutal, violent, peu subtil", ClassCategory::Melee},
             {"Guerrier", 230, 9, 24, 34, 4, 3, "maîtrise des armes", ClassCategory::Melee},
             {"Moine", 175, 9, 25, 36, 5, 2, "esquive, discipline et poings", ClassCategory::Melee},
@@ -616,6 +616,12 @@ PlayerClass ClassCatalog::createEvolvedClassFromClass(const std::string& current
 // FR: createClassFromNormalizedName déclare ou implémente un comportement précis utilisé par ce module.
 PlayerClass ClassCatalog::createClassFromNormalizedName(const std::string& normalizedName)
 {
+    if (normalizedName == "colosse")
+    {
+        // Rétro-compatibilité (anciennes sauvegardes, personnages spéciaux, classe évoluée / bonus niv. 50).
+        return PlayerClass("Colosse", 355, 7, 18, 30, 3, 1);
+    }
+
     const std::vector<ClassTemplate>& classes = getClassTemplates();
 
     for (const ClassTemplate& currentClass : classes)

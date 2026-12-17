@@ -56,28 +56,46 @@ MenuScreen CombatPotionDisplay::buildMainScreen(const Player& player)
 {
     MenuScreen screen("POTIONS", "potions.main");
 
-    const bool hasAnyPotion = !player.getInventory().getConsumables().empty();
-    const bool hasHealing = !CombatPotionUtils::getPotionIndices(player, ConsumableType::Healing).empty();
-    const bool hasBuff = !CombatPotionUtils::getPotionIndices(player, ConsumableType::Buff).empty();
-    const bool hasDamage = !CombatPotionUtils::getPotionIndices(player, ConsumableType::Damage).empty();
-    const bool hasDebuff = !CombatPotionUtils::getPotionIndices(player, ConsumableType::Debuff).empty();
-    const bool hasSpecial = !CombatPotionUtils::getPotionIndices(player, ConsumableType::Special).empty();
+    const int totalPotions = static_cast<int>(player.getInventory().getConsumables().size());
+    const int healingCount = static_cast<int>(CombatPotionUtils::getPotionIndices(player, ConsumableType::Healing).size());
+    const int buffCount = static_cast<int>(CombatPotionUtils::getPotionIndices(player, ConsumableType::Buff).size());
+    const int damageCount = static_cast<int>(CombatPotionUtils::getPotionIndices(player, ConsumableType::Damage).size());
+    const int debuffCount = static_cast<int>(CombatPotionUtils::getPotionIndices(player, ConsumableType::Debuff).size());
+    const int specialCount = static_cast<int>(CombatPotionUtils::getPotionIndices(player, ConsumableType::Special).size());
+
+    const bool hasAnyPotion = totalPotions > 0;
+    const bool hasHealing = healingCount > 0;
+    const bool hasBuff = buffCount > 0;
+    const bool hasDamage = damageCount > 0;
+    const bool hasDebuff = debuffCount > 0;
+    const bool hasSpecial = specialCount > 0;
+
+    auto countTag = [](int count) -> std::string {
+        return count > 0 ? (" [x" + std::to_string(count) + "]") : " [0 en stock]";
+    };
 
     screen.addSubtitle(
         "Potions disponibles : "
         + std::to_string(CombatPotionUtils::groupPotions(player).size())
         + " piles / "
-        + std::to_string(player.getInventory().getConsumables().size())
+        + std::to_string(totalPotions)
         + " objets"
     );
     screen.addBackOption("Retour", "potions.back");
-    screen.addOption(1, "Voir les potions", hasAnyPotion ? "Liste toutes les potions de l'inventaire." : "Aucune potion à afficher.", hasAnyPotion, "potions.list");
-    screen.addOption(2, "Utiliser une potion curative", hasHealing ? "Soin et récupération." : "Aucune potion curative disponible.", hasHealing, "potions.healing");
-    screen.addOption(3, "Utiliser une potion défensive", hasBuff ? "Protection, réduction ou résistance." : "Aucune potion défensive disponible.", hasBuff, "potions.defensive");
-    screen.addOption(4, "Utiliser une potion offensive", hasDamage ? "Dégâts ou effets lancés sur l'ennemi." : "Aucune potion offensive disponible.", hasDamage, "potions.offensive");
-    screen.addOption(5, "Utiliser une potion de buff", hasBuff ? "Renforcer temporairement le personnage." : "Aucune potion de buff disponible.", hasBuff, "potions.buff");
-    screen.addOption(6, "Utiliser une potion de debuff", hasDebuff ? "Affaiblir ou gêner la cible." : "Aucune potion de debuff disponible.", hasDebuff, "potions.debuff");
-    screen.addOption(7, "Utiliser une potion spéciale", hasSpecial ? "Effets rares, instables ou situationnels." : "Aucune potion spéciale disponible.", hasSpecial, "potions.special");
+    screen.addOption(1, "Voir les potions" + countTag(totalPotions),
+        hasAnyPotion ? "Liste toutes les potions de l'inventaire." : "Raison : ton sac ne contient aucune potion actuellement.", hasAnyPotion, "potions.list");
+    screen.addOption(2, "Utiliser une potion curative" + countTag(healingCount),
+        hasHealing ? "Soin et récupération." : "Raison : 0 potion curative dans ton inventaire (achète-en en boutique ou fabrique-en).", hasHealing, "potions.healing");
+    screen.addOption(3, "Utiliser une potion défensive" + countTag(buffCount),
+        hasBuff ? "Protection, réduction ou résistance." : "Raison : 0 potion défensive dans ton inventaire.", hasBuff, "potions.defensive");
+    screen.addOption(4, "Utiliser une potion offensive" + countTag(damageCount),
+        hasDamage ? "Dégâts ou effets lancés sur l'ennemi." : "Raison : 0 potion offensive dans ton inventaire.", hasDamage, "potions.offensive");
+    screen.addOption(5, "Utiliser une potion de buff" + countTag(buffCount),
+        hasBuff ? "Renforcer temporairement le personnage." : "Raison : 0 potion de buff dans ton inventaire.", hasBuff, "potions.buff");
+    screen.addOption(6, "Utiliser une potion de debuff" + countTag(debuffCount),
+        hasDebuff ? "Affaiblir ou gêner la cible." : "Raison : 0 potion de debuff dans ton inventaire.", hasDebuff, "potions.debuff");
+    screen.addOption(7, "Utiliser une potion spéciale" + countTag(specialCount),
+        hasSpecial ? "Effets rares, instables ou situationnels." : "Raison : 0 potion spéciale dans ton inventaire.", hasSpecial, "potions.special");
     return screen;
 }
 

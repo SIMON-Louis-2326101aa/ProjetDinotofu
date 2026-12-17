@@ -68,8 +68,10 @@
 #include <iostream>
 #include <vector>
 #include <algorithm>
+#include <chrono>
 #include <cstddef>
 #include <cctype>
+#include <random>
 #include <set>
 #include <utility>
 #include <sstream>
@@ -2224,11 +2226,31 @@ void QuestMenu::openGuildRegistration(Player& player)
             std::vector<std::string> options;
             int correct;
         };
-        const std::vector<LocalQuestion> localQuestions = {
+        std::vector<LocalQuestion> localQuestions = {
             {"Où rends-tu une quête acceptée dans cette ville ?", {"Dans n'importe quelle guilde.", "Au comptoir de la guilde qui a enregistré le contrat.", "Chez le marchand le plus proche."}, 2},
             {"L'inscription nationale suffit-elle à connaître les stocks et dangers locaux ?", {"Non, la mise à niveau locale sert justement à cela.", "Oui, toutes les villes sont identiques.", "Oui, si le personnage est haut niveau."}, 1},
             {"Une carte déjà valide doit-elle être recréée ?", {"Oui, avec les seize questions.", "Non, elle est seulement enregistrée et mise à niveau localement.", "Oui, mais sans conserver le rang."}, 2}
         };
+
+        std::mt19937 localRng(static_cast<unsigned int>(
+            std::chrono::steady_clock::now().time_since_epoch().count() ^ std::random_device{}()
+        ));
+        std::shuffle(localQuestions.begin(), localQuestions.end(), localRng);
+        for (LocalQuestion& q : localQuestions)
+        {
+            std::vector<std::size_t> order(q.options.size());
+            for (std::size_t idx = 0; idx < order.size(); ++idx) order[idx] = idx;
+            std::shuffle(order.begin(), order.end(), localRng);
+            std::vector<std::string> shuffledOpts;
+            int newCorrect = 1;
+            for (std::size_t pos = 0; pos < order.size(); ++pos)
+            {
+                shuffledOpts.push_back(q.options[order[pos]]);
+                if (static_cast<int>(order[pos] + 1) == q.correct) newCorrect = static_cast<int>(pos + 1);
+            }
+            q.options = std::move(shuffledOpts);
+            q.correct = newCorrect;
+        }
 
         int correct = 0;
         for (std::size_t i = 0; i < localQuestions.size(); ++i)
@@ -2321,7 +2343,7 @@ void QuestMenu::openGuildRegistration(Player& player)
         int correctChoice;
     };
 
-    const std::vector<KnowledgeQuestion> questions = {
+    std::vector<KnowledgeQuestion> questions = {
         {"Que fais-tu si tu rencontres un monstre plus fort que toi ?", {"Je fonce pour prouver mon courage.", "J'évalue, je me replie ou j'appelle de l'aide.", "Je le provoque pour voir sa réaction.", "Je jette ma carte de guilde."}, 2},
         {"Pourquoi ne faut-il pas tuer tous les monstres d'une zone ?", {"Parce que c'est trop long.", "Parce que certains sont utiles, protégés ou liés à l'équilibre local.", "Parce que la guilde n'aime pas les trophées.", "Parce que les monstres ne donnent jamais de récompense."}, 2},
         {"Si un monstre est territorial, que dois-tu faire ?", {"Entrer plus profondément dans son territoire.", "Ignorer les signes et courir.", "Identifier la limite, éviter l'escalade et signaler la menace.", "Dormir dans son nid."}, 3},
@@ -2339,6 +2361,27 @@ void QuestMenu::openGuildRegistration(Player& player)
         {"À quoi sert une pastille verte sur un dossier d'aventurier ?", {"À prouver que l'aventurier est immortel.", "À indiquer une fiabilité correcte tant qu'aucune sanction grave n'est connue.", "À forcer les marchands à faire 90% de réduction.", "À remplacer le rang de guilde."}, 2},
         {"Si une quête a une date limite, quelle attitude est la plus logique ?", {"L'oublier et espérer que le client dorme longtemps.", "Prioriser la quête ou prévenir vite si elle devient impossible.", "Attendre le dernier jour pour rendre tous les contrats.", "Mentir dans le journal."}, 2}
     };
+
+    // Ordre des questions ET ordre des réponses mélangés à chaque tentative (impossible d'apprendre le pattern par cœur).
+    std::mt19937 qcmRng(static_cast<unsigned int>(
+        std::chrono::steady_clock::now().time_since_epoch().count() ^ std::random_device{}()
+    ));
+    std::shuffle(questions.begin(), questions.end(), qcmRng);
+    for (KnowledgeQuestion& q : questions)
+    {
+        std::vector<std::size_t> order(q.options.size());
+        for (std::size_t idx = 0; idx < order.size(); ++idx) order[idx] = idx;
+        std::shuffle(order.begin(), order.end(), qcmRng);
+        std::vector<std::string> shuffledOpts;
+        int newCorrect = 1;
+        for (std::size_t pos = 0; pos < order.size(); ++pos)
+        {
+            shuffledOpts.push_back(q.options[order[pos]]);
+            if (static_cast<int>(order[pos] + 1) == q.correctChoice) newCorrect = static_cast<int>(pos + 1);
+        }
+        q.options = std::move(shuffledOpts);
+        q.correctChoice = newCorrect;
+    }
 
     int correctAnswers = 0;
 

@@ -31,10 +31,24 @@
 #include <algorithm>
 #include <cctype>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 namespace
 {
+    // Cap per-instance enemy support heals so wave healers never heal infinitely.
+    thread_local std::unordered_map<std::string, int> gWaveMonsterHealUses;
+    constexpr int kMaxWaveMonsterHealsPerCombat = 3;
+
+    bool consumeWaveMonsterHealCharge(const Monster& healer)
+    {
+        if (gWaveMonsterHealUses.size() > 128) gWaveMonsterHealUses.clear();
+        const std::string key = healer.getCombatInstanceId().empty() ? healer.getName() : healer.getCombatInstanceId();
+        int& used = gWaveMonsterHealUses[key];
+        if (used >= kMaxWaveMonsterHealsPerCombat) return false;
+        ++used;
+        return true;
+    }
     // EN: calculateHpPercentage declares or implements a focused behavior used by this module.
     // FR: calculateHpPercentage déclare ou implémente un comportement précis utilisé par ce module.
     int calculateHpPercentage(const Entity& entity)
@@ -233,7 +247,7 @@ namespace
         // Les soigneurs compétents peuvent parfois lancer un vrai soin de groupe. La réserve n'en reçoit
         // qu'un écho de 5-15 %, selon la portée : être hors ligne protège aussi des avantages.
         const int groupHealChance = std::clamp(10 + healer.getLevel() / 4 + (injuredActive >= 2 ? 14 : 0), 10, 42);
-        if (injuredActive >= 2 && random.between(1, 100) <= groupHealChance)
+        if (injuredActive >= 2 && random.between(1, 100) <= groupHealChance && consumeWaveMonsterHealCharge(healer))
         {
             const int healAmount = random.between(16, 28) + std::min(10, healer.getLevel() / 12);
             int activeTouched = 0;
@@ -282,7 +296,7 @@ namespace
         int allyHpPercent = calculateHpPercentage(ally);
         int chance = allyHpPercent <= 35 ? 85 : 45;
 
-        if (random.between(1, 100) > chance)
+        if (random.between(1, 100) > chance || !consumeWaveMonsterHealCharge(healer))
         {
             return false;
         }

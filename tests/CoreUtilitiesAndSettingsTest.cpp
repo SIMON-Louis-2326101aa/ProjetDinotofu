@@ -266,6 +266,18 @@ int main()
         assert(shopLine.find("\033[1;38;5;147mPotion\033[22;97m") != std::string::npos);
         assert(shopLine.find("\033[1;93m250 PC\033[22;97m") != std::string::npos);
 
+        // Verify universal critical hit coloring & distinct time-of-day colors.
+        const std::string critDayLine = TerminalColorizer::colorizeForced(
+            "Coup critique au matin, midi, après-midi, soir et nuit.",
+            TerminalColorContext::General
+        );
+        assert(critDayLine.find("\033[1;38;5;208mCoup critique\033[22;97m") != std::string::npos);
+        assert(critDayLine.find("\033[1;38;5;222mmatin\033[22;97m") != std::string::npos);
+        assert(critDayLine.find("\033[1;93mmidi\033[22;97m") != std::string::npos);
+        assert(critDayLine.find("\033[1;38;5;214maprès-midi\033[22;97m") != std::string::npos);
+        assert(critDayLine.find("\033[1;38;5;176msoir\033[22;97m") != std::string::npos);
+        assert(critDayLine.find("\033[1;38;5;105mnuit\033[22;97m") != std::string::npos);
+
         // Verify silent RuntimeLog input/signal/action hooks + D&D early respec (< lv3) + AskEachShot stance.
         RuntimeLog::recordInput("key", "Up", "test.screen");
         RuntimeLog::recordSignal("Ctrl+D", "test");

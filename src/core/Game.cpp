@@ -72,7 +72,7 @@ namespace
 {
     using namespace GameUiSupport;
 
-    constexpr int UtilityChoiceOutOfCombatMenu = 8;
+    constexpr int UtilityChoiceOutOfCombatMenu = 90;
     constexpr int UtilityChoiceGuardian = 90;
     constexpr int UtilityChoiceInventory = 91;
     constexpr int UtilityChoiceQuickSave = 92;
@@ -1833,10 +1833,10 @@ bool Game::openPostCombatMenu()
 
         screen.addLine("Continuer ramène au Menu de voyage. Monde / ville y reste l'activité des lieux visitables.");
         screen.addOption(0, "Continuer", "Retourner au Menu de voyage.", true, "post_combat.continue", makeUtilityItemData(mainPlayer, "continue", "Continuer", "Retourner au Menu de voyage."));
-        screen.addOption(1, "Menu rapide", "Personnage, saisie libre, options de partie et sauvegarde.", true, "post_combat.quick_menu", makeUtilityItemData(mainPlayer, "menu", "Menu rapide", "Hub constant hors combat."));
-        screen.addOption(2, "Personnage", "Inventaire, compétences, titres, quêtes acceptées, statistiques, équipe et échange.", true, "post_combat.character", makeUtilityItemData(mainPlayer, "menu", "Personnage", "Accès direct au sous-menu personnage."));
-        screen.addOption(3, "Dernier récap détaillé", hasLastCombatRecap ? "Relire le bilan complet avant/après combat." : "Aucun combat récent enregistré dans cette session.", hasLastCombatRecap, "post_combat.last_recap", makeUtilityItemData(mainPlayer, "inspect", "Dernier récap", "Relire le bilan complet avant/après combat.", hasLastCombatRecap ? "Disponible" : "Indisponible"));
-        screen.addOption(4, "Journal bêta", "Voir où trouver le journal de session à envoyer au dev.", true, "post_combat.beta_log", makeUtilityItemData(mainPlayer, "inspect", "Journal bêta", "Chemin du fichier de logs local à envoyer en cas de bug.", "Logs"));
+        screen.addOption(1, "Personnage", "Inventaire, compétences, titres, quêtes acceptées, statistiques, équipe et échange.", true, "post_combat.character", makeUtilityItemData(mainPlayer, "menu", "Personnage", "Accès direct au sous-menu personnage."));
+        screen.addOption(2, "Dernier récap détaillé", hasLastCombatRecap ? "Relire le bilan complet avant/après combat." : "Aucun combat récent enregistré dans cette session.", hasLastCombatRecap, "post_combat.last_recap", makeUtilityItemData(mainPlayer, "inspect", "Dernier récap", "Relire le bilan complet avant/après combat.", hasLastCombatRecap ? "Disponible" : "Indisponible"));
+        screen.addOption(3, "Journal technique / diagnostic", "Voir où trouver le journal technique local.", true, "post_combat.beta_log", makeUtilityItemData(mainPlayer, "inspect", "Journal technique", "Chemin du fichier de logs local.", "Logs"));
+        screen.addOption(UtilityChoiceOutOfCombatMenu, "Menu rapide", "Personnage, saisie libre, options de partie et sauvegarde.", true, "utility.quick_menu", makeUtilityItemData(mainPlayer, "menu", "Menu rapide", "Hub constant hors combat."));
 
         int choice = TerminalInterface::askMenuChoiceFromOptions(
             screen,
@@ -1849,25 +1849,25 @@ bool Game::openPostCombatMenu()
         {
             return true;
         }
-        if (choice == 1)
+        if (choice == UtilityChoiceOutOfCombatMenu)
         {
             openOutOfCombatUtilityMenu(true);
             continue;
         }
-        if (choice == 2)
+        if (choice == 1)
         {
             openQuickCharacterMenu(true);
             continue;
         }
-        if (choice == 3)
+        if (choice == 2)
         {
             displayLastCombatRecap();
             continue;
         }
-        if (choice == 4)
+        if (choice == 3)
         {
             MessageScreen::show(
-                "JOURNAL BÊTA",
+                "JOURNAL TECHNIQUE",
                 "post_combat.beta_log.detail",
                 {
                     "Fichier local à envoyer au dev si un combat, une exploration ou un menu bug :",

@@ -108,11 +108,23 @@ namespace
         lines.push_back("Un personnage supprimé ne retire jamais un titre déjà validé sur ce compte.");
         lines.push_back("Un personnage Altéré ne peut plus enrichir la progression normale du compte ; seule la marque spéciale « On ne dira rien... » fait exception.");
         lines.push_back("");
+        const bool ansi = Console::isAnsiStylingEnabled();
+        auto formatTitleHeader = [ansi](const std::string& prefix, const std::string& titleName, const std::string& suffix) -> std::string {
+            if (!ansi) return prefix + titleName + suffix;
+            return prefix + "\033[1;93m" + titleName + "\033[22;97m" + suffix;
+        };
+        auto formatMutedDetail = [ansi](const std::string& text) -> std::string {
+            if (!ansi) return text;
+            return "\033[38;5;250m" + text + "\033[22;97m";
+        };
+
         lines.push_back("TITRES DÉBLOQUÉS");
+        lines.push_back("");
 
         if (unlocked.empty())
         {
             lines.push_back("- Aucun titre de compte débloqué pour l'instant.");
+            lines.push_back("");
         }
         else
         {
@@ -120,15 +132,19 @@ namespace
             {
                 const std::string date = info.unlockedAt.empty() ? "date historique inconnue" : info.unlockedAt;
                 const std::string character = info.characterName.empty() ? "personnage historique inconnu" : info.characterName;
-                lines.push_back("- [obtenu] " + info.name + " | " + date + " | avec " + character);
-                lines.push_back("  Description : " + TitleCatalog::unlockHintFor(info.name));
-                lines.push_back("  Effet : " + TitleCatalog::effectFor(info.name));
+                const std::string prefix = ansi ? "- \033[1;92m[obtenu]\033[22;97m " : "- [obtenu] ";
+                const std::string meta = " | " + date + " | avec " + character;
+                lines.push_back(formatTitleHeader(prefix, info.name, ansi ? ("\033[38;5;250m" + meta + "\033[22;97m") : meta));
+                lines.push_back(formatMutedDetail("  Description : " + TitleCatalog::unlockHintFor(info.name)));
+                lines.push_back(formatMutedDetail("  Effet : " + TitleCatalog::effectFor(info.name)));
+                lines.push_back("");
             }
         }
 
-        lines.push_back("");
-        lines.push_back("TITRES RESTANTS");
+        int visibleRemainingCount = 0;
+        int hiddenRemainingCount = 0;
         std::map<std::string, int> hiddenByCategory;
+        std::vector<const TitleCatalog::TitleDefinition*> visibleRemainingDefs;
         for (const TitleCatalog::TitleDefinition& definition : TitleCatalog::availableTitleDefinitions())
         {
             if (std::find(unlocked.begin(), unlocked.end(), definition.name) != unlocked.end())
@@ -138,22 +154,44 @@ namespace
 
             if (definition.visibleBeforeUnlock)
             {
-                lines.push_back("- [à obtenir] " + definition.name);
-                lines.push_back("  Description : " + definition.unlockHint);
-                if (!definition.effect.empty()) lines.push_back("  Effet : " + definition.effect);
+                ++visibleRemainingCount;
+                visibleRemainingDefs.push_back(&definition);
             }
             else
             {
-                ++hiddenByCategory[definition.category.empty() ? std::string("Autres") : definition.category];
+                ++hiddenRemainingCount;
+                ++hiddenByCategory[TitleCatalog::primaryCategoryName(definition.category)];
             }
         }
+
+        const int totalRemainingCount = visibleRemainingCount + hiddenRemainingCount;
+        lines.push_back("TITRES RESTANTS À DÉBLOQUER");
+        lines.push_back(
+            "Total des titres restants à débloquer : " + std::to_string(totalRemainingCount)
+            + " (" + std::to_string(visibleRemainingCount) + " visible(s) + " + std::to_string(hiddenRemainingCount) + " caché(s))."
+        );
+        lines.push_back("");
+
+        for (const TitleCatalog::TitleDefinition* definition : visibleRemainingDefs)
+        {
+            const std::string prefix = ansi ? "- \033[38;5;250m[à obtenir]\033[22;97m " : "- [à obtenir] ";
+            lines.push_back(formatTitleHeader(prefix, definition->name, ""));
+            lines.push_back(formatMutedDetail("  Description : " + definition->unlockHint));
+            if (!definition->effect.empty())
+            {
+                lines.push_back(formatMutedDetail("  Effet : " + definition->effect));
+            }
+            lines.push_back("");
+        }
+
         if (!hiddenByCategory.empty())
         {
+            lines.push_back("TITRES CACHÉS RESTANTS PAR CATÉGORIE");
+            lines.push_back("Total : " + std::to_string(hiddenRemainingCount) + " titre(s) caché(s) restant(s) à débloquer.");
             lines.push_back("");
-            lines.push_back("TITRES CACHÉS");
             for (const auto& [category, count] : hiddenByCategory)
             {
-                lines.push_back("- " + category + " : +" + std::to_string(count) + " titre(s) caché(s) ???");
+                lines.push_back("- " + category + " : " + std::to_string(count));
             }
         }
 

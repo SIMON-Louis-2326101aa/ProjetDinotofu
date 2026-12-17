@@ -14,6 +14,7 @@
 #include "interface/menu/quest/QuestPresentationSupport.hpp"
 #include "progression/ActionMasterySystem.hpp"
 #include "progression/DndSystem.hpp"
+#include "quest/ProceduralChallengeAndQuestSystem.hpp"
 
 #include "adventure/flavor/ExplorationBiomeFlavor.hpp"
 #include "adventure/flavor/ExplorationLanguageTrace.hpp"
@@ -1535,10 +1536,77 @@ namespace
             for (std::size_t index = 0; index < challenges.size(); ++index) availableIndexes.push_back(index);
         }
 
-        const std::size_t selectedIndex = availableIndexes[static_cast<std::size_t>(random.between(0, static_cast<int>(availableIndexes.size()) - 1))];
+        // Filtrage anti-répétition renforcé + tirage procédural d'épreuves de réflexion/exploration (50% ou si catalogue déjà vu).
+        std::vector<std::size_t> freshStatic;
+        for (std::size_t idx : availableIndexes)
+        {
+            if (!ProceduralChallengeAndQuestSystem::wasRecentlyAnswered(challenges[idx].id))
+            {
+                freshStatic.push_back(idx);
+            }
+        }
+        const bool useProcedural = freshStatic.empty() || random.between(1, 100) <= 50;
+        if (useProcedural)
+        {
+            const ProceduralReflectionChallenge proc = ProceduralChallengeAndQuestSystem::generateReflectionChallenge(
+                player,
+                "exploration",
+                random
+            );
+            ProceduralChallengeAndQuestSystem::recordAnsweredChallengeSignature(proc.signature);
+            std::vector<std::pair<int, std::string>> procPairs;
+            for (std::size_t k = 0; k < proc.options.size(); ++k)
+            {
+                procPairs.emplace_back(static_cast<int>(k + 1), proc.options[k]);
+            }
+            int choice = askChoiceScreen(
+                proc.title,
+                "exploration.micro_challenge.procedural." + proc.signature,
+                {
+                    "Catégorie : " + proc.category + ".",
+                    "Cette épreuve de réflexion est générée selon ton expédition en cours.",
+                    proc.question
+                },
+                procPairs,
+                1,
+                static_cast<int>(procPairs.size())
+            );
+            Console::clear();
+
+            MicroChallengeResult result;
+            result.success = (choice == proc.correctChoice);
+            result.lines.push_back(result.success ? proc.successLine : proc.failureLine);
+            result.lines.push_back(result.success
+                ? "Bonus : la suite de l'exploration est légèrement mieux préparée."
+                : "Conséquence : rien de dramatique, mais la suite devient un peu moins propre.");
+            return result;
+        }
+
+        const std::size_t selectedIndex = freshStatic[static_cast<std::size_t>(random.between(0, static_cast<int>(freshStatic.size()) - 1))];
         const Challenge& challenge = challenges[selectedIndex];
         player.recordExplorationChallengeKey(challenge.id);
         player.startExplorationSceneCooldown("challenge:" + challenge.id, challenge.cooldownDays);
+        ProceduralChallengeAndQuestSystem::recordAnsweredChallengeSignature(challenge.id);
+
+        // Mélange l'ordre des 3 réponses pour éviter la mémorisation mécanique des numéros.
+        std::vector<std::size_t> optOrder(challenge.options.size());
+        for (std::size_t k = 0; k < optOrder.size(); ++k) optOrder[k] = k;
+        for (std::size_t k = optOrder.size(); k > 1; --k)
+        {
+            const std::size_t j = static_cast<std::size_t>(random.between(0, static_cast<int>(k - 1)));
+            std::swap(optOrder[k - 1], optOrder[j]);
+        }
+        std::vector<std::pair<int, std::string>> shuffledOptions;
+        int shuffledCorrect = challenge.correctChoice;
+        for (std::size_t pos = 0; pos < optOrder.size(); ++pos)
+        {
+            const auto& origPair = challenge.options[optOrder[pos]];
+            shuffledOptions.emplace_back(static_cast<int>(pos + 1), origPair.second);
+            if (origPair.first == challenge.correctChoice)
+            {
+                shuffledCorrect = static_cast<int>(pos + 1);
+            }
+        }
 
         int choice = askChoiceScreen(
             challenge.title,
@@ -1548,14 +1616,14 @@ namespace
                 "Cette épreuve correspond à ce que tu es en train de faire sur le terrain.",
                 challenge.question
             },
-            challenge.options,
+            shuffledOptions,
             1,
-            3
+            static_cast<int>(shuffledOptions.size())
         );
         Console::clear();
 
         MicroChallengeResult result;
-        result.success = choice == challenge.correctChoice;
+        result.success = choice == shuffledCorrect;
         result.lines.push_back(result.success ? challenge.successLine : challenge.failureLine);
         result.lines.push_back(result.success
             ? "Bonus : la suite de l'exploration est légèrement mieux préparée."

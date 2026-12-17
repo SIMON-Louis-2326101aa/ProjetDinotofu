@@ -936,15 +936,34 @@ void Game::choosePlayerAppearance()
     );
     Console::clear();
 
-    MenuScreen presentationScreen("PRÉSENTATION VISUELLE", "character.creation.appearance.presentation");
-    presentationScreen.addSubtitle("Ce choix sert à la description visuelle du personnage. Il n'accorde aucun bonus.");
-    presentationScreen.addOption(1, "Femme", "Filtre visuel féminin.", true, "character.appearance.presentation.female");
-    presentationScreen.addOption(2, "Homme", "Filtre visuel masculin.", true, "character.appearance.presentation.male");
-    presentationScreen.addOption(3, "Non-binaire / autre", "Filtre visuel non-binaire ou personnalisé.", true, "character.appearance.presentation.other");
-    presentationScreen.addOption(4, "Ne pas préciser", "Conserve une présentation neutre dans le registre.", true, "character.appearance.presentation.unspecified");
-    const int presentationChoice = TerminalInterface::askMenuChoiceFromOptions(presentationScreen, "Choisis une présentation visuelle.");
-    selectedVisualPresentation = presentationChoice == 1 ? "Femme" : presentationChoice == 2 ? "Homme" : presentationChoice == 3 ? "Non-binaire / autre" : "Non précisé";
-    Console::clear();
+    std::string forcedPresentation;
+    std::string forcedReason;
+    if (RaceCatalog::forcedVisualPresentation(selectedRace, forcedPresentation, forcedReason))
+    {
+        selectedVisualPresentation = forcedPresentation;
+        MessageScreen::show(
+            "PRÉSENTATION VISUELLE FIXÉE PAR LA RACE",
+            "character.creation.appearance.presentation.forced",
+            {
+                "Race : " + characterRaceToText(selectedRace) + ".",
+                "Présentation appliquée automatiquement : " + selectedVisualPresentation + ".",
+                forcedReason
+            },
+            false
+        );
+    }
+    else
+    {
+        MenuScreen presentationScreen("PRÉSENTATION VISUELLE", "character.creation.appearance.presentation");
+        presentationScreen.addSubtitle("Ce choix sert à la description visuelle du personnage. Il n'accorde aucun bonus.");
+        presentationScreen.addOption(1, "Femme", "Filtre visuel féminin.", true, "character.appearance.presentation.female");
+        presentationScreen.addOption(2, "Homme", "Filtre visuel masculin.", true, "character.appearance.presentation.male");
+        presentationScreen.addOption(3, "Non-binaire / autre", "Filtre visuel non-binaire ou personnalisé.", true, "character.appearance.presentation.other");
+        presentationScreen.addOption(4, "Ne pas préciser", "Conserve une présentation neutre dans le registre.", true, "character.appearance.presentation.unspecified");
+        const int presentationChoice = TerminalInterface::askMenuChoiceFromOptions(presentationScreen, "Choisis une présentation visuelle.");
+        selectedVisualPresentation = presentationChoice == 1 ? "Femme" : presentationChoice == 2 ? "Homme" : presentationChoice == 3 ? "Non-binaire / autre" : "Non précisé";
+        Console::clear();
+    }
 
     MenuScreen variantScreen("MORPHOLOGIE", "character.creation.appearance.variant");
     variantScreen.addSubtitle("La race fixe le gabarit naturel ; cette morphologie ajoute une variation légère à l'intérieur de la race.");
@@ -1040,28 +1059,37 @@ void Game::choosePlayerClass()
             for (std::size_t i = 0; i < classOptions.size(); ++i)
             {
                 const ClassOptionInfo& info = classOptions[i];
+                std::string restrictionReason;
+                const bool restricted = RaceCatalog::isStarterClassRestrictedForRace(selectedRace, info.name, restrictionReason);
                 std::ostringstream hint;
-                hint << info.role
-                     << " | PV " << info.maxHp
-                     << " | Dégâts " << info.minDamage << "-" << info.maxDamage
-                     << " | Critique " << info.criticalDamage
-                     << " | Offense " << classOffenseBand(info)
-                     << " | Survie " << classSurvivalBand(info)
-                     << " | Potions " << info.healingPotionCount << "/" << info.damagePotionCount;
+                if (restricted)
+                {
+                    hint << restrictionReason;
+                }
+                else
+                {
+                    hint << info.role
+                         << " | PV " << info.maxHp
+                         << " | Dégâts " << info.minDamage << "-" << info.maxDamage
+                         << " | Critique " << info.criticalDamage
+                         << " | Offense " << classOffenseBand(info)
+                         << " | Survie " << classSurvivalBand(info)
+                         << " | Potions " << info.healingPotionCount << "/" << info.damagePotionCount;
+                }
 
                 classScreen.addOption(
                     static_cast<int>(i + 1),
                     info.name,
                     hint.str(),
-                    true,
-                    "character.class.select",
+                    !restricted,
+                    restricted ? "character.class.restricted" : "character.class.select",
                     makeCreationItemData(
                         "class",
                         "Création - classe",
-                        "select",
+                        restricted ? "locked" : "select",
                         info.name,
-                        info.role,
-                        "Classe jouable",
+                        restricted ? restrictionReason : info.role,
+                        restricted ? "Verrouillée par la race" : "Classe jouable",
                         "PV " + std::to_string(info.maxHp)
                             + " | Dégâts " + std::to_string(info.minDamage)
                             + "-" + std::to_string(info.maxDamage)

@@ -9,7 +9,7 @@
 
 std::string VersionInfo::currentVersion()
 {
-    return "3.70.03";
+    return "3.71.00";
 }
 
 std::string VersionInfo::recreateRecommendedBeforeVersion()
@@ -19,12 +19,12 @@ std::string VersionInfo::recreateRecommendedBeforeVersion()
 
 std::string VersionInfo::importantSaveUpdateVersion()
 {
-    return "3.70.00";
+    return "3.71.00";
 }
 
 std::string VersionInfo::importantSaveUpdateReason()
 {
-    return "V3.70.00 consolide les 18 maîtrises organiques, le QG de clan paliers 1–5, les traits Origins des 26 races, la coloration TrueColor, la navigation flèches en terminal, les 607 titres (+ Ultime de l'Ultime multi-runs), les interactions quotidiennes (Hestia/foyer/coloc/QG) et les paliers équipe (niv. 15), flirts (niv. 25) et mariage (niv. 30). Le schéma 26 reste compatible, mais ce checkpoint protège les sauvegardes antérieures avant l'adaptation.";
+    return "V3.71.00 rééquilibre le catalogue de classes (Colosse devient l'évolution de Rempart lourd, alias conservé sans perte), introduit les restrictions de 1re classe par race, les présentations forcées de certaines races, le gameplay métier des artisans, les défis/contrats procéduraux et la refonte combat/potions/esquive IA. Le schéma 26 reste compatible, mais ce point de sauvegarde protège les personnages antérieurs avant l'adaptation.";
 }
 
 

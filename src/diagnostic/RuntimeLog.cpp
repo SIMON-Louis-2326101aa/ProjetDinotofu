@@ -227,6 +227,18 @@ bool RuntimeLog::exportAnonymizedDiagnosticReport(
             };
             replaceAll(line, accountNameToScrub, "<compte>");
             replaceAll(line, playerNameToScrub, "<personnage>");
+            // Scrub local filesystem paths and save filenames so usernames/folders never leak.
+            const std::size_t savesPos = line.find("assets/saves");
+            const std::size_t winSavesPos = line.find("assets\\saves");
+            const std::size_t anchor = (savesPos != std::string::npos) ? savesPos : winSavesPos;
+            if (anchor != std::string::npos)
+            {
+                const std::size_t colonPos = line.find("Chemin :");
+                if (colonPos != std::string::npos)
+                {
+                    line = line.substr(0, colonPos) + "Chemin : <dossier_jeu>/assets/saves/<sauvegarde_masquee>.json";
+                }
+            }
             // Never leak hidden titles or secret codes into shared reports.
             if (line.find("TITRE") != std::string::npos && line.find("secret") != std::string::npos)
             {

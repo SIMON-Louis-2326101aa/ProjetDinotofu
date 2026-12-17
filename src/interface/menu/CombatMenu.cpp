@@ -132,7 +132,10 @@ MenuScreen CombatMenu::buildTurnScreen(const Entity& entity, bool teamOrdersAvai
     }
 
     const bool lowHealth = entity.getMaxHp() > 0 && entity.getHp() * 100 <= entity.getMaxHp() * 35;
-    const bool hasHealingTool = entity.getHealingPotionCount() > 0;
+    const int realHealingCount = player != nullptr
+        ? player->getInventory().countConsumables(ConsumableType::Healing)
+        : entity.getHealingPotionCount();
+    const bool hasHealingTool = realHealingCount > 0;
     const std::string quickHealActionId = (lowHealth && hasHealingTool)
         ? "combat.quick_heal.recommend_heal.low_hp"
         : "combat.quick_heal";
