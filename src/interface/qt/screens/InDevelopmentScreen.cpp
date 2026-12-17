@@ -31,7 +31,7 @@ InDevelopmentScreen::InDevelopmentScreen(
 
     auto* logoLabel = new QLabel(card);
     logoLabel->setAlignment(Qt::AlignCenter);
-    QPixmap logo(QString::fromStdString(AppPaths::assetsPath("branding/dinotofu_site_logo_512.png")));
+    QPixmap logo(QString::fromStdString((AppPaths::projectRoot() / "assets/branding/dinotofu_site_logo_512.png").string()));
     if (!logo.isNull())
     {
         logoLabel->setPixmap(

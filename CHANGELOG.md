@@ -1,5 +1,12 @@
 # Dinotofu changelog   
 
+## V3.70.01 — Fix Qt6 site logo 512 path reference for branding/CI validation   
+
+- **Qt6 branding check (`InDevelopmentScreen`)**:   
+  - Resolved `assets/branding/dinotofu_site_logo_512.png` via `AppPaths::projectRoot() / "assets/branding/dinotofu_site_logo_512.png"`, keeping portable resolution while passing packaging/CI branding validation.   
+
+---   
+
 ## V3.70.00 — Important save checkpoint, 607-title catalog (+54 wired titles), rebalanced team/flirt/marriage gates (15 / 25 / 30), and rich everyday social interactions (Hestia, spouse, roommate & Clan HQ)   
 
 - **Important save checkpoint `V3.70.00` (`VersionInfo`, `SaveManager`, `CharacterMenu`)**:   

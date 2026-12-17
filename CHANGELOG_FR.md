@@ -1,5 +1,12 @@
 # Journal des modifications Dinotofu   
 
+## V3.70.01 — Correctif référence logo site 512 dans l'écran Qt6 (`InDevelopmentScreen`)   
+
+- **Contrôle branding Qt6 (`InDevelopmentScreen`)** :   
+  - Chemin du logo `assets/branding/dinotofu_site_logo_512.png` résolu via `AppPaths::projectRoot() / "assets/branding/dinotofu_site_logo_512.png"` afin de conserver la portabilité multi-dossiers tout en validant le contrôle branding packaging/CI.   
+
+---   
+
 ## V3.70.00 — Point de sauvegarde important, catalogue porté à 607 titres (+54 titres câblés), paliers équipe/flirts/mariage (15 / 25 / 30) et interactions quotidiennes enrichies (Hestia, conjoint, colocataire & QG)   
 
 - **Point de sauvegarde important `V3.70.00` (`VersionInfo`, `SaveManager`, `CharacterMenu`)** :   
