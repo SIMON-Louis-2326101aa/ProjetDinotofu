@@ -1,13 +1,17 @@
 // EN: EndToEndProgressionAndSaveIntegrityTest.cpp validates P0.2 (1-15-30-50 progression), P0.3 (long-session save/load diff), P0.5 (anti-exploit economy), P1.2 (12 localized quest chains), and P2.1 (anonymized diagnostic report).
 // FR: EndToEndProgressionAndSaveIntegrityTest.cpp valide P0.2 (parcours 1-15-30-50), P0.3 (intégrité save/load longue durée), P0.5 (anti-exploit économique), P1.2 (12 chaînes de quêtes locales) et P2.1 (rapport diagnostic anonymisé).
 
+#include "boss/BossCatalog.hpp"
 #include "character/RaceCatalog.hpp"
 #include "character/RandomCharacterGenerator.hpp"
 #include "class_system/ClassCatalog.hpp"
 #include "class_system/ClassPowerPackSystem.hpp"
+#include "combat/CombatResumeSystem.hpp"
+#include "combat/EnemyCombatQueue.hpp"
 #include "combat/action/CombatPotion.hpp"
 #include "combat/ai/CombatAI.hpp"
 #include "combat/group/AdventurerRecruitPoolSystem.hpp"
+#include "core/Console.hpp"
 #include "core/Random.hpp"
 #include "diagnostic/RuntimeLog.hpp"
 #include "economy/shop/ShopCatalog.hpp"
@@ -232,7 +236,7 @@ int main()
         RuntimeLog::recordAction("e2e_test", "Action de E2E_Voyageur sur compte e2e_secret_acct");
         std::string reportPath;
         assert(RuntimeLog::exportAnonymizedDiagnosticReport(
-            "3.71.00",
+            "3.71.01",
             "Test E2E",
             hero.getLevel(),
             hero.getCurrentCityId(),
@@ -375,6 +379,99 @@ int main()
         const auto cRes1 = ProceduralChallengeAndQuestSystem::resolveContract(smith, contracts[0], true);
         assert(cRes1.completed && cRes1.bonusEarned && cRes1.copperReward > 0);
         assert(!ProceduralChallengeAndQuestSystem::resolveContract(smith, contracts[0], true).completed); // no duplicate
+
+        // Anti-force-quit combat resume system: preserves exact state on interrupt/crash, clears on normal finish
+        const std::string resumeAccount = "anti_quit_test_acct";
+        Player ironHero("MortelTest", ClassCatalog::createClassByName("Chevalier"));
+        ironHero.takeDamage(ironHero.getMaxHp() / 2);
+        const int damagedPlayerHp = ironHero.getHp();
+        CombatResumeSystem::setActiveSession(
+            resumeAccount,
+            ironHero.getName(),
+            DifficultyMode::Hard,
+            DeathRuleMode::Definitive,
+            true
+        );
+
+        // 1) Simulated force-quit / Ctrl+C during PvE wave keeps exact snapshot & synced player HP
+        bool caughtInterrupt = false;
+        try
+        {
+            CombatResumeSystem::CombatLockGuard guard;
+            assert(Console::isActiveCombatLocked());
+            EnemyCombatQueue wave;
+            Monster wolf("Loup alpha", "Bête", Race::Bete, 6, 120, 8, 15, 22, 1, 0, false, true);
+            wolf.takeDamage(55); // 65 HP left
+            wave.addWaitingEnemy(wolf);
+            wave.initializeFrontLine();
+            assert(CombatResumeSystem::saveWaveCheckpoint(
+                ironHero, wave, 4, ironHero.getMaxHp(), PendingCombatKind::PveWave, "Test vague"
+            ));
+            throw Console::ExitRequested();
+        }
+        catch (const Console::ExitRequested&)
+        {
+            caughtInterrupt = true;
+        }
+        assert(caughtInterrupt);
+        assert(!Console::isActiveCombatLocked());
+        assert(CombatResumeSystem::hasPendingCombat(resumeAccount, ironHero.getName()));
+
+        PendingCombatSnapshot loadedWave;
+        assert(CombatResumeSystem::loadPendingCombat(resumeAccount, ironHero.getName(), loadedWave));
+        assert(loadedWave.kind == PendingCombatKind::PveWave);
+        assert(loadedWave.turnCount == 4);
+        assert(loadedWave.enemies.size() == 1);
+        assert(loadedWave.enemies[0].hp == 65);
+        EnemyCombatQueue rebuiltQueue = CombatResumeSystem::rebuildQueueFromSnapshot(loadedWave);
+        assert(rebuiltQueue.getActiveEnemyCount() == 1);
+        assert(rebuiltQueue.getActiveEnemy(0).getHp() == 65);
+
+        // Verify player's damaged HP was also synced to disk so reload cannot heal them
+        Player reloadedIronHero;
+        DifficultyMode loadedDiff = DifficultyMode::Normal;
+        DeathRuleMode loadedRule = DeathRuleMode::NonDefinitive;
+        const auto resumeSummaries = SaveManager::listPlayableCharacters(resumeAccount);
+        assert(!resumeSummaries.empty());
+        assert(SaveManager::loadPlayerSnapshot(resumeSummaries.front(), reloadedIronHero, loadedDiff, loadedRule));
+        assert(reloadedIronHero.getHp() == damagedPlayerHp);
+        assert(loadedRule == DeathRuleMode::Definitive);
+
+        // 2) Boss checkpoint round-trip
+        Boss boss = BossCatalog::createBoss(1);
+        boss.takeDamage(boss.getMaxHp() / 3);
+        const int bossExpectedHp = boss.getHp();
+        assert(CombatResumeSystem::saveBossCheckpoint(ironHero, boss, 7));
+        PendingCombatSnapshot loadedBoss;
+        assert(CombatResumeSystem::loadPendingCombat(resumeAccount, ironHero.getName(), loadedBoss));
+        assert(loadedBoss.kind == PendingCombatKind::BossSolo);
+        assert(loadedBoss.bossId == 1);
+        assert(loadedBoss.bossHp == bossExpectedHp);
+        Boss rebuiltBoss = CombatResumeSystem::rebuildBossFromSnapshot(loadedBoss);
+        assert(rebuiltBoss.getHp() == bossExpectedHp);
+
+        // 3) PvP AI checkpoint round-trip
+        Player aiFoe("DuelisteIA", ClassCatalog::createClassByName("Infirmier de guilde"));
+        aiFoe.takeDamage(40);
+        const int aiExpectedHp = aiFoe.getHp();
+        assert(CombatResumeSystem::saveAiDuelCheckpoint(ironHero, aiFoe, 3));
+        PendingCombatSnapshot loadedAi;
+        assert(CombatResumeSystem::loadPendingCombat(resumeAccount, ironHero.getName(), loadedAi));
+        assert(loadedAi.kind == PendingCombatKind::PvpAi);
+        assert(loadedAi.aiHp == aiExpectedHp);
+        Player rebuiltAi = CombatResumeSystem::rebuildAiOpponentFromSnapshot(loadedAi);
+        assert(rebuiltAi.getHp() == aiExpectedHp);
+
+        // 4) Normal combat exit clears pending combat automatically
+        {
+            CombatResumeSystem::CombatLockGuard normalGuard;
+            assert(Console::isActiveCombatLocked());
+        }
+        assert(!Console::isActiveCombatLocked());
+        assert(!CombatResumeSystem::hasPendingCombat(resumeAccount, ironHero.getName()));
+
+        CombatResumeSystem::clearActiveSession();
+        SaveManager::deleteAccountAndLinkedCharacters(resumeAccount);
     }
 
     std::filesystem::remove_all(tempRoot, ec);

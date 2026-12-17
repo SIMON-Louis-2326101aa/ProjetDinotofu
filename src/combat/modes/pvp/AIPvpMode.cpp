@@ -5,6 +5,7 @@
 
 #include "combat/modes/pvp/AIPvpMode.hpp"
 
+#include "combat/CombatResumeSystem.hpp"
 #include "combat/TurnManager.hpp"
 #include "combat/ai/CombatAI.hpp"
 #include "combat/group/CombatGroupBuilder.hpp"
@@ -629,6 +630,32 @@ void AIPvpMode::run(Player& player1, Random& random)
 
     Console::pauseSeconds(2);
 
+    runWithOpponent(player1, ai, random, 0);
+}
+
+void AIPvpMode::resumePendingDuel(
+    Player& player1,
+    Random& random,
+    const PendingCombatSnapshot& snapshot
+)
+{
+    if (snapshot.aiClassName.empty())
+    {
+        CombatResumeSystem::clearPendingCombatForActiveSession();
+        return;
+    }
+
+    Player ai = CombatResumeSystem::rebuildAiOpponentFromSnapshot(snapshot);
+    runWithOpponent(player1, ai, random, snapshot.turnCount);
+}
+
+void AIPvpMode::runWithOpponent(
+    Player& player1,
+    Player& ai,
+    Random& random,
+    int startingTurnCount
+)
+{
     const int playerInitialHp = player1.getHp();
 
     std::vector<Summon> playerSummons = SummonCombatSystem::createInitialSummonsFor(player1);
@@ -679,8 +706,12 @@ void AIPvpMode::run(Player& player1, Random& random)
         false
     );
 
+    int duelTurnCount = std::max(0, startingTurnCount);
+    CombatResumeSystem::CombatLockGuard combatResumeLock;
+
     while (!player1.isDead() && !ai.isDead())
     {
+        CombatResumeSystem::saveAiDuelCheckpoint(player1, ai, duelTurnCount);
         bool turnFinished = false;
 
         if (turn == 1)
@@ -707,6 +738,7 @@ void AIPvpMode::run(Player& player1, Random& random)
                 }
 
                 turn = 2;
+                ++duelTurnCount;
             }
         }
         else

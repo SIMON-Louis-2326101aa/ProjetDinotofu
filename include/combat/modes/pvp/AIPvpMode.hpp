@@ -6,6 +6,7 @@
 #ifndef INCLUDE_COMBAT_MODES_PVP_AIPVPMODE_HPP
 #define INCLUDE_COMBAT_MODES_PVP_AIPVPMODE_HPP
 
+#include "combat/CombatResumeSystem.hpp"
 #include "entity/Player.hpp"
 #include "core/Random.hpp"
 
@@ -15,10 +16,22 @@ private:
     static constexpr int POTION_HEAL_AMOUNT = 55;
     static constexpr int POTION_DAMAGE_BONUS = 25;
 
+    static void runWithOpponent(
+        Player& player1,
+        Player& ai,
+        Random& random,
+        int startingTurnCount = 0
+    );
+
 public:
     // EN: run declares or implements a focused behavior used by this module.
     // FR: run déclare ou implémente un comportement précis utilisé par ce module.
     static void run(Player& player1, Random& random);
+    static void resumePendingDuel(
+        Player& player1,
+        Random& random,
+        const PendingCombatSnapshot& snapshot
+    );
 };
 
 #endif

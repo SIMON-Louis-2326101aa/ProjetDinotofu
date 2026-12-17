@@ -6,6 +6,7 @@
 #ifndef INCLUDE_COMBAT_MODES_PVE_MONSTERPVEMODE_HPP
 #define INCLUDE_COMBAT_MODES_PVE_MONSTERPVEMODE_HPP
 
+#include "combat/CombatResumeSystem.hpp"
 #include "core/Random.hpp"
 #include "entity/Player.hpp"
 #include "entity/Monster.hpp"
@@ -41,7 +42,17 @@ public:
         bool friendlyTrial = false,
         bool municipalGuardSupport = false,
         int authorityRewardPercent = 100,
-        int authorizedLootPercent = 100
+        int authorizedLootPercent = 100,
+        int startingTurnCount = 0,
+        PendingCombatKind checkpointKind = PendingCombatKind::PveExploration
+    );
+
+    static bool resumePendingWave(
+        Player& player,
+        Random& random,
+        DifficultyMode difficulty,
+        DeathRuleMode deathRule,
+        const PendingCombatSnapshot& snapshot
     );
 };
 

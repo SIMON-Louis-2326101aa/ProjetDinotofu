@@ -12,9 +12,12 @@
 #include "core/ExchangeTransferSystem.hpp"
 #include "class_system/ClassCatalog.hpp"
 #include "combat/Combat.hpp"
+#include "combat/CombatResumeSystem.hpp"
 #include "combat/ally/RecruitedAllyCombatRoster.hpp"
 #include "combat/system/CombatClassSystem.hpp"
+#include "combat/modes/boss/BossPveMode.hpp"
 #include "combat/modes/pve/MonsterPveMode.hpp"
+#include "combat/modes/pvp/AIPvpMode.hpp"
 #include "boss/BossCatalog.hpp"
 #include "entity/Monster.hpp"
 #include "character/RaceCatalog.hpp"
@@ -563,7 +566,102 @@ void Game::run()
         }
         LegacyAndScarSystem::syncLocalTombRumorsForCity(mainPlayer, accountName);
 
+        CombatResumeSystem::setActiveSession(
+            accountName,
+            mainPlayer.getName(),
+            selectedDifficulty,
+            selectedDeathRule,
+            !ephemeralSandboxSession
+        );
+
         bool sessionOpen = true;
+
+        if (!ephemeralSandboxSession && CombatResumeSystem::hasPendingCombat(accountName, mainPlayer.getName()))
+        {
+            PendingCombatSnapshot pending;
+            if (CombatResumeSystem::loadPendingCombat(accountName, mainPlayer.getName(), pending))
+            {
+                std::vector<std::string> resumeLines = {
+                    "La session précédente a été fermée en plein combat.",
+                    "Règle anti-fermeture forcée : impossible d'échapper à un affrontement en quittant le terminal.",
+                    "Affrontement : " + CombatResumeSystem::describeKind(pending.kind)
+                        + (pending.title.empty() ? "" : (" — " + pending.title)),
+                    "Tour atteint : " + std::to_string(pending.turnCount + 1)
+                        + " | Tes PV restaurés : " + std::to_string(mainPlayer.getHp())
+                        + "/" + std::to_string(mainPlayer.getMaxHp())
+                };
+                if (pending.kind == PendingCombatKind::BossSolo)
+                {
+                    resumeLines.push_back(
+                        "Boss restant : " + std::to_string(pending.bossHp)
+                        + "/" + std::to_string(pending.bossMaxHp) + " PV."
+                    );
+                }
+                else if (pending.kind == PendingCombatKind::PvpAi)
+                {
+                    resumeLines.push_back(
+                        "Adversaire : " + pending.aiName + " (" + pending.aiClassName + ") — "
+                        + std::to_string(pending.aiHp) + "/" + std::to_string(pending.aiMaxHp) + " PV."
+                    );
+                }
+                else
+                {
+                    resumeLines.push_back(
+                        "Ennemis encore debout : " + std::to_string(pending.enemies.size()) + "."
+                    );
+                }
+                resumeLines.push_back("Le combat reprend exactement où il s'est figé.");
+
+                MessageScreen::show("COMBAT INTERROMPU — REPRISE FORCÉE", "combat.resume.forced", resumeLines);
+                Console::useCombatTheme();
+                Console::clear();
+
+                try
+                {
+                    Random resumeRandom;
+                    if (pending.kind == PendingCombatKind::BossSolo)
+                    {
+                        BossPveMode::resumePendingBoss(
+                            mainPlayer,
+                            resumeRandom,
+                            selectedDifficulty,
+                            selectedDeathRule,
+                            pending
+                        );
+                    }
+                    else if (pending.kind == PendingCombatKind::PvpAi)
+                    {
+                        AIPvpMode::resumePendingDuel(mainPlayer, resumeRandom, pending);
+                    }
+                    else
+                    {
+                        MonsterPveMode::resumePendingWave(
+                            mainPlayer,
+                            resumeRandom,
+                            selectedDifficulty,
+                            selectedDeathRule,
+                            pending
+                        );
+                    }
+                    Console::useNormalTheme();
+                    saveCurrentProgress("Résolution d'un combat repris");
+                }
+                catch (const Console::ExitRequested&)
+                {
+                    Console::useNormalTheme();
+                    if (!accountName.empty() && !mainPlayer.getName().empty())
+                    {
+                        saveCurrentProgress("Sortie demandée pendant combat repris");
+                    }
+                    sessionOpen = false;
+                }
+            }
+            else
+            {
+                CombatResumeSystem::clearPendingCombat(accountName, mainPlayer.getName());
+            }
+        }
+
         while (sessionOpen)
         {
             try
@@ -639,6 +737,8 @@ void Game::run()
                 sessionOpen = false;
             }
         }
+
+        CombatResumeSystem::clearActiveSession();
     }
 }
 

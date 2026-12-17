@@ -4,6 +4,7 @@
 // FR: Les helpers de rencontre, la tactique/techniques des recrues et les routines d'après-combat/infirmerie sont séparés dans leurs modules dédiés.
 
 #include "combat/modes/pve/MonsterPveMode.hpp"
+#include "combat/CombatResumeSystem.hpp"
 #include "combat/modes/pve/PveEncounterHelpers.hpp"
 #include "combat/modes/pve/PveRecruitedAllyTacticsSupport.hpp"
 #include "combat/modes/pve/PveRecruitedAllyAftermathSupport.hpp"
@@ -1905,8 +1906,18 @@ void MonsterPveMode::run(
         }
     }
 
+    CombatResumeSystem::CombatLockGuard combatResumeLock;
+
     while (!player.isDead() && wave.hasEnemiesLeft() && !escapeSucceeded)
     {
+        CombatResumeSystem::saveWaveCheckpoint(
+            player,
+            wave,
+            combatTurnCount,
+            initialPlayerHp,
+            PendingCombatKind::PveWave,
+            "Combat PvE (vague)"
+        );
         int aliveAlliesForTurn = 0;
         for (const auto& ally : recruitedAllies)
         {
@@ -2369,7 +2380,9 @@ bool MonsterPveMode::runExplorationWave(
     bool friendlyTrial,
     bool municipalGuardSupport,
     int authorityRewardPercent,
-    int authorizedLootPercent
+    int authorizedLootPercent,
+    int startingTurnCount,
+    PendingCombatKind checkpointKind
 )
 {
     player.resetEscapeOpeningProgress();
@@ -2467,7 +2480,7 @@ bool MonsterPveMode::runExplorationWave(
 
     bool escapeSucceeded = false;
     int initialPlayerHp = player.getHp();
-    int combatTurnCount = 0;
+    int combatTurnCount = std::max(0, startingTurnCount);
     player.beginChallengeCombatTracking();
 
     const bool playerStartsEmployerExplorationInReserve = employerMissionTeam
@@ -2484,8 +2497,22 @@ bool MonsterPveMode::runExplorationWave(
         }
     }
 
+    CombatResumeSystem::CombatLockGuard combatResumeLock;
+
     while (!player.isDead() && wave.hasEnemiesLeft() && !escapeSucceeded)
     {
+        CombatResumeSystem::saveWaveCheckpoint(
+            player,
+            wave,
+            combatTurnCount,
+            initialPlayerHp,
+            checkpointKind,
+            title,
+            friendlyTrial,
+            municipalGuardSupport,
+            authorityRewardPercent,
+            authorizedLootPercent
+        );
         int aliveAlliesForTurn = 0;
         for (const auto& ally : recruitedAllies)
         {
@@ -2979,4 +3006,48 @@ bool MonsterPveMode::runExplorationWave(
     }
 
     return true;
+}
+
+bool MonsterPveMode::resumePendingWave(
+    Player& player,
+    Random& random,
+    DifficultyMode difficulty,
+    DeathRuleMode deathRule,
+    const PendingCombatSnapshot& snapshot
+)
+{
+    EnemyCombatQueue rebuilt = CombatResumeSystem::rebuildQueueFromSnapshot(snapshot);
+    std::vector<Monster> monsters;
+    for (int i = 0; i < rebuilt.getActiveEnemyCount(); ++i)
+    {
+        monsters.push_back(rebuilt.getActiveEnemy(i));
+    }
+    for (int i = 0; i < rebuilt.getWaitingEnemyCount(); ++i)
+    {
+        monsters.push_back(rebuilt.getWaitingEnemy(i));
+    }
+    if (monsters.empty())
+    {
+        CombatResumeSystem::clearPendingCombatForActiveSession();
+        return true;
+    }
+
+    const std::string resumeTitle = snapshot.title.empty()
+        ? "Reprise forcée — Combat PvE interrompu"
+        : ("Reprise forcée : " + snapshot.title);
+
+    return runExplorationWave(
+        player,
+        random,
+        difficulty,
+        deathRule,
+        monsters,
+        resumeTitle,
+        snapshot.friendlyTrial,
+        snapshot.municipalGuardSupport,
+        snapshot.authorityRewardPercent,
+        snapshot.authorizedLootPercent,
+        snapshot.turnCount,
+        snapshot.kind
+    );
 }

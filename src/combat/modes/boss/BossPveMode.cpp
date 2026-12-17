@@ -4,6 +4,7 @@
 // FR: Les règles spéciales, conséquences, menus de sélection et helpers coop sont séparés dans BossPveRulesAndConsequences et BossPveCoopSupport.
 
 #include "combat/modes/boss/BossPveMode.hpp"
+#include "combat/CombatResumeSystem.hpp"
 #include "combat/modes/boss/BossPveRulesAndConsequences.hpp"
 #include "combat/modes/boss/BossPveCoopSupport.hpp"
 #include "combat/death/PlayerDeathResolver.hpp"
@@ -532,6 +533,36 @@ void BossPveMode::run(
     }
 
     Boss boss = BossCatalog::createBoss(bossChoice);
+    runWithBossInstance(player1, boss, random, difficulty, deathRule, 0);
+}
+
+void BossPveMode::resumePendingBoss(
+    Player& player1,
+    Random& random,
+    DifficultyMode difficulty,
+    DeathRuleMode deathRule,
+    const PendingCombatSnapshot& snapshot
+)
+{
+    if (snapshot.bossId <= 0)
+    {
+        CombatResumeSystem::clearPendingCombatForActiveSession();
+        return;
+    }
+
+    Boss boss = CombatResumeSystem::rebuildBossFromSnapshot(snapshot);
+    runWithBossInstance(player1, boss, random, difficulty, deathRule, snapshot.turnCount);
+}
+
+void BossPveMode::runWithBossInstance(
+    Player& player1,
+    Boss& boss,
+    Random& random,
+    DifficultyMode difficulty,
+    DeathRuleMode deathRule,
+    int startingTurnCount
+)
+{
     const bool employerMissionAvailableForBoss = TeamEmploymentSystem::hasActiveContract(player1)
         && TeamEmploymentMissionSystem::hasOpenEmployerMission(player1);
 
@@ -708,7 +739,7 @@ void BossPveMode::run(
 
     int playerMaxHpBeforeBossFight = player1.getMaxHp();
     int playerHpBeforeBossFight = player1.getHp();
-    int bossCombatTurnCount = 0;
+    int bossCombatTurnCount = std::max(0, startingTurnCount);
     bool hitogamiAlreadyRevived = false;
     bool fireFlightCheatPurgeAt75Done = false;
     int fireFlightMortalRuleBossTurnsRemaining = 0;
@@ -809,9 +840,11 @@ void BossPveMode::run(
 
     player1.beginChallengeCombatTracking();
     ObservedCombatMemory bossObservedMemory;
+    CombatResumeSystem::CombatLockGuard combatResumeLock;
 
     while (!player1.isDead() && !boss.isDead())
     {
+        CombatResumeSystem::saveBossCheckpoint(player1, boss, bossCombatTurnCount);
         int aliveAlliesForTurn = 0;
         for (const auto& ally : recruitedAllies)
         {

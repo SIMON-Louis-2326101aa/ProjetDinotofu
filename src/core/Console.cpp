@@ -131,7 +131,17 @@ namespace
         resetStdinErrorState();
         RuntimeLog::recordSignal(triggerLabel, "Demande de confirmation d'interruption");
 
-        std::cout << "\n\n[" << triggerLabel << "] Interruption détectée. Quitter Dinotofu ? (o/N) : " << std::flush;
+        if (Console::isActiveCombatLocked())
+        {
+            std::cout << "\n\n[" << triggerLabel << "] COMBAT EN COURS — Anti-fermeture forcée actif :\n"
+                      << "L'état exact du combat est déjà enregistré (PV, ennemis, ressources).\n"
+                      << "Si tu quittes maintenant, le combat reprendra exactement au même point au prochain chargement.\n"
+                      << "Quitter quand même Dinotofu ? (o/N) : " << std::flush;
+        }
+        else
+        {
+            std::cout << "\n\n[" << triggerLabel << "] Interruption détectée. Quitter Dinotofu ? (o/N) : " << std::flush;
+        }
 
         int consecutivePromptEofs = 0;
         while (true)
@@ -857,6 +867,18 @@ void Console::requestInterruptForTest()
 void Console::clearInterruptForTest()
 {
     pendingInterruptFlag = 0;
+}
+
+bool activeCombatLocked = false;
+
+void Console::setActiveCombatLock(bool locked)
+{
+    activeCombatLocked = locked;
+}
+
+bool Console::isActiveCombatLocked()
+{
+    return activeCombatLocked;
 }
 
 bool ansiColorUserEnabled = true;

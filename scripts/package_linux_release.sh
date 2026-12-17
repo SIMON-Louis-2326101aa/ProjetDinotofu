@@ -64,6 +64,17 @@ fi
 make clean >/dev/null 2>&1 || true
 make -j"$(nproc 2>/dev/null || echo 2)" TARGET_ARCH="${TARGET_ARCH:-x86-64}" OPT_LEVEL="${OPT_LEVEL:--O2}" LDFLAGS="-static-libstdc++ -static-libgcc -s ${FAST_LD_FLAG}"
 
+GUI_BUILT="false"
+if command -v pkg-config >/dev/null 2>&1 && pkg-config --exists Qt6Widgets 2>/dev/null; then
+    echo "==> Qt6Widgets detecte : compilation de l'interface graphique DinotofuGUI..."
+    make -j"$(nproc 2>/dev/null || echo 2)" gui TARGET_ARCH="${TARGET_ARCH:-x86-64}" OPT_LEVEL="${OPT_LEVEL:--O2}" LDFLAGS="-s ${FAST_LD_FLAG}"
+    if [[ -x "output/DinotofuGUI" ]]; then
+        GUI_BUILT="true"
+    fi
+else
+    echo "==> Qt6Widgets non detecte : packaging terminal seul (installe qt6-base-dev pour embarquer DinotofuGUI)."
+fi
+
 # -----------------------------------------------------------------------------
 # Technical game payload. The historical Dinotofu-<OS>-v* prefix is preserved for old launcher/updater wildcard compatibility; the visible suffix marks it as technical.
 # -----------------------------------------------------------------------------
@@ -81,6 +92,13 @@ write_installer_config_json "${STAGING_DIR}/dinotofu-installer.config.json"
 cp output/Dinotofu "${STAGING_DIR}/Dinotofu"
 if command -v strip >/dev/null 2>&1; then
     strip --strip-all "${STAGING_DIR}/Dinotofu" 2>/dev/null || true
+fi
+if [[ "${GUI_BUILT}" == "true" ]]; then
+    cp output/DinotofuGUI "${STAGING_DIR}/DinotofuGUI"
+    if command -v strip >/dev/null 2>&1; then
+        strip --strip-all "${STAGING_DIR}/DinotofuGUI" 2>/dev/null || true
+    fi
+    chmod +x "${STAGING_DIR}/DinotofuGUI" || true
 fi
 echo "${VERSION}" > "${STAGING_DIR}/version.txt"
 chmod +x "${STAGING_DIR}/Dinotofu" "${STAGING_DIR}/Installer-Dinotofu.sh" "${STAGING_DIR}/DinotofuLauncher.sh" "${STAGING_DIR}/Lancer-Dinotofu.sh" "${STAGING_DIR}/Lancer-Dinotofu-Terminal.sh" || true

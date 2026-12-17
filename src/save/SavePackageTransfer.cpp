@@ -165,7 +165,8 @@ bool SaveManager::deleteAccountAndLinkedCharacters(const std::string& accountNam
         SAVE_ROOT + "/characters/playable",
         SAVE_ROOT + "/characters/dead",
         SAVE_ROOT + "/bestiary",
-        SAVE_ROOT + "/materials"
+        SAVE_ROOT + "/materials",
+        SAVE_ROOT + "/active_combats"
     };
 
     try

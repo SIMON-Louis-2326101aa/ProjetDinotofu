@@ -6,6 +6,8 @@
 #ifndef INCLUDE_COMBAT_MODES_BOSS_BOSSPVEMODE_HPP
 #define INCLUDE_COMBAT_MODES_BOSS_BOSSPVEMODE_HPP
 
+#include "combat/CombatResumeSystem.hpp"
+#include "entity/Boss.hpp"
 #include "entity/Player.hpp"
 #include "core/Random.hpp"
 #include "progression/DifficultyMode.hpp"
@@ -18,12 +20,29 @@ private:
     static constexpr int BOSS_POTION_HEAL_AMOUNT = 75;
     static constexpr int BOSS_POTION_DAMAGE_BONUS = 45;
 
+    static void runWithBossInstance(
+        Player& player1,
+        Boss& boss,
+        Random& random,
+        DifficultyMode difficulty,
+        DeathRuleMode deathRule,
+        int startingTurnCount = 0
+    );
+
 public:
     static void run(
         Player& player1,
         Random& random,
         DifficultyMode difficulty,
         DeathRuleMode deathRule
+    );
+
+    static void resumePendingBoss(
+        Player& player1,
+        Random& random,
+        DifficultyMode difficulty,
+        DeathRuleMode deathRule,
+        const PendingCombatSnapshot& snapshot
     );
 
     static void runTeam(

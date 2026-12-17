@@ -32,7 +32,20 @@ PACKAGE_PATH="${PACKAGE_DIR}/Dinotofu-Windows-v${VERSION}-TECHNICAL-PAYLOAD.zip"
 INSTALLER_STAGING_DIR="${PACKAGE_DIR}/INSTALLER-DINOTOFU-WINDOWS-v${VERSION}"
 INSTALLER_PACKAGE_PATH="${PACKAGE_DIR}/INSTALLER-DINOTOFU-WINDOWS-v${VERSION}.zip"
 
-CROSS_CXX="${CXX:-x86_64-w64-mingw32-g++}"
+IS_WINDOWS_HOST="false"
+case "$(uname -s 2>/dev/null || true)" in
+    MINGW*|MSYS*|CYGWIN*) IS_WINDOWS_HOST="true" ;;
+esac
+
+if [[ -z "${CXX:-}" ]]; then
+    if [[ "${IS_WINDOWS_HOST}" == "true" ]] && command -v g++ >/dev/null 2>&1; then
+        CROSS_CXX="g++"
+    else
+        CROSS_CXX="x86_64-w64-mingw32-g++"
+    fi
+else
+    CROSS_CXX="${CXX}"
+fi
 
 write_installer_config_json() {
     local target_file="$1"
@@ -64,15 +77,38 @@ if ! command -v "${CROSS_CXX}" >/dev/null 2>&1; then
 fi
 
 CXX_STD_FLAG="$(bash ./scripts/detect_cpp23_flag.sh "$CROSS_CXX")"
+MAKE_CXX="${CROSS_CXX}"
+if command -v ccache >/dev/null 2>&1; then
+    MAKE_CXX="ccache ${CROSS_CXX}"
+fi
 
 make clean >/dev/null 2>&1 || true
 make -j"$(nproc 2>/dev/null || echo 2)" \
-    CXX="${CROSS_CXX}" \
+    CXX="${MAKE_CXX}" \
     APP_NAME="Dinotofu.exe" \
     TARGET_ARCH="${TARGET_ARCH:-x86-64}" \
     OPT_LEVEL="${OPT_LEVEL:--O2}" \
     CXXFLAGS="${CXX_STD_FLAG} ${OPT_LEVEL:--O2} -march=${TARGET_ARCH:-x86-64} -pipe -Wall -Wextra -Iinclude -MMD -MP -finput-charset=UTF-8 -fexec-charset=UTF-8" \
     LDFLAGS="-s -static -static-libgcc -static-libstdc++"
+
+GUI_BUILT="false"
+if [[ "${IS_WINDOWS_HOST}" == "true" ]] && command -v pkg-config >/dev/null 2>&1 && pkg-config --exists Qt6Widgets 2>/dev/null; then
+    echo "==> Qt6Widgets Windows detecte : compilation de DinotofuGUI.exe..."
+    make -j"$(nproc 2>/dev/null || echo 2)" \
+        gui \
+        CXX="${MAKE_CXX}" \
+        GUI_APP_NAME="DinotofuGUI.exe" \
+        TARGET_ARCH="${TARGET_ARCH:-x86-64}" \
+        OPT_LEVEL="${OPT_LEVEL:--O2}" \
+        CXXFLAGS="${CXX_STD_FLAG} ${OPT_LEVEL:--O2} -march=${TARGET_ARCH:-x86-64} -pipe -Wall -Wextra -Iinclude -MMD -MP -finput-charset=UTF-8 -fexec-charset=UTF-8" \
+        LDFLAGS="-s" \
+        GUI_LDFLAGS="-mwindows"
+    if [[ -f "output/DinotofuGUI.exe" ]]; then
+        GUI_BUILT="true"
+    fi
+else
+    echo "==> Compilation cross-Linux ou Qt6 Windows absent : packaging Dinotofu.exe seul."
+fi
 
 # -----------------------------------------------------------------------------
 # Technical game payload. The historical Dinotofu-<OS>-v* prefix is preserved for old launcher/updater wildcard compatibility; the visible suffix marks it as technical.
@@ -89,6 +125,36 @@ if command -v "${local_strip}" >/dev/null 2>&1; then
     "${local_strip}" --strip-all "${STAGING_DIR}/Dinotofu.exe" 2>/dev/null || true
 elif command -v strip >/dev/null 2>&1; then
     strip --strip-all "${STAGING_DIR}/Dinotofu.exe" 2>/dev/null || true
+fi
+if [[ "${GUI_BUILT}" == "true" ]]; then
+    cp output/DinotofuGUI.exe "${STAGING_DIR}/DinotofuGUI.exe"
+    if command -v "${local_strip}" >/dev/null 2>&1; then
+        "${local_strip}" --strip-all "${STAGING_DIR}/DinotofuGUI.exe" 2>/dev/null || true
+    elif command -v strip >/dev/null 2>&1; then
+        strip --strip-all "${STAGING_DIR}/DinotofuGUI.exe" 2>/dev/null || true
+    fi
+    WINDEPLOYQT="$(command -v windeployqt-qt6 2>/dev/null || command -v windeployqt6 2>/dev/null || command -v windeployqt 2>/dev/null || true)"
+    if [[ -n "${WINDEPLOYQT}" ]]; then
+        echo "==> Deploiement des DLL Qt6 pour DinotofuGUI.exe via ${WINDEPLOYQT}..."
+        "${WINDEPLOYQT}" --release --no-translations --no-opengl-sw --no-system-d3d-compiler "${STAGING_DIR}/DinotofuGUI.exe"
+    fi
+    # Bundle MSYS2/MinGW runtime DLL dependencies referenced by DinotofuGUI.exe and deployed Qt6 DLLs
+    if command -v ldd >/dev/null 2>&1; then
+        echo "==> Copie des DLL runtime MinGW/UCRT64 pour DinotofuGUI.exe..."
+        for scan_round in 1 2; do
+            while IFS= read -r dll_path; do
+                [[ -f "${dll_path}" ]] || continue
+                dll_base="$(basename "${dll_path}")"
+                if [[ ! -f "${STAGING_DIR}/${dll_base}" ]]; then
+                    cp -f "${dll_path}" "${STAGING_DIR}/${dll_base}"
+                fi
+            done < <(
+                ldd "${STAGING_DIR}/DinotofuGUI.exe" "${STAGING_DIR}"/*.dll 2>/dev/null \
+                    | awk '/=> \/ucrt64\/|=> \/mingw64\// {print $3}' \
+                    | sort -u
+            )
+        done
+    fi
 fi
 cp tools/windows/DinotofuInstaller.ps1 "${STAGING_DIR}/DinotofuInstaller.ps1"
 cp tools/windows/Installer-Dinotofu.cmd "${STAGING_DIR}/Installer-Dinotofu.cmd"

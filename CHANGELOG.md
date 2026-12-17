@@ -1,5 +1,18 @@
 # Dinotofu changelog   
 
+## V3.71.01 — Linux & Windows Qt6 GUI release packaging, launcher fallback UX, and anti-force-quit combat resume   
+
+- **Qt6 GUI shipped in both Linux and Windows releases (`Makefile`, `package_linux_release.sh`, `package_windows_release.sh`, `release-dinotofu.yml`, `DinotofuLauncher.sh`, `DinotofuLauncher.ps1`)**:   
+  - Linux release payloads now build and bundle **`DinotofuGUI`** alongside `Dinotofu` (with `qt6-base-dev`).   
+  - Windows release payloads now build natively under MSYS2/UCRT64 with Qt6 and bundle **`DinotofuGUI.exe`** plus its required Qt6/MinGW DLLs via `windeployqt-qt6`, while keeping `Dinotofu.exe` statically linked and standalone.   
+  - Both Linux and Windows launchers now pause clearly on Enter when the GUI binary is missing or fails to start before falling back to Terminal mode.   
+- **Anti-force-quit combat resume (`CombatResumeSystem`, `MonsterPveMode`, `BossPveMode`, `AIPvpMode`, `Game`, `Console`, `SavePackageTransfer`)**:   
+  - Automatically writes an atomic active-combat checkpoint (`assets/saves/active_combats/`) and syncs the player's current HP/mana/potions/durability on every turn across PvE waves, Exploration fights, solo Boss fights, and AI PvP duels (save schema `26` unchanged).   
+  - Closing the terminal, confirming `Ctrl+C`/`Ctrl+D`, or killing the game mid-fight now forces the combat to resume **at the exact same state** (player HP, enemies/boss/AI HP, remaining potions, and turn count) on the next load, preventing force-quit death evasion in Mortal/Definitive modes.   
+  - Dedicated in-combat `Ctrl+C`/`Ctrl+D` warning and automatic checkpoint cleanup whenever a fight ends legally (victory, in-game escape, or defeat/death resolution).   
+
+---   
+
 ## V3.71.00 — Important save checkpoint: class rebalancing, race restrictions, artisan gameplay, procedural challenges/contracts, combat/potion/dodge fixes, and terminal readability   
 
 - **Important save checkpoint (`V3.71.00`, save schema 26 preserved)**:   

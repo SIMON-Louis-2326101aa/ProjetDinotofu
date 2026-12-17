@@ -704,6 +704,19 @@ if [[ "$LAUNCH_MODE" != "terminal" ]]; then
             echo "==> Bascule vers la version terminale..."
             launch_terminal
         fi
+        if [[ "$gui_exit" -ne 0 ]]; then
+            echo ""
+            echo "================================================="
+            echo " Dinotofu - Interface graphique Qt6 interrompue (code ${gui_exit})"
+            echo "================================================="
+            echo "  L interface graphique Qt6 n a pas pu demarrer (verifie que Qt6 est installe : qt6-base / libqt6widgets6)."
+            echo "  Bascule automatique vers la version terminale..."
+            echo "================================================="
+            if [[ -t 0 ]]; then
+                read -r -p "Appuie sur Entree pour continuer en mode Terminal..." _ || true
+            fi
+            launch_terminal
+        fi
         exit 0
     fi
 
@@ -714,9 +727,12 @@ if [[ "$LAUNCH_MODE" != "terminal" ]]; then
         echo "================================================="
         echo "  L interface graphique Qt6 est encore en production."
         echo "  Aucun moteur de jeu n est lance en arriere-plan."
-        echo "  Binaire DinotofuGUI introuvable (compile localement avec : make gui)."
+        echo "  Binaire DinotofuGUI introuvable (compile localement avec : make gui, ou mets a jour vers une release incluant DinotofuGUI)."
         echo "  Bascule automatique vers la version terminale..."
         echo "================================================="
+        if [[ -t 0 ]]; then
+            read -r -p "Appuie sur Entree pour continuer en mode Terminal..." _ || true
+        fi
     fi
 fi
 

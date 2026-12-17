@@ -1,5 +1,18 @@
 # Journal des modifications Dinotofu   
 
+## V3.71.01 — Embarquement IG Qt6 Linux & Windows dans les releases, fallback launchers et reprise forcée anti-force-quit en combat   
+
+- **Interface graphique Qt6 embarquée dans les releases Linux et Windows (`Makefile`, `package_linux_release.sh`, `package_windows_release.sh`, `release-dinotofu.yml`, `DinotofuLauncher.sh`, `DinotofuLauncher.ps1`)** :   
+  - Les packs de release Linux compilent et embarquent désormais **`DinotofuGUI`** à côté de `Dinotofu` (via `qt6-base-dev`).   
+  - Les packs de release Windows sont désormais compilés nativement sous MSYS2/UCRT64 avec Qt6 et embarquent **`DinotofuGUI.exe`** + ses DLL Qt6/MinGW déployées via `windeployqt-qt6`, tout en gardant `Dinotofu.exe` 100 % autonome en statique.   
+  - Les launchers Linux et Windows affichent un message explicite avec pause sur Entrée en cas d'échec ou d'absence de l'IG avant de basculer vers le mode Terminal.   
+- **Anti-fermeture forcée en plein combat (`CombatResumeSystem`, `MonsterPveMode`, `BossPveMode`, `AIPvpMode`, `Game`, `Console`, `SavePackageTransfer`)** :   
+  - Sauvegarde atomique automatique de l'état exact du combat actif (`assets/saves/active_combats/`) et des PV/ressources du joueur à chaque tour des combats PvE, Exploration, Boss solo et PvP IA (schéma de sauvegarde `26` inchangé).   
+  - En cas de fermeture du terminal, `Ctrl+C`/`Ctrl+D` confirmé ou arrêt brutal en plein affrontement, le combat reprend **exactement au même point** (mêmes PV joueur, ennemis/boss/IA, potions et tour) dès le prochain chargement du personnage — empêchant de contourner une mort en mode Mortel/Définitif.   
+  - Avertissement dédié lors d'un `Ctrl+C`/`Ctrl+D` pendant un combat actif, et nettoyage automatique du fichier de reprise dès que le combat se termine normalement (victoire, fuite légale ou résolution de défaite/mort).   
+
+---   
+
 ## V3.71.00 — Point de sauvegarde important : rééquilibrage des classes, restrictions raciales, gameplay artisan, défis/contrats procéduraux, correctifs combat/potions/esquive et lisibilité terminal   
 
 - **Point de sauvegarde important (`V3.71.00`, schéma 26 conservé)** :   

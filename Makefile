@@ -122,13 +122,18 @@ LIB_OBJS := $(filter-out $(OBJ_DIR)/main.o,$(OBJS))
 # INTERFACE GRAPHIQUE QT6 (CIBLE OPTIONNELLE : make gui)
 # =========================================================
 
-GUI_TARGET   := $(BIN_DIR)/DinotofuGUI
+GUI_APP_NAME ?= DinotofuGUI
+GUI_TARGET   := $(BIN_DIR)/$(GUI_APP_NAME)
+GUI_LDFLAGS  ?=
 QT_CXXFLAGS   = $(shell pkg-config --cflags Qt6Widgets 2>/dev/null)
 QT_LIBS       = $(shell pkg-config --libs Qt6Widgets 2>/dev/null)
 QT_MOC        = $(shell for cand in \
 	"$$(pkg-config --variable=libexecdir Qt6Core 2>/dev/null)/moc" \
+	"$$(pkg-config --variable=libexecdir Qt6Core 2>/dev/null)/moc.exe" \
 	"$$(command -v qmake6 >/dev/null 2>&1 && qmake6 -query QT_HOST_LIBEXECS 2>/dev/null)/moc" \
+	"$$(command -v qmake6 >/dev/null 2>&1 && qmake6 -query QT_HOST_LIBEXECS 2>/dev/null)/moc.exe" \
 	/usr/lib/qt6/moc /usr/lib/qt6/libexec/moc /usr/libexec/qt6/moc \
+	/ucrt64/share/qt6/bin/moc.exe /ucrt64/share/qt6/bin/moc \
 	/opt/homebrew/share/qt/libexec/moc /usr/local/share/qt/libexec/moc \
 	"$$(command -v moc-qt6 2>/dev/null)" "$$(command -v moc 2>/dev/null)"; do \
 	if [ -x "$$cand" ]; then echo "$$cand"; break; fi; done)
@@ -206,7 +211,7 @@ $(OBJ_DIR)/%.o: $(SRC_DIR)/%.cpp
 $(GUI_TARGET): $(STATIC_LIB) $(QT_OBJS) $(MOC_OBJS)
 	@test -n "$(QT_LIBS)" || { echo "Erreur : bibliothèques Qt6Widgets introuvables (pkg-config Qt6Widgets)." >&2; exit 1; }
 	@mkdir -p $(BIN_DIR)
-	$(CXX) $(CXXFLAGS) -o $@ $(QT_OBJS) $(MOC_OBJS) $(STATIC_LIB) $(LDFLAGS) $(QT_LIBS)
+	$(CXX) $(CXXFLAGS) -o $@ $(QT_OBJS) $(MOC_OBJS) $(STATIC_LIB) $(LDFLAGS) $(GUI_LDFLAGS) $(QT_LIBS)
 	@chmod u+x $@
 
 -include $(DEPS)

@@ -137,10 +137,10 @@ jobs:
         with:
           ref: ${{ github.sha }}
 
-      - name: Install build tools
+      - name: Install build tools (Terminal + Qt6 GUI)
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential p7zip-full ccache lld
+          sudo apt-get install -y build-essential p7zip-full ccache lld pkg-config qt6-base-dev qt6-base-dev-tools
 
       - name: Setup ccache
         uses: actions/cache@v4
@@ -176,7 +176,7 @@ jobs:
           if-no-files-found: error
 
   build-windows:
-    runs-on: ubuntu-latest
+    runs-on: windows-latest
     needs: prepare-release
     if: needs.prepare-release.outputs.should_publish == 'true'
     steps:
@@ -185,34 +185,41 @@ jobs:
         with:
           ref: ${{ github.sha }}
 
-      - name: Install Windows cross-compiler
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y build-essential mingw-w64 p7zip-full ccache
+      - name: Setup MSYS2 UCRT64 (C++23 + Qt6 GUI)
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-qt6-base
+            mingw-w64-ucrt-x86_64-pkgconf
+            mingw-w64-ucrt-x86_64-ccache
+            mingw-w64-ucrt-x86_64-7zip
+            mingw-w64-ucrt-x86_64-python
+            make
 
       - name: Setup ccache
         uses: actions/cache@v4
         with:
-          path: ~/.cache/ccache
-          key: ccache-windows-o2-release-${{ github.ref }}-${{ github.sha }}
+          path: C:/Users/runneradmin/.cache/ccache
+          key: ccache-windows-ucrt64-qt6-${{ github.ref }}-${{ github.sha }}
           restore-keys: |
-            ccache-windows-o2-release-${{ github.ref }}-
-            ccache-windows-o2-release-
-            ccache-windows-o2-${{ github.ref }}-
-            ccache-windows-o2-
+            ccache-windows-ucrt64-qt6-${{ github.ref }}-
+            ccache-windows-ucrt64-qt6-
 
-      - name: Make scripts executable
-        run: chmod +x scripts/*.sh
-
-      - name: Package Windows release
+      - name: Package Windows release (Terminal + Qt6 GUI)
+        shell: msys2 {0}
         env:
           DINOTOFU_REPO: ${{ github.repository }}
           CCACHE_COMPRESS: "true"
           CCACHE_MAXSIZE: "500M"
+          CCACHE_DIR: /c/Users/runneradmin/.cache/ccache
         run: |
-          ccache -z
+          chmod +x scripts/*.sh
+          ccache -z || true
           ./scripts/package_windows_release.sh
-          ccache -s
+          ccache -s || true
 
       - name: Upload Windows release artifact
         uses: actions/upload-artifact@v4

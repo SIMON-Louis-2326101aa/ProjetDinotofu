@@ -46,6 +46,8 @@ public:
     static bool isInterruptPending();
     static void requestInterruptForTest();
     static void clearInterruptForTest();
+    static void setActiveCombatLock(bool locked);
+    static bool isActiveCombatLocked();
 
     // EN: Returns true when stdout is an interactive terminal safe for ANSI styling (disabled in GUI mode, pipes, NO_COLOR, user toggle, and captureLines).
     // FR: Renvoie vrai quand stdout est un terminal interactif sûr pour le style ANSI (désactivé en mode IG, tubes, NO_COLOR, réglage joueur et captureLines).

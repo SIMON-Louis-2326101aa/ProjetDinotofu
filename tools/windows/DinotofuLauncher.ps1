@@ -1300,6 +1300,16 @@ function Launch-Game {
 
             if ($guiExit -eq 42 -and -not [string]::IsNullOrWhiteSpace($terminal)) {
                 Start-TerminalHandoff -ExecutablePath $terminal
+                return
+            }
+            if ($guiExit -ne 0 -and -not [string]::IsNullOrWhiteSpace($terminal)) {
+                Write-Host ""
+                Write-Host "=================================================" -ForegroundColor Yellow
+                Write-Host " Dinotofu - Interface graphique Qt6 interrompue (code $guiExit)" -ForegroundColor Yellow
+                Write-Host "=================================================" -ForegroundColor Yellow
+                Write-Host "  Bascule vers la version terminale..."
+                Read-Host "Appuie sur Entree pour continuer en mode Terminal"
+                Start-TerminalHandoff -ExecutablePath $terminal
             }
             return
         }
@@ -1311,9 +1321,10 @@ function Launch-Game {
             Write-Host "=================================================" -ForegroundColor Yellow
             Write-Host "  L interface graphique Qt6 est encore en production."
             Write-Host "  Aucun moteur de jeu n est lance en arriere-plan."
-            Write-Host "  DinotofuGUI.exe n est pas encore embarque dans ce pack."
+            Write-Host "  DinotofuGUI.exe est introuvable dans ce dossier (mets a jour via le launcher pour recuperer la version incluant DinotofuGUI.exe)."
             Write-Host "  Bascule vers la version terminale..."
             Write-Host "================================================="
+            Read-Host "Appuie sur Entree pour continuer en mode Terminal"
         }
     }
 
