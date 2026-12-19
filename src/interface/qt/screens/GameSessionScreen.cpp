@@ -187,27 +187,32 @@ GameSessionScreen::GameSessionScreen(
     // =========================================================
     optionsScroll = new QScrollArea(mainCard);
     optionsScroll->setWidgetResizable(true);
-    optionsScroll->setMaximumHeight(340);
+    optionsScroll->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    optionsScroll->setMinimumHeight(46);
+    optionsScroll->setMaximumHeight(320);
     optionsScroll->setVisible(false);
 
     optionsContainer = new QWidget(optionsScroll);
     optionsGrid = new QGridLayout(optionsContainer);
     optionsGrid->setContentsMargins(2, 2, 6, 2);
-    optionsGrid->setSpacing(8);
+    optionsGrid->setSpacing(6);
     optionsScroll->setWidget(optionsContainer);
 
     paginationBar = new QWidget(mainCard);
+    paginationBar->setMaximumHeight(28);
     auto* pagLayout = new QHBoxLayout(paginationBar);
-    pagLayout->setContentsMargins(0, 0, 0, 0);
-    pagLayout->setSpacing(10);
+    pagLayout->setContentsMargins(2, 0, 2, 0);
+    pagLayout->setSpacing(8);
 
-    prevPageButton = new QPushButton("< Page précédente", paginationBar);
-    prevPageButton->setObjectName("compactSecondaryButton");
+    prevPageButton = new QPushButton("◀ Préc.", paginationBar);
+    prevPageButton->setObjectName("paginationMiniButton");
+    prevPageButton->setFocusPolicy(Qt::NoFocus);
     pageIndicatorLabel = new QLabel("Page 1 / 1", paginationBar);
     pageIndicatorLabel->setAlignment(Qt::AlignCenter);
-    pageIndicatorLabel->setStyleSheet("color: #ffe36e; font-weight: bold;");
-    nextPageButton = new QPushButton("Page suivante >", paginationBar);
-    nextPageButton->setObjectName("compactSecondaryButton");
+    pageIndicatorLabel->setStyleSheet("color: #ffe36e; font-size: 11px; font-weight: bold;");
+    nextPageButton = new QPushButton("Suiv. ▶", paginationBar);
+    nextPageButton->setObjectName("paginationMiniButton");
+    nextPageButton->setFocusPolicy(Qt::NoFocus);
 
     pagLayout->addWidget(prevPageButton);
     pagLayout->addStretch();
@@ -264,19 +269,27 @@ GameSessionScreen::GameSessionScreen(
 
     connect(prevPageButton, &QPushButton::clicked, this, [this]()
     {
-        if (currentPage > 0)
+        if (totalPages > 1 && currentPage > 0)
         {
             --currentPage;
             rebuildOptionButtons();
+        }
+        else if (enginePrevPageAvailable)
+        {
+            submitChoice(98);
         }
     });
 
     connect(nextPageButton, &QPushButton::clicked, this, [this]()
     {
-        if (currentPage + 1 < totalPages)
+        if (totalPages > 1 && currentPage + 1 < totalPages)
         {
             ++currentPage;
             rebuildOptionButtons();
+        }
+        else if (engineNextPageAvailable)
+        {
+            submitChoice(99);
         }
     });
 
@@ -773,6 +786,8 @@ void GameSessionScreen::rebuildOptionButtons()
     std::vector<MenuOption> regularOptions;
     currentPinnedOptions.clear();
     quickMenuOptionAvailable = false;
+    enginePrevPageAvailable = false;
+    engineNextPageAvailable = false;
     bool hasAnyDetail = false;
 
     for (const MenuOption& opt : currentScreen.getOptions())
@@ -788,6 +803,17 @@ void GameSessionScreen::rebuildOptionButtons()
         if (opt.getNumber() == 90 && (opt.isEnabled() || currentAllowDisabled))
         {
             quickMenuOptionAvailable = true;
+            continue;
+        }
+        // Sortir les options de pagination moteur (98 / 99) de la grille pour les mettre dans la mini barre fine en bas.
+        if (opt.getNumber() == 98 && (opt.isEnabled() || currentAllowDisabled))
+        {
+            enginePrevPageAvailable = true;
+            continue;
+        }
+        if (opt.getNumber() == 99 && (opt.isEnabled() || currentAllowDisabled))
+        {
+            engineNextPageAvailable = true;
             continue;
         }
         if (opt.hasStructuredItemData() || !opt.getHint().empty())
@@ -929,13 +955,24 @@ void GameSessionScreen::rebuildOptionButtons()
         addOptionButton(pinned, pinned.getNumber(), true);
     }
 
+    const int totalRows = (col == 0) ? row : (row + 1);
+    const int desiredHeight = std::max(44, totalRows * 38 + 10);
+    const int maxAllowedHeight = std::max(140, std::min(320, (height() > 0 ? height() : 720) * 42 / 100));
+    optionsScroll->setFixedHeight(std::min(desiredHeight, maxAllowedHeight));
     optionsScroll->setVisible(true);
 
     if (totalPages > 1)
     {
         prevPageButton->setEnabled(currentPage > 0);
         nextPageButton->setEnabled(currentPage + 1 < totalPages);
-        pageIndicatorLabel->setText(QString("Page %1 / %2   (← / →)").arg(currentPage + 1).arg(totalPages));
+        pageIndicatorLabel->setText(QString("Page %1 / %2  (← / →)").arg(currentPage + 1).arg(totalPages));
+        paginationBar->setVisible(true);
+    }
+    else if (enginePrevPageAvailable || engineNextPageAvailable)
+    {
+        prevPageButton->setEnabled(enginePrevPageAvailable);
+        nextPageButton->setEnabled(engineNextPageAvailable);
+        pageIndicatorLabel->setText("Navigation pages  (← / →)");
         paginationBar->setVisible(true);
     }
     else
@@ -1007,6 +1044,13 @@ void GameSessionScreen::resizeEvent(QResizeEvent* event)
             {
                 setSelectedOptionIndex(preservedIndex);
             }
+        }
+        else if (optionsGrid != nullptr)
+        {
+            const int totalRows = std::max(1, optionsGrid->rowCount());
+            const int desiredHeight = std::max(44, totalRows * 38 + 10);
+            const int maxAllowedHeight = std::max(140, std::min(320, (height() > 0 ? height() : 720) * 42 / 100));
+            optionsScroll->setFixedHeight(std::min(desiredHeight, maxAllowedHeight));
         }
     }
 }
@@ -1207,19 +1251,37 @@ void GameSessionScreen::keyPressEvent(QKeyEvent* event)
                 }
             }
         }
-        else if (event->key() == Qt::Key_Left && totalPages > 1 && currentPage > 0)
+        else if (event->key() == Qt::Key_Left)
         {
-            --currentPage;
-            rebuildOptionButtons();
-            event->accept();
-            return;
+            if (totalPages > 1 && currentPage > 0)
+            {
+                --currentPage;
+                rebuildOptionButtons();
+                event->accept();
+                return;
+            }
+            if (enginePrevPageAvailable)
+            {
+                submitChoice(98);
+                event->accept();
+                return;
+            }
         }
-        else if (event->key() == Qt::Key_Right && totalPages > 1 && currentPage + 1 < totalPages)
+        else if (event->key() == Qt::Key_Right)
         {
-            ++currentPage;
-            rebuildOptionButtons();
-            event->accept();
-            return;
+            if (totalPages > 1 && currentPage + 1 < totalPages)
+            {
+                ++currentPage;
+                rebuildOptionButtons();
+                event->accept();
+                return;
+            }
+            if (engineNextPageAvailable)
+            {
+                submitChoice(99);
+                event->accept();
+                return;
+            }
         }
     }
 

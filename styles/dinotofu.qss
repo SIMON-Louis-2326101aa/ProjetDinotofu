@@ -138,6 +138,31 @@ QPushButton#compactSecondaryButton:hover {
     border: 1px solid #F4C44C;
 }
 
+QPushButton#paginationMiniButton {
+    background-color: rgba(20, 34, 54, 225);
+    color: #FCEC9C;
+    border: 1px solid #355888;
+    border-radius: 6px;
+    min-width: 78px;
+    max-width: 150px;
+    min-height: 22px;
+    max-height: 25px;
+    font-size: 11px;
+    font-weight: bold;
+    padding: 1px 9px;
+}
+
+QPushButton#paginationMiniButton:hover {
+    background-color: rgba(38, 66, 104, 245);
+    border: 1px solid #F4C44C;
+}
+
+QPushButton#paginationMiniButton:disabled {
+    background-color: rgba(20, 26, 36, 140);
+    color: #657184;
+    border: 1px solid #2a3444;
+}
+
 QPushButton#dangerButton {
     background-color: #5c1922;
     color: #ffd7dc;

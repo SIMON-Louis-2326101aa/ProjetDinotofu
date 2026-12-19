@@ -104,6 +104,8 @@ private:
     int lastColumnCount = 2;
     int selectedButtonIndex = -1;
     bool quickMenuOptionAvailable = false;
+    bool enginePrevPageAvailable = false;
+    bool engineNextPageAvailable = false;
     std::vector<MenuOption> currentPageDisplayedOptions;
     std::vector<MenuOption> currentPinnedOptions;
     std::vector<MenuOption> activeButtonOptions;
