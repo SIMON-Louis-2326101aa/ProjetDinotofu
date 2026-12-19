@@ -6,11 +6,11 @@ Ce fichier ne sert PAS d'historique de versions.
 Il contient uniquement les travaux encore réellement ouverts après la stabilisation V3.51.18.
 Les fonctionnalités déjà terminées appartiennent à CHANGELOG.md / CHANGELOG_FR.md et ne doivent pas revenir ici comme faux TODO.
 
-ÉTAT ACTUEL (RÉCONCILIÉ V3.71.01)
+ÉTAT ACTUEL (RÉCONCILIÉ V3.72.00)
 ---------------------------------
 - Terminal : mode jouable et référence fonctionnelle (pagination auto 0-9 + flèches Haut/Bas/Gauche/Droite, fond sombre RGB uniforme, couleurs contextuelles ANSI, signaux Ctrl+C/Ctrl+D unifiés, anti-force-quit en combat).
-- Interface graphique : application desktop native Qt6 (`make gui` -> `output/DinotofuGUI`), embarquée dans les releases Linux et Windows ; le terminal reste toujours complet et prioritaire.
-- Version de consolidation actuelle : V3.71.01.
+- Interface graphique : première vraie version fonctionnelle de l'application desktop native Qt6 (`make gui` -> `output/DinotofuGUI`), pilotant le moteur complet via `UiBridge` avec HUD temps réel, inspecteur 2 colonnes, écrans Comptes/Personnages/Options/Titres et sélecteur de mode adaptatif ; embarquée dans les releases Linux et Windows.
+- Version de consolidation actuelle : V3.72.00.
 - Schéma de sauvegarde : 26 (inchangé).
 - Checkpoint important actif : V3.71.00 (backup non écrasant + rituel de transition obligatoires).
 - Catalogue de titres : V3.70.02 (624 titres uniques, 415 Ultime 1-run directs + 15 groupes alternatifs + 194 hors 1-run ; double Ultime : 1-run et Légende absolue du registre multi-run).

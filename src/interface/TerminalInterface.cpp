@@ -4,6 +4,7 @@
 // Français : Ce fichier fait partie de Dinotofu. Les identifiants du code sont en anglais, tandis que les textes affichés au joueur peuvent rester en français.
 
 #include "interface/TerminalInterface.hpp"
+#include "interface/UiBridge.hpp"
 
 #include "core/Console.hpp"
 #include "core/UiLocalizationSystem.hpp"
@@ -981,6 +982,11 @@ void TerminalInterface::syncDisplayPreferences(const std::string& hintFrequency,
 
 void TerminalInterface::renderMenuScreen(const MenuScreen& screen, bool showPrompt)
 {
+    if (UiBridge::isActive())
+    {
+        UiBridge::renderScreen(screen, showPrompt);
+        return;
+    }
     renderMenuScreenWithHighlight(screen, showPrompt, false, -1, "", "", false);
 }
 
@@ -991,6 +997,11 @@ int TerminalInterface::askMenuChoice(
     const std::string& invalidMessage
 )
 {
+    if (UiBridge::isActive())
+    {
+        return UiBridge::askMenuChoice(screen, minChoice, maxChoice, invalidMessage, false, false);
+    }
+
     if (Console::isInteractiveArrowMenuAvailable() && !screen.getOptions().empty())
     {
         std::vector<int> allowedChoices;
@@ -1061,6 +1072,11 @@ int TerminalInterface::askMenuChoiceFromOptions(
     bool allowDisabledOptions
 )
 {
+    if (UiBridge::isActive())
+    {
+        return UiBridge::askMenuChoice(screen, 0, 0, invalidMessage, true, allowDisabledOptions);
+    }
+
     std::vector<int> allowedChoices;
 
     for (const MenuOption& option : screen.getOptions())

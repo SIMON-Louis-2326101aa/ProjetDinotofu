@@ -7,6 +7,7 @@
 #include "core/GameExchangeUiSupport.hpp"
 #include "diagnostic/RuntimeLog.hpp"
 #include "core/Console.hpp"
+#include "interface/UiBridge.hpp"
 #include "core/Random.hpp"
 #include "core/VersionInfo.hpp"
 #include "core/ExchangeTransferSystem.hpp"
@@ -464,10 +465,27 @@ Game::Game()
 
 void Game::run()
 {
+    (void)runFromGuiSession("", "", false);
+}
+
+bool Game::runFromGuiSession(
+    const std::string& preselectedAccount,
+    const std::string& preselectedCharacterName,
+    bool forceCharacterMenu
+)
+{
+    bool quitApplicationRequested = false;
     Console::clear();
 
-    displayIntroduction();
-    askAccountName();
+    if (preselectedAccount.empty())
+    {
+        displayIntroduction();
+        askAccountName();
+    }
+    else
+    {
+        accountName = preselectedAccount;
+    }
 
     const int deletedEphemeralClones = SaveManager::deleteEphemeralStoryCloneSaves();
     if (deletedEphemeralClones > 0)
@@ -483,6 +501,7 @@ void Game::run()
         );
     }
 
+    bool firstCharacterPass = true;
     bool characterSelectionLoop = true;
     while (characterSelectionLoop)
     {
@@ -495,7 +514,33 @@ void Game::run()
         specialIdentityValidated = false;
         TerminalColorizer::clearAllEntities();
 
-        askPlayerName();
+        bool loadedDirectlyFromGui = false;
+        if (firstCharacterPass && !preselectedCharacterName.empty() && !forceCharacterMenu)
+        {
+            const std::vector<CharacterSaveSummary> playable = SaveManager::listPlayableCharacters(accountName);
+            for (const CharacterSaveSummary& summary : playable)
+            {
+                if (summary.characterName == preselectedCharacterName
+                    && !VersionInfo::requiresImportantSaveUpdate(summary.lastAdaptedVersion))
+                {
+                    if (SaveManager::loadPlayerSnapshot(summary, mainPlayer, selectedDifficulty, selectedDeathRule))
+                    {
+                        playerName = mainPlayer.getName();
+                        selectedRace = mainPlayer.getRace();
+                        mainPlayer.forceTerminalImagePolicy();
+                        characterLoaded = true;
+                        loadedDirectlyFromGui = true;
+                    }
+                    break;
+                }
+            }
+        }
+        firstCharacterPass = false;
+
+        if (!loadedDirectlyFromGui)
+        {
+            askPlayerName();
+        }
 
         if (!characterLoaded)
         {
@@ -573,6 +618,7 @@ void Game::run()
             selectedDeathRule,
             !ephemeralSandboxSession
         );
+        publishGuiHud(false);
 
         bool sessionOpen = true;
 
@@ -666,6 +712,7 @@ void Game::run()
         {
             try
             {
+                publishGuiHud(false);
                 chooseGameMode();
                 if (Console::consumeCancelledCtrlCFlag())
                 {
@@ -680,7 +727,9 @@ void Game::run()
                     mainPlayer.grantTitle("Maître des flèches (du clavier)");
                 }
                 displaySelectedMode();
+                publishGuiHud(selectedMode == GameMode::AIPvp || selectedMode == GameMode::MonsterPve || selectedMode == GameMode::BossPve);
                 launchSelectedMode();
+                publishGuiHud(false);
                 if (Console::consumeCancelledCtrlCFlag())
                 {
                     mainPlayer.grantTitle("J'ai failli quitter... non finalement");
@@ -726,6 +775,7 @@ void Game::run()
             }
             catch (const QuitGameRequest&)
             {
+                quitApplicationRequested = true;
                 sessionOpen = false;
             }
             catch (const Console::ExitRequested&)
@@ -740,6 +790,8 @@ void Game::run()
 
         CombatResumeSystem::clearActiveSession();
     }
+
+    return quitApplicationRequested;
 }
 
 
@@ -2397,6 +2449,17 @@ void Game::saveCurrentProgress(const std::string& reason) const
             false
         );
     }
+}
+
+void Game::publishGuiHud(bool inCombat) const
+{
+    UiBridge::publishHudFromPlayer(
+        mainPlayer,
+        accountName,
+        getDifficultyName(),
+        getDeathRuleName(),
+        inCombat
+    );
 }
 
 std::string Game::getDifficultyName() const

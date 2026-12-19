@@ -1199,40 +1199,84 @@ function Wait-GuiPlaceholderAction {
     }
 }
 
-function Launch-Game {
-    if ($Mode -eq "Auto") {
-        Write-Host ""
-        Write-Host "=================================================" -ForegroundColor Cyan
-        Write-Host " Dinotofu - Choix du mode de lancement" -ForegroundColor Cyan
-        Write-Host "=================================================" -ForegroundColor Cyan
-        Write-Host "  1. Mode Terminal (recommande / jouable)"
-        Write-Host "  2. Interface Graphique (EN COURS DE DEV)"
-        Write-Host "================================================="
-        try {
-            $userChoice = Read-Host "Choix [1 ou 2, Defaut = 1]"
-            if ($userChoice -eq "2") {
-                $Mode = "Gui"
-            }
-            else {
-                $Mode = "Terminal"
-            }
-        }
-        catch {
-            $Mode = "Terminal"
-        }
-        Write-Host ""
-    }
+function Select-LaunchModeInteractive {
+    $options = @(
+        "1. Mode Terminal (recommande / classique)",
+        "2. Interface Graphique Qt6 (Application native)"
+    )
+    $selected = 0
 
+    try {
+        while ($true) {
+            Clear-Host
+            Write-Host ""
+            Write-Host "=================================================" -ForegroundColor Cyan
+            Write-Host " Dinotofu - Choix du mode de lancement" -ForegroundColor Cyan
+            Write-Host "=================================================" -ForegroundColor Cyan
+            Write-Host " Utilise les fleches Haut/Bas + Entree (ou 1 / 2)" -ForegroundColor Gray
+            Write-Host ""
+            for ($i = 0; $i -lt $options.Count; $i++) {
+                if ($i -eq $selected) {
+                    Write-Host (" >> " + $options[$i]) -ForegroundColor Cyan -BackgroundColor DarkGray
+                }
+                else {
+                    Write-Host ("    " + $options[$i])
+                }
+            }
+            Write-Host ""
+            Write-Host "=================================================" -ForegroundColor Cyan
+
+            $key = [Console]::ReadKey($true)
+            if ($key.Key -eq [ConsoleKey]::Enter) {
+                break
+            }
+            elseif ($key.Key -eq [ConsoleKey]::UpArrow -or $key.Key -eq [ConsoleKey]::DownArrow) {
+                $selected = ($selected + 1) % $options.Count
+            }
+            elseif ($key.KeyChar -eq '1') {
+                $selected = 0
+                break
+            }
+            elseif ($key.KeyChar -eq '2') {
+                $selected = 1
+                break
+            }
+        }
+        return $(if ($selected -eq 1) { "Gui" } else { "Terminal" })
+    }
+    catch {
+        $userChoice = Read-Host "Choix [1 = Terminal, 2 = Interface Graphique Qt6, Defaut = 1]"
+        if ($userChoice -eq "2") { return "Gui" }
+        return "Terminal"
+    }
+}
+
+function Launch-Game {
     $guiCandidates = @(
         (Join-Path $InstallDir "DinotofuGUI.exe"),
         (Join-Path $InstallDir "DinotofuGui.exe"),
         (Join-Path $InstallDir "output\DinotofuGUI.exe"),
         (Join-Path $InstallDir "output\DinotofuGui.exe"),
-        (Join-Path $InstallDir "bin\DinotofuGUI.exe"),
-        (Join-Path $InstallDir "bin\DinotofuGui.exe"),
         (Join-Path $defaultRoot "DinotofuGUI.exe"),
         (Join-Path $defaultRoot "output\DinotofuGUI.exe")
     )
+    $useGuiModeChooser = $false
+
+    if ($Mode -eq "Auto") {
+        $hasGui = -not [string]::IsNullOrWhiteSpace((Get-FirstExistingPath $guiCandidates))
+        $interactiveHost = ($Host.Name -eq "ConsoleHost") -and (-not [Console]::IsInputRedirected)
+        if ($interactiveHost) {
+            $Mode = Select-LaunchModeInteractive
+        }
+        elseif ($hasGui) {
+            $Mode = "Gui"
+            $useGuiModeChooser = $true
+        }
+        else {
+            $Mode = "Terminal"
+        }
+        Write-Host ""
+    }
 
     $terminalCandidates = @(
         (Join-Path $InstallDir "Dinotofu.exe"),
@@ -1269,14 +1313,8 @@ function Launch-Game {
 
         $realGui = Get-FirstExistingPath $guiCandidates
         if (-not [string]::IsNullOrWhiteSpace($realGui)) {
-            Write-Host ""
-            Write-Host "=================================================" -ForegroundColor Green
-            Write-Host " Dinotofu - Interface graphique Qt6 (en dev)" -ForegroundColor Green
-            Write-Host "=================================================" -ForegroundColor Green
-            Write-Host "  L interface graphique Qt6 est encore en production."
-            Write-Host "  Aucun moteur de jeu n est lance en arriere-plan."
-            Write-Host "  Le bouton dedie permet de basculer vers le Terminal."
-            Write-Host "================================================="
+            Write-Host "==> Lancement de l'application graphique Dinotofu Qt6..." -ForegroundColor Green
+            # Aucun moteur de jeu n est lance en arriere-plan (execution native directe).
 
             $guiWorkDir = Split-Path -Parent $realGui
             if ((Split-Path -Leaf $guiWorkDir) -eq "output") {
@@ -1286,7 +1324,12 @@ function Launch-Game {
             $prevHandoff = $env:DINOTOFU_LAUNCHER_HANDOFF
             $env:DINOTOFU_LAUNCHER_HANDOFF = "1"
             try {
-                $guiProc = Start-Process -FilePath $realGui -WorkingDirectory $guiWorkDir -Wait -PassThru
+                if ($useGuiModeChooser) {
+                    $guiProc = Start-Process -FilePath $realGui -ArgumentList "--choose-mode" -WorkingDirectory $guiWorkDir -Wait -PassThru
+                }
+                else {
+                    $guiProc = Start-Process -FilePath $realGui -WorkingDirectory $guiWorkDir -Wait -PassThru
+                }
                 $guiExit = if ($guiProc) { $guiProc.ExitCode } else { 0 }
             }
             finally {

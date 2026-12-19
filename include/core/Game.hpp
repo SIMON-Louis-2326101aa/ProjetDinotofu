@@ -144,6 +144,7 @@ private:
 
     std::string getDifficultyName() const;
     std::string getDeathRuleName() const;
+    void publishGuiHud(bool inCombat = false) const;
 
 public:
     // EN: Game declares or implements a focused behavior used by this module.
@@ -152,6 +153,14 @@ public:
     // EN: run declares or implements a focused behavior used by this module.
     // FR: run déclare ou implémente un comportement précis utilisé par ce module.
     void run();
+    // EN: runFromGuiSession launches the full Dinotofu gameplay engine directly inside an active GUI UiBridge session.
+    // FR: runFromGuiSession lance le moteur complet Dinotofu directement dans une session IG Qt6 active via UiBridge.
+    // Returns true when the player explicitly requested to quit the application (e.g. Save & Quit).
+    bool runFromGuiSession(
+        const std::string& preselectedAccount,
+        const std::string& preselectedCharacterName = "",
+        bool forceCharacterMenu = false
+    );
 };
 
 #endif

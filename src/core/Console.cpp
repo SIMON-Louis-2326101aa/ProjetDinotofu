@@ -2,6 +2,7 @@
 // FR: Console.cpp implémente les E/S terminal UTF-8, les thèmes ANSI sur TTY réel, le pont d'entrée IG et la capture de sortie.
 
 #include "core/Console.hpp"
+#include "interface/UiBridge.hpp"
 #include "core/UiLocalizationSystem.hpp"
 #include "diagnostic/RuntimeLog.hpp"
 
@@ -896,6 +897,11 @@ bool Console::isAnsiStylingEnabled()
         return false;
     }
 
+    if (UiBridge::isActive())
+    {
+        return true;
+    }
+
     if (std::getenv("DINOTOFU_GUI_INPUT_MODE") != nullptr)
     {
         return false;
@@ -961,6 +967,11 @@ std::string Console::getPauseModeLabel()
 // FR: clear déclare ou implémente un comportement précis utilisé par ce module.
 void Console::printLine(const std::string& text)
 {
+    if (UiBridge::isActive() && activeCaptureDepth == 0)
+    {
+        UiBridge::printLine(TerminalColorizer::colorize(UiLocalizationSystem::translate(text)));
+        return;
+    }
     std::cout << TerminalColorizer::colorize(UiLocalizationSystem::translate(text)) << std::endl;
 }
 
@@ -969,6 +980,11 @@ void Console::useNormalTheme()
     activeConsoleTheme = ConsoleTheme::Normal;
     TerminalColorizer::setContext(TerminalColorContext::General);
     TerminalColorizer::clearEnemyNames();
+    if (UiBridge::isActive())
+    {
+        UiBridge::notifyThemeChanged(false);
+        return;
+    }
     applyConsoleTheme();
 }
 
@@ -976,6 +992,11 @@ void Console::useCombatTheme()
 {
     activeConsoleTheme = ConsoleTheme::Combat;
     TerminalColorizer::setContext(TerminalColorContext::Combat);
+    if (UiBridge::isActive())
+    {
+        UiBridge::notifyThemeChanged(true);
+        return;
+    }
     applyConsoleTheme();
 }
 
@@ -1035,6 +1056,12 @@ std::vector<std::string> Console::captureLines(const std::function<void()>& acti
 
 void Console::clear()
 {
+    if (UiBridge::isActive() && activeCaptureDepth == 0)
+    {
+        UiBridge::clear();
+        return;
+    }
+
     if (isAnsiStylingEnabled())
     {
         applyConsoleTheme();
@@ -1077,6 +1104,11 @@ void Console::pauseSeconds(int seconds)
 {
     if (seconds <= 0 || activePauseMode == ConsolePauseMode::Instant)
     {
+        return;
+    }
+    if (UiBridge::isActive())
+    {
+        std::this_thread::sleep_for(std::chrono::milliseconds(std::min(250, seconds * 120)));
         return;
     }
     if (activePauseMode == ConsolePauseMode::Fast)
@@ -1320,6 +1352,16 @@ ConsoleMenuKey Console::readInteractiveMenuKey(char& outChar)
 
 bool Console::readLine(std::string& line, bool trimLeadingWhitespace)
 {
+    if (UiBridge::isActive())
+    {
+        const bool ok = UiBridge::readLine(line);
+        if (ok && trimLeadingWhitespace)
+        {
+            trimLeadingWhitespaceInPlace(line);
+        }
+        return ok;
+    }
+
     if (guiInputModeEnabled())
     {
         while (true)
@@ -1470,6 +1512,12 @@ bool Console::readLine(std::string& line, bool trimLeadingWhitespace)
 // FR: waitForEnter déclare ou implémente un comportement précis utilisé par ce module.
 void Console::waitForEnter()
 {
+    if (UiBridge::isActive())
+    {
+        UiBridge::waitForEnter();
+        return;
+    }
+
     // FR: si l'IG affiche un écran sans choix puis que le moteur attend Entrée,
     // on réexporte ce même écran avec un vrai bouton Continuer. Sans ça, la vue
     // peut rester bloquée sur une lecture seule, notamment après création/reprise.

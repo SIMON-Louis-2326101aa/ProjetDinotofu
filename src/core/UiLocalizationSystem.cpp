@@ -10,6 +10,7 @@
 #include "core/TextUtils.hpp"
 #include "interface/TerminalColorizer.hpp"
 #include "interface/TerminalInterface.hpp"
+#include "interface/TerminalInterface.hpp"
 #include "interface/menu/common/MessageScreen.hpp"
 #include "interface/model/MenuScreen.hpp"
 
@@ -512,6 +513,36 @@ bool UiLocalizationSystem::loadPreferencesFromFile(const std::string& filePath)
     {
         TerminalColorizer::setPlayerColorId(playerColor, false);
     }
+
+    const std::string pauseMode = extractJsonStringField(content, "pauseMode", "");
+    if (pauseMode == "fast")
+    {
+        Console::setPauseMode(ConsolePauseMode::Fast);
+    }
+    else if (pauseMode == "instant")
+    {
+        Console::setPauseMode(ConsolePauseMode::Instant);
+    }
+    else if (pauseMode == "normal")
+    {
+        Console::setPauseMode(ConsolePauseMode::Normal);
+    }
+
+    const std::string hintFreq = extractJsonStringField(content, "hintFrequency", "");
+    const bool hasConcise = content.find("\"conciseCombatDisplay\"") != std::string::npos;
+    if (!hintFreq.empty() || hasConcise)
+    {
+        TerminalInterface::syncDisplayPreferences(
+            hintFreq.empty() ? TerminalInterface::getActiveHintFrequency() : hintFreq,
+            hasConcise ? extractJsonBoolField(content, "conciseCombatDisplay", false) : TerminalInterface::isConciseCombatDisplay()
+        );
+    }
+
+    if (content.find("\"ansiColorsEnabled\"") != std::string::npos)
+    {
+        Console::setAnsiColorUserEnabled(extractJsonBoolField(content, "ansiColorsEnabled", true));
+    }
+
     gInitialized = true;
     ensureExternalPackLoaded(gActiveLanguage);
     return true;
@@ -527,10 +558,17 @@ bool UiLocalizationSystem::savePreferencesToFile(const std::string& filePath)
     }
     std::ofstream out(filePath, std::ios::trunc);
     if (!out.is_open()) return false;
+    std::string pauseModeKey = "normal";
+    if (Console::getPauseMode() == ConsolePauseMode::Fast) pauseModeKey = "fast";
+    else if (Console::getPauseMode() == ConsolePauseMode::Instant) pauseModeKey = "instant";
     out << "{\n"
         << "  \"language\": \"" << TextUtils::jsonEscape(gActiveLanguage) << "\",\n"
         << "  \"languageChosenByUser\": " << (gUserChosen ? "true" : "false") << ",\n"
-        << "  \"playerNameColor\": \"" << TextUtils::jsonEscape(TerminalColorizer::currentPlayerColorId()) << "\"\n"
+        << "  \"playerNameColor\": \"" << TextUtils::jsonEscape(TerminalColorizer::currentPlayerColorId()) << "\",\n"
+        << "  \"pauseMode\": \"" << pauseModeKey << "\",\n"
+        << "  \"hintFrequency\": \"" << TextUtils::jsonEscape(TerminalInterface::getActiveHintFrequency()) << "\",\n"
+        << "  \"conciseCombatDisplay\": " << (TerminalInterface::isConciseCombatDisplay() ? "true" : "false") << ",\n"
+        << "  \"ansiColorsEnabled\": " << (Console::isAnsiColorUserEnabled() ? "true" : "false") << "\n"
         << "}\n";
     return out.good();
 }

@@ -19,6 +19,7 @@ for arg in "$@"; do
         --no-update) NO_UPDATE="true" ;;
         --terminal|--mode=terminal) LAUNCH_MODE="terminal" ;;
         --gui|--mode=gui) LAUNCH_MODE="gui" ;;
+        --choose-gui) LAUNCH_MODE="choose-gui" ;;
         --auto|--mode=auto) LAUNCH_MODE="auto" ;;
         --install-dir=*) INSTALL_DIR="${arg#--install-dir=}"; INSTALL_DIR_FROM_ARG="true" ;;
     esac
@@ -425,11 +426,11 @@ repair_linux_desktop_shortcuts() {
 [Desktop Entry]
 Type=Application
 Name=ProjetDinotofu Launcher
-Comment=Lancer Dinotofu (Terminal par defaut - GUI en developpement)
+Comment=Lancer Dinotofu (Interface Graphique Qt6 ou Mode Terminal)
 Exec=${launch_exec}
 Path=${run_root}
 Icon=${gui_icon}
-Terminal=true
+Terminal=false
 Categories=Game;
 DESKTOP
     chmod +x "$gui_app" 2>/dev/null || true
@@ -646,6 +647,29 @@ launch_terminal() {
             run_dir="$(dirname "$run_dir")"
         fi
         cd "$run_dir"
+        if [[ ! -t 0 && -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]]; then
+            local term_cmd
+            for term_cmd in konsole kitty alacritty ghostty xfce4-terminal gnome-terminal mate-terminal tilix wezterm foot xterm x-terminal-emulator; do
+                command -v "$term_cmd" >/dev/null 2>&1 || continue
+                case "$term_cmd" in
+                    konsole)
+                        exec "$term_cmd" --workdir "$run_dir" -e "$executable" "$@"
+                        ;;
+                    xfce4-terminal|mate-terminal|tilix|alacritty|xterm|x-terminal-emulator)
+                        exec "$term_cmd" -e "$executable" "$@"
+                        ;;
+                    gnome-terminal)
+                        exec "$term_cmd" --working-directory="$run_dir" -- "$executable" "$@"
+                        ;;
+                    kitty|ghostty|foot)
+                        exec "$term_cmd" "$executable" "$@"
+                        ;;
+                    wezterm)
+                        exec "$term_cmd" start --cwd "$run_dir" -- "$executable" "$@"
+                        ;;
+                esac
+            done
+        fi
         trap 'exit 0' INT TERM
         "$executable" "$@" || true
         exit 0
@@ -659,22 +683,71 @@ launch_terminal() {
     exit 1
 }
 
-if [[ "$LAUNCH_MODE" == "auto" ]]; then
-    if [[ -t 0 ]]; then
+select_launch_mode_terminal_interactive() {
+    local selected=0
+    local options=(
+        "1. Mode Terminal (recommande / classique)"
+        "2. Interface Graphique Qt6 (Application native)"
+    )
+
+    render_selector() {
+        printf '\033[H\033[2J'
         echo ""
         echo "================================================="
         echo " Dinotofu - Choix du mode de lancement"
         echo "================================================="
-        echo "  1. Mode Terminal (recommande / jouable)"
-        echo "  2. Interface Graphique (EN COURS DE DEV)"
-        echo "================================================="
-        read -r -p "Choix [1 ou 2, Defaut = 1] : " user_choice || true
-        if [[ "$user_choice" == "2" ]]; then
-            LAUNCH_MODE="gui"
-        else
-            LAUNCH_MODE="terminal"
-        fi
+        echo " Utilise les fleches Haut/Bas + Entree (ou 1 / 2)"
         echo ""
+        local i
+        for i in 0 1; do
+            if [[ "$i" -eq "$selected" ]]; then
+                printf ' \033[48;5;236m\033[1;96m >> \033[1;97m%s \033[0m\n' "${options[$i]}"
+            else
+                printf '     %s\n' "${options[$i]}"
+            fi
+        done
+        echo ""
+        echo "================================================="
+    }
+
+    render_selector
+    local key=""
+    local seq=""
+    while true; do
+        IFS= read -rsn1 key || break
+        if [[ "$key" == "" ]]; then
+            break
+        elif [[ "$key" == "1" ]]; then
+            selected=0
+            break
+        elif [[ "$key" == "2" ]]; then
+            selected=1
+            break
+        elif [[ "$key" == $'\x1b' ]]; then
+            IFS= read -rsn2 -t 0.08 seq || true
+            if [[ "$seq" == "[A" || "$seq" == "OA" ]]; then
+                selected=$(( (selected + 1) % 2 ))
+                render_selector
+            elif [[ "$seq" == "[B" || "$seq" == "OB" ]]; then
+                selected=$(( (selected + 1) % 2 ))
+                render_selector
+            fi
+        fi
+    done
+
+    echo ""
+    if [[ "$selected" -eq 1 ]]; then
+        LAUNCH_MODE="gui"
+    else
+        LAUNCH_MODE="terminal"
+    fi
+}
+
+if [[ "$LAUNCH_MODE" == "auto" ]]; then
+    if [[ -t 0 ]]; then
+        select_launch_mode_terminal_interactive
+    elif [[ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]]; then
+        LAUNCH_MODE="choose-gui"
     else
         LAUNCH_MODE="terminal"
     fi
@@ -689,17 +762,15 @@ if [[ "$LAUNCH_MODE" != "terminal" ]]; then
             gui_run_dir="$(dirname "$gui_run_dir")"
         fi
         cd "$gui_run_dir"
-        echo ""
-        echo "================================================="
-        echo " Dinotofu - Interface graphique Qt6 (en dev)"
-        echo "================================================="
-        echo "  L interface graphique Qt6 est encore en production."
-        echo "  Aucun moteur de jeu n est lance en arriere-plan."
-        echo "  Le bouton dedie permet de basculer vers le Terminal."
-        echo "================================================="
+        echo "==> Lancement de l'application graphique Dinotofu Qt6..."
+        # Aucun moteur de jeu n est lance en arriere-plan (execution native directe).
         trap 'exit 0' INT TERM
         gui_exit=0
-        DINOTOFU_LAUNCHER_HANDOFF=1 "$gui_executable" "$@" || gui_exit=$?
+        if [[ "$LAUNCH_MODE" == "choose-gui" ]]; then
+            DINOTOFU_LAUNCHER_HANDOFF=1 "$gui_executable" --choose-mode || gui_exit=$?
+        else
+            DINOTOFU_LAUNCHER_HANDOFF=1 "$gui_executable" "$@" || gui_exit=$?
+        fi
         if [[ "$gui_exit" -eq 42 ]]; then
             echo "==> Bascule vers la version terminale..."
             launch_terminal

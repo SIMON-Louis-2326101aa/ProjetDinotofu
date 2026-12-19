@@ -236,7 +236,7 @@ int main()
         RuntimeLog::recordAction("e2e_test", "Action de E2E_Voyageur sur compte e2e_secret_acct");
         std::string reportPath;
         assert(RuntimeLog::exportAnonymizedDiagnosticReport(
-            "3.71.01",
+            "3.72.00",
             "Test E2E",
             hero.getLevel(),
             hero.getCurrentCityId(),

@@ -65,7 +65,16 @@ make clean >/dev/null 2>&1 || true
 make -j"$(nproc 2>/dev/null || echo 2)" TARGET_ARCH="${TARGET_ARCH:-x86-64}" OPT_LEVEL="${OPT_LEVEL:--O2}" LDFLAGS="-static-libstdc++ -static-libgcc -s ${FAST_LD_FLAG}"
 
 GUI_BUILT="false"
+HAS_QT6="false"
 if command -v pkg-config >/dev/null 2>&1 && pkg-config --exists Qt6Widgets 2>/dev/null; then
+    HAS_QT6="true"
+elif command -v qmake6 >/dev/null 2>&1 && [[ -d "$(qmake6 -query QT_INSTALL_HEADERS 2>/dev/null)/QtWidgets" ]]; then
+    HAS_QT6="true"
+elif [[ -d "/usr/include/x86_64-linux-gnu/qt6/QtWidgets" ]]; then
+    HAS_QT6="true"
+fi
+
+if [[ "${HAS_QT6}" == "true" ]]; then
     echo "==> Qt6Widgets detecte : compilation de l'interface graphique DinotofuGUI..."
     make -j"$(nproc 2>/dev/null || echo 2)" gui TARGET_ARCH="${TARGET_ARCH:-x86-64}" OPT_LEVEL="${OPT_LEVEL:--O2}" LDFLAGS="-s ${FAST_LD_FLAG}"
     if [[ -x "output/DinotofuGUI" ]]; then
@@ -73,6 +82,11 @@ if command -v pkg-config >/dev/null 2>&1 && pkg-config --exists Qt6Widgets 2>/de
     fi
 else
     echo "==> Qt6Widgets non detecte : packaging terminal seul (installe qt6-base-dev pour embarquer DinotofuGUI)."
+fi
+
+if [[ "${REQUIRE_LINUX_GUI:-0}" == "1" && "${GUI_BUILT}" != "true" ]]; then
+    echo "Erreur : REQUIRE_LINUX_GUI=1 mais output/DinotofuGUI n'a pas ete genere !" >&2
+    exit 1
 fi
 
 # -----------------------------------------------------------------------------

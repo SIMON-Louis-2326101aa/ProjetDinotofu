@@ -513,11 +513,11 @@ cat > "$GUI_APP" <<DESKTOP
 [Desktop Entry]
 Type=Application
 Name=ProjetDinotofu Launcher
-Comment=Lancer Dinotofu (Terminal par defaut - GUI en developpement)
+Comment=Lancer Dinotofu (Interface Graphique Qt6 ou Mode Terminal)
 Exec=${LOCAL_LAUNCHER_EXEC}
 Path=$(dirname "${LOCAL_LAUNCHER_EXEC}")
 Icon=${GUI_ICON}
-Terminal=true
+Terminal=false
 Categories=Game;
 DESKTOP
 chmod +x "$GUI_APP" || true

@@ -1,3 +1,4 @@
+#include "class_system/ClassCatalog.hpp"
 #include "core/AppPaths.hpp"
 #include "core/Console.hpp"
 #include "core/TextUtils.hpp"
@@ -5,6 +6,8 @@
 #include "diagnostic/RuntimeLog.hpp"
 #include "entity/Player.hpp"
 #include "interface/TerminalColorizer.hpp"
+#include "interface/TerminalInterface.hpp"
+#include "interface/UiBridge.hpp"
 #include "progression/DndSystem.hpp"
 
 #include <cassert>
@@ -311,13 +314,79 @@ int main()
         std::filesystem::remove_all(tempPrefDir, prefEc);
         std::filesystem::create_directories(tempPrefDir, prefEc);
         const std::filesystem::path prefPath = tempPrefDir / "global_preferences.json";
+        Console::setPauseMode(ConsolePauseMode::Fast);
+        TerminalInterface::syncDisplayPreferences("faible", true);
+        Console::setAnsiColorUserEnabled(false);
         assert(UiLocalizationSystem::savePreferencesToFile(prefPath.string()));
         TerminalColorizer::setPlayerColorId("cyan", false);
+        Console::setPauseMode(ConsolePauseMode::Normal);
+        TerminalInterface::syncDisplayPreferences("normal", false);
+        Console::setAnsiColorUserEnabled(true);
         assert(UiLocalizationSystem::loadPreferencesFromFile(prefPath.string()));
         assert(TerminalColorizer::currentPlayerColorId() == "gold");
+        assert(Console::getPauseMode() == ConsolePauseMode::Fast);
+        assert(TerminalInterface::getActiveHintFrequency() == "faible");
+        assert(TerminalInterface::isConciseCombatDisplay());
+        assert(!Console::isAnsiColorUserEnabled());
+        Console::setPauseMode(ConsolePauseMode::Normal);
+        TerminalInterface::syncDisplayPreferences("normal", false);
+        Console::setAnsiColorUserEnabled(true);
         TerminalColorizer::setPlayerColorId("cyan", false);
         TerminalColorizer::clearAllEntities();
         std::filesystem::remove_all(tempPrefDir, prefEc);
+    }
+
+    // 7. Qt-free UiBridge callback routing (MenuScreen, Console I/O, HUD) + clean uninstall
+    {
+        assert(!UiBridge::isActive());
+        int renderedCount = 0;
+        int clearedCount = 0;
+        int enterCount = 0;
+        std::string lastPrinted;
+        UiHudSnapshot lastHud;
+
+        UiBridgeCallbacks cb;
+        cb.onRenderScreen = [&](const MenuScreen&, bool) { ++renderedCount; };
+        cb.onAskMenuChoice = [&](const MenuScreen& screen, int, int, const std::string&, bool, bool) -> int {
+            assert(screen.getScreenId() == "bridge.test");
+            return 2;
+        };
+        cb.onPrintLine = [&](const std::string& line) { lastPrinted = line; };
+        cb.onClear = [&]() { ++clearedCount; };
+        cb.onWaitForEnter = [&]() { ++enterCount; };
+        cb.onReadLine = [&](std::string& out) { out = "  FireFlight"; return true; };
+        cb.onHudUpdated = [&](const UiHudSnapshot& hud) { lastHud = hud; };
+
+        UiBridge::install(cb);
+        assert(UiBridge::isActive());
+        assert(Console::isAnsiStylingEnabled());
+
+        MenuScreen testScreen("BRIDGE", "bridge.test");
+        testScreen.addOption(1, "Option A");
+        testScreen.addOption(2, "Option B");
+        TerminalInterface::renderMenuScreen(testScreen, false);
+        assert(renderedCount == 1);
+        assert(TerminalInterface::askMenuChoiceFromOptions(testScreen) == 2);
+
+        Console::clear();
+        assert(clearedCount == 1);
+        Console::waitForEnter();
+        assert(enterCount == 1);
+        Console::printLine("Test ligne bridge");
+        assert(!lastPrinted.empty());
+
+        std::string input;
+        assert(Console::readLine(input, true));
+        assert(input == "FireFlight");
+
+        Player hudHero("BridgeHero", ClassCatalog::createClassByName("Chevalier"));
+        UiBridge::publishHudFromPlayer(hudHero, "test_acct", "Normal", "Non définitif", true);
+        assert(lastHud.active);
+        assert(lastHud.playerName == "BridgeHero");
+        assert(lastHud.inCombat);
+
+        UiBridge::uninstall();
+        assert(!UiBridge::isActive());
     }
 
     std::cout << "CoreUtilitiesAndSettingsTest: PASS\n";

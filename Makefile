@@ -68,10 +68,10 @@ ifneq ($(shell command -v ccache 2>/dev/null),)
   endif
 endif
 
-# Sélection automatique du linker le plus rapide (mold > lld > ld, hors macOS Apple ld)
+# Sélection automatique du linker le plus rapide (mold > lld > ld, hors macOS Apple ld et MinGW Windows)
 UNAME_S := $(shell uname -s 2>/dev/null || echo Linux)
 ifeq ($(filter -fuse-ld=%,$(LDFLAGS)),)
-  ifneq ($(UNAME_S),Darwin)
+  ifeq ($(findstring Darwin,$(UNAME_S))$(findstring MINGW,$(UNAME_S))$(findstring MSYS,$(UNAME_S)),)
     ifneq ($(shell command -v mold 2>/dev/null),)
       LDFLAGS += -fuse-ld=mold
     else ifneq ($(shell command -v lld 2>/dev/null),)
@@ -125,8 +125,26 @@ LIB_OBJS := $(filter-out $(OBJ_DIR)/main.o,$(OBJS))
 GUI_APP_NAME ?= DinotofuGUI
 GUI_TARGET   := $(BIN_DIR)/$(GUI_APP_NAME)
 GUI_LDFLAGS  ?=
-QT_CXXFLAGS   = $(shell pkg-config --cflags Qt6Widgets 2>/dev/null)
-QT_LIBS       = $(shell pkg-config --libs Qt6Widgets 2>/dev/null)
+QT_CXXFLAGS   = $(shell \
+	flags="$$(pkg-config --cflags Qt6Widgets 2>/dev/null || true)"; \
+	if [ -n "$$flags" ]; then echo "$$flags"; \
+	else \
+		inc="$$(command -v qmake6 >/dev/null 2>&1 && qmake6 -query QT_INSTALL_HEADERS 2>/dev/null || true)"; \
+		if [ -z "$$inc" ] && [ -d /usr/include/x86_64-linux-gnu/qt6 ]; then inc="/usr/include/x86_64-linux-gnu/qt6"; fi; \
+		if [ -n "$$inc" ] && [ -d "$$inc/QtWidgets" ]; then \
+			echo "-fPIC -I$$inc -I$$inc/QtCore -I$$inc/QtGui -I$$inc/QtWidgets"; \
+		fi; \
+	fi)
+QT_LIBS       = $(shell \
+	libs="$$(pkg-config --libs Qt6Widgets 2>/dev/null || true)"; \
+	if [ -n "$$libs" ]; then echo "$$libs"; \
+	else \
+		libdir="$$(command -v qmake6 >/dev/null 2>&1 && qmake6 -query QT_INSTALL_LIBS 2>/dev/null || true)"; \
+		if [ -z "$$libdir" ] && [ -d /usr/lib/x86_64-linux-gnu ]; then libdir="/usr/lib/x86_64-linux-gnu"; fi; \
+		if [ -n "$$libdir" ] && ( [ -e "$$libdir/libQt6Widgets.so" ] || [ -e "$$libdir/libQt6Widgets.so.6" ] ); then \
+			echo "-L$$libdir -lQt6Widgets -lQt6Gui -lQt6Core"; \
+		fi; \
+	fi)
 QT_MOC        = $(shell for cand in \
 	"$$(pkg-config --variable=libexecdir Qt6Core 2>/dev/null)/moc" \
 	"$$(pkg-config --variable=libexecdir Qt6Core 2>/dev/null)/moc.exe" \

@@ -5,6 +5,7 @@
 
 #include "core/Game.hpp"
 #include "core/Console.hpp"
+#include "core/UiLocalizationSystem.hpp"
 #include "core/VersionInfo.hpp"
 
 #include <algorithm>
@@ -344,6 +345,7 @@ int main(int argc, char* argv[])
     }
 #endif
 
+    UiLocalizationSystem::initializeFromGlobalPreferences();
     Console::useNormalTheme();
 
     try

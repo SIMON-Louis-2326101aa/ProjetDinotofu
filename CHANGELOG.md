@@ -1,5 +1,20 @@
 # Dinotofu changelog   
 
+## V3.72.00 — First fully playable native Qt6 desktop application, generic MenuScreen bridge, adaptive launch chooser, and shared global options   
+
+- **First fully playable native Qt6 desktop application (`UiBridge`, `AnsiRichText`, `MainWindow`, `GameSessionScreen`, `ModeChoiceScreen`, `OptionsScreen`, `AccountTitlesScreen`, `CharacterScreen`, `AccountScreen`, `dinotofu.qss`)**:   
+  - Added a Qt-free engine bridge (`UiBridge`) allowing `DinotofuGUI` to run the entire C++ gameplay engine directly (`MenuScreen`, combat, quests, towns, shops, Clan HQ, home life, artisan trade, D&D) with zero logic duplication and zero Qt dependency in the Terminal binary.   
+  - Generic `GameSessionScreen` featuring a **permanent top HUD** (name, level, class, race, real-time color-graded HP bar, mana bar, wallet, town, time of day, and in-combat-locked `Disembody` button), ANSI-to-HTML rich color rendering, crimson combat action grid, 2-column hover inspector, 9-item auto-pagination, and keyboard shortcuts (`1–9`, `0`/`Esc`, `Enter`, arrows).   
+  - Dedicated screens: **`ModeChoiceScreen`** (`--choose-mode`, clean dark gradient without banner + site logo above + mode cards below), **`OptionsScreen`** (live shared settings), **`AccountTitlesScreen`** (Account Ultimate progress bar, search, tabs, primary categories), plus scrollable filterable card lists for **`AccountScreen`** and **`CharacterScreen`** with zero overlap.   
+  - Upgraded `MainWindow` onto `QStackedWidget` with persistent window geometry, `F11` fullscreen / `Esc` back shortcuts, high-contrast translucent card over the title banner, and clean app exit on `Save & Quit`.   
+- **Adaptive launch mode chooser & Linux Qt6 CI fix (`Lancer-Dinotofu.sh`, `DinotofuLauncher.sh`, `DinotofuInstaller.sh`, `DinotofuLauncher.ps1`, `Makefile`, `package_linux_release.sh`, `release-dinotofu.yml`)**:   
+  - Launching from desktop/click opens the Qt6 graphical mode chooser (`--choose-mode`) directly; launching from a terminal opens an interactive **Up/Down arrow + Enter** mode selector inside the terminal (Linux and Windows).   
+  - Fixed Qt6 detection on Ubuntu 22.04 CI (`qmake6` + system path fallback alongside `pkg-config`) and added `REQUIRE_LINUX_GUI=1` so Linux releases always ship `DinotofuGUI`.   
+- **Full Qt6 <-> Terminal global preferences sync (`UiLocalizationSystem`, `main.cpp`, `GameSettingsAndGuideMenu`, `CharacterMenu`)**:   
+  - Persists language, player name color, pause speed, hint frequency, concise combat mode, and ANSI color toggle in `global_preferences.json`, applied on startup in both Terminal and Qt6.   
+
+---   
+
 ## V3.71.01 — Linux & Windows Qt6 GUI release packaging, launcher fallback UX, and anti-force-quit combat resume   
 
 - **Qt6 GUI shipped in both Linux and Windows releases (`Makefile`, `package_linux_release.sh`, `package_windows_release.sh`, `release-dinotofu.yml`, `DinotofuLauncher.sh`, `DinotofuLauncher.ps1`)**:   

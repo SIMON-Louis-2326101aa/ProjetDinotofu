@@ -642,6 +642,7 @@ void Game::openInterfaceSettingsMenu()
             {
                 mainPlayer.setInterfaceHintFrequency(val);
                 TerminalInterface::syncDisplayPreferences(mainPlayer.getInterfaceHintFrequency(), mainPlayer.usesConciseCombatDisplay());
+                UiLocalizationSystem::saveGlobalPreferences();
                 saveCurrentProgress("Paramètres d'indications");
             }
             continue;
@@ -661,6 +662,7 @@ void Game::openInterfaceSettingsMenu()
             {
                 mainPlayer.setConciseCombatDisplay(pick == 2);
                 TerminalInterface::syncDisplayPreferences(mainPlayer.getInterfaceHintFrequency(), mainPlayer.usesConciseCombatDisplay());
+                UiLocalizationSystem::saveGlobalPreferences();
                 if (mainPlayer.usesConciseCombatDisplay() && Console::getPauseMode() == ConsolePauseMode::Instant)
                 {
                     mainPlayer.grantTitle("Mode turbo enclenché");
@@ -686,6 +688,7 @@ void Game::openInterfaceSettingsMenu()
                 const ConsolePauseMode next = (pick == 1) ? ConsolePauseMode::Normal
                     : (pick == 2 ? ConsolePauseMode::Fast : ConsolePauseMode::Instant);
                 Console::setPauseMode(next);
+                UiLocalizationSystem::saveGlobalPreferences();
                 if (next == ConsolePauseMode::Instant && mainPlayer.usesConciseCombatDisplay())
                 {
                     mainPlayer.grantTitle("Mode turbo enclenché");
@@ -707,6 +710,7 @@ void Game::openInterfaceSettingsMenu()
             if (pick == 1 || pick == 2)
             {
                 Console::setAnsiColorUserEnabled(pick == 1);
+                UiLocalizationSystem::saveGlobalPreferences();
             }
             continue;
         }

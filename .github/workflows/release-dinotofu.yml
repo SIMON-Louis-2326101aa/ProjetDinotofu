@@ -140,7 +140,7 @@ jobs:
       - name: Install build tools (Terminal + Qt6 GUI)
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential p7zip-full ccache lld pkg-config qt6-base-dev qt6-base-dev-tools
+          sudo apt-get install -y build-essential p7zip-full ccache lld pkg-config qt6-base-dev qt6-base-dev-tools qmake6
 
       - name: Setup ccache
         uses: actions/cache@v4
@@ -159,6 +159,7 @@ jobs:
       - name: Package Linux release
         env:
           DINOTOFU_REPO: ${{ github.repository }}
+          REQUIRE_LINUX_GUI: "1"
           CCACHE_COMPRESS: "true"
           CCACHE_MAXSIZE: "500M"
         run: |

@@ -92,7 +92,16 @@ int main(int argc, char* argv[])
             app.setStyleSheet(resolveStylesheetUrls(rawStyle, projectRoot));
         }
 
-        MainWindow window;
+        bool startOnModeChoice = false;
+        for (int i = 1; i < argc; ++i)
+        {
+            if (QString::fromUtf8(argv[i]) == "--choose-mode")
+            {
+                startOnModeChoice = true;
+            }
+        }
+
+        MainWindow window(startOnModeChoice);
         window.show();
 
         exitCode = app.exec();

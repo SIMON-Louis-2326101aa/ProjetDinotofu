@@ -9,6 +9,7 @@
 #include "class_system/ClassCatalog.hpp"
 #include "core/Console.hpp"
 #include "entity/Race.hpp"
+#include "interface/UiBridge.hpp"
 #include "item/consumable/ConsumableType.hpp"
 #include "save/SaveManager.hpp"
 
@@ -141,6 +142,10 @@ namespace
     bool writeSnapshotToDisk(const PendingCombatSnapshot& snapshot, const Player& player)
     {
         const ActiveCombatSessionContext& ctx = sessionContext();
+        if (UiBridge::isActive())
+        {
+            UiBridge::publishHudFromPlayer(player, ctx.accountName, "", "", true);
+        }
         if (!ctx.persistent || ctx.accountName.empty() || ctx.characterName.empty())
         {
             return false;

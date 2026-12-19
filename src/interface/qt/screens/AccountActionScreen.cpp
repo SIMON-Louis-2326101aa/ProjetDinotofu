@@ -27,6 +27,7 @@ AccountActionScreen::AccountActionScreen(
             .arg(QString::fromStdString(account.accountName)),
         this
     );
+    accountLabel->setObjectName("sectionHeader");
     accountLabel->setAlignment(Qt::AlignCenter);
 
     auto* charactersLabel = new QLabel(
@@ -52,10 +53,18 @@ AccountActionScreen::AccountActionScreen(
     activityLabel->setObjectName("accountStat");
     activityLabel->setAlignment(Qt::AlignCenter);
 
-    auto* loginButton = new QPushButton("Se connecter", this);
+    auto* loginButton = new QPushButton("Se connecter / Jouer", this);
+    auto* titlesButton = new QPushButton(
+        QString("Titres du compte (%1)").arg(account.unlockedTitleCount),
+        this
+    );
+    titlesButton->setObjectName("secondaryButton");
     auto* exportButton = new QPushButton("Extraire / transférer ce compte", this);
+    exportButton->setObjectName("secondaryButton");
     auto* deleteButton = new QPushButton("Supprimer ce compte", this);
+    deleteButton->setObjectName("dangerButton");
     auto* backButton = new QPushButton("Retour", this);
+    backButton->setObjectName("secondaryButton");
 
     layout->addStretch();
 
@@ -67,17 +76,23 @@ AccountActionScreen::AccountActionScreen(
     layout->addWidget(versionLabel);
     layout->addWidget(activityLabel);
 
-    layout->addSpacing(30);
+    layout->addSpacing(26);
 
     layout->addWidget(loginButton, 0, Qt::AlignHCenter);
+    layout->addWidget(titlesButton, 0, Qt::AlignHCenter);
     layout->addWidget(exportButton, 0, Qt::AlignHCenter);
     layout->addWidget(deleteButton, 0, Qt::AlignHCenter);
 
-    layout->addSpacing(15);
+    layout->addSpacing(12);
 
     layout->addWidget(backButton, 0, Qt::AlignHCenter);
 
     layout->addStretch();
+
+    connect(titlesButton, &QPushButton::clicked, this, [this]()
+    {
+        emit titlesRequested(QString::fromStdString(this->account.accountName));
+    });
 
     connect(loginButton, &QPushButton::clicked, this, [this]()
     {

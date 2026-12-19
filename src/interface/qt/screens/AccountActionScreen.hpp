@@ -19,6 +19,7 @@ public:
 signals:
     void backRequested();
     void loginSucceeded(const QString& accountName);
+    void titlesRequested(const QString& accountName);
 
 private:
     AccountSaveSummary account;

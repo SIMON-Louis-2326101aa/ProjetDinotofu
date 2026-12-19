@@ -726,7 +726,9 @@ CharacterMenuResult CharacterMenu::open(const std::string& accountName, Player& 
             );
             if (result.characterLoaded)
             {
-                TerminalInterface::syncDisplayPreferences(player.getInterfaceHintFrequency(), player.usesConciseCombatDisplay());
+                // Preserve global preferences set from Options (Qt6 or Terminal) when present.
+                player.setInterfaceHintFrequency(TerminalInterface::getActiveHintFrequency());
+                player.setConciseCombatDisplay(TerminalInterface::isConciseCombatDisplay());
             }
 
             std::vector<std::string> adaptationChanges;

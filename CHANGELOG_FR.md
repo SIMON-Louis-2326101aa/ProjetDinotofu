@@ -1,5 +1,20 @@
 # Journal des modifications Dinotofu   
 
+## V3.72.00 — Première vraie version jouable de l'application graphique Qt6, pont générique MenuScreen, sélecteur de mode adaptatif et synchronisation complète des options   
+
+- **Première version complète et jouable de l'application native Qt6 (`UiBridge`, `AnsiRichText`, `MainWindow`, `GameSessionScreen`, `ModeChoiceScreen`, `OptionsScreen`, `AccountTitlesScreen`, `CharacterScreen`, `AccountScreen`, `dinotofu.qss`)** :   
+  - Ajout du pont sans dépendance Qt (`UiBridge`) permettant à l'application Qt6 de piloter directement le moteur C++ complet (`MenuScreen`, combats, quêtes, villes, boutiques, QG, foyer, artisanat, D&D) sans dupliquer la logique et sans ajouter de dépendance Qt au binaire Terminal.   
+  - Écran de jeu générique `GameSessionScreen` avec **HUD permanent** (nom, niveau, classe, race, barre de PV dégradée en temps réel, barre de mana, bourse, ville, moment de la journée, bouton `Se désincarner` grisé pendant les combats), conversion des couleurs ANSI en HTML riche, mode Combat bordeaux à grille d'actions, inspecteur 2 colonnes au survol, pagination `9` choix par page et raccourcis clavier (`1–9`, `0`/`Échap`, `Entrée`, flèches).   
+  - Nouveaux écrans dédiés : **`ModeChoiceScreen`** (`--choose-mode`, fond sombre sans bannière + logo du site au-dessus + choix du mode en dessous), **`OptionsScreen`** (vrais réglages partagés), **`AccountTitlesScreen`** (barre Ultime de l'Ultime, recherche, onglets et catégories principales), **`CharacterScreen`** et **`AccountScreen`** en listes scrollables de cartes avec barre de recherche et zéro chevauchement.   
+  - Fenêtre principale modernisée sur `QStackedWidget` avec mémorisation de la taille/position, raccourcis `F11` (plein écran) / `Échap` (retour), carte sombre semi-transparente sur la bannière d'accueil et fermeture propre sur `Sauvegarder et quitter`.   
+- **Sélecteur de mode adaptatif & fix CI Linux Qt6 (`Lancer-Dinotofu.sh`, `DinotofuLauncher.sh`, `DinotofuInstaller.sh`, `DinotofuLauncher.ps1`, `Makefile`, `package_linux_release.sh`, `release-dinotofu.yml`)** :   
+  - Lancement depuis le bureau / au clic -> ouvre directement le sélecteur graphique Qt6 (`--choose-mode`) ; lancement depuis un terminal -> ouvre le sélecteur interactif **aux flèches Haut/Bas + Entrée** directement dans le terminal (Linux et Windows).   
+  - Correctif de détection Qt6 sur Ubuntu 22.04 (`qmake6` + chemins système en fallback de `pkg-config`) avec garde CI obligatoire `REQUIRE_LINUX_GUI=1` pour garantir l'embarquement de `DinotofuGUI` dans les releases Linux.   
+- **Synchronisation complète des préférences globales Qt6 <-> Terminal (`UiLocalizationSystem`, `main.cpp`, `GameSettingsAndGuideMenu`, `CharacterMenu`)** :   
+  - Persistance complète dans `global_preferences.json` de la langue, de la couleur du nom, du rythme des pauses, de la fréquence des aides, du mode combat concis et de l'activation des couleurs ANSI, appliqués dès le démarrage des deux modes.   
+
+---   
+
 ## V3.71.01 — Embarquement IG Qt6 Linux & Windows dans les releases, fallback launchers et reprise forcée anti-force-quit en combat   
 
 - **Interface graphique Qt6 embarquée dans les releases Linux et Windows (`Makefile`, `package_linux_release.sh`, `package_windows_release.sh`, `release-dinotofu.yml`, `DinotofuLauncher.sh`, `DinotofuLauncher.ps1`)** :   
