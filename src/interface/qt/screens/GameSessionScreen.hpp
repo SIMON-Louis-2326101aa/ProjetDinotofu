@@ -23,6 +23,7 @@ class QLabel;
 class QLineEdit;
 class QProgressBar;
 class QPushButton;
+class QResizeEvent;
 class QScrollArea;
 class QTextBrowser;
 class QVBoxLayout;
@@ -47,6 +48,7 @@ signals:
 
 protected:
     void keyPressEvent(QKeyEvent* event) override;
+    void resizeEvent(QResizeEvent* event) override;
     bool eventFilter(QObject* watched, QEvent* event) override;
 
 private:
@@ -64,7 +66,9 @@ private:
     void appendLogHtmlLine(const QString& htmlLine);
     void clearLogArea();
     void renderMenuScreenOnUi(const MenuScreen& screen, bool interactiveChoice, int minChoice, int maxChoice, bool fromOptionsOnly, bool allowDisabled);
+    int computeOptionColumns() const;
     void rebuildOptionButtons();
+    void setSelectedOptionIndex(int index);
     void updateDetailPanelForOption(const MenuOption* option);
     void showContinueControls();
     void showTextInputControls(const QString& placeholder);
@@ -97,8 +101,12 @@ private:
     bool currentAllowDisabled = false;
     std::size_t currentPage = 0;
     std::size_t totalPages = 1;
+    int lastColumnCount = 2;
+    int selectedButtonIndex = -1;
+    bool quickMenuOptionAvailable = false;
     std::vector<MenuOption> currentPageDisplayedOptions;
     std::vector<MenuOption> currentPinnedOptions;
+    std::vector<MenuOption> activeButtonOptions;
     std::vector<QPushButton*> activeOptionButtons;
 
     // HUD widgets
@@ -107,6 +115,7 @@ private:
     QProgressBar* hudHpBar = nullptr;
     QProgressBar* hudManaBar = nullptr;
     QLabel* hudMetaLabel = nullptr;
+    QPushButton* quickMenuButton = nullptr;
     QPushButton* disembodyButton = nullptr;
 
     // Main content widgets

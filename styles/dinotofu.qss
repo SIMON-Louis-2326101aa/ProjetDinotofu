@@ -175,20 +175,21 @@ QPushButton#optionButton {
     background-color: rgba(20, 36, 58, 235);
     color: #f4ebd8;
     border: 1px solid #355888;
-    border-radius: 8px;
-    min-width: 180px;
+    border-radius: 7px;
+    min-width: 130px;
     max-width: 1200px;
-    min-height: 40px;
-    max-height: 64px;
+    min-height: 32px;
+    max-height: 44px;
     text-align: left;
-    padding: 8px 14px;
-    font-size: 14px;
+    padding: 5px 11px;
+    font-size: 13px;
     font-weight: bold;
 }
 
-QPushButton#optionButton:hover {
-    background-color: rgba(34, 58, 92, 245);
-    border: 1px solid #F4C44C;
+QPushButton#optionButton:hover,
+QPushButton#optionButton[keyboardSelected="true"] {
+    background-color: rgba(38, 66, 104, 248);
+    border: 2px solid #F4C44C;
     color: #FCEC9C;
 }
 
@@ -200,20 +201,21 @@ QPushButton#combatActionButton {
     background-color: rgba(48, 18, 26, 238);
     color: #fff0e6;
     border: 1px solid #8a3140;
-    border-radius: 8px;
-    min-width: 160px;
+    border-radius: 7px;
+    min-width: 130px;
     max-width: 1200px;
-    min-height: 44px;
-    max-height: 64px;
+    min-height: 34px;
+    max-height: 46px;
     text-align: left;
-    padding: 8px 14px;
-    font-size: 14px;
+    padding: 5px 11px;
+    font-size: 13px;
     font-weight: bold;
 }
 
-QPushButton#combatActionButton:hover {
-    background-color: rgba(82, 26, 36, 248);
-    border: 1px solid #F4C44C;
+QPushButton#combatActionButton:hover,
+QPushButton#combatActionButton[keyboardSelected="true"] {
+    background-color: rgba(90, 28, 40, 250);
+    border: 2px solid #F4C44C;
     color: #FCEC9C;
 }
 
@@ -221,35 +223,41 @@ QPushButton#specialOptionButton {
     background-color: rgba(45, 36, 16, 235);
     color: #FCEC9C;
     border: 1px solid #a88332;
-    border-radius: 8px;
-    min-width: 150px;
+    border-radius: 7px;
+    min-width: 130px;
     max-width: 1200px;
-    min-height: 38px;
-    max-height: 54px;
+    min-height: 32px;
+    max-height: 44px;
     text-align: left;
-    padding: 6px 14px;
+    padding: 5px 11px;
     font-size: 13px;
     font-weight: bold;
 }
 
-QPushButton#specialOptionButton:hover {
-    background-color: rgba(74, 58, 22, 245);
-    border: 1px solid #F4C44C;
+QPushButton#specialOptionButton:hover,
+QPushButton#specialOptionButton[keyboardSelected="true"] {
+    background-color: rgba(84, 66, 24, 248);
+    border: 2px solid #F4C44C;
 }
 
 QPushButton#lockedOptionButton {
     background-color: rgba(20, 26, 36, 190);
     color: #8792a3;
     border: 1px dashed #3d4859;
-    border-radius: 8px;
-    min-width: 150px;
+    border-radius: 7px;
+    min-width: 130px;
     max-width: 1200px;
-    min-height: 38px;
-    max-height: 54px;
+    min-height: 32px;
+    max-height: 44px;
     text-align: left;
-    padding: 6px 14px;
-    font-size: 13px;
+    padding: 5px 11px;
+    font-size: 12px;
     font-weight: normal;
+}
+
+QPushButton#lockedOptionButton[keyboardSelected="true"] {
+    border: 2px dashed #a88332;
+    color: #c2cad6;
 }
 
 QFrame#heroCard {

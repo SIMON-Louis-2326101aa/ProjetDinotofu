@@ -51,6 +51,15 @@ public:
         DifficultyMode difficulty,
         DeathRuleMode deathRule
     );
+
+    static void resumePendingTeamBoss(
+        std::vector<Player*>& party,
+        Random& random,
+        DifficultyMode difficulty,
+        DeathRuleMode deathRule,
+        const PendingCombatSnapshot& snapshot,
+        const std::vector<CoopAllyTakeoverMode>& allyTakeoverModes
+    );
 };
 
 #endif

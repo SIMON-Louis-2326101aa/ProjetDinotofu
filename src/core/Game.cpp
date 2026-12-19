@@ -582,18 +582,24 @@ bool Game::runFromGuiSession(
             saveCurrentProgress("Titres de lancement");
         }
 
-        configurePartyMode();
+        const bool hasInterruptedCombat =
+            !ephemeralSandboxSession && CombatResumeSystem::hasPendingCombat(accountName, mainPlayer.getName());
 
-        // Demande de répartition / synchronisation des attributs D&D juste après toutes les sélections,
-        // et avant d'entrer dans le menu principal (valable création ET chargement).
-        AttributeMenu::runInitialRollIfNeeded(mainPlayer);
-        if (!characterLoaded)
+        if (!hasInterruptedCombat)
         {
-            saveCurrentProgress("Attributs D&D initiaux");
+            configurePartyMode();
+
+            // Demande de répartition / synchronisation des attributs D&D juste après toutes les sélections,
+            // et avant d'entrer dans le menu principal (valable création ET chargement).
+            AttributeMenu::runInitialRollIfNeeded(mainPlayer);
+            if (!characterLoaded)
+            {
+                saveCurrentProgress("Attributs D&D initiaux");
+            }
         }
 
-        TerminalColorizer::setPlayerName(mainPlayer.getName());
-        {
+        auto refreshActiveAllyColors = [&]() {
+            TerminalColorizer::setPlayerName(mainPlayer.getName());
             std::vector<std::string> activeAllies;
             for (const Player& member : partyPlayers)
             {
@@ -608,7 +614,26 @@ bool Game::runFromGuiSession(
                 activeAllies.push_back("Hestia");
             }
             TerminalColorizer::setAllyNames(activeAllies);
-        }
+        };
+
+        auto syncActiveCombatPartyContext = [&]() {
+            std::vector<ActivePartyAllyContext> allyContexts;
+            allyContexts.reserve(partyPlayers.size());
+            for (std::size_t i = 0; i < partyPlayers.size(); ++i)
+            {
+                ActivePartyAllyContext ctx;
+                ctx.accountName = i < partyAccountNames.size() ? partyAccountNames[i] : "";
+                ctx.characterName = partyPlayers[i].getName();
+                ctx.difficulty = i < partyDifficulties.size() ? partyDifficulties[i] : selectedDifficulty;
+                ctx.deathRule = i < partyDeathRules.size()
+                    ? partyDeathRules[i]
+                    : DeathRuleRules::defaultForDifficulty(ctx.difficulty);
+                allyContexts.push_back(ctx);
+            }
+            CombatResumeSystem::setActivePartyAllies(allyContexts);
+        };
+
+        refreshActiveAllyColors();
         LegacyAndScarSystem::syncLocalTombRumorsForCity(mainPlayer, accountName);
 
         CombatResumeSystem::setActiveSession(
@@ -618,6 +643,7 @@ bool Game::runFromGuiSession(
             selectedDeathRule,
             !ephemeralSandboxSession
         );
+        syncActiveCombatPartyContext();
         publishGuiHud(false);
 
         bool sessionOpen = true;
@@ -627,6 +653,10 @@ bool Game::runFromGuiSession(
             PendingCombatSnapshot pending;
             if (CombatResumeSystem::loadPendingCombat(accountName, mainPlayer.getName(), pending))
             {
+                const bool isCoopPendingCombat =
+                    (pending.kind == PendingCombatKind::PveCoopWave || pending.kind == PendingCombatKind::BossCoop)
+                    && !pending.partyAllies.empty();
+
                 std::vector<std::string> resumeLines = {
                     "La session précédente a été fermée en plein combat.",
                     "Règle anti-fermeture forcée : impossible d'échapper à un affrontement en quittant le terminal.",
@@ -636,7 +666,7 @@ bool Game::runFromGuiSession(
                         + " | Tes PV restaurés : " + std::to_string(mainPlayer.getHp())
                         + "/" + std::to_string(mainPlayer.getMaxHp())
                 };
-                if (pending.kind == PendingCombatKind::BossSolo)
+                if (pending.kind == PendingCombatKind::BossSolo || pending.kind == PendingCombatKind::BossCoop)
                 {
                     resumeLines.push_back(
                         "Boss restant : " + std::to_string(pending.bossHp)
@@ -656,16 +686,475 @@ bool Game::runFromGuiSession(
                         "Ennemis encore debout : " + std::to_string(pending.enemies.size()) + "."
                     );
                 }
-                resumeLines.push_back("Le combat reprend exactement où il s'est figé.");
-
-                MessageScreen::show("COMBAT INTERROMPU — REPRISE FORCÉE", "combat.resume.forced", resumeLines);
-                Console::useCombatTheme();
-                Console::clear();
+                if (isCoopPendingCombat)
+                {
+                    resumeLines.push_back(
+                        "Alliés joueurs engagés dans ce combat : " + std::to_string(pending.partyAllies.size()) + "."
+                    );
+                    resumeLines.push_back(
+                        "Avant de reprendre, il faudra replacer chaque joueur précis sur son personnage précis, ou le laisser quitter le combat (contrôle Dinotofu si niveau proche, ou fuite si +5 niveaux ou plus)."
+                    );
+                }
+                else
+                {
+                    resumeLines.push_back("Le combat reprend exactement où il s'est figé.");
+                }
 
                 try
                 {
+                    MessageScreen::show("COMBAT INTERROMPU — REPRISE FORCÉE", "combat.resume.forced", resumeLines);
+
+                    std::vector<CoopAllyTakeoverMode> allyTakeoverModes(1, CoopAllyTakeoverMode::Human);
+                    std::vector<bool> leavePartyAfterCombat;
+                    std::vector<CoopAllyTakeoverMode> secondaryTakeoverModes;
+
+                    if (isCoopPendingCombat)
+                    {
+                        partyPlayers.clear();
+                        partyAccountNames.clear();
+                        partyDifficulties.clear();
+                        partyDeathRules.clear();
+
+                        for (std::size_t allyIndex = 0; allyIndex < pending.partyAllies.size(); ++allyIndex)
+                        {
+                            const SavedPartyAllySnapshot& allySnap = pending.partyAllies[allyIndex];
+                            const std::string expectedAccount = allySnap.accountName;
+                            const std::string expectedCharacter = allySnap.characterName;
+
+                            // Cherche la fiche exacte (compte exact + personnage exact) dans les sauvegardes locales.
+                            bool exactSaveAvailable = false;
+                            CharacterSaveSummary exactSummary;
+                            if (!expectedAccount.empty())
+                            {
+                                const std::vector<CharacterSaveSummary> accountChars =
+                                    SaveManager::listPlayableCharacters(expectedAccount);
+                                for (const CharacterSaveSummary& candidate : accountChars)
+                                {
+                                    if (candidate.characterName == expectedCharacter
+                                        && candidate.accountName == expectedAccount
+                                        && candidate.currentOwnerAccountName == expectedAccount)
+                                    {
+                                        exactSummary = candidate;
+                                        exactSaveAvailable = true;
+                                        break;
+                                    }
+                                }
+                            }
+
+                            const int effectiveAllyLevel = exactSaveAvailable ? exactSummary.level : allySnap.level;
+                            const bool allyTooStrongForDinotofu =
+                                (effectiveAllyLevel >= mainPlayer.getLevel() + CombatResumeSystem::HIGH_LEVEL_CARRY_THRESHOLD);
+
+                            bool allyResolved = false;
+                            while (!allyResolved)
+                            {
+                                MenuScreen allyScreen(
+                                    "ALLIÉ REQUIS — REPRISE COOP (J" + std::to_string(allyIndex + 2) + ")",
+                                    "combat.resume.coop.ally_" + std::to_string(allyIndex + 2)
+                                );
+                                allyScreen.addSubtitle("Reprise du combat : " + CombatResumeSystem::describeKind(pending.kind));
+                                allyScreen.addLine("Ce combat a été interrompu avec un allié joueur précis dans ton groupe.");
+                                allyScreen.addLine("Compte requis : " + (expectedAccount.empty() ? "Inconnu" : expectedAccount));
+                                allyScreen.addLine("Personnage précis requis : " + expectedCharacter
+                                    + (allySnap.className.empty() ? "" : (" (" + allySnap.className + ", Niv. " + std::to_string(effectiveAllyLevel) + ")")));
+                                allyScreen.addLine("PV figés lors de l'interruption : "
+                                    + std::to_string(allySnap.hp) + "/" + std::to_string(allySnap.maxHp) + " PV.");
+                                if (allyTooStrongForDinotofu)
+                                {
+                                    allyScreen.addLine(
+                                        "Écart de niveau détecté : " + expectedCharacter + " (Niv. " + std::to_string(effectiveAllyLevel)
+                                        + ") a au moins " + std::to_string(CombatResumeSystem::HIGH_LEVEL_CARRY_THRESHOLD)
+                                        + " niveaux de plus que toi (Niv. " + std::to_string(mainPlayer.getLevel()) + ")."
+                                    );
+                                    allyScreen.addLine("Pour éviter de profiter gratuitement d'un compte plus fort, Dinotofu ne le jouera pas à sa place : s'il n'est pas repris par son joueur, il tentera de fuir pour te laisser gérer la situation.");
+                                }
+                                else
+                                {
+                                    allyScreen.addLine("Choisis si quelqu'un reprend ce personnage précis, ou si Dinotofu le pilote jusqu'à la fin du combat.");
+                                }
+
+                                allyScreen.addOption(
+                                    1,
+                                    "Remettre le joueur précis sur " + expectedCharacter + " (" + (expectedAccount.empty() ? "compte inconnu" : expectedAccount) + ")",
+                                    exactSaveAvailable
+                                        ? ("Un joueur présent reprend les commandes de " + expectedCharacter + " (compte " + expectedAccount + ") au moins pour ce combat.")
+                                        : ("Sauvegarde jouable introuvable pour " + expectedCharacter + " sur le compte " + expectedAccount + " : utilise l'autre option pour débloquer le combat."),
+                                    exactSaveAvailable,
+                                    "combat.resume.coop.assign_human"
+                                );
+                                if (allyTooStrongForDinotofu)
+                                {
+                                    allyScreen.addOption(
+                                        2,
+                                        "Laisser " + expectedCharacter + " te laisser gérer la situation (fuite)",
+                                        expectedCharacter + " n'attaquera pas et tentera de fuir le combat sur plusieurs essais avant de quitter définitivement ton groupe.",
+                                        true,
+                                        "combat.resume.coop.flee_and_leave"
+                                    );
+                                }
+                                else
+                                {
+                                    allyScreen.addOption(
+                                        2,
+                                        "Laisser Dinotofu contrôler " + expectedCharacter,
+                                        "Dinotofu joue " + expectedCharacter + " pendant ce combat, puis ce personnage quitte ton groupe dès la fin du combat.",
+                                        true,
+                                        "combat.resume.coop.dinotofu_takeover"
+                                    );
+                                }
+
+                                const int allyChoice = TerminalInterface::askMenuChoiceFromOptions(
+                                    allyScreen,
+                                    "Choisis comment reprendre cet allié pour le combat."
+                                );
+                                Console::clear();
+
+                                if (allyChoice == 1 && exactSaveAvailable)
+                                {
+                                    MenuScreen confirmScreen(
+                                        "CONFIRMATION JOUEUR " + std::to_string(allyIndex + 2),
+                                        "combat.resume.coop.confirm_human_" + std::to_string(allyIndex + 2)
+                                    );
+                                    confirmScreen.addSubtitle("Personnage exact à reprendre : " + expectedCharacter);
+                                    confirmScreen.addLine("Compte vérifié : " + expectedAccount);
+                                    confirmScreen.addLine("Personnage vérifié : " + expectedCharacter + " (" + exactSummary.raceName + " / " + exactSummary.className + ", Niv. " + std::to_string(exactSummary.level) + ")");
+                                    confirmScreen.addLine("Passe les commandes au joueur qui incarne " + expectedCharacter + " pour terminer ce combat.");
+                                    confirmScreen.addOption(
+                                        1,
+                                        "Oui, je reprends les commandes de " + expectedCharacter,
+                                        "Contrôle humain rétabli pour ce combat (et suite de la session).",
+                                        true,
+                                        "combat.resume.coop.confirm_human.yes"
+                                    );
+                                    confirmScreen.addOption(
+                                        0,
+                                        "Retour",
+                                        "Revenir au choix entre joueur humain et contrôle par Dinotofu.",
+                                        true,
+                                        "combat.resume.coop.confirm_human.back"
+                                    );
+
+                                    const int confirmChoice = TerminalInterface::askMenuChoiceFromOptions(
+                                        confirmScreen,
+                                        "Confirme la reprise du personnage."
+                                    );
+                                    Console::clear();
+
+                                    if (confirmChoice == 1)
+                                    {
+                                        Player loadedAlly;
+                                        DifficultyMode allyDiff = static_cast<DifficultyMode>(allySnap.difficultyId);
+                                        DeathRuleMode allyDeath = static_cast<DeathRuleMode>(allySnap.deathRuleId);
+                                        if (SaveManager::loadPlayerSnapshot(exactSummary, loadedAlly, allyDiff, allyDeath))
+                                        {
+                                            if (pending.kind == PendingCombatKind::PveCoopWave && allySnap.hp >= 0)
+                                            {
+                                                const int targetHp = std::clamp(allySnap.hp, 0, loadedAlly.getMaxHp());
+                                                const int missing = loadedAlly.getHp() - targetHp;
+                                                if (missing > 0) loadedAlly.takeDamage(missing);
+                                            }
+                                            partyPlayers.push_back(loadedAlly);
+                                            partyAccountNames.push_back(expectedAccount);
+                                            partyDifficulties.push_back(allyDiff);
+                                            partyDeathRules.push_back(allyDeath);
+                                            allyTakeoverModes.push_back(CoopAllyTakeoverMode::Human);
+                                            secondaryTakeoverModes.push_back(CoopAllyTakeoverMode::Human);
+                                            leavePartyAfterCombat.push_back(false);
+                                            allyResolved = true;
+                                        }
+                                        else
+                                        {
+                                            MessageScreen::show(
+                                                "CHARGEMENT IMPOSSIBLE",
+                                                "combat.resume.coop.load_failed",
+                                                {
+                                                    "Impossible de charger la fiche de " + expectedCharacter + ".",
+                                                    "Tu peux laisser Dinotofu prendre le relais pour finir ce combat."
+                                                }
+                                            );
+                                            exactSaveAvailable = false;
+                                        }
+                                    }
+                                }
+                                else if (allyChoice == 2)
+                                {
+                                    Player loadedAlly;
+                                    DifficultyMode allyDiff = static_cast<DifficultyMode>(allySnap.difficultyId);
+                                    DeathRuleMode allyDeath = static_cast<DeathRuleMode>(allySnap.deathRuleId);
+                                    bool loadedFromSave = false;
+                                    if (exactSaveAvailable)
+                                    {
+                                        loadedFromSave = SaveManager::loadPlayerSnapshot(exactSummary, loadedAlly, allyDiff, allyDeath);
+                                    }
+                                    if (!loadedFromSave)
+                                    {
+                                        loadedAlly = CombatResumeSystem::rebuildFallbackAllyFromSnapshot(allySnap);
+                                    }
+                                    else if (pending.kind == PendingCombatKind::PveCoopWave && allySnap.hp >= 0)
+                                    {
+                                        const int targetHp = std::clamp(allySnap.hp, 0, loadedAlly.getMaxHp());
+                                        const int missing = loadedAlly.getHp() - targetHp;
+                                        if (missing > 0) loadedAlly.takeDamage(missing);
+                                    }
+
+                                    const CoopAllyTakeoverMode chosenAutoMode = allyTooStrongForDinotofu
+                                        ? CoopAllyTakeoverMode::FleeAndLeave
+                                        : CoopAllyTakeoverMode::DinotofuControl;
+
+                                    partyPlayers.push_back(loadedAlly);
+                                    partyAccountNames.push_back(loadedFromSave ? expectedAccount : "");
+                                    partyDifficulties.push_back(allyDiff);
+                                    partyDeathRules.push_back(allyDeath);
+                                    allyTakeoverModes.push_back(chosenAutoMode);
+                                    secondaryTakeoverModes.push_back(chosenAutoMode);
+                                    leavePartyAfterCombat.push_back(true);
+
+                                    if (chosenAutoMode == CoopAllyTakeoverMode::FleeAndLeave)
+                                    {
+                                        MessageScreen::show(
+                                            "ALLIÉ EN RETRAIT — FUITE PRÉVUE",
+                                            "combat.resume.coop.flee_ready_" + std::to_string(allyIndex + 2),
+                                            {
+                                                loadedAlly.getName() + " (Niv. " + std::to_string(loadedAlly.getLevel())
+                                                    + ") a trop d'avance sur toi (Niv. " + std::to_string(mainPlayer.getLevel())
+                                                    + ") pour que Dinotofu le fasse combattre à sa place.",
+                                                "À chacun de ses tours, " + loadedAlly.getName() + " tentera de fuir le combat (sur plusieurs essais si nécessaire) sans attaquer ni aider.",
+                                                "Il quittera ensuite ton groupe pour te laisser gérer la suite."
+                                            }
+                                        );
+                                    }
+                                    else
+                                    {
+                                        MessageScreen::show(
+                                            "DINOTOFU PREND LE RELAIS",
+                                            "combat.resume.coop.dinotofu_ready_" + std::to_string(allyIndex + 2),
+                                            {
+                                                "Dinotofu saute sur l'épaule de " + loadedAlly.getName() + " et prend les commandes !",
+                                                "Il jouera " + loadedAlly.getName() + " automatiquement jusqu'à la fin de ce combat.",
+                                                "Une fois le combat terminé, " + loadedAlly.getName() + " quittera ton groupe et repartira de son côté."
+                                            }
+                                        );
+                                    }
+                                    allyResolved = true;
+                                }
+                            }
+                        }
+
+                        refreshActiveAllyColors();
+                        syncActiveCombatPartyContext();
+                    }
+
+                    std::vector<Player*> soloReinforcementParty;
+                    std::vector<CoopAllyTakeoverMode> soloReinforcementModes;
+                    std::vector<std::string> waitingOutsideAllyNames;
+
+                    if (!isCoopPendingCombat)
+                    {
+                        MenuScreen soloResumeSessionScreen(
+                            "SESSION DE REPRISE — COMBAT SOLO",
+                            "combat.resume.solo.session_mode"
+                        );
+                        soloResumeSessionScreen.addSubtitle("Un combat solo est en attente pour " + mainPlayer.getName() + ".");
+                        soloResumeSessionScreen.addLine("Tu peux reprendre seul tout de suite, ou lancer la session en multi local (un allié pourra soit tenter de rejoindre après 3 tours, soit attendre la fin du combat).");
+                        soloResumeSessionScreen.addOption(
+                            1,
+                            "Reprendre en solo",
+                            "Relance directement ton combat solo sans ajouter de joueur.",
+                            true,
+                            "combat.resume.solo.keep_solo"
+                        );
+                        soloResumeSessionScreen.addOption(
+                            2,
+                            "Lancer en multi local (2 joueurs)",
+                            "Ajoute un joueur 2 : il choisira s'il tente de rejoindre après 3 tours ou attend la fin du combat.",
+                            true,
+                            "combat.resume.solo.join_coop_2"
+                        );
+                        soloResumeSessionScreen.addOption(
+                            3,
+                            "Lancer en multi local (3 joueurs)",
+                            "Ajoute jusqu'à deux alliés joueurs qui choisiront entre renfort (après 3 tours) ou attente.",
+                            true,
+                            "combat.resume.solo.join_coop_3"
+                        );
+
+                        const int resumeSessionChoice = TerminalInterface::askMenuChoiceFromOptions(
+                            soloResumeSessionScreen,
+                            "Choisis comment reprendre cette session."
+                        );
+                        Console::clear();
+
+                        if (resumeSessionChoice == 2 || resumeSessionChoice == 3)
+                        {
+                            for (int playerNumber = 2; playerNumber <= resumeSessionChoice; ++playerNumber)
+                            {
+                                if (!addSecondaryPlayerToParty(playerNumber))
+                                {
+                                    break;
+                                }
+                            }
+
+                            if (!partyPlayers.empty())
+                            {
+                                soloReinforcementParty.push_back(&mainPlayer);
+                                soloReinforcementModes.push_back(CoopAllyTakeoverMode::Human);
+
+                                for (std::size_t idx = 0; idx < partyPlayers.size(); ++idx)
+                                {
+                                    Player& newAlly = partyPlayers[idx];
+                                    const bool isPvpDuel = (pending.kind == PendingCombatKind::PvpAi);
+                                    const bool isFriendlySoloTrial =
+                                        (pending.kind == PendingCombatKind::PveExploration && pending.friendlyTrial);
+                                    const bool bossLockedForAlly =
+                                        (pending.kind == PendingCombatKind::BossSolo
+                                            && pending.bossId > 0
+                                            && !newAlly.isBossUnlocked(pending.bossId));
+
+                                    if (isPvpDuel || isFriendlySoloTrial || bossLockedForAlly)
+                                    {
+                                        std::string reason = "Ce combat solo n'autorise pas l'entrée d'un renfort en cours d'affrontement.";
+                                        if (isPvpDuel)
+                                        {
+                                            reason = "Un duel d'arène contre l'IA reste strictement en 1 contre 1.";
+                                        }
+                                        else if (isFriendlySoloTrial)
+                                        {
+                                            reason = "Cette épreuve amicale solo ne permet pas d'intervention extérieure.";
+                                        }
+                                        else if (bossLockedForAlly)
+                                        {
+                                            reason = newAlly.getName() + " n'a pas encore débloqué ce boss dans son propre registre.";
+                                        }
+                                        MessageScreen::show(
+                                            "ATTENTE DE " + newAlly.getName(),
+                                            "combat.resume.solo.ally_wait_forced_" + std::to_string(idx + 2),
+                                            {
+                                                reason,
+                                                newAlly.getName() + " attendra donc la fin de ce combat et rejoindra ton groupe immédiatement après."
+                                            }
+                                        );
+                                        waitingOutsideAllyNames.push_back(newAlly.getName());
+                                        continue;
+                                    }
+
+                                    const bool isBossCombat = (pending.kind == PendingCombatKind::BossSolo);
+                                    const int firstJoinChance = CombatResumeSystem::computeFleeOrJoinChancePercent(1, isBossCombat);
+                                    MenuScreen allyJoinChoiceScreen(
+                                        "CHOIX DE " + newAlly.getName() + " [J" + std::to_string(idx + 2) + "]",
+                                        "combat.resume.solo.ally_choice_" + std::to_string(idx + 2)
+                                    );
+                                    allyJoinChoiceScreen.addSubtitle(mainPlayer.getName() + " reprend un combat solo en cours.");
+                                    allyJoinChoiceScreen.addLine("Combat : " + CombatResumeSystem::describeKind(pending.kind)
+                                        + (pending.title.empty() ? "" : (" — " + pending.title)));
+                                    allyJoinChoiceScreen.addLine("Que veut faire " + newAlly.getName() + " ?");
+                                    allyJoinChoiceScreen.addOption(
+                                        1,
+                                        "Tenter de rejoindre le combat après 3 tours",
+                                        "Après 3 tours écoulés, " + newAlly.getName() + " pourra tenter de percer vers le combat ("
+                                            + std::to_string(firstJoinChance) + " % au 1er essai, puis +20 % par essai, comme la fuite) ou décider d'attendre.",
+                                        true,
+                                        "combat.resume.solo.ally.try_join"
+                                    );
+                                    allyJoinChoiceScreen.addOption(
+                                        2,
+                                        "Attendre la fin du combat et rejoindre le groupe après",
+                                        mainPlayer.getName() + " finit son combat solo et " + newAlly.getName() + " le rejoint directement dans le groupe juste après.",
+                                        true,
+                                        "combat.resume.solo.ally.wait_after"
+                                    );
+
+                                    const int allyJoinChoice = TerminalInterface::askMenuChoiceFromOptions(
+                                        allyJoinChoiceScreen,
+                                        "Choisis l'option pour " + newAlly.getName() + "."
+                                    );
+                                    Console::clear();
+
+                                    if (allyJoinChoice == 1)
+                                    {
+                                        soloReinforcementParty.push_back(&newAlly);
+                                        soloReinforcementModes.push_back(CoopAllyTakeoverMode::ReinforcementPending);
+                                        MessageScreen::show(
+                                            "RENFORT EN ROUTE",
+                                            "combat.resume.solo.ally_en_route_" + std::to_string(idx + 2),
+                                            {
+                                                newAlly.getName() + " fonce vers la zone du combat !",
+                                                "Il devra laisser passer " + std::to_string(CombatResumeSystem::SOLO_RESUME_REINFORCEMENT_DELAY_TURNS)
+                                                    + " tours avant de pouvoir tenter de rejoindre."
+                                            }
+                                        );
+                                    }
+                                    else
+                                    {
+                                        waitingOutsideAllyNames.push_back(newAlly.getName());
+                                        MessageScreen::show(
+                                            "ATTENTE HORS COMBAT",
+                                            "combat.resume.solo.ally_waiting_" + std::to_string(idx + 2),
+                                            {
+                                                newAlly.getName() + " reste en retrait et rejoindra le groupe dès la fin du combat."
+                                            }
+                                        );
+                                    }
+                                }
+
+                                refreshActiveAllyColors();
+                                syncActiveCombatPartyContext();
+                            }
+                        }
+                    }
+
+                    Console::useCombatTheme();
+                    Console::clear();
+
+                    const bool hasSoloReinforcements = (soloReinforcementParty.size() > 1);
                     Random resumeRandom;
-                    if (pending.kind == PendingCombatKind::BossSolo)
+                    if (pending.kind == PendingCombatKind::BossCoop && !partyPlayers.empty())
+                    {
+                        std::vector<Player*> party = getActivePartyPointers();
+                        BossPveMode::resumePendingTeamBoss(
+                            party,
+                            resumeRandom,
+                            selectedDifficulty,
+                            selectedDeathRule,
+                            pending,
+                            allyTakeoverModes
+                        );
+                    }
+                    else if (pending.kind == PendingCombatKind::PveCoopWave && !partyPlayers.empty())
+                    {
+                        std::vector<Player*> party = getActivePartyPointers();
+                        MonsterPveMode::resumePendingTeamWave(
+                            party,
+                            resumeRandom,
+                            selectedDifficulty,
+                            selectedDeathRule,
+                            pending,
+                            allyTakeoverModes
+                        );
+                    }
+                    else if (hasSoloReinforcements && pending.kind == PendingCombatKind::BossSolo)
+                    {
+                        BossPveMode::resumePendingTeamBoss(
+                            soloReinforcementParty,
+                            resumeRandom,
+                            selectedDifficulty,
+                            selectedDeathRule,
+                            pending,
+                            soloReinforcementModes
+                        );
+                    }
+                    else if (hasSoloReinforcements
+                        && (pending.kind == PendingCombatKind::PveWave || pending.kind == PendingCombatKind::PveExploration))
+                    {
+                        MonsterPveMode::resumePendingTeamWave(
+                            soloReinforcementParty,
+                            resumeRandom,
+                            selectedDifficulty,
+                            selectedDeathRule,
+                            pending,
+                            soloReinforcementModes
+                        );
+                    }
+                    else if (pending.kind == PendingCombatKind::BossSolo || pending.kind == PendingCombatKind::BossCoop)
                     {
                         BossPveMode::resumePendingBoss(
                             mainPlayer,
@@ -690,14 +1179,113 @@ bool Game::runFromGuiSession(
                         );
                     }
                     Console::useNormalTheme();
-                    saveCurrentProgress("Résolution d'un combat repris");
+
+                    if (isCoopPendingCombat)
+                    {
+                        savePartyProgress("Résolution d'un combat coop repris");
+
+                        std::vector<std::pair<std::string, CoopAllyTakeoverMode>> departedAllies;
+                        std::vector<Player> remainingPlayers;
+                        std::vector<std::string> remainingAccounts;
+                        std::vector<DifficultyMode> remainingDiffs;
+                        std::vector<DeathRuleMode> remainingDeathRules;
+
+                        for (std::size_t i = 0; i < partyPlayers.size(); ++i)
+                        {
+                            const bool shouldLeave = (i < leavePartyAfterCombat.size() && leavePartyAfterCombat[i]);
+                            if (shouldLeave)
+                            {
+                                const CoopAllyTakeoverMode mode = i < secondaryTakeoverModes.size()
+                                    ? secondaryTakeoverModes[i]
+                                    : CoopAllyTakeoverMode::DinotofuControl;
+                                departedAllies.emplace_back(partyPlayers[i].getName(), mode);
+                            }
+                            else
+                            {
+                                remainingPlayers.push_back(partyPlayers[i]);
+                                if (i < partyAccountNames.size()) remainingAccounts.push_back(partyAccountNames[i]);
+                                if (i < partyDifficulties.size()) remainingDiffs.push_back(partyDifficulties[i]);
+                                if (i < partyDeathRules.size()) remainingDeathRules.push_back(partyDeathRules[i]);
+                            }
+                        }
+
+                        if (!departedAllies.empty())
+                        {
+                            partyPlayers = std::move(remainingPlayers);
+                            partyAccountNames = std::move(remainingAccounts);
+                            partyDifficulties = std::move(remainingDiffs);
+                            partyDeathRules = std::move(remainingDeathRules);
+                            refreshActiveAllyColors();
+                            syncActiveCombatPartyContext();
+
+                            std::vector<std::string> departureLines;
+                            for (const auto& [departedName, departedMode] : departedAllies)
+                            {
+                                if (departedMode == CoopAllyTakeoverMode::FleeAndLeave)
+                                {
+                                    departureLines.push_back(
+                                        departedName + " a définitivement quitté ton groupe après avoir décroché du combat."
+                                    );
+                                }
+                                else
+                                {
+                                    departureLines.push_back(
+                                        "Dinotofu saute de l'épaule de " + departedName + " et lui rend son autonomie."
+                                    );
+                                    departureLines.push_back(
+                                        departedName + " range son équipement, te lance un signe rapide et se barre du groupe pour reprendre sa route !"
+                                    );
+                                }
+                            }
+                            if (partyPlayers.empty())
+                            {
+                                departureLines.push_back("Ta session repasse maintenant en solo.");
+                            }
+                            else
+                            {
+                                departureLines.push_back(
+                                    "Alliés joueurs encore dans ton groupe : " + std::to_string(partyPlayers.size()) + "."
+                                );
+                            }
+                            MessageScreen::show("DÉPART DU GROUPE", "combat.resume.coop.ally_departed", departureLines);
+                        }
+                    }
+                    else
+                    {
+                        if (!partyPlayers.empty())
+                        {
+                            savePartyProgress("Résolution d'un combat repris avec groupe en attente");
+                            if (!waitingOutsideAllyNames.empty() && !mainPlayer.isDead())
+                            {
+                                std::vector<std::string> joinAfterLines;
+                                for (const std::string& waitingName : waitingOutsideAllyNames)
+                                {
+                                    joinAfterLines.push_back(
+                                        waitingName + " rejoint " + mainPlayer.getName() + " maintenant que le combat est terminé !"
+                                    );
+                                }
+                                joinAfterLines.push_back(
+                                    "Groupe actif pour la suite de la session : " + std::to_string(partyPlayers.size() + 1) + " joueurs."
+                                );
+                                MessageScreen::show(
+                                    "GROUPE REFORMÉ",
+                                    "combat.resume.solo.party_reunited",
+                                    joinAfterLines
+                                );
+                            }
+                        }
+                        else
+                        {
+                            saveCurrentProgress("Résolution d'un combat repris");
+                        }
+                    }
                 }
                 catch (const Console::ExitRequested&)
                 {
                     Console::useNormalTheme();
                     if (!accountName.empty() && !mainPlayer.getName().empty())
                     {
-                        saveCurrentProgress("Sortie demandée pendant combat repris");
+                        savePartyProgress("Sortie demandée pendant combat repris");
                     }
                     sessionOpen = false;
                 }

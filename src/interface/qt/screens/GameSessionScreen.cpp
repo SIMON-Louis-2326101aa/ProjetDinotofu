@@ -19,6 +19,7 @@
 #include <QMetaObject>
 #include <QProgressBar>
 #include <QPushButton>
+#include <QResizeEvent>
 #include <QScrollArea>
 #include <QScrollBar>
 #include <QStyle>
@@ -113,6 +114,11 @@ GameSessionScreen::GameSessionScreen(
     hudMetaLabel->setTextFormat(Qt::RichText);
     hudMetaLabel->setStyleSheet("color: #d6deea; font-size: 13px;");
 
+    quickMenuButton = new QPushButton("Menu rapide", hudFrame);
+    quickMenuButton->setObjectName("compactButton");
+    quickMenuButton->setEnabled(false);
+    quickMenuButton->setToolTip("Disponible hors combat depuis le menu principal ou après un combat (raccourci M).");
+
     disembodyButton = new QPushButton("Se désincarner", hudFrame);
     disembodyButton->setObjectName("compactSecondaryButton");
     disembodyButton->setToolTip("Revenir à la sélection des personnages du compte.");
@@ -121,6 +127,7 @@ GameSessionScreen::GameSessionScreen(
     hudLayout->addWidget(hudHpBar);
     hudLayout->addWidget(hudManaBar);
     hudLayout->addWidget(hudMetaLabel, 1);
+    hudLayout->addWidget(quickMenuButton);
     hudLayout->addWidget(disembodyButton);
 
     hudHpBar->setVisible(false);
@@ -214,6 +221,7 @@ GameSessionScreen::GameSessionScreen(
     contLayout->setContentsMargins(0, 4, 0, 0);
     continueButton = new QPushButton("Continuer [Entrée]", continueBar);
     continueButton->setObjectName("compactButton");
+    continueButton->setFocusPolicy(Qt::NoFocus);
     contLayout->addStretch();
     contLayout->addWidget(continueButton);
     contLayout->addStretch();
@@ -240,6 +248,14 @@ GameSessionScreen::GameSessionScreen(
 
     rootLayout->addWidget(hudFrame);
     rootLayout->addWidget(mainCard, 1);
+
+    connect(quickMenuButton, &QPushButton::clicked, this, [this]()
+    {
+        if (quickMenuOptionAvailable)
+        {
+            submitChoice(90);
+        }
+    });
 
     connect(disembodyButton, &QPushButton::clicked, this, [this]()
     {
@@ -622,6 +638,12 @@ void GameSessionScreen::hideInteractiveInputs()
     paginationBar->setVisible(false);
     continueBar->setVisible(false);
     inputBar->setVisible(false);
+    quickMenuOptionAvailable = false;
+    if (quickMenuButton != nullptr)
+    {
+        quickMenuButton->setEnabled(false);
+        quickMenuButton->setToolTip("Disponible hors combat depuis le menu principal ou après un combat (raccourci M).");
+    }
 }
 
 void GameSessionScreen::renderMenuScreenOnUi(
@@ -720,9 +742,25 @@ void GameSessionScreen::renderMenuScreenOnUi(
     rebuildOptionButtons();
 }
 
+int GameSessionScreen::computeOptionColumns() const
+{
+    const int w = width();
+    if (w < 980)
+    {
+        return 1;
+    }
+    if (w < 1340)
+    {
+        return 2;
+    }
+    return 3;
+}
+
 void GameSessionScreen::rebuildOptionButtons()
 {
     activeOptionButtons.clear();
+    activeButtonOptions.clear();
+    selectedButtonIndex = -1;
     while (QLayoutItem* item = optionsGrid->takeAt(0))
     {
         if (QWidget* w = item->widget())
@@ -734,6 +772,7 @@ void GameSessionScreen::rebuildOptionButtons()
 
     std::vector<MenuOption> regularOptions;
     currentPinnedOptions.clear();
+    quickMenuOptionAvailable = false;
     bool hasAnyDetail = false;
 
     for (const MenuOption& opt : currentScreen.getOptions())
@@ -744,6 +783,12 @@ void GameSessionScreen::rebuildOptionButtons()
             {
                 continue;
             }
+        }
+        // Sortir "90 : Menu rapide" de la liste pour l'épingler en bouton constant dans le HUD en haut !
+        if (opt.getNumber() == 90 && (opt.isEnabled() || currentAllowDisabled))
+        {
+            quickMenuOptionAvailable = true;
+            continue;
         }
         if (opt.hasStructuredItemData() || !opt.getHint().empty())
         {
@@ -759,8 +804,19 @@ void GameSessionScreen::rebuildOptionButtons()
         }
     }
 
+    if (quickMenuButton != nullptr)
+    {
+        quickMenuButton->setEnabled(quickMenuOptionAvailable);
+        quickMenuButton->setToolTip(
+            quickMenuOptionAvailable
+                ? "Ouvrir le Menu rapide : personnage, inventaire, quêtes, monde, paramètres, sauvegarde (raccourci M)."
+                : "Disponible hors combat depuis le menu principal ou après un combat."
+        );
+    }
+
     // If screen declared no options (raw numeric range), generate range buttons cleanly
-    if (regularOptions.empty() && currentPinnedOptions.empty() && !currentFromOptionsOnly && currentMaxChoice >= currentMinChoice && (currentMaxChoice - currentMinChoice) <= 40)
+    if (regularOptions.empty() && currentPinnedOptions.empty() && !quickMenuOptionAvailable
+        && !currentFromOptionsOnly && currentMaxChoice >= currentMinChoice && (currentMaxChoice - currentMinChoice) <= 40)
     {
         for (int n = currentMinChoice; n <= currentMaxChoice; ++n)
         {
@@ -784,8 +840,9 @@ void GameSessionScreen::rebuildOptionButtons()
         currentPageDisplayedOptions.push_back(regularOptions[i]);
     }
 
-    const bool useTwoColumns = combatThemeActive || (currentPageDisplayedOptions.size() >= 5);
-    const int cols = useTwoColumns ? 2 : 1;
+    // Grille adaptative selon la largeur réelle : étroit = 1, moyen = 2, large = 3 par ligne.
+    const int cols = computeOptionColumns();
+    lastColumnCount = cols;
 
     int row = 0;
     int col = 0;
@@ -808,7 +865,7 @@ void GameSessionScreen::rebuildOptionButtons()
         }
         else if (opt.hasStructuredItemData() && !opt.getItemData().price.empty())
         {
-            btnText += QString("   •   %1").arg(QString::fromStdString(opt.getItemData().price));
+            btnText += QString("  •  %1").arg(QString::fromStdString(opt.getItemData().price));
         }
 
         auto* btn = new QPushButton(btnText, optionsContainer);
@@ -830,9 +887,12 @@ void GameSessionScreen::rebuildOptionButtons()
             btn->setObjectName("optionButton");
         }
 
+        const int listIndex = static_cast<int>(activeOptionButtons.size());
+        btn->setFocusPolicy(Qt::NoFocus);
         btn->setProperty("optionNumber", opt.getNumber());
         btn->setProperty("isPinnedOption", isPinned);
-        btn->setProperty("optionListIndex", static_cast<int>(activeOptionButtons.size()));
+        btn->setProperty("optionListIndex", listIndex);
+        btn->setProperty("keyboardSelected", false);
         btn->installEventFilter(this);
 
         const int chosenNumber = opt.getNumber();
@@ -843,6 +903,7 @@ void GameSessionScreen::rebuildOptionButtons()
 
         optionsGrid->addWidget(btn, row, col);
         activeOptionButtons.push_back(btn);
+        activeButtonOptions.push_back(opt);
 
         ++col;
         if (col >= cols)
@@ -874,7 +935,7 @@ void GameSessionScreen::rebuildOptionButtons()
     {
         prevPageButton->setEnabled(currentPage > 0);
         nextPageButton->setEnabled(currentPage + 1 < totalPages);
-        pageIndicatorLabel->setText(QString("Page %1 / %2").arg(currentPage + 1).arg(totalPages));
+        pageIndicatorLabel->setText(QString("Page %1 / %2   (← / →)").arg(currentPage + 1).arg(totalPages));
         paginationBar->setVisible(true);
     }
     else
@@ -883,19 +944,71 @@ void GameSessionScreen::rebuildOptionButtons()
     }
 
     detailPanel->setVisible(hasAnyDetail);
-    if (hasAnyDetail)
+    if (!activeOptionButtons.empty())
     {
-        if (!currentPageDisplayedOptions.empty())
-        {
-            updateDetailPanelForOption(&currentPageDisplayedOptions.front());
-        }
-        else if (!currentPinnedOptions.empty())
-        {
-            updateDetailPanelForOption(&currentPinnedOptions.front());
-        }
+        setSelectedOptionIndex(0);
     }
 
     setFocus();
+}
+
+void GameSessionScreen::setSelectedOptionIndex(int index)
+{
+    if (activeOptionButtons.empty())
+    {
+        selectedButtonIndex = -1;
+        return;
+    }
+
+    const int count = static_cast<int>(activeOptionButtons.size());
+    const int wrapped = ((index % count) + count) % count;
+
+    if (wrapped == selectedButtonIndex)
+    {
+        if (selectedButtonIndex >= 0 && selectedButtonIndex < static_cast<int>(activeButtonOptions.size()))
+        {
+            updateDetailPanelForOption(&activeButtonOptions[static_cast<std::size_t>(selectedButtonIndex)]);
+        }
+        return;
+    }
+
+    if (selectedButtonIndex >= 0 && selectedButtonIndex < count)
+    {
+        QPushButton* prevBtn = activeOptionButtons[static_cast<std::size_t>(selectedButtonIndex)];
+        prevBtn->setProperty("keyboardSelected", false);
+        prevBtn->style()->unpolish(prevBtn);
+        prevBtn->style()->polish(prevBtn);
+    }
+
+    selectedButtonIndex = wrapped;
+    QPushButton* nextBtn = activeOptionButtons[static_cast<std::size_t>(selectedButtonIndex)];
+    nextBtn->setProperty("keyboardSelected", true);
+    nextBtn->style()->unpolish(nextBtn);
+    nextBtn->style()->polish(nextBtn);
+    optionsScroll->ensureWidgetVisible(nextBtn, 16, 16);
+
+    if (selectedButtonIndex >= 0 && selectedButtonIndex < static_cast<int>(activeButtonOptions.size()))
+    {
+        updateDetailPanelForOption(&activeButtonOptions[static_cast<std::size_t>(selectedButtonIndex)]);
+    }
+}
+
+void GameSessionScreen::resizeEvent(QResizeEvent* event)
+{
+    QWidget::resizeEvent(event);
+    if (optionsScroll != nullptr && optionsScroll->isVisible() && currentInteractiveChoice)
+    {
+        const int desiredCols = computeOptionColumns();
+        if (desiredCols != lastColumnCount)
+        {
+            const int preservedIndex = selectedButtonIndex;
+            rebuildOptionButtons();
+            if (preservedIndex >= 0 && preservedIndex < static_cast<int>(activeOptionButtons.size()))
+            {
+                setSelectedOptionIndex(preservedIndex);
+            }
+        }
+    }
 }
 
 void GameSessionScreen::updateDetailPanelForOption(const MenuOption* option)
@@ -953,7 +1066,7 @@ void GameSessionScreen::showContinueControls()
 {
     hideInteractiveInputs();
     continueBar->setVisible(true);
-    continueButton->setFocus();
+    setFocus();
 }
 
 void GameSessionScreen::showTextInputControls(const QString& placeholder)
@@ -1004,26 +1117,14 @@ void GameSessionScreen::submitContinue()
 
 bool GameSessionScreen::eventFilter(QObject* watched, QEvent* event)
 {
-    if (event->type() == QEvent::Enter || event->type() == QEvent::FocusIn)
+    if (event->type() == QEvent::Enter)
     {
         if (auto* btn = qobject_cast<QPushButton*>(watched))
         {
-            const int optNum = btn->property("optionNumber").toInt();
-            for (const MenuOption& opt : currentPageDisplayedOptions)
+            const int listIdx = btn->property("optionListIndex").toInt();
+            if (listIdx >= 0 && listIdx < static_cast<int>(activeButtonOptions.size()))
             {
-                if (opt.getNumber() == optNum)
-                {
-                    updateDetailPanelForOption(&opt);
-                    break;
-                }
-            }
-            for (const MenuOption& opt : currentPinnedOptions)
-            {
-                if (opt.getNumber() == optNum)
-                {
-                    updateDetailPanelForOption(&opt);
-                    break;
-                }
+                updateDetailPanelForOption(&activeButtonOptions[static_cast<std::size_t>(listIdx)]);
             }
         }
     }
@@ -1050,6 +1151,36 @@ void GameSessionScreen::keyPressEvent(QKeyEvent* event)
 
     if (optionsScroll->isVisible())
     {
+        if (event->key() == Qt::Key_Up && !activeOptionButtons.empty())
+        {
+            setSelectedOptionIndex(selectedButtonIndex - 1);
+            event->accept();
+            return;
+        }
+        if (event->key() == Qt::Key_Down && !activeOptionButtons.empty())
+        {
+            setSelectedOptionIndex(selectedButtonIndex + 1);
+            event->accept();
+            return;
+        }
+        if ((event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter || event->key() == Qt::Key_Space)
+            && selectedButtonIndex >= 0
+            && selectedButtonIndex < static_cast<int>(activeButtonOptions.size()))
+        {
+            const MenuOption& opt = activeButtonOptions[static_cast<std::size_t>(selectedButtonIndex)];
+            if (opt.isEnabled() || currentAllowDisabled)
+            {
+                submitChoice(opt.getNumber());
+                event->accept();
+                return;
+            }
+        }
+        if (event->key() == Qt::Key_M && quickMenuOptionAvailable)
+        {
+            submitChoice(90);
+            event->accept();
+            return;
+        }
         if (event->key() >= Qt::Key_1 && event->key() <= Qt::Key_9)
         {
             const std::size_t idx = static_cast<std::size_t>(event->key() - Qt::Key_1);

@@ -1600,302 +1600,524 @@ void BossPveMode::runWithBossInstance(
     }
 }
 
-void BossPveMode::runTeam(
-    std::vector<Player*>& party,
-    Random& random,
-    DifficultyMode difficulty,
-    DeathRuleMode deathRule
-)
+namespace
 {
-    for (Player* member : party)
+    bool playDinotofuControlledAllyBossTurn(
+        Player& ally,
+        std::vector<Player*>& party,
+        Boss& boss,
+        Random& random,
+        int potionHealAmount,
+        int potionDamageBonus,
+        int& healingDone
+    )
     {
-        if (member != nullptr) member->resetEscapeOpeningProgress();
-    }
-    if (party.empty() || party[0] == nullptr)
-    {
-        return;
-    }
-
-    Player& leader = *party[0];
-
-    Console::clear();
-    MessageScreen::show(
-        "BOSS COOP",
-        "boss.coop.intro",
-        {
-            "Joueur principal : " + leader.getName(),
-            "Les données de boss, niveau de session et validation d'arène suivent le joueur 1.",
-            "Mais l'accès au boss exige que tous les joueurs l'aient débloqué.",
-            "Les récompenses resteront individuelles selon participation, niveau et survie."
-        }
-    );
-
-    int bossChoiceType = askBossChoiceType(leader.getName(), true);
-
-    std::vector<int> leaderVisibleBossIds = leader.getUnlockedBossIds();
-    std::vector<int> leaderAvailableBossIds = leader.getAvailableBossIds();
-    if (!hasAllInvitationsBeforeFireFlight(leader))
-    {
-        leaderVisibleBossIds.erase(
-            std::remove(leaderVisibleBossIds.begin(), leaderVisibleBossIds.end(), 27),
-            leaderVisibleBossIds.end()
+        const std::vector<int> potionIndices = CombatPotionUtils::getPotionIndices(
+            ally,
+            ConsumableType::Healing
         );
-        leaderAvailableBossIds.erase(
-            std::remove(leaderAvailableBossIds.begin(), leaderAvailableBossIds.end(), 27),
-            leaderAvailableBossIds.end()
-        );
-    }
-
-    std::vector<int> coopAvailableBossIds;
-    for (int id : leaderAvailableBossIds)
-    {
-        if (isBossUnlockedForWholeParty(party, id))
+        if (!potionIndices.empty())
         {
-            coopAvailableBossIds.push_back(id);
-        }
-    }
-
-    if (coopAvailableBossIds.empty())
-    {
-        MessageScreen::show(
-            "AUCUN BOSS COMMUN",
-            "boss.coop.none_available",
+            Player* criticalTarget = nullptr;
+            int lowestRatio = 101;
+            for (Player* member : party)
             {
-                "Aucun boss commun n'est disponible pour ce groupe.",
-                "Un joueur secondaire bloque probablement l'accès à tous les boss accessibles au joueur 1.",
-                "Faites progresser les registres de boss des personnages secondaires, ou lancez un boss déjà commun."
-            }
-        );
-        return;
-    }
-
-    int bossChoice = 0;
-
-    if (bossChoiceType == 1)
-    {
-        int index = random.between(0, static_cast<int>(coopAvailableBossIds.size()) - 1);
-        bossChoice = coopAvailableBossIds[index];
-    }
-    else
-    {
-        bossChoice = askBossSelectionChoice(
-            leaderVisibleBossIds,
-            coopAvailableBossIds,
-            leader.getDefeatedBossIds(),
-            leader,
-            true
-        );
-
-        if (bossChoice == 0)
-        {
-            return;
-        }
-
-        if (!leader.isBossUnlocked(bossChoice))
-        {
-            MessageScreen::show(
-                "ENTITÉ INCONNUE",
-                "boss.coop.locked_leader_unknown",
-                {"Cette entité n'est pas encore détectée dans le registre du joueur principal."}
-            );
-            return;
-        }
-
-        if (leader.isBossRecentlyDefeated(bossChoice))
-        {
-            MessageScreen::show(
-                "ENTITÉ INSTABLE",
-                "boss.coop.recently_defeated",
+                if (member == nullptr || member == &ally) continue;
+                const int ratio = member->isDead()
+                    ? 0
+                    : (member->getMaxHp() > 0 ? (member->getHp() * 100 / member->getMaxHp()) : 100);
+                if ((member->isDead() || ratio <= 35) && ratio < lowestRatio)
                 {
-                    "Cette entité vient d'être affrontée par le joueur principal.",
-                    "Le registre refuse de la stabiliser tout de suite."
+                    lowestRatio = ratio;
+                    criticalTarget = member;
                 }
-            );
-            return;
-        }
+            }
 
-        if (bossChoice == 27 && !hasAllInvitationsBeforeFireFlight(leader))
-        {
-            displayFireFlightLockedGate();
-            Console::waitForEnter();
-            return;
-        }
-
-        if (!isBossUnlockedForWholeParty(party, bossChoice))
-        {
-            displayBossLockForParty(party, bossChoice);
-            Console::waitForEnter();
-            return;
-        }
-    }
-
-    Boss boss = BossCatalog::createBoss(bossChoice);
-
-    std::vector<std::unique_ptr<TemporaryClassGuard>> classGuards;
-    std::vector<int> initialHp;
-    std::vector<int> initialMaxHp;
-    std::vector<BossCoopContribution> contributions(party.size());
-    std::vector<std::vector<Summon>> partySummons(party.size());
-    std::vector<SummonControlMode> summonControlModes(party.size(), SummonControlMode::Automatic);
-
-    for (std::size_t partyIndex = 0; partyIndex < party.size(); ++partyIndex)
-    {
-        Player* player = party[partyIndex];
-        if (player == nullptr)
-        {
-            initialHp.push_back(0);
-            initialMaxHp.push_back(0);
-            continue;
-        }
-
-        classGuards.push_back(std::make_unique<TemporaryClassGuard>(*player));
-        PlayerClass evolvedClass = ClassCatalog::createEvolvedClassFromClass(player->getType());
-        player->applyClass(evolvedClass);
-        classGuards.back()->markActive();
-        initialHp.push_back(player->getHp());
-        initialMaxHp.push_back(player->getMaxHp());
-        partySummons[partyIndex] = SummonCombatSystem::createInitialSummonsFor(*player);
-    }
-
-    Console::clear();
-
-    Player simulatedLeader = leader;
-    simulatedLeader.applyClass(ClassCatalog::createEvolvedClassFromClass(leader.getType()));
-    scaleBossForCoop(boss, static_cast<int>(party.size()));
-    BossPowerAnalysis powerAnalysis = analyzeBossPower(simulatedLeader, boss, difficulty);
-    displayBossPowerAnalysis(simulatedLeader, boss, difficulty, deathRule, powerAnalysis);
-
-    MessageScreen::show(
-        "ANALYSE COOP",
-        "boss.coop.power_context",
-        {
-            "Analyse coop : le boss reste calibré depuis le joueur principal, mais il pourra cibler n'importe quel allié vivant.",
-            "Si un joueur secondaire n'aide presque pas, son registre ne progressera pas vraiment."
-        },
-        false
-    );
-
-    if (!askBossFightConfirmation(powerAnalysis))
-    {
-        MessageScreen::show(
-            "FAILLE REFERMÉE",
-            "boss.coop.confirmation.back",
-            {"Le groupe recule avant que la faille ne se referme sur lui."}
-        );
-        return;
-    }
-
-    Console::clear();
-
-    for (Player* player : party)
-    {
-        if (player != nullptr) player->beginChallengeCombatTracking();
-    }
-
-    if (boss.getBossId() == 27)
-    {
-        boss.revealIdentity();
-        displayFireFlightFirstEntrance(leader);
-        Console::pauseSeconds(3);
-    }
-
-    MessageScreen::show(
-        "PRÉPARATION BOSS COOP",
-        "boss.coop.preparation",
-        {
-            "Préparation du boss coop...",
-            boss.getName() + " est entré dans l'arène.",
-            boss.getName() + " est de type : " + boss.getType() + ".",
-            "Chaque joueur a temporairement évolué selon sa classe, puis reviendra à son état réel après le combat.",
-            "Les invocations actives peuvent maintenant aider en boss coop, mais restent en dernière priorité de placement."
-        },
-        false
-    );
-    Console::pauseSeconds(1);
-
-    for (std::size_t i = 0; i < party.size(); ++i)
-    {
-        if (party[i] != nullptr && !partySummons[i].empty())
-        {
-            SummonCombatSystem::displaySummonArrival(*party[i], partySummons[i]);
-            summonControlModes[i] = SummonCombatSystem::askPlayerSummonControlMode(*party[i], partySummons[i]);
-        }
-    }
-
-    int round = 1;
-    int bossCombatTurnCount = 0;
-    bool hitogamiAlreadyRevived = false;
-    bool fireFlightCheatPurgeAt75Done = false;
-    int fireFlightMortalRuleBossTurnsRemaining = 0;
-    int fireFlightMortalRuleCooldown = 2;
-    std::vector<bool> fireFlightMortalRuleDowned(party.size(), false);
-
-    while (countAliveBossParty(party) > 0 && !boss.isDead())
-    {
-        DndSystem::CombatPartyContextGuard partyContextGuard(std::max(0, countAliveBossParty(party) - 1));
-        MessageScreen::show(
-            "TOUR DE GROUPE BOSS",
-            "boss.coop.round." + std::to_string(round),
+            if (criticalTarget != nullptr && ally.getInventory().hasConsumable(potionIndices.front()))
             {
-                "Tour " + std::to_string(round) + ".",
-                boss.getName() + " : " + std::to_string(boss.getHp()) + "/" + std::to_string(boss.getMaxHp()) + " PV.",
-                "Joueurs, invocations et boss agissent maintenant selon une initiative commune."
+                const int consumableIndex = potionIndices.front();
+                Consumable potion = ally.getInventory().getConsumable(consumableIndex);
+                const bool revivedTarget = criticalTarget->isDead();
+                if (revivedTarget)
+                {
+                    criticalTarget->reviveWithHealthPercentage(1);
+                    if (criticalTarget->getHp() <= 0)
+                    {
+                        criticalTarget->heal(1);
+                    }
+                }
+                const int beforeHealHp = criticalTarget->getHp();
+                criticalTarget->heal(potion.getHealingAmountForMaxHp(criticalTarget->getMaxHp()));
+                const int actualHeal = std::max(0, criticalTarget->getHp() - beforeHealHp);
+                healingDone += actualHeal;
+                ally.markHealingThreat();
+                ally.recordChallengeCombatAction("ally_consumable");
+                if (!ally.hasInfiniteConsumables())
+                {
+                    ally.getInventory().removeConsumable(consumableIndex);
+                }
+
+                MessageScreen::show(
+                    "DINOTOFU AUX COMMANDES",
+                    "boss.coop.dinotofu_support",
+                    {
+                        "Dinotofu pilote " + ally.getName() + " et jette une " + potion.getName() + " à " + criticalTarget->getName() + " !",
+                        criticalTarget->getName() + " récupère " + std::to_string(actualHeal) + " PV ("
+                            + std::to_string(criticalTarget->getHp()) + "/" + std::to_string(criticalTarget->getMaxHp()) + " PV)."
+                    },
+                    false
+                );
+                ally.reduceClassSkillCooldown();
+                return true;
+            }
+        }
+
+        MessageScreen::show(
+            "DINOTOFU AUX COMMANDES",
+            "boss.coop.dinotofu_action",
+            {
+                "Dinotofu guide " + ally.getName() + " face à " + boss.getName()
+                    + " (contrôle temporaire jusqu'à la fin du combat)."
             },
             false
         );
-        displayBossCoopPartyStatus(party, extractBossDownedFlags(contributions));
 
-        InitiativeQueue initiative = InitiativeSystem::buildBossQueue(party, boss, partySummons, random);
-        showBossPveLines(
-            "ORDRE D'INITIATIVE",
-            "boss.coop.initiative." + std::to_string(round),
-            InitiativeSystem::buildDisplayLines(initiative)
-        );
+        return TurnManager::playAITurn(ally, boss, random, potionHealAmount, potionDamageBonus);
+    }
 
-        for (const InitiativeRoll& entry : initiative.getEntries())
+    void runTeamWithBoss(
+        std::vector<Player*>& party,
+        Boss& boss,
+        Random& random,
+        DifficultyMode difficulty,
+        DeathRuleMode deathRule,
+        int potionHealAmount,
+        int potionDamageBonus,
+        const PendingCombatSnapshot* resumeSnapshot,
+        const std::vector<CoopAllyTakeoverMode>& allyTakeoverModes
+    )
+    {
+        if (party.empty() || party[0] == nullptr)
         {
-            if (boss.isDead() || countAliveBossParty(party) <= 0) break;
+            return;
+        }
 
-            if (TurnOrder::isPlayer(entry.id))
+        Player& leader = *party[0];
+        const bool resumedFromCheckpoint = (resumeSnapshot != nullptr);
+
+        std::vector<CoopAllyTakeoverMode> liveModes = allyTakeoverModes;
+        if (liveModes.size() < party.size())
+        {
+            liveModes.resize(party.size(), CoopAllyTakeoverMode::Human);
+        }
+
+        auto takeoverModeFor = [&](std::size_t idx) -> CoopAllyTakeoverMode {
+            return idx < liveModes.size() ? liveModes[idx] : CoopAllyTakeoverMode::Human;
+        };
+
+        std::vector<std::unique_ptr<TemporaryClassGuard>> classGuards;
+        std::vector<int> initialHp;
+        std::vector<int> initialMaxHp;
+        std::vector<BossCoopContribution> contributions(party.size());
+        std::vector<std::vector<Summon>> partySummons(party.size());
+        std::vector<SummonControlMode> summonControlModes(party.size(), SummonControlMode::Automatic);
+        std::vector<int> allyFleeAttempts(party.size(), 0);
+        std::vector<Player*> pendingReinforcements(party.size(), nullptr);
+        std::vector<int> reinforcementAttempts(party.size(), 0);
+
+        for (std::size_t partyIndex = 0; partyIndex < party.size(); ++partyIndex)
+        {
+            Player* player = party[partyIndex];
+            if (player == nullptr)
             {
-                const std::size_t i = static_cast<std::size_t>(std::max(0, entry.slotIndex));
-                if (i >= party.size()) continue;
-                Player* player = party[i];
-                if (player == nullptr || player->isDead()) continue;
+                initialHp.push_back(0);
+                initialMaxHp.push_back(0);
+                continue;
+            }
 
-                MessageScreen::show(
-                    "TOUR JOUEUR",
-                    "boss.coop.player_turn",
-                    {"Tour de " + player->getName() + " [J" + std::to_string(i + 1) + "] — initiative " + std::to_string(entry.totalScore) + "."},
-                    false
-                );
+            if (takeoverModeFor(partyIndex) == CoopAllyTakeoverMode::ReinforcementPending)
+            {
+                // Le joueur en renfort attend hors de la faille pendant 3 tours avant de pouvoir tenter d'entrer.
+                pendingReinforcements[partyIndex] = player;
+                party[partyIndex] = nullptr;
+                initialHp.push_back(player->getHp());
+                initialMaxHp.push_back(player->getMaxHp());
+                partySummons[partyIndex].clear();
+                continue;
+            }
 
-                int healingDoneThisTurn = 0;
-                const int bossHpBeforeTurn = boss.getHp();
-                bool finished = tryUseBossHealingPotionOnAlly(*player, party, healingDoneThisTurn);
-                while (!finished && !player->isDead() && !boss.isDead())
+            classGuards.push_back(std::make_unique<TemporaryClassGuard>(*player));
+            PlayerClass evolvedClass = ClassCatalog::createEvolvedClassFromClass(player->getType());
+            player->applyClass(evolvedClass);
+            classGuards.back()->markActive();
+
+            if (resumedFromCheckpoint)
+            {
+                int targetHp = player->getHp();
+                if (partyIndex == 0 && resumeSnapshot->leaderHp > 0)
                 {
-                    finished = TurnManager::playHumanTurn(
-                        *player,
-                        boss,
-                        random,
-                        BOSS_POTION_HEAL_AMOUNT,
-                        BOSS_POTION_DAMAGE_BONUS
-                    );
+                    targetHp = std::clamp(resumeSnapshot->leaderHp, 1, player->getMaxHp());
                 }
-
-                if (finished)
+                else if (partyIndex > 0 && (partyIndex - 1) < resumeSnapshot->partyAllies.size())
                 {
-                    contributions[i].turnsTaken++;
-                    contributions[i].damageDealt += std::max(0, bossHpBeforeTurn - boss.getHp());
-                    contributions[i].healingDone += healingDoneThisTurn;
-                    if (healingDoneThisTurn > 0) contributions[i].supportActions++;
-                    ++bossCombatTurnCount;
-                    maybeTriggerFireFlightCheatPurgeForParty(boss, party, fireFlightCheatPurgeAt75Done);
-                    maybeReviveHitogamiOnce(boss, hitogamiAlreadyRevived, difficulty);
-                    TurnManager::checkBossDecryption(boss);
+                    targetHp = std::clamp(resumeSnapshot->partyAllies[partyIndex - 1].hp, 0, player->getMaxHp());
+                }
+                const int missingHp = player->getHp() - targetHp;
+                if (missingHp > 0)
+                {
+                    player->takeDamage(missingHp);
                 }
             }
+
+            initialHp.push_back(player->getHp());
+            initialMaxHp.push_back(player->getMaxHp());
+            if (takeoverModeFor(partyIndex) == CoopAllyTakeoverMode::FleeAndLeave)
+            {
+                partySummons[partyIndex].clear();
+            }
+            else
+            {
+                partySummons[partyIndex] = SummonCombatSystem::createInitialSummonsFor(*player);
+            }
+        }
+
+        if (!resumedFromCheckpoint)
+        {
+            Console::clear();
+
+            Player simulatedLeader = leader;
+            simulatedLeader.applyClass(ClassCatalog::createEvolvedClassFromClass(leader.getType()));
+            scaleBossForCoop(boss, static_cast<int>(party.size()));
+            BossPowerAnalysis powerAnalysis = analyzeBossPower(simulatedLeader, boss, difficulty);
+            displayBossPowerAnalysis(simulatedLeader, boss, difficulty, deathRule, powerAnalysis);
+
+            MessageScreen::show(
+                "ANALYSE COOP",
+                "boss.coop.power_context",
+                {
+                    "Analyse coop : le boss reste calibré depuis le joueur principal, mais il pourra cibler n'importe quel allié vivant.",
+                    "Si un joueur secondaire n'aide presque pas, son registre ne progressera pas vraiment."
+                },
+                false
+            );
+
+            if (!askBossFightConfirmation(powerAnalysis))
+            {
+                MessageScreen::show(
+                    "FAILLE REFERMÉE",
+                    "boss.coop.confirmation.back",
+                    {"Le groupe recule avant que la faille ne se referme sur lui."}
+                );
+                return;
+            }
+
+            Console::clear();
+        }
+
+        for (Player* player : party)
+        {
+            if (player != nullptr) player->beginChallengeCombatTracking();
+        }
+
+        if (!resumedFromCheckpoint && boss.getBossId() == 27)
+        {
+            boss.revealIdentity();
+            displayFireFlightFirstEntrance(leader);
+            Console::pauseSeconds(3);
+        }
+
+        if (!resumedFromCheckpoint)
+        {
+            MessageScreen::show(
+                "PRÉPARATION BOSS COOP",
+                "boss.coop.preparation",
+                {
+                    "Préparation du boss coop...",
+                    boss.getName() + " est entré dans l'arène.",
+                    boss.getName() + " est de type : " + boss.getType() + ".",
+                    "Chaque joueur a temporairement évolué selon sa classe, puis reviendra à son état réel après le combat.",
+                    "Les invocations actives peuvent maintenant aider en boss coop, mais restent en dernière priorité de placement."
+                },
+                false
+            );
+            Console::pauseSeconds(1);
+        }
+
+        for (std::size_t i = 0; i < party.size(); ++i)
+        {
+            if (party[i] != nullptr && !partySummons[i].empty())
+            {
+                SummonCombatSystem::displaySummonArrival(*party[i], partySummons[i]);
+                summonControlModes[i] = (takeoverModeFor(i) == CoopAllyTakeoverMode::DinotofuControl)
+                    ? SummonControlMode::Automatic
+                    : SummonCombatSystem::askPlayerSummonControlMode(*party[i], partySummons[i]);
+            }
+        }
+
+        int round = resumedFromCheckpoint ? std::max(1, resumeSnapshot->turnCount + 1) : 1;
+        int bossCombatTurnCount = resumedFromCheckpoint ? std::max(0, resumeSnapshot->turnCount) : 0;
+        int turnsElapsedSinceResume = 0;
+        bool hitogamiAlreadyRevived = false;
+        bool fireFlightCheatPurgeAt75Done = false;
+        int fireFlightMortalRuleBossTurnsRemaining = 0;
+        int fireFlightMortalRuleCooldown = 2;
+        std::vector<bool> fireFlightMortalRuleDowned(party.size(), false);
+
+        CombatResumeSystem::CombatLockGuard combatResumeLock;
+
+        while (countAliveBossParty(party) > 0 && !boss.isDead())
+        {
+            for (std::size_t i = 1; i < party.size(); ++i)
+            {
+                Player* waitingAlly = pendingReinforcements[i];
+                if (waitingAlly == nullptr) continue;
+
+                if (turnsElapsedSinceResume < CombatResumeSystem::SOLO_RESUME_REINFORCEMENT_DELAY_TURNS)
+                {
+                    const int remaining = CombatResumeSystem::SOLO_RESUME_REINFORCEMENT_DELAY_TURNS - turnsElapsedSinceResume;
+                    showBossPveLines(
+                        "RENFORT EN APPROCHE",
+                        "boss.coop.reinforcement.approaching." + std::to_string(i + 1),
+                        {
+                            waitingAlly->getName() + " [J" + std::to_string(i + 1) + "] approche du seuil du boss.",
+                            "Encore " + std::to_string(remaining) + " tour(s) avant de pouvoir tenter de rejoindre."
+                        },
+                        false
+                    );
+                }
+                else
+                {
+                    const int nextAttempt = reinforcementAttempts[i] + 1;
+                    const int joinChance = CombatResumeSystem::computeFleeOrJoinChancePercent(nextAttempt, true);
+                    MenuScreen joinScreen(
+                        "RENFORT BOSS — " + waitingAlly->getName(),
+                        "boss.coop.reinforcement.choice." + std::to_string(i + 1)
+                    );
+                    joinScreen.addSubtitle("Tour du joueur " + std::to_string(i + 1) + " au seuil du boss");
+                    joinScreen.addLine("3 tours se sont écoulés depuis la reprise : " + waitingAlly->getName() + " peut tenter de forcer le seuil de l'arène !");
+                    joinScreen.addLine("Essai d'entrée #" + std::to_string(nextAttempt) + " — chances de rejoindre : " + std::to_string(joinChance) + " % (même courbe que la fuite).");
+                    joinScreen.addOption(
+                        1,
+                        "Tenter de rejoindre le combat de boss maintenant (" + std::to_string(joinChance) + " %)",
+                        "Tente d'entrer dans l'arène du boss dès ce tour (avec évolution temporaire de classe).",
+                        true,
+                        "boss.coop.reinforcement.try_join"
+                    );
+                    joinScreen.addOption(
+                        2,
+                        "Attendre finalement la fin du combat",
+                        waitingAlly->getName() + " reste hors de l'arène et rejoindra le groupe après ce combat.",
+                        true,
+                        "boss.coop.reinforcement.wait_end"
+                    );
+
+                    const int joinChoice = TerminalInterface::askMenuChoiceFromOptions(
+                        joinScreen,
+                        "Choisis l'action du joueur au seuil du boss."
+                    );
+                    Console::clear();
+
+                    if (joinChoice == 1)
+                    {
+                        reinforcementAttempts[i] = nextAttempt;
+                        const int roll = random.between(1, 100);
+                        if (roll <= joinChance)
+                        {
+                            classGuards.push_back(std::make_unique<TemporaryClassGuard>(*waitingAlly));
+                            PlayerClass evolvedClass = ClassCatalog::createEvolvedClassFromClass(waitingAlly->getType());
+                            waitingAlly->applyClass(evolvedClass);
+                            classGuards.back()->markActive();
+                            waitingAlly->beginChallengeCombatTracking();
+                            initialHp[i] = waitingAlly->getHp();
+                            initialMaxHp[i] = waitingAlly->getMaxHp();
+
+                            party[i] = waitingAlly;
+                            pendingReinforcements[i] = nullptr;
+                            liveModes[i] = CoopAllyTakeoverMode::Human;
+                            partySummons[i] = SummonCombatSystem::createInitialSummonsFor(*waitingAlly);
+                            showBossPveLines(
+                                "RENFORT DANS L'ARÈNE !",
+                                "boss.coop.reinforcement.joined." + std::to_string(i + 1),
+                                {
+                                    waitingAlly->getName() + " brise le seuil (essai #" + std::to_string(nextAttempt) + ") et rejoint l'affrontement contre " + boss.getName() + " !",
+                                    "Sa classe évolue temporairement pour ce combat et il entre dans l'initiative dès ce tour."
+                                },
+                                false
+                            );
+                            if (!partySummons[i].empty())
+                            {
+                                SummonCombatSystem::displaySummonArrival(*waitingAlly, partySummons[i]);
+                                summonControlModes[i] = SummonCombatSystem::askPlayerSummonControlMode(*waitingAlly, partySummons[i]);
+                            }
+                        }
+                        else
+                        {
+                            showBossPveLines(
+                                "SEUIL FERMÉ",
+                                "boss.coop.reinforcement.failed." + std::to_string(i + 1),
+                                {
+                                    waitingAlly->getName() + " tente de forcer le seuil (essai #" + std::to_string(nextAttempt)
+                                        + ", chance " + std::to_string(joinChance) + " %), mais la pression du boss le repousse encore !",
+                                    "Il pourra retenter au prochain tour."
+                                },
+                                false
+                            );
+                        }
+                    }
+                    else
+                    {
+                        pendingReinforcements[i] = nullptr;
+                        showBossPveLines(
+                            "ATTENTE HORS ARÈNE",
+                            "boss.coop.reinforcement.wait." + std::to_string(i + 1),
+                            {waitingAlly->getName() + " décide d'attendre la fin du combat et rejoindra le groupe juste après."},
+                            false
+                        );
+                    }
+                }
+            }
+
+            bool hasActiveSecondary = false;
+            for (std::size_t idx = 1; idx < party.size(); ++idx)
+            {
+                if (party[idx] != nullptr)
+                {
+                    hasActiveSecondary = true;
+                    break;
+                }
+            }
+            if (hasActiveSecondary)
+            {
+                CombatResumeSystem::saveCoopBossCheckpoint(party, boss, bossCombatTurnCount);
+            }
+            else
+            {
+                CombatResumeSystem::saveBossCheckpoint(leader, boss, bossCombatTurnCount);
+            }
+            DndSystem::CombatPartyContextGuard partyContextGuard(std::max(0, countAliveBossParty(party) - 1));
+            MessageScreen::show(
+                "TOUR DE GROUPE BOSS",
+                "boss.coop.round." + std::to_string(round),
+                {
+                    "Tour " + std::to_string(round) + ".",
+                    boss.getName() + " : " + std::to_string(boss.getHp()) + "/" + std::to_string(boss.getMaxHp()) + " PV.",
+                    "Joueurs, invocations et boss agissent maintenant selon une initiative commune."
+                },
+                false
+            );
+            displayBossCoopPartyStatus(party, extractBossDownedFlags(contributions));
+
+            InitiativeQueue initiative = InitiativeSystem::buildBossQueue(party, boss, partySummons, random);
+            showBossPveLines(
+                "ORDRE D'INITIATIVE",
+                "boss.coop.initiative." + std::to_string(round),
+                InitiativeSystem::buildDisplayLines(initiative)
+            );
+
+            for (const InitiativeRoll& entry : initiative.getEntries())
+            {
+                if (boss.isDead() || countAliveBossParty(party) <= 0) break;
+
+                if (TurnOrder::isPlayer(entry.id))
+                {
+                    const std::size_t i = static_cast<std::size_t>(std::max(0, entry.slotIndex));
+                    if (i >= party.size()) continue;
+                    Player* player = party[i];
+                    if (player == nullptr || player->isDead()) continue;
+
+                    const CoopAllyTakeoverMode mode = takeoverModeFor(i);
+                    if (mode == CoopAllyTakeoverMode::FleeAndLeave)
+                    {
+                        ++allyFleeAttempts[i];
+                        const int attempt = allyFleeAttempts[i];
+                        const int fleeChance = CombatResumeSystem::computeFleeOrJoinChancePercent(attempt, true);
+                        const int roll = random.between(1, 100);
+                        if (roll <= fleeChance)
+                        {
+                            player->recordEscape();
+                            MessageScreen::show(
+                                "EXTRACTION DU COMBAT",
+                                "boss.coop.ally_flee.success." + std::to_string(i + 1),
+                                {
+                                    player->getName() + " force enfin une brèche hors de la faille (essai #" + std::to_string(attempt) + ") !",
+                                    player->getName() + " se barre de l'arène du boss et te laisse gérer la suite."
+                                },
+                                false
+                            );
+                            party[i] = nullptr;
+                            partySummons[i].clear();
+                        }
+                        else
+                        {
+                            MessageScreen::show(
+                                "TENTATIVE DE FUITE",
+                                "boss.coop.ally_flee.fail." + std::to_string(i + 1),
+                                {
+                                    player->getName() + " tente de rompre le seuil pour fuir (essai #" + std::to_string(attempt)
+                                        + ", chance " + std::to_string(fleeChance) + " %), mais l'emprise de " + boss.getName() + " le retient encore !",
+                                    "Il reste en retrait sans attaquer ni aider : il retentera de fuir au prochain tour."
+                                },
+                                false
+                            );
+                        }
+                        Console::pauseSeconds(1);
+                        continue;
+                    }
+
+                    const bool isDinotofuControlled = (mode == CoopAllyTakeoverMode::DinotofuControl);
+                    MessageScreen::show(
+                        isDinotofuControlled ? "TOUR JOUEUR (DINOTOFU)" : "TOUR JOUEUR",
+                        "boss.coop.player_turn",
+                        {
+                            "Tour de " + player->getName() + " [J" + std::to_string(i + 1)
+                            + (isDinotofuControlled ? " — contrôlé par Dinotofu" : "")
+                            + "] — initiative " + std::to_string(entry.totalScore) + "."
+                        },
+                        false
+                    );
+
+                    int healingDoneThisTurn = 0;
+                    const int bossHpBeforeTurn = boss.getHp();
+                    bool finished = false;
+                    if (isDinotofuControlled)
+                    {
+                        finished = playDinotofuControlledAllyBossTurn(
+                            *player,
+                            party,
+                            boss,
+                            random,
+                            potionHealAmount,
+                            potionDamageBonus,
+                            healingDoneThisTurn
+                        );
+                    }
+                    else
+                    {
+                        finished = tryUseBossHealingPotionOnAlly(*player, party, healingDoneThisTurn);
+                        while (!finished && !player->isDead() && !boss.isDead())
+                        {
+                            finished = TurnManager::playHumanTurn(
+                                *player,
+                                boss,
+                                random,
+                                potionHealAmount,
+                                potionDamageBonus
+                            );
+                        }
+                    }
+
+                    if (finished)
+                    {
+                        contributions[i].turnsTaken++;
+                        contributions[i].damageDealt += std::max(0, bossHpBeforeTurn - boss.getHp());
+                        contributions[i].healingDone += healingDoneThisTurn;
+                        if (healingDoneThisTurn > 0) contributions[i].supportActions++;
+                        ++bossCombatTurnCount;
+                        maybeTriggerFireFlightCheatPurgeForParty(boss, party, fireFlightCheatPurgeAt75Done);
+                        maybeReviveHitogamiOnce(boss, hitogamiAlreadyRevived, difficulty);
+                        TurnManager::checkBossDecryption(boss);
+                    }
+                }
             else if (TurnOrder::isSummonGroup(entry.id))
             {
                 const std::size_t i = static_cast<std::size_t>(std::max(0, entry.slotIndex));
@@ -2014,6 +2236,7 @@ void BossPveMode::runTeam(
             }
         }
         ++round;
+        ++turnsElapsedSinceResume;
     }
 
     const int aliveAtCombatEnd = countAliveBossParty(party);
@@ -2317,4 +2540,205 @@ void BossPveMode::runTeam(
             );
         }
     }
+    }
+}
+
+void BossPveMode::runTeam(
+    std::vector<Player*>& party,
+    Random& random,
+    DifficultyMode difficulty,
+    DeathRuleMode deathRule
+)
+{
+    for (Player* member : party)
+    {
+        if (member != nullptr) member->resetEscapeOpeningProgress();
+    }
+    if (party.empty() || party[0] == nullptr)
+    {
+        return;
+    }
+
+    Player& leader = *party[0];
+
+    Console::clear();
+    MessageScreen::show(
+        "BOSS COOP",
+        "boss.coop.intro",
+        {
+            "Joueur principal : " + leader.getName(),
+            "Les données de boss, niveau de session et validation d'arène suivent le joueur 1.",
+            "Mais l'accès au boss exige que tous les joueurs l'aient débloqué.",
+            "Les récompenses resteront individuelles selon participation, niveau et survie."
+        }
+    );
+
+    int bossChoiceType = askBossChoiceType(leader.getName(), true);
+
+    std::vector<int> leaderVisibleBossIds = leader.getUnlockedBossIds();
+    std::vector<int> leaderAvailableBossIds = leader.getAvailableBossIds();
+    if (!hasAllInvitationsBeforeFireFlight(leader))
+    {
+        leaderVisibleBossIds.erase(
+            std::remove(leaderVisibleBossIds.begin(), leaderVisibleBossIds.end(), 27),
+            leaderVisibleBossIds.end()
+        );
+        leaderAvailableBossIds.erase(
+            std::remove(leaderAvailableBossIds.begin(), leaderAvailableBossIds.end(), 27),
+            leaderAvailableBossIds.end()
+        );
+    }
+
+    std::vector<int> coopAvailableBossIds;
+    for (int id : leaderAvailableBossIds)
+    {
+        if (isBossUnlockedForWholeParty(party, id))
+        {
+            coopAvailableBossIds.push_back(id);
+        }
+    }
+
+    if (coopAvailableBossIds.empty())
+    {
+        MessageScreen::show(
+            "AUCUN BOSS COMMUN",
+            "boss.coop.none_available",
+            {
+                "Aucun boss commun n'est disponible pour ce groupe.",
+                "Un joueur secondaire bloque probablement l'accès à tous les boss accessibles au joueur 1.",
+                "Faites progresser les registres de boss des personnages secondaires, ou lancez un boss déjà commun."
+            }
+        );
+        return;
+    }
+
+    int bossChoice = 0;
+
+    if (bossChoiceType == 1)
+    {
+        int index = random.between(0, static_cast<int>(coopAvailableBossIds.size()) - 1);
+        bossChoice = coopAvailableBossIds[index];
+    }
+    else
+    {
+        bossChoice = askBossSelectionChoice(
+            leaderVisibleBossIds,
+            coopAvailableBossIds,
+            leader.getDefeatedBossIds(),
+            leader,
+            true
+        );
+
+        if (bossChoice == 0)
+        {
+            return;
+        }
+
+        if (!leader.isBossUnlocked(bossChoice))
+        {
+            MessageScreen::show(
+                "ENTITÉ INCONNUE",
+                "boss.coop.locked_leader_unknown",
+                {"Cette entité n'est pas encore détectée dans le registre du joueur principal."}
+            );
+            return;
+        }
+
+        if (leader.isBossRecentlyDefeated(bossChoice))
+        {
+            MessageScreen::show(
+                "ENTITÉ INSTABLE",
+                "boss.coop.recently_defeated",
+                {
+                    "Cette entité vient d'être affrontée par le joueur principal.",
+                    "Le registre refuse de la stabiliser tout de suite."
+                }
+            );
+            return;
+        }
+
+        if (bossChoice == 27 && !hasAllInvitationsBeforeFireFlight(leader))
+        {
+            displayFireFlightLockedGate();
+            Console::waitForEnter();
+            return;
+        }
+
+        if (!isBossUnlockedForWholeParty(party, bossChoice))
+        {
+            displayBossLockForParty(party, bossChoice);
+            Console::waitForEnter();
+            return;
+        }
+    }
+
+    Boss boss = BossCatalog::createBoss(bossChoice);
+    const std::vector<CoopAllyTakeoverMode> allHuman(party.size(), CoopAllyTakeoverMode::Human);
+    runTeamWithBoss(
+        party,
+        boss,
+        random,
+        difficulty,
+        deathRule,
+        BOSS_POTION_HEAL_AMOUNT,
+        BOSS_POTION_DAMAGE_BONUS,
+        nullptr,
+        allHuman
+    );
+}
+
+void BossPveMode::resumePendingTeamBoss(
+    std::vector<Player*>& party,
+    Random& random,
+    DifficultyMode difficulty,
+    DeathRuleMode deathRule,
+    const PendingCombatSnapshot& snapshot,
+    const std::vector<CoopAllyTakeoverMode>& allyTakeoverModes
+)
+{
+    if (party.empty() || party[0] == nullptr || snapshot.bossId <= 0)
+    {
+        CombatResumeSystem::clearPendingCombatForActiveSession();
+        return;
+    }
+
+    for (Player* member : party)
+    {
+        if (member != nullptr) member->resetEscapeOpeningProgress();
+    }
+
+    Boss boss = BossCatalog::createBoss(snapshot.bossId);
+    if (snapshot.kind == PendingCombatKind::BossCoop)
+    {
+        scaleBossForCoop(boss, static_cast<int>(party.size()));
+    }
+    if (snapshot.bossIdentityRevealed)
+    {
+        boss.revealIdentity();
+    }
+    const int missingBossHp = boss.getMaxHp() - std::clamp(snapshot.bossHp, 1, boss.getMaxHp());
+    if (missingBossHp > 0)
+    {
+        boss.takeDamage(missingBossHp);
+    }
+    while (boss.getHealingPotionCount() > snapshot.bossHealPotions)
+    {
+        boss.useHealingPotion(0);
+    }
+    while (boss.getDamagePotionCount() > snapshot.bossDamagePotions)
+    {
+        boss.consumeDamagePotion();
+    }
+
+    runTeamWithBoss(
+        party,
+        boss,
+        random,
+        difficulty,
+        deathRule,
+        BOSS_POTION_HEAL_AMOUNT,
+        BOSS_POTION_DAMAGE_BONUS,
+        &snapshot,
+        allyTakeoverModes
+    );
 }

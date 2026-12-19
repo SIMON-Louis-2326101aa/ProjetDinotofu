@@ -54,6 +54,15 @@ public:
         DeathRuleMode deathRule,
         const PendingCombatSnapshot& snapshot
     );
+
+    static void resumePendingTeamWave(
+        std::vector<Player*>& party,
+        Random& random,
+        DifficultyMode difficulty,
+        DeathRuleMode deathRule,
+        const PendingCombatSnapshot& snapshot,
+        const std::vector<CoopAllyTakeoverMode>& allyTakeoverModes
+    );
 };
 
 #endif

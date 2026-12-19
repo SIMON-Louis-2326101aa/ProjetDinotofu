@@ -462,6 +462,56 @@ int main()
         Player rebuiltAi = CombatResumeSystem::rebuildAiOpponentFromSnapshot(loadedAi);
         assert(rebuiltAi.getHp() == aiExpectedHp);
 
+        // 3b) Coop wave & boss checkpoints preserve exact ally account/character & Dinotofu fallback
+        const std::string coopAllyAccount = "TestCoopAllyAccount_Antigravity";
+        SaveManager::deleteAccountAndLinkedCharacters(coopAllyAccount);
+        Player coopAlly("AllieCoopTest", ClassCatalog::createClassByName("Infirmier de guilde"));
+        coopAlly.takeDamage(25);
+        const int allyExpectedHp = coopAlly.getHp();
+        SaveManager::savePlayerSnapshot(coopAlly, coopAllyAccount, DifficultyMode::Normal, DeathRuleMode::NonDefinitive);
+
+        ActivePartyAllyContext allyCtx;
+        allyCtx.accountName = coopAllyAccount;
+        allyCtx.characterName = coopAlly.getName();
+        allyCtx.difficulty = DifficultyMode::Normal;
+        allyCtx.deathRule = DeathRuleMode::NonDefinitive;
+        CombatResumeSystem::setActivePartyAllies({allyCtx});
+
+        std::vector<Player*> coopParty = {&ironHero, &coopAlly};
+        assert(CombatResumeSystem::HIGH_LEVEL_CARRY_THRESHOLD == 5);
+        assert(CombatResumeSystem::SOLO_RESUME_REINFORCEMENT_DELAY_TURNS == 3);
+        assert(CombatResumeSystem::computeFleeOrJoinChancePercent(1, false) == 35);
+        assert(CombatResumeSystem::computeFleeOrJoinChancePercent(2, false) == 55);
+        assert(CombatResumeSystem::computeFleeOrJoinChancePercent(5, false) == 100);
+        assert(CombatResumeSystem::computeFleeOrJoinChancePercent(1, true) == 25);
+        assert(CombatResumeSystem::computeFleeOrJoinChancePercent(5, true) == 100);
+        assert(CombatResumeSystem::saveCoopWaveCheckpoint(coopParty, rebuiltQueue, 5, ironHero.getMaxHp(), "Vague coop test"));
+        PendingCombatSnapshot loadedCoopWave;
+        assert(CombatResumeSystem::loadPendingCombat(resumeAccount, ironHero.getName(), loadedCoopWave));
+        assert(loadedCoopWave.kind == PendingCombatKind::PveCoopWave);
+        assert(loadedCoopWave.partyAllies.size() == 1);
+        assert(loadedCoopWave.partyAllies[0].accountName == coopAllyAccount);
+        assert(loadedCoopWave.partyAllies[0].characterName == coopAlly.getName());
+        assert(loadedCoopWave.partyAllies[0].hp == allyExpectedHp);
+        assert(loadedCoopWave.enemies.size() >= 1);
+
+        Player fallbackAlly = CombatResumeSystem::rebuildFallbackAllyFromSnapshot(loadedCoopWave.partyAllies[0]);
+        assert(fallbackAlly.getName() == coopAlly.getName());
+        assert(fallbackAlly.getHp() == allyExpectedHp);
+
+        assert(CombatResumeSystem::saveCoopBossCheckpoint(coopParty, boss, 9));
+        PendingCombatSnapshot loadedCoopBoss;
+        assert(CombatResumeSystem::loadPendingCombat(resumeAccount, ironHero.getName(), loadedCoopBoss));
+        assert(loadedCoopBoss.kind == PendingCombatKind::BossCoop);
+        assert(loadedCoopBoss.bossId == 1);
+        assert(loadedCoopBoss.bossHp == bossExpectedHp);
+        assert(loadedCoopBoss.partyAllies.size() == 1);
+        assert(loadedCoopBoss.partyAllies[0].accountName == coopAllyAccount);
+        assert(loadedCoopBoss.partyAllies[0].characterName == coopAlly.getName());
+
+        CombatResumeSystem::clearActivePartyAllies();
+        SaveManager::deleteAccountAndLinkedCharacters(coopAllyAccount);
+
         // 4) Normal combat exit clears pending combat automatically
         {
             CombatResumeSystem::CombatLockGuard normalGuard;

@@ -1,6 +1,7 @@
 // EN: Cooperative PvE mode split from MonsterPveMode.cpp.
 // FR: Mode PvE coopératif extrait de MonsterPveMode.cpp.
 #include "combat/modes/pve/MonsterPveMode.hpp"
+#include "combat/CombatResumeSystem.hpp"
 #include "combat/modes/pve/PveWaveNarrativeSupport.hpp"
 #include "combat/EnemyCombatQueue.hpp"
 #include "combat/dialogue/EncounterDialogueSystem.hpp"
@@ -800,144 +801,467 @@ namespace
         return false;
     }
 
-}
-void MonsterPveMode::runTeam(
-    std::vector<Player*>& party,
-    Random& random,
-    DifficultyMode difficulty,
-    DeathRuleMode deathRule
-)
-{
-    if (party.empty() || party[0] == nullptr)
+    bool playDinotofuControlledAllyWaveTurn(
+        Player& ally,
+        std::vector<Player*>& party,
+        EnemyCombatQueue& wave,
+        Random& random,
+        int& healingDone
+    )
     {
-        return;
-    }
-
-    Player& leader = *party[0];
-
-    Console::clear();
-    MessageScreen::show(
-        "PvE COOP",
-        "pve.coop.intro",
-        {
-            "Joueur principal : " + leader.getName() + ".",
-            "Les données de voyage, niveau de session, événements et monstres suivent le joueur 1.",
-            "Les récompenses resteront individuelles selon participation, chance et écart de niveau."
-        },
-        false
-    );
-    CombatGroupBuilder::displayFormationRules();
-
-    WaveCombatSystem::displayWaveIntroduction();
-    EnemyCombatQueue wave = WaveCombatSystem::createWaveForPlayer(leader, random, difficulty);
-
-    WaveCombatSystem::displayFrontLineArrival(wave);
-    PveWaveNarrativeSupport::recordWaveEncountersInBestiary(wave);
-    PveWaveNarrativeSupport::recordWaveEncountersInJournal(leader, wave);
-    EncounterDialogueSystem::display(leader, wave, random, "pve.coop");
-
-    std::vector<int> initialHp;
-    std::vector<CoopContribution> contributions(party.size());
-    std::vector<std::vector<Summon>> partySummons(party.size());
-    std::vector<SummonControlMode> summonControlModes(party.size(), SummonControlMode::Automatic);
-
-    for (std::size_t i = 0; i < party.size(); ++i)
-    {
-        Player* player = party[i];
-        initialHp.push_back(player != nullptr ? player->getHp() : 0);
-
-        if (player != nullptr)
-        {
-            player->beginChallengeCombatTracking();
-            partySummons[i] = SummonCombatSystem::createInitialSummonsFor(*player);
-            SummonCombatSystem::displaySummonArrival(*player, partySummons[i]);
-            summonControlModes[i] = SummonCombatSystem::askPlayerSummonControlMode(*player, partySummons[i]);
-        }
-    }
-
-    bool escapeSucceeded = false;
-    int round = 1;
-
-    while (countAlivePlayers(party) > 0 && wave.hasEnemiesLeft() && !escapeSucceeded)
-    {
-        DndSystem::CombatPartyContextGuard partyContextGuard(std::max(0, countAlivePlayers(party) - 1));
-        MessageScreen::show(
-            "TOUR DE GROUPE " + std::to_string(round),
-            "pve.coop.round." + std::to_string(round),
-            {"L'initiative mélange joueurs, invocations et ennemis selon la Dextérité, la vitesse et un d20."},
-            false
+        // Si un allié (y compris le joueur 1) est tombé ou critique (<= 35% PV) et qu'on a une potion de soin,
+        // Dinotofu lui file un coup de main en priorité.
+        const std::vector<int> potionIndices = CombatPotionUtils::getPotionIndices(
+            ally,
+            ConsumableType::Healing
         );
-        displayCoopPartyStatus(party, extractDownedFlags(contributions));
-        displayPartyWaveCombatSnapshot(
-            party,
-            wave,
-            partySummons,
-            "Début du tour de groupe",
-            round
-        );
-
-        InitiativeQueue initiative = InitiativeSystem::buildWaveQueue(party, wave, partySummons, random);
-        MessageScreen::show(
-            "ORDRE D'INITIATIVE",
-            "pve.coop.initiative." + std::to_string(round),
-            InitiativeSystem::buildDisplayLines(initiative),
-            false
-        );
-
-        for (const InitiativeRoll& entry : initiative.getEntries())
+        if (!potionIndices.empty())
         {
-            if (!wave.hasEnemiesLeft() || escapeSucceeded || countAlivePlayers(party) <= 0)
+            Player* criticalTarget = nullptr;
+            int lowestRatio = 101;
+            for (Player* member : party)
             {
-                break;
+                if (member == nullptr || member == &ally) continue;
+                const int ratio = member->isDead()
+                    ? 0
+                    : (member->getMaxHp() > 0 ? (member->getHp() * 100 / member->getMaxHp()) : 100);
+                if ((member->isDead() || ratio <= 35) && ratio < lowestRatio)
+                {
+                    lowestRatio = ratio;
+                    criticalTarget = member;
+                }
             }
 
-            if (TurnOrder::isPlayer(entry.id))
+            if (criticalTarget != nullptr && ally.getInventory().hasConsumable(potionIndices.front()))
             {
-                const std::size_t i = static_cast<std::size_t>(std::max(0, entry.slotIndex));
-                if (i >= party.size()) continue;
-                Player* player = party[i];
-                if (player == nullptr || player->isDead()) continue;
+                const int consumableIndex = potionIndices.front();
+                Consumable potion = ally.getInventory().getConsumable(consumableIndex);
+                const bool revivedTarget = criticalTarget->isDead();
+                if (revivedTarget)
+                {
+                    criticalTarget->reviveWithHealthPercentage(1);
+                    if (criticalTarget->getHp() <= 0)
+                    {
+                        criticalTarget->heal(1);
+                    }
+                }
+                const int beforeHealHp = criticalTarget->getHp();
+                criticalTarget->heal(potion.getHealingAmountForMaxHp(criticalTarget->getMaxHp()));
+                const int actualHeal = std::max(0, criticalTarget->getHp() - beforeHealHp);
+                healingDone += actualHeal;
+                ally.markHealingThreat();
+                ally.recordChallengeCombatAction("ally_consumable");
+                if (!ally.hasInfiniteConsumables())
+                {
+                    ally.getInventory().removeConsumable(consumableIndex);
+                }
 
                 MessageScreen::show(
-                    "TOUR ALLIÉ",
-                    "pve.coop.player_turn." + std::to_string(i + 1),
-                    {"Tour de " + player->getName() + " [joueur " + std::to_string(i + 1) + "] — initiative " + std::to_string(entry.totalScore) + "."},
+                    "DINOTOFU AUX COMMANDES",
+                    "pve.coop.dinotofu_support",
+                    {
+                        "Dinotofu pilote " + ally.getName() + " et jette une " + potion.getName() + " à " + criticalTarget->getName() + " !",
+                        criticalTarget->getName() + " récupère " + std::to_string(actualHeal) + " PV ("
+                            + std::to_string(criticalTarget->getHp()) + "/" + std::to_string(criticalTarget->getMaxHp()) + " PV)."
+                    },
                     false
                 );
+                ally.reduceClassSkillCooldown();
+                return true;
+            }
+        }
 
-                displayPartyWaveCombatSnapshot(
-                    party,
-                    wave,
-                    partySummons,
-                    "Action d'un joueur allié",
-                    round,
-                    player->getName()
-                );
+        int targetIndex = -1;
+        int lowestEnemyHp = -1;
+        for (int idx = 0; idx < wave.getActiveEnemyCount(); ++idx)
+        {
+            const Monster& candidate = wave.getActiveEnemy(idx);
+            if (candidate.isDead()) continue;
+            if (targetIndex < 0 || candidate.getHp() < lowestEnemyHp)
+            {
+                targetIndex = idx;
+                lowestEnemyHp = candidate.getHp();
+            }
+        }
 
-                int healingDoneThisTurn = 0;
-                int enemyHpBeforeTurn = sumActiveEnemyHp(wave);
-                bool finished = tryUseHealingPotionOnAlly(*player, party, healingDoneThisTurn);
-                while (!finished && !player->isDead() && wave.hasEnemiesLeft() && !escapeSucceeded)
+        if (targetIndex < 0)
+        {
+            return false;
+        }
+
+        Monster& targetEnemy = wave.getActiveEnemy(targetIndex);
+        MessageScreen::show(
+            "DINOTOFU AUX COMMANDES",
+            "pve.coop.dinotofu_action",
+            {
+                "Dinotofu guide " + ally.getName() + " (contrôle temporaire jusqu'à la fin du combat).",
+                "Cible choisie : " + targetEnemy.getName() + " (" + std::to_string(targetEnemy.getHp())
+                    + "/" + std::to_string(targetEnemy.getMaxHp()) + " PV)."
+            },
+            false
+        );
+
+        return TurnManager::playAITurn(ally, targetEnemy, random, 50, 35);
+    }
+
+    void runTeamWithWave(
+        std::vector<Player*>& party,
+        EnemyCombatQueue& wave,
+        Random& random,
+        DifficultyMode difficulty,
+        DeathRuleMode deathRule,
+        int startingRound,
+        int savedInitialLeaderHp,
+        const std::vector<CoopAllyTakeoverMode>& allyTakeoverModes,
+        bool resumedFromCheckpoint
+    )
+    {
+        if (party.empty() || party[0] == nullptr)
+        {
+            return;
+        }
+
+        Player& leader = *party[0];
+
+        std::vector<int> initialHp;
+        std::vector<CoopContribution> contributions(party.size());
+        std::vector<std::vector<Summon>> partySummons(party.size());
+        std::vector<SummonControlMode> summonControlModes(party.size(), SummonControlMode::Automatic);
+        std::vector<int> allyFleeAttempts(party.size(), 0);
+        std::vector<Player*> pendingReinforcements(party.size(), nullptr);
+        std::vector<int> reinforcementAttempts(party.size(), 0);
+        std::vector<CoopAllyTakeoverMode> liveModes = allyTakeoverModes;
+        if (liveModes.size() < party.size())
+        {
+            liveModes.resize(party.size(), CoopAllyTakeoverMode::Human);
+        }
+
+        auto takeoverModeFor = [&](std::size_t idx) -> CoopAllyTakeoverMode {
+            return idx < liveModes.size() ? liveModes[idx] : CoopAllyTakeoverMode::Human;
+        };
+
+        for (std::size_t i = 0; i < party.size(); ++i)
+        {
+            Player* player = party[i];
+            const int memberInitialHp = (i == 0 && resumedFromCheckpoint && savedInitialLeaderHp > 0)
+                ? savedInitialLeaderHp
+                : (player != nullptr ? player->getHp() : 0);
+            initialHp.push_back(memberInitialHp);
+
+            if (player != nullptr)
+            {
+                const CoopAllyTakeoverMode mode = takeoverModeFor(i);
+                if (mode == CoopAllyTakeoverMode::ReinforcementPending)
                 {
-                    finished = PlayerWaveCombatTurn::play(
-                        *player,
-                        wave,
-                        random,
-                        escapeSucceeded,
-                        difficulty
-                    );
+                    // Le joueur 2/3 attend hors du terrain pendant 3 tours avant de pouvoir tenter d'entrer.
+                    pendingReinforcements[i] = player;
+                    party[i] = nullptr;
+                    partySummons[i].clear();
+                    continue;
                 }
 
-                if (finished)
+                player->beginChallengeCombatTracking();
+                if (mode == CoopAllyTakeoverMode::FleeAndLeave)
                 {
-                    player->reduceClassSkillCooldown();
-                    const int enemyHpAfterTurn = sumActiveEnemyHp(wave);
-                    contributions[i].turnsTaken++;
-                    contributions[i].damageDealt += std::max(0, enemyHpBeforeTurn - enemyHpAfterTurn);
-                    contributions[i].healingDone += healingDoneThisTurn;
-                    if (healingDoneThisTurn > 0) contributions[i].supportActions++;
+                    // Un allié HL en fuite ne déploie pas ses invocations pour éviter tout carry gratuit.
+                    partySummons[i].clear();
+                }
+                else
+                {
+                    partySummons[i] = SummonCombatSystem::createInitialSummonsFor(*player);
+                    if (!partySummons[i].empty())
+                    {
+                        SummonCombatSystem::displaySummonArrival(*player, partySummons[i]);
+                        summonControlModes[i] = (mode == CoopAllyTakeoverMode::DinotofuControl)
+                            ? SummonControlMode::Automatic
+                            : SummonCombatSystem::askPlayerSummonControlMode(*player, partySummons[i]);
+                    }
                 }
             }
+        }
+
+        bool escapeSucceeded = false;
+        int round = std::max(1, startingRound);
+        int turnsElapsedSinceResume = 0;
+        CombatResumeSystem::CombatLockGuard combatResumeLock;
+
+        while (countAlivePlayers(party) > 0 && wave.hasEnemiesLeft() && !escapeSucceeded)
+        {
+            // Gère les alliés en attente de renfort (ajoutés en multi sur reprise d'un combat solo).
+            for (std::size_t i = 1; i < party.size(); ++i)
+            {
+                Player* waitingAlly = pendingReinforcements[i];
+                if (waitingAlly == nullptr) continue;
+
+                if (turnsElapsedSinceResume < CombatResumeSystem::SOLO_RESUME_REINFORCEMENT_DELAY_TURNS)
+                {
+                    const int remaining = CombatResumeSystem::SOLO_RESUME_REINFORCEMENT_DELAY_TURNS - turnsElapsedSinceResume;
+                    MessageScreen::show(
+                        "RENFORT EN APPROCHE",
+                        "pve.coop.reinforcement.approaching." + std::to_string(i + 1),
+                        {
+                            waitingAlly->getName() + " [J" + std::to_string(i + 1) + "] accourt vers le combat.",
+                            "Encore " + std::to_string(remaining) + " tour(s) avant de pouvoir tenter de rejoindre."
+                        },
+                        false
+                    );
+                }
+                else
+                {
+                    const int nextAttempt = reinforcementAttempts[i] + 1;
+                    const int joinChance = CombatResumeSystem::computeFleeOrJoinChancePercent(nextAttempt, false);
+                    MenuScreen joinScreen(
+                        "RENFORT DISPONIBLE — " + waitingAlly->getName(),
+                        "pve.coop.reinforcement.choice." + std::to_string(i + 1)
+                    );
+                    joinScreen.addSubtitle("Tour du joueur " + std::to_string(i + 1) + " en approche");
+                    joinScreen.addLine("3 tours se sont écoulés depuis la reprise : " + waitingAlly->getName() + " atteint la bordure du combat !");
+                    joinScreen.addLine("Essai d'entrée #" + std::to_string(nextAttempt) + " — chances de rejoindre : " + std::to_string(joinChance) + " % (même courbe que la fuite).");
+                    joinScreen.addOption(
+                        1,
+                        "Tenter de rejoindre le combat maintenant (" + std::to_string(joinChance) + " %)",
+                        "Tente de percer pour entrer sur le terrain dès ce tour.",
+                        true,
+                        "pve.coop.reinforcement.try_join"
+                    );
+                    joinScreen.addOption(
+                        2,
+                        "Attendre finalement la fin du combat",
+                        waitingAlly->getName() + " reste à l'écart et rejoindra le groupe après ce combat.",
+                        true,
+                        "pve.coop.reinforcement.wait_end"
+                    );
+
+                    const int joinChoice = TerminalInterface::askMenuChoiceFromOptions(
+                        joinScreen,
+                        "Choisis l'action du joueur en approche."
+                    );
+                    Console::clear();
+
+                    if (joinChoice == 1)
+                    {
+                        reinforcementAttempts[i] = nextAttempt;
+                        const int roll = random.between(1, 100);
+                        if (roll <= joinChance)
+                        {
+                            party[i] = waitingAlly;
+                            pendingReinforcements[i] = nullptr;
+                            liveModes[i] = CoopAllyTakeoverMode::Human;
+                            waitingAlly->beginChallengeCombatTracking();
+                            partySummons[i] = SummonCombatSystem::createInitialSummonsFor(*waitingAlly);
+                            MessageScreen::show(
+                                "RENFORT ARRIVÉ !",
+                                "pve.coop.reinforcement.joined." + std::to_string(i + 1),
+                                {
+                                    waitingAlly->getName() + " perce les lignes (essai #" + std::to_string(nextAttempt) + ") et rejoint le combat !",
+                                    "Il intègre l'ordre d'initiative dès ce tour."
+                                },
+                                false
+                            );
+                            if (!partySummons[i].empty())
+                            {
+                                SummonCombatSystem::displaySummonArrival(*waitingAlly, partySummons[i]);
+                                summonControlModes[i] = SummonCombatSystem::askPlayerSummonControlMode(*waitingAlly, partySummons[i]);
+                            }
+                        }
+                        else
+                        {
+                            MessageScreen::show(
+                                "ENTRÉE BLOQUÉE",
+                                "pve.coop.reinforcement.failed." + std::to_string(i + 1),
+                                {
+                                    waitingAlly->getName() + " tente de percer (essai #" + std::to_string(nextAttempt)
+                                        + ", chance " + std::to_string(joinChance) + " %), mais les ennemis bloquent encore le passage !",
+                                    "Il pourra retenter au prochain tour."
+                                },
+                                false
+                            );
+                        }
+                    }
+                    else
+                    {
+                        pendingReinforcements[i] = nullptr;
+                        MessageScreen::show(
+                            "ATTENTE HORS COMBAT",
+                            "pve.coop.reinforcement.wait." + std::to_string(i + 1),
+                            {
+                                waitingAlly->getName() + " décide d'attendre la fin du combat et rejoindra le groupe juste après."
+                            },
+                            false
+                        );
+                    }
+                }
+            }
+
+            bool hasActiveSecondary = false;
+            for (std::size_t idx = 1; idx < party.size(); ++idx)
+            {
+                if (party[idx] != nullptr)
+                {
+                    hasActiveSecondary = true;
+                    break;
+                }
+            }
+            if (hasActiveSecondary)
+            {
+                CombatResumeSystem::saveCoopWaveCheckpoint(
+                    party,
+                    wave,
+                    round - 1,
+                    initialHp.empty() ? leader.getHp() : initialHp[0],
+                    "Vague PvE coop"
+                );
+            }
+            else
+            {
+                CombatResumeSystem::saveWaveCheckpoint(
+                    leader,
+                    wave,
+                    round - 1,
+                    initialHp.empty() ? leader.getHp() : initialHp[0],
+                    PendingCombatKind::PveWave,
+                    "Vague PvE"
+                );
+            }
+            DndSystem::CombatPartyContextGuard partyContextGuard(std::max(0, countAlivePlayers(party) - 1));
+            MessageScreen::show(
+                "TOUR DE GROUPE " + std::to_string(round),
+                "pve.coop.round." + std::to_string(round),
+                {"L'initiative mélange joueurs, invocations et ennemis selon la Dextérité, la vitesse et un d20."},
+                false
+            );
+            displayCoopPartyStatus(party, extractDownedFlags(contributions));
+            displayPartyWaveCombatSnapshot(
+                party,
+                wave,
+                partySummons,
+                "Début du tour de groupe",
+                round
+            );
+
+            InitiativeQueue initiative = InitiativeSystem::buildWaveQueue(party, wave, partySummons, random);
+            MessageScreen::show(
+                "ORDRE D'INITIATIVE",
+                "pve.coop.initiative." + std::to_string(round),
+                InitiativeSystem::buildDisplayLines(initiative),
+                false
+            );
+
+            for (const InitiativeRoll& entry : initiative.getEntries())
+            {
+                if (!wave.hasEnemiesLeft() || escapeSucceeded || countAlivePlayers(party) <= 0)
+                {
+                    break;
+                }
+
+                if (TurnOrder::isPlayer(entry.id))
+                {
+                    const std::size_t i = static_cast<std::size_t>(std::max(0, entry.slotIndex));
+                    if (i >= party.size()) continue;
+                    Player* player = party[i];
+                    if (player == nullptr || player->isDead()) continue;
+
+                    const CoopAllyTakeoverMode mode = takeoverModeFor(i);
+                    if (mode == CoopAllyTakeoverMode::FleeAndLeave)
+                    {
+                        ++allyFleeAttempts[i];
+                        const int attempt = allyFleeAttempts[i];
+                        const int fleeChance = CombatResumeSystem::computeFleeOrJoinChancePercent(attempt, false);
+                        const int roll = random.between(1, 100);
+                        if (roll <= fleeChance)
+                        {
+                            player->recordEscape();
+                            MessageScreen::show(
+                                "FUITE D'ALLIÉ",
+                                "pve.coop.ally_flee.success." + std::to_string(i + 1),
+                                {
+                                    player->getName() + " trouve enfin une brèche (essai de fuite #" + std::to_string(attempt) + ") !",
+                                    player->getName() + " se barre du combat et te laisse gérer la situation seul."
+                                },
+                                false
+                            );
+                            party[i] = nullptr;
+                            partySummons[i].clear();
+                        }
+                        else
+                        {
+                            MessageScreen::show(
+                                "TENTATIVE DE FUITE",
+                                "pve.coop.ally_flee.fail." + std::to_string(i + 1),
+                                {
+                                    player->getName() + " tente de décrocher du combat (essai #" + std::to_string(attempt)
+                                        + ", chance " + std::to_string(fleeChance) + " %), mais les ennemis lui coupent encore la route !",
+                                    "Il reste en retrait sans attaquer ni aider : il retentera de fuir au prochain tour."
+                                },
+                                false
+                            );
+                        }
+                        Console::pauseSeconds(1);
+                        continue;
+                    }
+
+                    const bool isDinotofuControlled = (mode == CoopAllyTakeoverMode::DinotofuControl);
+                    MessageScreen::show(
+                        isDinotofuControlled ? "TOUR ALLIÉ (DINOTOFU)" : "TOUR ALLIÉ",
+                        "pve.coop.player_turn." + std::to_string(i + 1),
+                        {
+                            "Tour de " + player->getName() + " [joueur " + std::to_string(i + 1)
+                            + (isDinotofuControlled ? " — contrôlé par Dinotofu" : "")
+                            + "] — initiative " + std::to_string(entry.totalScore) + "."
+                        },
+                        false
+                    );
+
+                    displayPartyWaveCombatSnapshot(
+                        party,
+                        wave,
+                        partySummons,
+                        isDinotofuControlled ? "Action pilotée par Dinotofu" : "Action d'un joueur allié",
+                        round,
+                        player->getName()
+                    );
+
+                    int healingDoneThisTurn = 0;
+                    int enemyHpBeforeTurn = sumActiveEnemyHp(wave);
+                    bool finished = false;
+                    if (isDinotofuControlled)
+                    {
+                        finished = playDinotofuControlledAllyWaveTurn(
+                            *player,
+                            party,
+                            wave,
+                            random,
+                            healingDoneThisTurn
+                        );
+                    }
+                    else
+                    {
+                        finished = tryUseHealingPotionOnAlly(*player, party, healingDoneThisTurn);
+                        while (!finished && !player->isDead() && wave.hasEnemiesLeft() && !escapeSucceeded)
+                        {
+                            finished = PlayerWaveCombatTurn::play(
+                                *player,
+                                wave,
+                                random,
+                                escapeSucceeded,
+                                difficulty
+                            );
+                        }
+                        if (finished)
+                        {
+                            player->reduceClassSkillCooldown();
+                        }
+                    }
+
+                    if (finished)
+                    {
+                        const int enemyHpAfterTurn = sumActiveEnemyHp(wave);
+                        contributions[i].turnsTaken++;
+                        contributions[i].damageDealt += std::max(0, enemyHpBeforeTurn - enemyHpAfterTurn);
+                        contributions[i].healingDone += healingDoneThisTurn;
+                        if (healingDoneThisTurn > 0) contributions[i].supportActions++;
+                    }
+                }
             else if (TurnOrder::isSummonGroup(entry.id))
             {
                 const std::size_t i = static_cast<std::size_t>(std::max(0, entry.slotIndex));
@@ -1017,6 +1341,7 @@ void MonsterPveMode::runTeam(
 
         wave.removeDeadAndReplace();
         ++round;
+        ++turnsElapsedSinceResume;
     }
 
     const int aliveAtCombatEnd = countAlivePlayers(party);
@@ -1216,4 +1541,89 @@ void MonsterPveMode::runTeam(
     }
 
     PveWaveNarrativeSupport::recordWaveKillsInBestiary(wave);
+    }
+}
+
+void MonsterPveMode::runTeam(
+    std::vector<Player*>& party,
+    Random& random,
+    DifficultyMode difficulty,
+    DeathRuleMode deathRule
+)
+{
+    if (party.empty() || party[0] == nullptr)
+    {
+        return;
+    }
+
+    Player& leader = *party[0];
+
+    Console::clear();
+    MessageScreen::show(
+        "PvE COOP",
+        "pve.coop.intro",
+        {
+            "Joueur principal : " + leader.getName() + ".",
+            "Les données de voyage, niveau de session, événements et monstres suivent le joueur 1.",
+            "Les récompenses resteront individuelles selon participation, chance et écart de niveau."
+        },
+        false
+    );
+    CombatGroupBuilder::displayFormationRules();
+
+    WaveCombatSystem::displayWaveIntroduction();
+    EnemyCombatQueue wave = WaveCombatSystem::createWaveForPlayer(leader, random, difficulty);
+
+    WaveCombatSystem::displayFrontLineArrival(wave);
+    PveWaveNarrativeSupport::recordWaveEncountersInBestiary(wave);
+    PveWaveNarrativeSupport::recordWaveEncountersInJournal(leader, wave);
+    EncounterDialogueSystem::display(leader, wave, random, "pve.coop");
+
+    const std::vector<CoopAllyTakeoverMode> allHuman(party.size(), CoopAllyTakeoverMode::Human);
+    runTeamWithWave(
+        party,
+        wave,
+        random,
+        difficulty,
+        deathRule,
+        1,
+        leader.getHp(),
+        allHuman,
+        false
+    );
+}
+
+void MonsterPveMode::resumePendingTeamWave(
+    std::vector<Player*>& party,
+    Random& random,
+    DifficultyMode difficulty,
+    DeathRuleMode deathRule,
+    const PendingCombatSnapshot& snapshot,
+    const std::vector<CoopAllyTakeoverMode>& allyTakeoverModes
+)
+{
+    if (party.empty() || party[0] == nullptr)
+    {
+        CombatResumeSystem::clearPendingCombatForActiveSession();
+        return;
+    }
+
+    EnemyCombatQueue wave = CombatResumeSystem::rebuildQueueFromSnapshot(snapshot);
+    if (!wave.hasEnemiesLeft())
+    {
+        CombatResumeSystem::clearPendingCombatForActiveSession();
+        return;
+    }
+
+    runTeamWithWave(
+        party,
+        wave,
+        random,
+        difficulty,
+        deathRule,
+        std::max(1, snapshot.turnCount + 1),
+        snapshot.initialPlayerHp,
+        allyTakeoverModes,
+        true
+    );
 }

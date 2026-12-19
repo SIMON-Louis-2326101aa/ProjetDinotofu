@@ -1212,7 +1212,7 @@ void Game::choosePlayerClass()
 
 bool Game::isMultiplayerSession() const
 {
-    return partyPlayers.size() > 1;
+    return !partyPlayers.empty();
 }
 
 void Game::savePartyProgress(const std::string& reason) const
@@ -1257,6 +1257,10 @@ void Game::savePartyProgress(const std::string& reason) const
 
         const Player& partyPlayer = partyPlayers[i];
         const std::string& ownerAccount = partyAccountNames[i];
+        if (ownerAccount.empty())
+        {
+            continue;
+        }
         DifficultyMode playerDifficulty = partyDifficulties[i];
         DeathRuleMode playerDeathRule = i < partyDeathRules.size()
             ? partyDeathRules[i]

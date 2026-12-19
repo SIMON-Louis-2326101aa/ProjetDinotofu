@@ -21,7 +21,39 @@ enum class PendingCombatKind
     PveWave,
     PveExploration,
     BossSolo,
-    PvpAi
+    PvpAi,
+    PveCoopWave,
+    BossCoop
+};
+
+enum class CoopAllyTakeoverMode
+{
+    Human,
+    DinotofuControl,
+    FleeAndLeave,
+    ReinforcementPending
+};
+
+struct ActivePartyAllyContext
+{
+    std::string accountName;
+    std::string characterName;
+    DifficultyMode difficulty = DifficultyMode::Normal;
+    DeathRuleMode deathRule = DeathRuleMode::NonDefinitive;
+};
+
+struct SavedPartyAllySnapshot
+{
+    std::string accountName;
+    std::string characterName;
+    std::string className;
+    int raceId = 0;
+    int level = 1;
+    int hp = 1;
+    int maxHp = 1;
+    int difficultyId = 1;
+    int deathRuleId = 0;
+    bool wasDowned = false;
 };
 
 struct SavedMonsterSnapshot
@@ -69,12 +101,20 @@ struct PendingCombatSnapshot
     int aiHealPotions = 0;
     int aiDamagePotions = 0;
 
+    int leaderHp = 0;
+    int leaderMaxHp = 0;
+    std::vector<SavedPartyAllySnapshot> partyAllies;
     std::vector<SavedMonsterSnapshot> enemies;
 };
 
 class CombatResumeSystem
 {
 public:
+    static constexpr int HIGH_LEVEL_CARRY_THRESHOLD = 5;
+    static constexpr int SOLO_RESUME_REINFORCEMENT_DELAY_TURNS = 3;
+
+    static int computeFleeOrJoinChancePercent(int attemptNumber, bool bossCombat);
+
     class CombatLockGuard
     {
     public:
@@ -94,6 +134,8 @@ public:
         DeathRuleMode deathRule,
         bool persistent
     );
+    static void setActivePartyAllies(const std::vector<ActivePartyAllyContext>& allies);
+    static void clearActivePartyAllies();
     static void clearActiveSession();
     static bool isPersistentSessionActive();
 
@@ -133,6 +175,18 @@ public:
         const Player& aiOpponent,
         int turnCount
     );
+    static bool saveCoopWaveCheckpoint(
+        const std::vector<Player*>& party,
+        const EnemyCombatQueue& wave,
+        int turnCount,
+        int initialLeaderHp,
+        const std::string& title
+    );
+    static bool saveCoopBossCheckpoint(
+        const std::vector<Player*>& party,
+        const Boss& boss,
+        int turnCount
+    );
 
     static void clearPendingCombatForActiveSession();
     static void clearPendingCombat(
@@ -143,6 +197,7 @@ public:
     static EnemyCombatQueue rebuildQueueFromSnapshot(const PendingCombatSnapshot& snapshot);
     static Boss rebuildBossFromSnapshot(const PendingCombatSnapshot& snapshot);
     static Player rebuildAiOpponentFromSnapshot(const PendingCombatSnapshot& snapshot);
+    static Player rebuildFallbackAllyFromSnapshot(const SavedPartyAllySnapshot& allySnapshot);
     static std::string describeKind(PendingCombatKind kind);
 };
 

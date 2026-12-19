@@ -30,6 +30,7 @@ namespace
         DifficultyMode difficulty = DifficultyMode::Normal;
         DeathRuleMode deathRule = DeathRuleMode::NonDefinitive;
         bool persistent = false;
+        std::vector<ActivePartyAllyContext> partyAllies;
     };
 
     ActiveCombatSessionContext& sessionContext()
@@ -104,6 +105,8 @@ namespace
             case PendingCombatKind::PveExploration: return "pve_exploration";
             case PendingCombatKind::BossSolo: return "boss_solo";
             case PendingCombatKind::PvpAi: return "pvp_ai";
+            case PendingCombatKind::PveCoopWave: return "pve_coop_wave";
+            case PendingCombatKind::BossCoop: return "boss_coop";
             default: return "none";
         }
     }
@@ -114,6 +117,8 @@ namespace
         if (text == "pve_exploration") return PendingCombatKind::PveExploration;
         if (text == "boss_solo") return PendingCombatKind::BossSolo;
         if (text == "pvp_ai") return PendingCombatKind::PvpAi;
+        if (text == "pve_coop_wave") return PendingCombatKind::PveCoopWave;
+        if (text == "boss_coop") return PendingCombatKind::BossCoop;
         return PendingCombatKind::None;
     }
 
@@ -139,7 +144,11 @@ namespace
         return snap;
     }
 
-    bool writeSnapshotToDisk(const PendingCombatSnapshot& snapshot, const Player& player)
+    bool writeSnapshotToDisk(
+        const PendingCombatSnapshot& snapshot,
+        const Player& player,
+        bool syncLeaderToSave = true
+    )
     {
         const ActiveCombatSessionContext& ctx = sessionContext();
         if (UiBridge::isActive())
@@ -178,11 +187,13 @@ namespace
             return false;
         }
 
-        out << "format=dinotofu_combat_resume_v1\n";
+        out << "format=dinotofu_combat_resume_v2\n";
         out << "kind=" << kindToString(snapshot.kind) << "\n";
         out << "title=" << sanitizeField(snapshot.title) << "\n";
         out << "turnCount=" << snapshot.turnCount << "\n";
         out << "initialPlayerHp=" << snapshot.initialPlayerHp << "\n";
+        out << "leaderHp=" << snapshot.leaderHp << "\n";
+        out << "leaderMaxHp=" << snapshot.leaderMaxHp << "\n";
         out << "friendlyTrial=" << (snapshot.friendlyTrial ? 1 : 0) << "\n";
         out << "municipalGuardSupport=" << (snapshot.municipalGuardSupport ? 1 : 0) << "\n";
         out << "authorityRewardPercent=" << snapshot.authorityRewardPercent << "\n";
@@ -199,6 +210,21 @@ namespace
         out << "aiMaxHp=" << snapshot.aiMaxHp << "\n";
         out << "aiHealPotions=" << snapshot.aiHealPotions << "\n";
         out << "aiDamagePotions=" << snapshot.aiDamagePotions << "\n";
+
+        for (const SavedPartyAllySnapshot& ally : snapshot.partyAllies)
+        {
+            out << "partyAlly="
+                << sanitizeField(ally.accountName) << "|"
+                << sanitizeField(ally.characterName) << "|"
+                << sanitizeField(ally.className) << "|"
+                << ally.raceId << "|"
+                << ally.level << "|"
+                << ally.hp << "|"
+                << ally.maxHp << "|"
+                << ally.difficultyId << "|"
+                << ally.deathRuleId << "|"
+                << (ally.wasDowned ? 1 : 0) << "\n";
+        }
 
         for (const SavedMonsterSnapshot& enemy : snapshot.enemies)
         {
@@ -243,8 +269,53 @@ namespace
 
         // Synchronize the player's current HP/mana/potions/durability immediately so force-quit
         // cannot roll back player damage or used items either.
-        SaveManager::savePlayerSnapshot(player, ctx.accountName, ctx.difficulty, ctx.deathRule);
+        if (syncLeaderToSave)
+        {
+            SaveManager::savePlayerSnapshot(player, ctx.accountName, ctx.difficulty, ctx.deathRule);
+        }
         return true;
+    }
+
+    std::vector<SavedPartyAllySnapshot> capturePartyAllies(
+        const std::vector<Player*>& party,
+        const ActiveCombatSessionContext& ctx
+    )
+    {
+        std::vector<SavedPartyAllySnapshot> captured;
+        for (std::size_t idx = 1; idx < party.size(); ++idx)
+        {
+            const Player* ally = party[idx];
+            if (ally == nullptr)
+            {
+                continue;
+            }
+
+            SavedPartyAllySnapshot snap;
+            const std::size_t allyCtxIndex = idx - 1;
+            if (allyCtxIndex < ctx.partyAllies.size())
+            {
+                snap.accountName = ctx.partyAllies[allyCtxIndex].accountName;
+                snap.characterName = ctx.partyAllies[allyCtxIndex].characterName.empty()
+                    ? ally->getName()
+                    : ctx.partyAllies[allyCtxIndex].characterName;
+                snap.difficultyId = static_cast<int>(ctx.partyAllies[allyCtxIndex].difficulty);
+                snap.deathRuleId = static_cast<int>(ctx.partyAllies[allyCtxIndex].deathRule);
+            }
+            else
+            {
+                snap.characterName = ally->getName();
+                snap.difficultyId = static_cast<int>(ctx.difficulty);
+                snap.deathRuleId = static_cast<int>(ctx.deathRule);
+            }
+            snap.className = ally->getType();
+            snap.raceId = static_cast<int>(ally->getRace());
+            snap.level = std::max(1, ally->getLevel());
+            snap.hp = std::max(0, ally->getHp());
+            snap.maxHp = std::max(1, ally->getMaxHp());
+            snap.wasDowned = ally->isDead();
+            captured.push_back(snap);
+        }
+        return captured;
     }
 }
 
@@ -286,6 +357,16 @@ void CombatResumeSystem::setActiveSession(
     ctx.difficulty = difficulty;
     ctx.deathRule = deathRule;
     ctx.persistent = persistent && !accountName.empty() && !characterName.empty() && characterName != "Inconnu";
+}
+
+void CombatResumeSystem::setActivePartyAllies(const std::vector<ActivePartyAllyContext>& allies)
+{
+    sessionContext().partyAllies = allies;
+}
+
+void CombatResumeSystem::clearActivePartyAllies()
+{
+    sessionContext().partyAllies.clear();
 }
 
 void CombatResumeSystem::clearActiveSession()
@@ -366,6 +447,8 @@ bool CombatResumeSystem::loadPendingCombat(
         else if (key == "title") outSnapshot.title = value;
         else if (key == "turnCount") outSnapshot.turnCount = std::max(0, safeStoi(value, 0));
         else if (key == "initialPlayerHp") outSnapshot.initialPlayerHp = std::max(1, safeStoi(value, 1));
+        else if (key == "leaderHp") outSnapshot.leaderHp = std::max(0, safeStoi(value, 0));
+        else if (key == "leaderMaxHp") outSnapshot.leaderMaxHp = std::max(0, safeStoi(value, 0));
         else if (key == "friendlyTrial") outSnapshot.friendlyTrial = (safeStoi(value, 0) != 0);
         else if (key == "municipalGuardSupport") outSnapshot.municipalGuardSupport = (safeStoi(value, 0) != 0);
         else if (key == "authorityRewardPercent") outSnapshot.authorityRewardPercent = std::clamp(safeStoi(value, 100), 0, 200);
@@ -382,6 +465,28 @@ bool CombatResumeSystem::loadPendingCombat(
         else if (key == "aiMaxHp") outSnapshot.aiMaxHp = std::max(1, safeStoi(value, 1));
         else if (key == "aiHealPotions") outSnapshot.aiHealPotions = std::max(0, safeStoi(value, 0));
         else if (key == "aiDamagePotions") outSnapshot.aiDamagePotions = std::max(0, safeStoi(value, 0));
+        else if (key == "partyAlly")
+        {
+            const std::vector<std::string> parts = splitPipe(value);
+            if (parts.size() >= 10)
+            {
+                SavedPartyAllySnapshot ally;
+                ally.accountName = parts[0];
+                ally.characterName = parts[1];
+                ally.className = parts[2];
+                ally.raceId = safeStoi(parts[3], 0);
+                ally.level = std::max(1, safeStoi(parts[4], 1));
+                ally.hp = std::max(0, safeStoi(parts[5], 1));
+                ally.maxHp = std::max(1, safeStoi(parts[6], 1));
+                ally.difficultyId = safeStoi(parts[7], static_cast<int>(DifficultyMode::Normal));
+                ally.deathRuleId = safeStoi(parts[8], static_cast<int>(DeathRuleMode::NonDefinitive));
+                ally.wasDowned = (safeStoi(parts[9], 0) != 0);
+                if (!ally.characterName.empty())
+                {
+                    outSnapshot.partyAllies.push_back(ally);
+                }
+            }
+        }
         else if (key == "enemy")
         {
             const std::vector<std::string> parts = splitPipe(value);
@@ -417,12 +522,16 @@ bool CombatResumeSystem::loadPendingCombat(
         return false;
     }
 
-    if ((outSnapshot.kind == PendingCombatKind::PveWave || outSnapshot.kind == PendingCombatKind::PveExploration)
+    if ((outSnapshot.kind == PendingCombatKind::PveWave
+            || outSnapshot.kind == PendingCombatKind::PveExploration
+            || outSnapshot.kind == PendingCombatKind::PveCoopWave)
         && outSnapshot.enemies.empty())
     {
         return false;
     }
-    if (outSnapshot.kind == PendingCombatKind::BossSolo && outSnapshot.bossId <= 0)
+    if ((outSnapshot.kind == PendingCombatKind::BossSolo
+            || outSnapshot.kind == PendingCombatKind::BossCoop)
+        && outSnapshot.bossId <= 0)
     {
         return false;
     }
@@ -537,6 +646,133 @@ bool CombatResumeSystem::saveAiDuelCheckpoint(
     return writeSnapshotToDisk(snapshot, player);
 }
 
+bool CombatResumeSystem::saveCoopWaveCheckpoint(
+    const std::vector<Player*>& party,
+    const EnemyCombatQueue& wave,
+    int turnCount,
+    int initialLeaderHp,
+    const std::string& title
+)
+{
+    if (party.empty() || party[0] == nullptr || !wave.hasEnemiesLeft())
+    {
+        return false;
+    }
+
+    bool anyAlive = false;
+    for (const Player* member : party)
+    {
+        if (member != nullptr && !member->isDead())
+        {
+            anyAlive = true;
+            break;
+        }
+    }
+    if (!anyAlive)
+    {
+        return false;
+    }
+
+    const ActiveCombatSessionContext& ctx = sessionContext();
+    PendingCombatSnapshot snapshot;
+    snapshot.kind = PendingCombatKind::PveCoopWave;
+    snapshot.title = title;
+    snapshot.turnCount = turnCount;
+    snapshot.initialPlayerHp = initialLeaderHp;
+    snapshot.leaderHp = std::max(0, party[0]->getHp());
+    snapshot.leaderMaxHp = std::max(1, party[0]->getMaxHp());
+    snapshot.partyAllies = capturePartyAllies(party, ctx);
+
+    for (int i = 0; i < wave.getActiveEnemyCount(); ++i)
+    {
+        const Monster& m = wave.getActiveEnemy(i);
+        if (!m.isDead())
+        {
+            snapshot.enemies.push_back(captureMonster(m));
+        }
+    }
+    for (int i = 0; i < wave.getWaitingEnemyCount(); ++i)
+    {
+        const Monster& m = wave.getWaitingEnemy(i);
+        if (!m.isDead())
+        {
+            snapshot.enemies.push_back(captureMonster(m));
+        }
+    }
+
+    if (snapshot.enemies.empty())
+    {
+        return false;
+    }
+
+    const bool ok = writeSnapshotToDisk(snapshot, *party[0], true);
+    if (ok && ctx.persistent)
+    {
+        for (std::size_t idx = 1; idx < party.size(); ++idx)
+        {
+            const Player* ally = party[idx];
+            const std::size_t allyCtxIndex = idx - 1;
+            if (ally != nullptr
+                && allyCtxIndex < ctx.partyAllies.size()
+                && !ctx.partyAllies[allyCtxIndex].accountName.empty())
+            {
+                SaveManager::savePlayerSnapshot(
+                    *ally,
+                    ctx.partyAllies[allyCtxIndex].accountName,
+                    ctx.partyAllies[allyCtxIndex].difficulty,
+                    ctx.partyAllies[allyCtxIndex].deathRule
+                );
+            }
+        }
+    }
+    return ok;
+}
+
+bool CombatResumeSystem::saveCoopBossCheckpoint(
+    const std::vector<Player*>& party,
+    const Boss& boss,
+    int turnCount
+)
+{
+    if (party.empty() || party[0] == nullptr || boss.isDead())
+    {
+        return false;
+    }
+
+    bool anyAlive = false;
+    for (const Player* member : party)
+    {
+        if (member != nullptr && !member->isDead())
+        {
+            anyAlive = true;
+            break;
+        }
+    }
+    if (!anyAlive)
+    {
+        return false;
+    }
+
+    const ActiveCombatSessionContext& ctx = sessionContext();
+    PendingCombatSnapshot snapshot;
+    snapshot.kind = PendingCombatKind::BossCoop;
+    snapshot.title = boss.getName();
+    snapshot.turnCount = turnCount;
+    snapshot.leaderHp = std::max(0, party[0]->getHp());
+    snapshot.leaderMaxHp = std::max(1, party[0]->getMaxHp());
+    snapshot.bossId = boss.getBossId();
+    snapshot.bossHp = std::max(1, boss.getHp());
+    snapshot.bossMaxHp = std::max(snapshot.bossHp, boss.getMaxHp());
+    snapshot.bossHealPotions = boss.getHealingPotionCount();
+    snapshot.bossDamagePotions = boss.getDamagePotionCount();
+    snapshot.bossIdentityRevealed = boss.isIdentityRevealed();
+    snapshot.partyAllies = capturePartyAllies(party, ctx);
+
+    // Avoid overwriting permanent base classes while TemporaryClassGuard is active;
+    // combat HP/state for leader and allies are restored from the combat snapshot.
+    return writeSnapshotToDisk(snapshot, *party[0], false);
+}
+
 void CombatResumeSystem::clearPendingCombatForActiveSession()
 {
     const ActiveCombatSessionContext& ctx = sessionContext();
@@ -647,6 +883,29 @@ Player CombatResumeSystem::rebuildAiOpponentFromSnapshot(const PendingCombatSnap
     return ai;
 }
 
+Player CombatResumeSystem::rebuildFallbackAllyFromSnapshot(const SavedPartyAllySnapshot& allySnapshot)
+{
+    const std::string name = allySnapshot.characterName.empty() ? "Allié" : allySnapshot.characterName;
+    const PlayerClass allyClass = ClassCatalog::createClassByName(
+        allySnapshot.className.empty() ? "Guerrier" : allySnapshot.className
+    );
+    Player ally(name, allyClass);
+    const int targetHp = std::clamp(allySnapshot.hp, 0, ally.getMaxHp());
+    const int missingHp = ally.getMaxHp() - targetHp;
+    if (missingHp > 0)
+    {
+        ally.takeDamage(missingHp);
+    }
+    return ally;
+}
+
+int CombatResumeSystem::computeFleeOrJoinChancePercent(int attemptNumber, bool bossCombat)
+{
+    const int safeAttempt = std::max(1, attemptNumber);
+    const int baseChance = bossCombat ? 25 : 35;
+    return std::min(100, baseChance + 20 * (safeAttempt - 1));
+}
+
 std::string CombatResumeSystem::describeKind(PendingCombatKind kind)
 {
     switch (kind)
@@ -655,6 +914,8 @@ std::string CombatResumeSystem::describeKind(PendingCombatKind kind)
         case PendingCombatKind::PveExploration: return "Combat d'exploration / quête";
         case PendingCombatKind::BossSolo: return "Combat de Boss";
         case PendingCombatKind::PvpAi: return "Duel d'arène contre l'IA";
+        case PendingCombatKind::PveCoopWave: return "Combat PvE coop (vague)";
+        case PendingCombatKind::BossCoop: return "Combat de Boss coop";
         default: return "Combat";
     }
 }
