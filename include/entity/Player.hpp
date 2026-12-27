@@ -478,6 +478,11 @@ private:
     std::string lastAdaptedVersion;
     std::string creatorAccountName;
     std::string currentOwnerAccountName;
+    bool tournamentCharacter = false;
+    std::string tournamentId;
+    std::string tournamentName;
+    std::string tournamentStartDate;
+    std::string tournamentEndDate;
     std::vector<std::string> starterKitLog;
     std::vector<std::string> titles;
     std::string activeTitle;
@@ -641,6 +646,20 @@ public:
     const std::string& getCreatorAccountName() const;
     const std::string& getCurrentOwnerAccountName() const;
     void setOwnershipMetadata(const std::string& creatorAccount, const std::string& currentOwnerAccount);
+
+    bool isTournamentCharacter() const;
+    const std::string& getTournamentId() const;
+    const std::string& getTournamentName() const;
+    const std::string& getTournamentStartDate() const;
+    const std::string& getTournamentEndDate() const;
+    std::string getTournamentBadgeSummary() const;
+    void setTournamentMetadata(
+        bool active,
+        const std::string& id,
+        const std::string& name,
+        const std::string& startDate,
+        const std::string& endDate
+    );
     const std::vector<std::string>& getStarterKitLog() const;
     void setLoadedStarterKitLog(const std::vector<std::string>& log);
     void recordStarterKitEntry(const std::string& entry);

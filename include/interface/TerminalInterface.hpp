@@ -6,11 +6,14 @@
 
 #include "interface/model/MenuScreen.hpp"
 
+#include <functional>
 #include <string>
 
 class TerminalInterface
 {
 public:
+    static constexpr int GlobalQuickMenuSentinel = -9090;
+
     // EN: Updates active terminal hint frequency ("null", "faible", "normal", "forte") and combat display verbosity.
     // FR: Met à jour la fréquence active des indications ("null", "faible", "normal", "forte") et le mode d'affichage combat.
     static void setActiveHintFrequency(const std::string& frequency);
@@ -18,6 +21,10 @@ public:
     static void setConciseCombatDisplay(bool concise);
     static bool isConciseCombatDisplay();
     static void syncDisplayPreferences(const std::string& hintFrequency, bool conciseCombatDisplay);
+
+    static void setOutOfCombatQuickMenuHandler(std::function<void()> handler);
+    static void clearOutOfCombatQuickMenuHandler();
+    static bool isOutOfCombatQuickMenuAvailable();
 
     static void renderMenuScreen(const MenuScreen& screen, bool showPrompt = true);
     static int askMenuChoice(

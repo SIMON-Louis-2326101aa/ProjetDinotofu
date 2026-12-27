@@ -195,6 +195,42 @@ namespace
             }
         }
 
+        const std::vector<AccountTournamentTitleInfo> tournamentTitles =
+            SaveManager::getAccountTournamentTitleDetails(accountName);
+        lines.push_back("");
+        lines.push_back("TITRES DE TOURNOI (SÉPARÉS DES TROPHÉES DE BASE DU COMPTE)");
+        if (tournamentTitles.empty())
+        {
+            lines.push_back("- Aucun titre obtenu via un personnage Tournoi pour l'instant.");
+        }
+        else
+        {
+            lines.push_back("Total des titres de tournoi enregistrés : " + std::to_string(tournamentTitles.size()) + ".");
+            std::map<std::string, std::vector<AccountTournamentTitleInfo>> byTournament;
+            for (const AccountTournamentTitleInfo& info : tournamentTitles)
+            {
+                const std::string headerKey =
+                    (info.tournamentName.empty() ? "Tournoi" : info.tournamentName)
+                    + " | du " + (info.tournamentStartDate.empty() ? "?" : info.tournamentStartDate)
+                    + " au " + (info.tournamentEndDate.empty() ? "?" : info.tournamentEndDate);
+                byTournament[headerKey].push_back(info);
+            }
+            for (const auto& [tournamentHeader, items] : byTournament)
+            {
+                lines.push_back("");
+                lines.push_back("=== " + tournamentHeader + " (" + std::to_string(items.size()) + " titre(s)) ===");
+                for (const AccountTournamentTitleInfo& info : items)
+                {
+                    const std::string date = info.unlockedAt.empty() ? "date inconnue" : info.unlockedAt;
+                    const std::string character = info.characterName.empty() ? "personnage tournoi" : info.characterName;
+                    const std::string prefix = ansi ? "- \033[1;96m[tournoi]\033[22;97m " : "- [tournoi] ";
+                    const std::string meta = " | " + date + " | avec " + character;
+                    lines.push_back(formatTitleHeader(prefix, info.name, ansi ? ("\033[38;5;250m" + meta + "\033[22;97m") : meta));
+                    lines.push_back(formatMutedDetail("  Description : " + TitleCatalog::unlockHintFor(info.name)));
+                }
+            }
+        }
+
         MessageScreen::show("TITRES DÉBLOQUÉS — COMPTE", "save.accounts.titles", lines);
     }
 }

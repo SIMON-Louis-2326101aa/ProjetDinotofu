@@ -618,6 +618,167 @@ namespace SaveJsonCodec
         return updated;
     }
 
+    std::vector<AccountTournamentTitleInfo> extractAccountTournamentTitleObjects(const std::string& content)
+    {
+        std::vector<AccountTournamentTitleInfo> values;
+        for (const std::string& object : extractObjectsFromArray(content, "tournamentUnlockedTitles"))
+        {
+            AccountTournamentTitleInfo info;
+            info.name = extractStringValue(object, "name", "");
+            info.unlockedAt = extractStringValue(object, "unlockedAt", "");
+            info.characterName = extractStringValue(object, "characterName", "");
+            info.tournamentId = extractStringValue(object, "tournamentId", "");
+            info.tournamentName = extractStringValue(object, "tournamentName", "");
+            info.tournamentStartDate = extractStringValue(object, "tournamentStartDate", "");
+            info.tournamentEndDate = extractStringValue(object, "tournamentEndDate", "");
+            if (info.name.empty()) continue;
+
+            const auto existing = std::find_if(values.begin(), values.end(), [&](const AccountTournamentTitleInfo& item) {
+                return item.name == info.name
+                    && item.tournamentId == info.tournamentId
+                    && item.characterName == info.characterName;
+            });
+            if (existing == values.end()) values.push_back(std::move(info));
+        }
+        return values;
+    }
+
+    std::string withJsonAccountTournamentTitleArrayField(
+        const std::string& content,
+        const std::vector<AccountTournamentTitleInfo>& values)
+    {
+        std::ostringstream replacement;
+        replacement << "\"tournamentUnlockedTitles\": [";
+        if (!values.empty()) replacement << "\n";
+        for (std::size_t i = 0; i < values.size(); ++i)
+        {
+            replacement << "    {\"name\": \"" << escapeJson(values[i].name) << "\"";
+            if (!values[i].unlockedAt.empty())
+            {
+                replacement << ", \"unlockedAt\": \"" << escapeJson(values[i].unlockedAt) << "\"";
+            }
+            if (!values[i].characterName.empty())
+            {
+                replacement << ", \"characterName\": \"" << escapeJson(values[i].characterName) << "\"";
+            }
+            if (!values[i].tournamentId.empty())
+            {
+                replacement << ", \"tournamentId\": \"" << escapeJson(values[i].tournamentId) << "\"";
+            }
+            if (!values[i].tournamentName.empty())
+            {
+                replacement << ", \"tournamentName\": \"" << escapeJson(values[i].tournamentName) << "\"";
+            }
+            if (!values[i].tournamentStartDate.empty())
+            {
+                replacement << ", \"tournamentStartDate\": \"" << escapeJson(values[i].tournamentStartDate) << "\"";
+            }
+            if (!values[i].tournamentEndDate.empty())
+            {
+                replacement << ", \"tournamentEndDate\": \"" << escapeJson(values[i].tournamentEndDate) << "\"";
+            }
+            replacement << "}";
+            if (i + 1 < values.size()) replacement << ",";
+            replacement << "\n";
+        }
+        replacement << "  ]";
+
+        const std::string pattern = "\"tournamentUnlockedTitles\"";
+        const std::size_t keyPosition = content.find(pattern);
+        if (keyPosition != std::string::npos)
+        {
+            const std::size_t arrayStart = content.find('[', keyPosition);
+            if (arrayStart == std::string::npos) return content;
+
+            int depth = 0;
+            std::size_t arrayEnd = std::string::npos;
+            for (std::size_t i = arrayStart; i < content.size(); ++i)
+            {
+                if (content[i] == '[') ++depth;
+                else if (content[i] == ']')
+                {
+                    --depth;
+                    if (depth == 0)
+                    {
+                        arrayEnd = i;
+                        break;
+                    }
+                }
+            }
+            if (arrayEnd == std::string::npos) return content;
+
+            std::string updated = content;
+            updated.replace(keyPosition, arrayEnd - keyPosition + 1, replacement.str());
+            return updated;
+        }
+
+        const std::string insertionMarker = "  \"saveFolders\": {";
+        const std::size_t insertionPosition = content.find(insertionMarker);
+        if (insertionPosition == std::string::npos) return content;
+
+        std::string updated = content;
+        updated.insert(insertionPosition, "  " + replacement.str() + ",\n");
+        return updated;
+    }
+
+    std::vector<std::string> extractAccountGuildExamPassedCharacters(const std::string& content)
+    {
+        return extractNamedStringObjectsFromArray(content, "guildExamPassedCharacters");
+    }
+
+    std::string withJsonAccountGuildExamPassedArrayField(
+        const std::string& content,
+        const std::vector<std::string>& values)
+    {
+        std::ostringstream replacement;
+        replacement << "\"guildExamPassedCharacters\": [";
+        if (!values.empty()) replacement << "\n";
+        for (std::size_t i = 0; i < values.size(); ++i)
+        {
+            replacement << "    {\"name\": \"" << escapeJson(values[i]) << "\"}";
+            if (i + 1 < values.size()) replacement << ",";
+            replacement << "\n";
+        }
+        replacement << "  ]";
+
+        const std::string pattern = "\"guildExamPassedCharacters\"";
+        const std::size_t keyPosition = content.find(pattern);
+        if (keyPosition != std::string::npos)
+        {
+            const std::size_t arrayStart = content.find('[', keyPosition);
+            if (arrayStart == std::string::npos) return content;
+
+            int depth = 0;
+            std::size_t arrayEnd = std::string::npos;
+            for (std::size_t i = arrayStart; i < content.size(); ++i)
+            {
+                if (content[i] == '[') ++depth;
+                else if (content[i] == ']')
+                {
+                    --depth;
+                    if (depth == 0)
+                    {
+                        arrayEnd = i;
+                        break;
+                    }
+                }
+            }
+            if (arrayEnd == std::string::npos) return content;
+
+            std::string updated = content;
+            updated.replace(keyPosition, arrayEnd - keyPosition + 1, replacement.str());
+            return updated;
+        }
+
+        const std::string insertionMarker = "  \"saveFolders\": {";
+        const std::size_t insertionPosition = content.find(insertionMarker);
+        if (insertionPosition == std::string::npos) return content;
+
+        std::string updated = content;
+        updated.insert(insertionPosition, "  " + replacement.str() + ",\n");
+        return updated;
+    }
+
     std::string weaponTypeToSaveText(WeaponType type)
     {
         switch (type)

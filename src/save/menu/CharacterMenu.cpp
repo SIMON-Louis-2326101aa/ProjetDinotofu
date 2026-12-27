@@ -161,6 +161,15 @@ namespace
         {
             status = "CLONE";
         }
+        if (character.tournamentCharacter)
+        {
+            if (!status.empty()) status += " · ";
+            status += "TOURNOI : " + (character.tournamentName.empty() ? std::string("Événement") : character.tournamentName);
+            if (!character.tournamentStartDate.empty() && !character.tournamentEndDate.empty())
+            {
+                status += " (" + character.tournamentStartDate + " -> " + character.tournamentEndDate + ")";
+            }
+        }
 
         if (!versionLabel.empty())
         {

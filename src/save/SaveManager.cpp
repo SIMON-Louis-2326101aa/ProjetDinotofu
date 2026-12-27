@@ -19,6 +19,7 @@
 #include "progression/material/MaterialKnowledgeProgress.hpp"
 #include "progression/DeathRuleRules.hpp"
 #include "progression/TitleCatalog.hpp"
+#include "progression/TournamentSystem.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -120,6 +121,11 @@ namespace
         summary.storyModeStarted = extractBoolValue(content, "storyModeStarted", false);
         summary.storyChapter = extractIntValue(content, "storyChapter", 0);
         summary.storyStep = extractIntValue(content, "storyStep", 0);
+        summary.tournamentCharacter = extractBoolValue(content, "tournamentCharacter", false);
+        summary.tournamentId = extractStringValue(content, "tournamentId", "");
+        summary.tournamentName = extractStringValue(content, "tournamentName", "");
+        summary.tournamentStartDate = extractStringValue(content, "tournamentStartDate", "");
+        summary.tournamentEndDate = extractStringValue(content, "tournamentEndDate", "");
         summary.lastActivityText = summary.lastSavedAt.empty() ? formatLastActivityText(path) : summary.lastSavedAt;
 
         return summary;
@@ -210,6 +216,8 @@ bool SaveManager::saveAccountSnapshot(
         previousAccountContent, "totalRealPlayTimeSeconds", 0
     );
     const std::vector<AccountUnlockedTitleInfo> preservedUnlockedTitles = extractAccountTitleObjects(previousAccountContent);
+    const std::vector<AccountTournamentTitleInfo> preservedTournamentTitles = extractAccountTournamentTitleObjects(previousAccountContent);
+    const std::vector<std::string> preservedGuildExamChars = extractAccountGuildExamPassedCharacters(previousAccountContent);
     createBackupIfSaveExists(savePath);
 
     std::ofstream file(savePath);
@@ -241,6 +249,47 @@ bool SaveManager::saveAccountSnapshot(
         }
         file << "}";
         if (i + 1 < preservedUnlockedTitles.size()) file << ",";
+        file << "\n";
+    }
+    file << "  ],\n";
+    file << "  \"tournamentUnlockedTitles\": [\n";
+    for (std::size_t i = 0; i < preservedTournamentTitles.size(); ++i)
+    {
+        file << "    {\"name\": \"" << escapeJson(preservedTournamentTitles[i].name) << "\"";
+        if (!preservedTournamentTitles[i].unlockedAt.empty())
+        {
+            file << ", \"unlockedAt\": \"" << escapeJson(preservedTournamentTitles[i].unlockedAt) << "\"";
+        }
+        if (!preservedTournamentTitles[i].characterName.empty())
+        {
+            file << ", \"characterName\": \"" << escapeJson(preservedTournamentTitles[i].characterName) << "\"";
+        }
+        if (!preservedTournamentTitles[i].tournamentId.empty())
+        {
+            file << ", \"tournamentId\": \"" << escapeJson(preservedTournamentTitles[i].tournamentId) << "\"";
+        }
+        if (!preservedTournamentTitles[i].tournamentName.empty())
+        {
+            file << ", \"tournamentName\": \"" << escapeJson(preservedTournamentTitles[i].tournamentName) << "\"";
+        }
+        if (!preservedTournamentTitles[i].tournamentStartDate.empty())
+        {
+            file << ", \"tournamentStartDate\": \"" << escapeJson(preservedTournamentTitles[i].tournamentStartDate) << "\"";
+        }
+        if (!preservedTournamentTitles[i].tournamentEndDate.empty())
+        {
+            file << ", \"tournamentEndDate\": \"" << escapeJson(preservedTournamentTitles[i].tournamentEndDate) << "\"";
+        }
+        file << "}";
+        if (i + 1 < preservedTournamentTitles.size()) file << ",";
+        file << "\n";
+    }
+    file << "  ],\n";
+    file << "  \"guildExamPassedCharacters\": [\n";
+    for (std::size_t i = 0; i < preservedGuildExamChars.size(); ++i)
+    {
+        file << "    {\"name\": \"" << escapeJson(preservedGuildExamChars[i]) << "\"}";
+        if (i + 1 < preservedGuildExamChars.size()) file << ",";
         file << "\n";
     }
     file << "  ],\n";
@@ -364,6 +413,197 @@ bool SaveManager::mergeAccountUnlockedTitles(
     return writeFileContent(accountPath, content);
 }
 
+std::vector<AccountTournamentTitleInfo> SaveManager::getAccountTournamentTitleDetails(const std::string& accountName)
+{
+    const std::vector<AccountTournamentTitleInfo> raw =
+        extractAccountTournamentTitleObjects(readFileContent(getAccountSavePath(accountName)));
+    std::vector<AccountTournamentTitleInfo> canonicalized;
+    canonicalized.reserve(raw.size());
+    for (AccountTournamentTitleInfo info : raw)
+    {
+        info.name = TitleCatalog::canonicalizeTitleName(info.name);
+        if (info.name.empty()) continue;
+        const auto existing = std::find_if(canonicalized.begin(), canonicalized.end(), [&](const AccountTournamentTitleInfo& item) {
+            return item.name == info.name
+                && item.tournamentId == info.tournamentId
+                && item.characterName == info.characterName;
+        });
+        if (existing == canonicalized.end())
+        {
+            canonicalized.push_back(std::move(info));
+        }
+    }
+    return canonicalized;
+}
+
+bool SaveManager::mergeAccountTournamentUnlockedTitles(
+    const std::string& accountName,
+    const std::vector<std::string>& titles,
+    const std::string& characterName,
+    const std::string& tournamentId,
+    const std::string& tournamentName,
+    const std::string& tournamentStartDate,
+    const std::string& tournamentEndDate
+)
+{
+    if (accountName.empty() || !ensureSaveDirectories())
+    {
+        return false;
+    }
+
+    const std::string accountPath = getAccountSavePath(accountName);
+    if (!std::filesystem::exists(accountPath) && !saveAccountSnapshot(accountName))
+    {
+        return false;
+    }
+
+    std::string content = readFileContent(accountPath);
+    std::vector<AccountTournamentTitleInfo> merged = extractAccountTournamentTitleObjects(content);
+    bool changed = false;
+
+    for (const std::string& rawTitle : titles)
+    {
+        const std::string title = TitleCatalog::canonicalizeTitleName(rawTitle);
+        if (title.empty()) continue;
+        const auto found = std::find_if(merged.begin(), merged.end(), [&](const AccountTournamentTitleInfo& item) {
+            return item.name == title
+                && item.tournamentId == tournamentId
+                && item.characterName == characterName;
+        });
+        if (found != merged.end()) continue;
+
+        AccountTournamentTitleInfo info;
+        info.name = title;
+        info.unlockedAt = VersionInfo::currentDateTimeText();
+        info.characterName = characterName;
+        info.tournamentId = tournamentId;
+        info.tournamentName = tournamentName;
+        info.tournamentStartDate = tournamentStartDate;
+        info.tournamentEndDate = tournamentEndDate;
+        merged.push_back(std::move(info));
+        changed = true;
+    }
+
+    if (!changed)
+    {
+        return true;
+    }
+
+    std::sort(merged.begin(), merged.end(), [](const AccountTournamentTitleInfo& a, const AccountTournamentTitleInfo& b) {
+        if (a.tournamentStartDate != b.tournamentStartDate) return a.tournamentStartDate > b.tournamentStartDate;
+        if (a.tournamentName != b.tournamentName) return a.tournamentName < b.tournamentName;
+        if (a.name != b.name) return a.name < b.name;
+        return a.characterName < b.characterName;
+    });
+    content = withJsonAccountTournamentTitleArrayField(content, merged);
+    return writeFileContent(accountPath, content);
+}
+
+bool SaveManager::recordAccountGuildExamPassed(
+    const std::string& accountName,
+    const std::string& characterName
+)
+{
+    if (accountName.empty() || characterName.empty() || !ensureSaveDirectories())
+    {
+        return false;
+    }
+
+    const std::string accountPath = getAccountSavePath(accountName);
+    if (!std::filesystem::exists(accountPath) && !saveAccountSnapshot(accountName))
+    {
+        return false;
+    }
+
+    std::string content = readFileContent(accountPath);
+    std::vector<std::string> passedChars = extractAccountGuildExamPassedCharacters(content);
+    auto lowerKey = [](std::string s) {
+        std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+        return s;
+    };
+    const std::string targetKey = lowerKey(characterName);
+    for (const std::string& existing : passedChars)
+    {
+        if (lowerKey(existing) == targetKey)
+        {
+            return true;
+        }
+    }
+
+    passedChars.push_back(characterName);
+    content = withJsonAccountGuildExamPassedArrayField(content, passedChars);
+    return writeFileContent(accountPath, content);
+}
+
+int SaveManager::countAccountGuildExamPasses(
+    const std::string& accountName,
+    const std::string& excludeCharacterName
+)
+{
+    if (accountName.empty())
+    {
+        return 0;
+    }
+
+    auto lowerKey = [](std::string s) {
+        std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+        return s;
+    };
+    const std::string excludeKey = lowerKey(excludeCharacterName);
+    std::vector<std::string> uniqueCharKeys;
+    auto addUnique = [&](const std::string& charName) {
+        const std::string key = lowerKey(charName);
+        if (key.empty() || key == excludeKey) return;
+        if (std::find(uniqueCharKeys.begin(), uniqueCharKeys.end(), key) == uniqueCharKeys.end())
+        {
+            uniqueCharKeys.push_back(key);
+        }
+    };
+
+    const std::string accountContent = readFileContent(getAccountSavePath(accountName));
+    for (const std::string& recordedChar : extractAccountGuildExamPassedCharacters(accountContent))
+    {
+        addUnique(recordedChar);
+    }
+
+    // Compte aussi automatiquement les personnages existants du même compte (jouables ou morts)
+    // qui possèdent déjà le titre "Aventurier" (utile pour les comptes créés avant ce suivi).
+    const std::string safePrefix = buildSafeFileName(accountName) + "__";
+    const std::vector<std::string> folders = {
+        SAVE_ROOT + "/characters/playable",
+        SAVE_ROOT + "/characters/dead"
+    };
+    for (const std::string& folder : folders)
+    {
+        try
+        {
+            if (!std::filesystem::exists(folder)) continue;
+            for (const std::filesystem::directory_entry& entry : std::filesystem::directory_iterator(folder))
+            {
+                if (!entry.is_regular_file() || entry.path().extension() != ".json") continue;
+                if (entry.path().filename().string().rfind(safePrefix, 0) != 0) continue;
+                const std::string charContent = readFileContent(entry.path().string());
+                const std::string charName = extractStringValue(charContent, "name", "");
+                if (charName.empty()) continue;
+                const std::vector<std::string> charTitles = extractNamedStringObjectsFromArray(charContent, "titles");
+                for (const std::string& t : charTitles)
+                {
+                    if (TitleCatalog::canonicalizeTitleName(t) == "Aventurier")
+                    {
+                        addUnique(charName);
+                        break;
+                    }
+                }
+            }
+        }
+        catch (...)
+        {
+        }
+    }
+
+    return static_cast<int>(uniqueCharKeys.size());
+}
+
 bool SaveManager::savePlayerSnapshot(
     const Player& player,
     const std::string& accountName,
@@ -413,6 +653,14 @@ bool SaveManager::savePlayerSnapshot(
     file << "  \"account\": \"" << escapeJson(accountName) << "\",\n";
     file << "  \"creatorAccount\": \"" << escapeJson(creatorAccount) << "\",\n";
     file << "  \"currentOwnerAccount\": \"" << escapeJson(accountName) << "\",\n";
+    file << "  \"tournamentCharacter\": " << (player.isTournamentCharacter() ? "true" : "false") << ",\n";
+    if (player.isTournamentCharacter())
+    {
+        file << "  \"tournamentId\": \"" << escapeJson(player.getTournamentId()) << "\",\n";
+        file << "  \"tournamentName\": \"" << escapeJson(player.getTournamentName()) << "\",\n";
+        file << "  \"tournamentStartDate\": \"" << escapeJson(player.getTournamentStartDate()) << "\",\n";
+        file << "  \"tournamentEndDate\": \"" << escapeJson(player.getTournamentEndDate()) << "\",\n";
+    }
     file << "  \"difficulty\": \"" << escapeJson(difficultyToText(difficulty)) << "\",\n";
     file << "  \"deathRule\": \"" << escapeJson(DeathRuleRules::toSaveText(deathRule)) << "\",\n";
     file << "  \"character\": {\n";
@@ -1917,9 +2165,29 @@ bool SaveManager::savePlayerSnapshot(
         }
     }
 
-    // Legitimate characters advance the normal account trophy collection.
+    // Tournament characters keep their titles strictly separate from the base account trophy collection.
+    // Once the tournament endDate has passed, new titles no longer count toward that tournament's trophy archive.
+    if (player.isTournamentCharacter())
+    {
+        if (!player.isAlteredByCheats()
+            && !TournamentSystem::isTournamentEnded(player.getTournamentEndDate()))
+        {
+            if (!mergeAccountTournamentUnlockedTitles(
+                    accountName,
+                    player.getTitles(),
+                    player.getName(),
+                    player.getTournamentId(),
+                    player.getTournamentName(),
+                    player.getTournamentStartDate(),
+                    player.getTournamentEndDate()))
+            {
+                return false;
+            }
+        }
+    }
+    // Legitimate normal characters advance the normal account trophy collection.
     // Altered characters may only synchronize the single explicit cheat trophy.
-    if (!player.isAlteredByCheats())
+    else if (!player.isAlteredByCheats())
     {
         if (!mergeAccountUnlockedTitles(accountName, player.getTitles(), player.getName()))
         {
@@ -2025,6 +2293,7 @@ std::vector<AccountSaveSummary> SaveManager::listAccounts()
             summary.savedForVersion = extractStringValue(content, "gameVersion", "inconnue");
             summary.totalRealPlayTimeSeconds = extractLongLongValue(content, "totalRealPlayTimeSeconds", 0);
             summary.unlockedTitleCount = static_cast<int>(extractNamedStringObjectsFromArray(content, "accountUnlockedTitles").size());
+            summary.tournamentTitleCount = static_cast<int>(extractAccountTournamentTitleObjects(content).size());
             std::filesystem::file_time_type latestActivity = entry.last_write_time();
             summary.lastActivityText = formatLastActivityText(latestActivity);
             summary.playableCharacterCount = 0;
@@ -2243,6 +2512,13 @@ bool SaveManager::loadPlayerSnapshot(
     player.setVersionMetadata(createdAt, createdForVersion, lastAdaptedVersion);
     player.setLoadedRealPlayTimeSeconds(realPlayTimeSeconds);
     player.setOwnershipMetadata(creatorAccountName, currentOwnerAccountName);
+    player.setTournamentMetadata(
+        extractBoolValue(content, "tournamentCharacter", false),
+        extractStringValue(content, "tournamentId", ""),
+        extractStringValue(content, "tournamentName", ""),
+        extractStringValue(content, "tournamentStartDate", ""),
+        extractStringValue(content, "tournamentEndDate", "")
+    );
     player.setRace(raceFromText(raceName));
     player.setAppearanceProfile(characterAge, visualPresentation, visualVariant);
     player.setLoadedMorphologyProgramState(bodyMorphology, morphologyProgramTarget, morphologyProgramSessions, morphologyProgramStartedDay, morphologyProgramLastSessionDay);

@@ -23,6 +23,7 @@
 #include "progression/DndSystem.hpp"
 #include "progression/OathSystem.hpp"
 #include "progression/TitleCatalog.hpp"
+#include "progression/TournamentSystem.hpp"
 #include "quest/LocalizedQuestChainSystem.hpp"
 #include "quest/ProceduralChallengeAndQuestSystem.hpp"
 #include "save/SaveManager.hpp"
@@ -522,6 +523,165 @@ int main()
 
         CombatResumeSystem::clearActiveSession();
         SaveManager::deleteAccountAndLinkedCharacters(resumeAccount);
+    }
+
+    // -------------------------------------------------------------------------
+    // 7. TournamentSystem (TournamentDate.txt), separate account trophies & Guild exam bypass
+    // -------------------------------------------------------------------------
+    {
+        const std::filesystem::path tourneyConfigPath = tempRoot / "TournamentDate.txt";
+        {
+            std::ofstream cfg(tourneyConfigPath);
+            cfg << "# Test tournament schedule\n";
+            cfg << "winter_2026 | Tournoi d'Hiver 2026 | 2026-12-20 | 2027-01-05\n";
+            cfg << "invalid_line | Bad | 2026-99-99 | 2026-12-01\n";
+        }
+
+        TournamentPeriod active;
+        assert(TournamentSystem::findActiveTournamentForDate("2026-12-20", active, tourneyConfigPath.string()));
+        assert(active.id == "winter_2026");
+        assert(active.name == "Tournoi d'Hiver 2026");
+        assert(TournamentSystem::findActiveTournamentForDate("2026-12-27", active, tourneyConfigPath.string()));
+        assert(TournamentSystem::findActiveTournamentForDate("2027-01-05", active, tourneyConfigPath.string()));
+        assert(!TournamentSystem::findActiveTournamentForDate("2026-12-19", active, tourneyConfigPath.string()));
+        assert(!TournamentSystem::findActiveTournamentForDate("2027-01-06", active, tourneyConfigPath.string()));
+
+        // Guild 1-2 week (<= 14 days) tournament announcement window + date math + end-date detection
+        assert(TournamentSystem::daysBetweenIsoDates("2026-12-06", "2026-12-20") == 14);
+        assert(TournamentSystem::daysBetweenIsoDates("2026-12-20", "2027-01-05") == 16);
+        assert(!TournamentSystem::isTournamentEnded("2027-01-05", "2027-01-05"));
+        assert(TournamentSystem::isTournamentEnded("2027-01-05", "2027-01-06"));
+        TournamentPeriod upcoming;
+        int daysUntil = -1;
+        assert(!TournamentSystem::findUpcomingOrActiveTournamentForDate("2026-12-05", upcoming, daysUntil, 14, tourneyConfigPath.string()));
+        assert(TournamentSystem::findUpcomingOrActiveTournamentForDate("2026-12-06", upcoming, daysUntil, 14, tourneyConfigPath.string()));
+        assert(daysUntil == 14 && upcoming.id == "winter_2026");
+        assert(TournamentSystem::findUpcomingOrActiveTournamentForDate("2026-12-13", upcoming, daysUntil, 14, tourneyConfigPath.string()));
+        assert(daysUntil == 7 && upcoming.id == "winter_2026");
+        assert(TournamentSystem::findUpcomingOrActiveTournamentForDate("2026-12-27", upcoming, daysUntil, 14, tourneyConfigPath.string()));
+        assert(daysUntil == 0 && upcoming.id == "winter_2026");
+
+        // Mana level-up scaling: strictly proportional (100% stays 100%, 50% stays ~50%, never free full heal!)
+        Player manaHero("ManaCheck", ClassCatalog::createClassByName("Épéiste"));
+        manaHero.restoreManaToFull();
+        const int manaBeforeLvl = manaHero.getMaxMana();
+        assert(manaHero.getMana() == manaBeforeLvl);
+        manaHero.gainExperience(500);
+        assert(manaHero.getLevel() >= 2);
+        assert(manaHero.getMaxMana() > manaBeforeLvl);
+        assert(manaHero.getMana() == manaHero.getMaxMana());
+
+        Player halfManaHero("HalfManaCheck", ClassCatalog::createClassByName("Mage"));
+        halfManaHero.restoreManaToFull();
+        const int halfMaxBefore = halfManaHero.getMaxMana();
+        halfManaHero.spendMana(halfMaxBefore / 2);
+        const int halfBefore = halfManaHero.getMana();
+        halfManaHero.gainExperience(1500);
+        assert(halfManaHero.getMaxMana() > halfMaxBefore);
+        assert(halfManaHero.getMana() < halfManaHero.getMaxMana());
+        assert(halfManaHero.getMana() >= halfBefore);
+
+        const std::string tourneyAccount = "TestTournamentAndBypass_Antigravity";
+        SaveManager::deleteAccountAndLinkedCharacters(tourneyAccount);
+
+        // Normal hero #1 (earns base account title + Adventurer)
+        Player normalHero1("NormalHeroOne", ClassCatalog::createClassByName("Épéiste"));
+        normalHero1.grantTitle("Bienvenue dans Dinotofu");
+        normalHero1.grantTitle("Aventurier");
+        assert(SaveManager::savePlayerSnapshot(normalHero1, tourneyAccount, DifficultyMode::Normal, DeathRuleMode::NonDefinitive));
+        assert(SaveManager::recordAccountGuildExamPassed(tourneyAccount, normalHero1.getName()));
+        assert(SaveManager::countAccountGuildExamPasses(tourneyAccount, "ThirdHero") == 1);
+
+        // Normal hero #2 (earns Adventurer -> unlocks account bypass for a 3rd non-tournament character)
+        Player normalHero2("NormalHeroTwo", ClassCatalog::createClassByName("Archer"));
+        normalHero2.grantTitle("Aventurier");
+        assert(SaveManager::savePlayerSnapshot(normalHero2, tourneyAccount, DifficultyMode::Normal, DeathRuleMode::NonDefinitive));
+        assert(SaveManager::countAccountGuildExamPasses(tourneyAccount, "ThirdHero") == 2);
+        assert(SaveManager::countAccountGuildExamPasses(tourneyAccount, normalHero1.getName()) == 1);
+
+        // Tournament hero on the SAME older account -> trophies MUST stay strictly separate from base account titles!
+        Player tourneyHero("TourneyHero", ClassCatalog::createClassByName("Épéiste"));
+        tourneyHero.setTournamentMetadata(true, "winter_2026", "Tournoi d'Hiver 2026", "2026-12-20", "2027-01-05");
+        tourneyHero.grantTitle("Voix du terminal");
+        assert(SaveManager::savePlayerSnapshot(tourneyHero, tourneyAccount, DifficultyMode::Normal, DeathRuleMode::NonDefinitive));
+
+        const std::vector<std::string> baseTitles = SaveManager::getAccountUnlockedTitles(tourneyAccount);
+        assert(std::find(baseTitles.begin(), baseTitles.end(), "Bienvenue dans Dinotofu") != baseTitles.end());
+        assert(std::find(baseTitles.begin(), baseTitles.end(), "Voix du terminal") == baseTitles.end());
+
+        const std::vector<AccountTournamentTitleInfo> tourneyTitles = SaveManager::getAccountTournamentTitleDetails(tourneyAccount);
+        assert(!tourneyTitles.empty());
+        bool foundVoixInTourney = false;
+        for (const AccountTournamentTitleInfo& tInfo : tourneyTitles)
+        {
+            assert(tInfo.characterName == "TourneyHero");
+            assert(tInfo.tournamentId == "winter_2026");
+            assert(tInfo.tournamentName == "Tournoi d'Hiver 2026");
+            assert(tInfo.tournamentStartDate == "2026-12-20");
+            assert(tInfo.tournamentEndDate == "2027-01-05");
+            if (tInfo.name == "Voix du terminal")
+            {
+                foundVoixInTourney = true;
+            }
+        }
+        assert(foundVoixInTourney);
+
+        // Reload tournament hero metadata via SaveManager
+        const std::vector<CharacterSaveSummary> chars = SaveManager::listPlayableCharacters(tourneyAccount);
+        bool foundTourneySummary = false;
+        for (const CharacterSaveSummary& s : chars)
+        {
+            if (s.characterName == "TourneyHero")
+            {
+                foundTourneySummary = true;
+                assert(s.tournamentCharacter);
+                assert(s.tournamentId == "winter_2026");
+                assert(s.tournamentStartDate == "2026-12-20");
+                assert(s.tournamentEndDate == "2027-01-05");
+                Player reloadedTourney;
+                DifficultyMode d = DifficultyMode::Normal;
+                DeathRuleMode r = DeathRuleMode::NonDefinitive;
+                assert(SaveManager::loadPlayerSnapshot(s, reloadedTourney, d, r));
+                assert(reloadedTourney.isTournamentCharacter());
+                assert(reloadedTourney.getTournamentName() == "Tournoi d'Hiver 2026");
+                assert(reloadedTourney.getTournamentStartDate() == "2026-12-20");
+                assert(reloadedTourney.getTournamentEndDate() == "2027-01-05");
+            }
+        }
+        assert(foundTourneySummary);
+
+        // Export signed tournament score sheet + verify ended-tournament title lock
+        std::string exportedScorePath;
+        assert(TournamentSystem::exportTournamentScoreSheet(
+            tourneyHero,
+            tourneyAccount,
+            DifficultyMode::Normal,
+            DeathRuleMode::NonDefinitive,
+            exportedScorePath
+        ));
+        assert(!exportedScorePath.empty());
+        assert(std::filesystem::exists(exportedScorePath));
+        {
+            std::ifstream scoreIn(exportedScorePath);
+            std::string scoreContent((std::istreambuf_iterator<char>(scoreIn)), std::istreambuf_iterator<char>());
+            assert(scoreContent.find("DTF-TRN-") != std::string::npos);
+            assert(scoreContent.find("2026-12-20") != std::string::npos);
+            assert(scoreContent.find("2027-01-05") != std::string::npos);
+        }
+        std::filesystem::remove(exportedScorePath, ec);
+
+        // Ended tournament character must NOT push new titles into tournamentUnlockedTitles
+        Player endedTourneyHero("EndedTourneyHero", ClassCatalog::createClassByName("Épéiste"));
+        endedTourneyHero.setTournamentMetadata(true, "old_2020", "Ancien Tournoi 2020", "2020-01-01", "2020-01-15");
+        endedTourneyHero.grantTitle("Ami du petit Dinotofu");
+        assert(SaveManager::savePlayerSnapshot(endedTourneyHero, tourneyAccount, DifficultyMode::Normal, DeathRuleMode::NonDefinitive));
+        const std::vector<AccountTournamentTitleInfo> afterEnded = SaveManager::getAccountTournamentTitleDetails(tourneyAccount);
+        for (const AccountTournamentTitleInfo& item : afterEnded)
+        {
+            assert(item.tournamentId != "old_2020");
+        }
+
+        SaveManager::deleteAccountAndLinkedCharacters(tourneyAccount);
     }
 
     std::filesystem::remove_all(tempRoot, ec);

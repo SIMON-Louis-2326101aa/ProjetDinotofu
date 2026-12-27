@@ -208,6 +208,24 @@ void CharacterScreen::rebuildCharacterList(const QString& filterText)
         infoCol->addWidget(nameLabel);
         infoCol->addWidget(metaLabel);
 
+        if (summary.tournamentCharacter)
+        {
+            const QString tName = summary.tournamentName.empty()
+                ? QString("Tournoi")
+                : QString::fromStdString(summary.tournamentName);
+            const QString tDates = (!summary.tournamentStartDate.empty() && !summary.tournamentEndDate.empty())
+                ? QString(" (du %1 au %2)")
+                      .arg(QString::fromStdString(summary.tournamentStartDate))
+                      .arg(QString::fromStdString(summary.tournamentEndDate))
+                : QString();
+            auto* tournamentBadge = new QLabel(
+                QString("TOURNOI : %1%2 — Sans triche, sans bypass, trophées séparés").arg(tName).arg(tDates),
+                charCard
+            );
+            tournamentBadge->setStyleSheet("color: #6ef2ff; font-size: 12px; font-weight: bold;");
+            infoCol->addWidget(tournamentBadge);
+        }
+
         const bool hasPending = CombatResumeSystem::hasPendingCombat(accountName, summary.characterName);
         if (hasPending)
         {

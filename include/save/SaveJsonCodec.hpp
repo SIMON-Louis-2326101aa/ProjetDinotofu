@@ -60,6 +60,10 @@ namespace SaveJsonCodec
     std::vector<std::string> extractNamedStringObjectsFromArray(const std::string& content, const std::string& key);
     std::vector<AccountUnlockedTitleInfo> extractAccountTitleObjects(const std::string& content);
     std::string withJsonAccountTitleArrayField(const std::string& content, const std::vector<AccountUnlockedTitleInfo>& values);
+    std::vector<AccountTournamentTitleInfo> extractAccountTournamentTitleObjects(const std::string& content);
+    std::string withJsonAccountTournamentTitleArrayField(const std::string& content, const std::vector<AccountTournamentTitleInfo>& values);
+    std::vector<std::string> extractAccountGuildExamPassedCharacters(const std::string& content);
+    std::string withJsonAccountGuildExamPassedArrayField(const std::string& content, const std::vector<std::string>& values);
 
     // EN: Serializes and reconstructs weapons, armors, consumables, durability, difficulty, and races.
     // FR: Sérialise et reconstruit les armes, armures, consommables, durabilités, difficultés et races.

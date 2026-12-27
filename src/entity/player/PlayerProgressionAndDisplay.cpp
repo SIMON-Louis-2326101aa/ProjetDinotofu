@@ -429,6 +429,8 @@ void Player::levelUp()
 
     const int previousHp = std::max(0, hp);
     const int previousMaxHp = std::max(1, maxHp);
+    const int previousMana = getMana();
+    const int previousMaxMana = std::max(1, getMaxMana());
 
     level++;
 
@@ -437,9 +439,32 @@ void Player::levelUp()
     {
         hp = 0;
     }
+    else if (previousHp >= previousMaxHp)
+    {
+        hp = maxHp;
+    }
     else
     {
-        hp = std::max(1, std::min(maxHp, (previousHp * maxHp + previousMaxHp - 1) / previousMaxHp));
+        const long long scaledHp = (static_cast<long long>(previousHp) * maxHp + (previousMaxHp / 2)) / previousMaxHp;
+        hp = std::clamp(static_cast<int>(scaledHp), 1, maxHp);
+    }
+
+    const int updatedMaxMana = getMaxMana();
+    if (updatedMaxMana > previousMaxMana)
+    {
+        if (previousMana <= 0)
+        {
+            currentMana = 0;
+        }
+        else if (previousMana >= previousMaxMana)
+        {
+            currentMana = updatedMaxMana;
+        }
+        else
+        {
+            const long long scaledMana = (static_cast<long long>(previousMana) * updatedMaxMana + (previousMaxMana / 2)) / previousMaxMana;
+            currentMana = std::clamp(static_cast<int>(scaledMana), 0, updatedMaxMana);
+        }
     }
 
     minDamage += 1;

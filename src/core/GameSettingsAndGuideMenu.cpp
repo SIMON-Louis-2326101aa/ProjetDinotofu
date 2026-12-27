@@ -2,6 +2,7 @@
 // FR: Guide compagnon Dinotofu, écran d'informations d'activité, réglages rapides d'interface/session/sauvegarde et menu du Gardien.
 
 #include "core/Game.hpp"
+#include "progression/TournamentSystem.hpp"
 #include "core/GameExchangeUiSupport.hpp"
 
 #include "character/RaceCatalog.hpp"
@@ -223,16 +224,62 @@ void Game::displayDinotofuCompanion()
             + " | PV " + std::to_string(mainPlayer.getHp()) + "/" + std::to_string(mainPlayer.getMaxHp())
             + " | Quêtes actives : " + std::to_string(activeQuestCount)
             + (readyQuestCount > 0 ? (" (dont " + std::to_string(readyQuestCount) + " prête(s) à rendre !)") : "."));
+        hub.addLine("");
+        const bool tournamentLockedHints = mainPlayer.isTournamentCharacter();
+        if (tournamentLockedHints)
+        {
+            hub.addLine("Mode Tournoi actif : " + mainPlayer.getTournamentBadgeSummary() + ".");
+            hub.addLine("Les conseils et pistes facilitantes de Dinotofu sont désactivés pour préserver l'équité du tournoi.");
+            hub.addLine("Seul l'export de rapport technique anonymisé reste disponible.");
+        }
+        else
+        {
+            hub.addLine("Conseils rapides de Dinotofu :");
+            if (mainPlayer.getHp() * 2 <= std::max(1, mainPlayer.getMaxHp()))
+            {
+                hub.addLine("- Tes PV sont bas : passe à l'auberge, à l'infirmerie ou prépare une potion avant un gros combat.");
+            }
+            else
+            {
+                hub.addLine("- Tu es en forme : tu peux enchaîner PvE, exploration de biome ou contrats de ville sereinement.");
+            }
+            if (mainPlayer.getUnspentAttributePoints() > 0)
+            {
+                hub.addLine("- Tu as " + std::to_string(mainPlayer.getUnspentAttributePoints()) + " point(s) d'attribut D&D à répartir (Menu rapide > Personnage > Attributs).");
+            }
+            else if (readyQuestCount > 0)
+            {
+                hub.addLine("- " + std::to_string(readyQuestCount) + " quête(s) prête(s) à être rendue(s) pour toucher tes récompenses.");
+            }
+            else if (!mainPlayer.hasTitle("Aventurier"))
+            {
+                hub.addLine("- Passe à la Guilde pour l'inscription Aventurier : ça débloque les contrats officiels et demandes de boutiques.");
+            }
+            else
+            {
+                hub.addLine("- Pense à visiter les artisans locaux et le journal de quêtes selon la ville où tu te trouves.");
+            }
+        }
         hub.addBackOption("Laisser Dinotofu se reposer", "utility.dinotofu_companion.back");
         hub.addOption(1, "Que puis-je faire maintenant ? (3 pistes adaptées)",
-            "Progression, exploration et vie sociale selon ton niveau, ta ville et ton état — sans jamais spoiler.",
-            true, "utility.dinotofu_companion.what_now");
+            tournamentLockedHints
+                ? "Désactivé en mode Tournoi (aucun conseil facilitant autorisé)."
+                : "Progression, exploration et vie sociale selon ton niveau, ta ville et ton état — sans jamais spoiler.",
+            !tournamentLockedHints, "utility.dinotofu_companion.what_now");
         hub.addOption(2, "État rapide & conseils de combat",
-            "Vérifier PV, lanternes, compétence active, équipement et points d'attributs.",
-            true, "utility.dinotofu_companion.status");
+            tournamentLockedHints
+                ? "Désactivé en mode Tournoi (aucun conseil facilitant autorisé)."
+                : "Vérifier PV, lanternes, compétence active, équipement et points d'attributs.",
+            !tournamentLockedHints, "utility.dinotofu_companion.status");
         hub.addOption(3, "Exporter un rapport de diagnostic anonymisé",
             "Crée un fichier technique sans données privées ni spoilers (utile en cas de bug).",
             true, "utility.dinotofu_companion.diagnostic");
+        if (mainPlayer.isTournamentCharacter())
+        {
+            hub.addOption(4, "Exporter la fiche de score officielle du tournoi",
+                "Génère un fichier horodaté et signé avec ton bilan et tes titres certifiés (" + mainPlayer.getTournamentBadgeSummary() + ").",
+                true, "utility.dinotofu_companion.tournament_score");
+        }
 
         const int pick = TerminalInterface::askMenuChoiceFromOptions(hub, "Choisis de quoi discuter avec Dinotofu.");
         Console::clear();
@@ -340,7 +387,7 @@ void Game::displayDinotofuCompanion()
             guide.push_back("Astuce : si une option paraît grisée dans un menu, son indice t'indique toujours la condition manquante (niveau, lieu ou ressources).");
 
             RuntimeLog::recordScreen("QUE PUIS-JE FAIRE MAINTENANT", "utility.dinotofu_companion.what_now", guide);
-            MessageScreen::show("DINOTOFU — QUE PUIS-JE FAIRE MAINTENANT ?", "utility.dinotofu_companion.what_now", guide, false);
+            MessageScreen::show("DINOTOFU — QUE PUIS-JE FAIRE MAINTENANT ?", "utility.dinotofu_companion.what_now", guide, true);
             continue;
         }
 
@@ -397,7 +444,7 @@ void Game::displayDinotofuCompanion()
             }
 
             RuntimeLog::recordScreen("COMPAGNON DINOTOFU", "utility.dinotofu_companion", lines);
-            MessageScreen::show("DINOTOFU — ÉTAT RAPIDE", "utility.dinotofu_companion.status", lines, false);
+            MessageScreen::show("DINOTOFU — ÉTAT RAPIDE", "utility.dinotofu_companion.status", lines, true);
             continue;
         }
 
@@ -425,7 +472,35 @@ void Game::displayDinotofuCompanion()
                     : std::vector<std::string>{
                         "Impossible d'écrire le rapport de diagnostic pour le moment."
                     },
-                false
+                true
+            );
+            continue;
+        }
+
+        if (pick == 4 && mainPlayer.isTournamentCharacter())
+        {
+            std::string scorePath;
+            const bool ok = TournamentSystem::exportTournamentScoreSheet(
+                mainPlayer,
+                accountName,
+                selectedDifficulty,
+                selectedDeathRule,
+                scorePath
+            );
+            MessageScreen::show(
+                "FICHE DE SCORE TOURNOI",
+                "utility.dinotofu_companion.tournament_score.done",
+                ok
+                    ? std::vector<std::string>{
+                        "Fiche de score officielle du tournoi exportée avec succès :",
+                        scorePath,
+                        "Tournoi : " + mainPlayer.getTournamentBadgeSummary() + ".",
+                        "Ce fichier contient ton bilan, tes titres certifiés dans la période et une empreinte de vérification."
+                    }
+                    : std::vector<std::string>{
+                        "Impossible d'exporter la fiche de score du tournoi pour le moment."
+                    },
+                true
             );
             continue;
         }
@@ -623,6 +698,18 @@ void Game::openInterfaceSettingsMenu()
 
         if (choice == 1)
         {
+            if (mainPlayer.isTournamentCharacter())
+            {
+                MessageScreen::show(
+                    "MODE TOURNOI — INDICATIONS DÉSACTIVÉES",
+                    "utility.settings.hints.tournament_locked",
+                    {
+                        "Ce personnage participe au tournoi : " + mainPlayer.getTournamentBadgeSummary() + ".",
+                        "La fréquence des indications reste verrouillée sur « null » (aucun conseil facilitant) en mode Tournoi."
+                    }
+                );
+                continue;
+            }
             const std::string cur = mainPlayer.getInterfaceHintFrequency();
             MenuScreen sub("FRÉQUENCE DES INDICATIONS", "utility.settings.hints");
             sub.addSubtitle("Réglage actuel : " + mainPlayer.getInterfaceHintFrequencyLabel());

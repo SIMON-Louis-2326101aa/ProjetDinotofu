@@ -8,6 +8,7 @@
 #include "core/Game.hpp"
 #include "core/UiLocalizationSystem.hpp"
 #include "interface/TerminalColorizer.hpp"
+#include "interface/TerminalInterface.hpp"
 
 #include <QEvent>
 #include <QFrame>
@@ -116,8 +117,9 @@ GameSessionScreen::GameSessionScreen(
 
     quickMenuButton = new QPushButton("Menu rapide", hudFrame);
     quickMenuButton->setObjectName("compactButton");
+    quickMenuButton->setFocusPolicy(Qt::NoFocus);
     quickMenuButton->setEnabled(false);
-    quickMenuButton->setToolTip("Disponible hors combat depuis le menu principal ou après un combat (raccourci M).");
+    quickMenuButton->setToolTip("Ouvrir le Menu rapide hors combat (raccourci M).");
 
     disembodyButton = new QPushButton("Se désincarner", hudFrame);
     disembodyButton->setObjectName("compactSecondaryButton");
@@ -256,9 +258,17 @@ GameSessionScreen::GameSessionScreen(
 
     connect(quickMenuButton, &QPushButton::clicked, this, [this]()
     {
+        if (combatThemeActive || Console::isActiveCombatLocked())
+        {
+            return;
+        }
         if (quickMenuOptionAvailable)
         {
             submitChoice(90);
+        }
+        else if (TerminalInterface::isOutOfCombatQuickMenuAvailable())
+        {
+            submitChoice(TerminalInterface::GlobalQuickMenuSentinel);
         }
     });
 
@@ -633,7 +643,13 @@ void GameSessionScreen::applyCombatVisualTheme(bool combat)
 
 void GameSessionScreen::appendLogHtmlLine(const QString& htmlLine)
 {
-    logView->append(htmlLine);
+    // QTextEdit::append() devine si le texte est HTML via Qt::mightBeRichText().
+    // Sans balise <...>, une ligne échappée comme "A -&gt; B" serait affichée en texte brut !
+    // Envelopper dans <div> garantit un rendu HTML constant sur 100 % des lignes.
+    const QString wrapped = htmlLine.startsWith("<div")
+        ? htmlLine
+        : ("<div>" + (htmlLine.isEmpty() ? QString("&nbsp;") : htmlLine) + "</div>");
+    logView->append(wrapped);
     if (QScrollBar* sb = logView->verticalScrollBar())
     {
         sb->setValue(sb->maximum());
@@ -643,6 +659,7 @@ void GameSessionScreen::appendLogHtmlLine(const QString& htmlLine)
 void GameSessionScreen::clearLogArea()
 {
     logView->clear();
+    hasUnreadNonInteractiveNotice = false;
 }
 
 void GameSessionScreen::hideInteractiveInputs()
@@ -725,14 +742,24 @@ void GameSessionScreen::renderMenuScreenOnUi(
             optionsScroll->setVisible(false);
             paginationBar->setVisible(false);
         }
+        hasUnreadNonInteractiveNotice = true;
         return;
     }
 
     // Interactive menu choice screen
     if (!combatScreen)
     {
-        // Outside combat, keep menu screen crisp and focused on current screen's text
-        logView->clear();
+        if (hasUnreadNonInteractiveNotice)
+        {
+            // Preserve the non-interactive notice just printed before this menu so it never flashes away!
+            appendLogHtmlLine("<div style='margin-top:8px;margin-bottom:6px;border-top:1px solid #2b4c7a;'></div>");
+            hasUnreadNonInteractiveNotice = false;
+        }
+        else
+        {
+            // Outside combat, keep menu screen crisp and focused on current screen's text
+            logView->clear();
+        }
     }
     else if (!titleText.isEmpty())
     {
@@ -832,11 +859,16 @@ void GameSessionScreen::rebuildOptionButtons()
 
     if (quickMenuButton != nullptr)
     {
-        quickMenuButton->setEnabled(quickMenuOptionAvailable);
+        const bool canQuickMenu = !combatThemeActive
+            && !Console::isActiveCombatLocked()
+            && (quickMenuOptionAvailable || TerminalInterface::isOutOfCombatQuickMenuAvailable());
+        quickMenuButton->setEnabled(canQuickMenu);
         quickMenuButton->setToolTip(
-            quickMenuOptionAvailable
+            canQuickMenu
                 ? "Ouvrir le Menu rapide : personnage, inventaire, quêtes, monde, paramètres, sauvegarde (raccourci M)."
-                : "Disponible hors combat depuis le menu principal ou après un combat."
+                : ((combatThemeActive || Console::isActiveCombatLocked())
+                    ? "Indisponible pendant un combat."
+                    : "Déjà ouvert ou indisponible sur cet écran.")
         );
     }
 
@@ -1219,11 +1251,20 @@ void GameSessionScreen::keyPressEvent(QKeyEvent* event)
                 return;
             }
         }
-        if (event->key() == Qt::Key_M && quickMenuOptionAvailable)
+        if (event->key() == Qt::Key_M && !combatThemeActive && !Console::isActiveCombatLocked())
         {
-            submitChoice(90);
-            event->accept();
-            return;
+            if (quickMenuOptionAvailable)
+            {
+                submitChoice(90);
+                event->accept();
+                return;
+            }
+            if (TerminalInterface::isOutOfCombatQuickMenuAvailable())
+            {
+                submitChoice(TerminalInterface::GlobalQuickMenuSentinel);
+                event->accept();
+                return;
+            }
         }
         if (event->key() >= Qt::Key_1 && event->key() <= Qt::Key_9)
         {

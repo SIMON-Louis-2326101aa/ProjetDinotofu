@@ -4,6 +4,8 @@
 // FR: Les rangs de guilde, récompenses équilibrées et suivis Prunigil/marchands légendaires vivent dans QuestGuildStandingAndRewardsSupport.cpp.
 
 #include "interface/menu/quest/QuestMenu.hpp"
+#include "progression/TournamentSystem.hpp"
+#include "save/SaveManager.hpp"
 #include "interface/menu/quest/GuildFinanceMenu.hpp"
 #include "interface/menu/quest/QuestGuildStandingAndRewardsSupport.hpp"
 #include "interface/menu/quest/QuestMenuInternalSupport.hpp"
@@ -2324,6 +2326,81 @@ void QuestMenu::openGuildRegistration(Player& player)
         return;
     }
 
+    const std::string ownerAccount = player.getCurrentOwnerAccountName();
+    const int priorAccountPasses = ownerAccount.empty()
+        ? 0
+        : SaveManager::countAccountGuildExamPasses(ownerAccount, player.getName());
+
+    if (priorAccountPasses >= 2 && player.isTournamentCharacter())
+    {
+        MessageScreen::show(
+            "MODE TOURNOI — EXAMEN OBLIGATOIRE",
+            "quest.guild.registration.tournament_no_bypass",
+            {
+                "Ce personnage participe au tournoi : " + player.getTournamentBadgeSummary() + ".",
+                "Règle de tournoi : le bypass du test d'entrée Aventurier est désactivé même si d'autres personnages de ton compte l'ont déjà réussi.",
+                "Tu dois passer l'épreuve complète des 16 questions."
+            }
+        );
+    }
+    else if (priorAccountPasses >= 2 && !player.isTournamentCharacter())
+    {
+        MenuScreen bypassScreen("INSCRIPTION À LA GUILDE — FORMALITÉS", "quest.guild.registration.bypass_choice");
+        bypassScreen.addSubtitle("La gérante reconnaît le tampon de ton compte.");
+        bypassScreen.addLine("Tu as déjà validé l'examen Aventurier sur " + std::to_string(priorAccountPasses)
+            + " autre(s) personnage(s) de ce même compte.");
+        bypassScreen.addLine("La gérante te regarde avec un sourire complice : « Voulez-vous passer les questions de formalité ? »");
+        bypassScreen.addOption(
+            1,
+            "Oui, passer les questions de formalité (validation directe Aventurier)",
+            "Disponible car " + std::to_string(priorAccountPasses) + " autres personnages de ton compte ont déjà le titre Aventurier.",
+            true,
+            "quest.guild.registration.bypass_accept"
+        );
+        bypassScreen.addOption(
+            2,
+            "Non, refaire les 16 questions d'examen",
+            "Repasser le QCM complet de la guilde (12/16 requis) si tu veux te rafraîchir la mémoire.",
+            true,
+            "quest.guild.registration.full_exam"
+        );
+        bypassScreen.addBackOption("Revenir plus tard", "quest.guild.registration.bypass_back");
+
+        const int bypassChoice = TerminalInterface::askMenuChoiceFromOptions(
+            bypassScreen,
+            "Choisis si tu veux passer les questions de formalité."
+        );
+        Console::clear();
+        if (bypassChoice == 0)
+        {
+            return;
+        }
+        if (bypassChoice == 1)
+        {
+            player.grantTitle("Aventurier");
+            player.setActiveTitle("Aventurier");
+            player.registerAtCurrentCityGuild();
+            player.getInventory().addMaterial(MaterialCatalog::createGuildCard(1));
+            player.getInventory().addMaterial(MaterialCatalog::createGuildRankFNotice(1));
+            player.getInventory().addMaterial(MaterialCatalog::createGuildReliabilityGreenPellet(1));
+            if (!ownerAccount.empty())
+            {
+                SaveManager::recordAccountGuildExamPassed(ownerAccount, player.getName());
+            }
+            MessageScreen::show(
+                "INSCRIPTION VALIDÉE (FORMALITÉS PASSÉES)",
+                "quest.guild.registration.bypass_success",
+                {
+                    "Validation accélérée accordée grâce à l'expérience de ton compte (" + std::to_string(priorAccountPasses) + " personnages déjà Aventuriers).",
+                    "Titre obtenu : Aventurier.",
+                    "Objets reçus : Carte magique de guilde, Inscription de rang F, Pastille verte de fiabilité.",
+                    "Tu peux maintenant accéder au panneau de quêtes officiel et aux contrats locaux."
+                }
+            );
+            return;
+        }
+    }
+
     MessageScreen::show(
         "INSCRIPTION À LA GUILDE",
         "quest.guild.registration.intro",
@@ -2438,6 +2515,10 @@ void QuestMenu::openGuildRegistration(Player& player)
         player.getInventory().addMaterial(MaterialCatalog::createGuildCard(1));
         player.getInventory().addMaterial(MaterialCatalog::createGuildRankFNotice(1));
         player.getInventory().addMaterial(MaterialCatalog::createGuildReliabilityGreenPellet(1));
+        if (!ownerAccount.empty())
+        {
+            SaveManager::recordAccountGuildExamPassed(ownerAccount, player.getName());
+        }
 
         MessageScreen::show(
             "INSCRIPTION VALIDÉE",
@@ -2478,6 +2559,72 @@ void QuestMenu::openGuild(Player& player)
         const int crimeLocalOpportunityCount = CrimeLocalOpportunitySystem::pendingCount(player, player.getCurrentCityId());
         const bool isAdventurer = player.hasTitle("Aventurier");
         const bool guildOpen = guildIsOpen(player);
+
+        // Détection d'un tournoi actif ou prévu dans 1 à 2 semaines (<= 14 jours) :
+        // dès que la dame de la guilde en parle au joueur, une nouvelle option apparaît pour vérifier les dates.
+        TournamentPeriod announcedTournament;
+        int daysUntilTournamentStart = -1;
+        const bool hasGuildTournamentNoticeWindow =
+            TournamentSystem::findUpcomingOrActiveTournament(
+                announcedTournament,
+                daysUntilTournamentStart,
+                TournamentSystem::GUILD_ANNOUNCE_WINDOW_DAYS
+            );
+
+        bool knowsTournamentDates = player.isTournamentCharacter();
+        if (hasGuildTournamentNoticeWindow)
+        {
+            int alreadyInformed = 0;
+            for (const PlayerJournalRecord& rec : player.getCanonicalJournalRecords())
+            {
+                if (rec.category == "guild_tournament_notice" && rec.key == announcedTournament.id)
+                {
+                    alreadyInformed += rec.count;
+                }
+            }
+            if (guildOpen && alreadyInformed == 0)
+            {
+                std::vector<std::string> announceLines;
+                announceLines.push_back("La dame du comptoir de la guilde redresse une affiche scellée de cire dorée et t'interpelle :");
+                if (daysUntilTournamentStart == 0)
+                {
+                    announceLines.push_back(
+                        "« Au fait ! Le tournoi « " + announcedTournament.name + " » est actuellement OUVERT ! »"
+                    );
+                    announceLines.push_back(
+                        "« Les dates officielles courent "
+                        + TournamentSystem::formatPeriodRange(announcedTournament.startDate, announcedTournament.endDate) + ". »"
+                    );
+                }
+                else
+                {
+                    announceLines.push_back(
+                        "« Au fait ! Un tournoi officiel approche : « " + announcedTournament.name + " » ouvre dans "
+                        + std::to_string(daysUntilTournamentStart) + " jour(s) ! »"
+                    );
+                    announceLines.push_back(
+                        "« Note bien les vraies dates : "
+                        + TournamentSystem::formatPeriodRange(announcedTournament.startDate, announcedTournament.endDate) + ". »"
+                    );
+                }
+                announceLines.push_back("« Pour participer, il faudra créer un nouveau personnage pendant cette période (sans triche, sans bypass et sans conseils facilitants). »");
+                announceLines.push_back("Tu peux maintenant vérifier ces dates à tout moment au comptoir de la guilde.");
+
+                player.recordCanonicalEvent(
+                    "guild_tournament_notice",
+                    announcedTournament.id,
+                    "Annonce de tournoi par la guilde : " + announcedTournament.name
+                        + " (" + announcedTournament.startDate + " -> " + announcedTournament.endDate + ")",
+                    1
+                );
+                MessageScreen::show("ANNONCE DE LA GUILDE — TOURNOI", "quest.guild.tournament.announce", announceLines, true);
+                alreadyInformed = 1;
+            }
+            if (alreadyInformed > 0)
+            {
+                knowsTournamentDates = true;
+            }
+        }
         MenuScreen screen("GUILDE", "quest.guild");
         screen.addLine("La guilde centralise les quêtes officielles.");
         screen.addLine("Temps actuel : " + player.formatWorldDateTimeLine());
@@ -2650,6 +2797,16 @@ void QuestMenu::openGuild(Player& player)
                 : "Diane peut accueillir Hestia si tu préfères qu'elle ne voyage pas avec toi.";
             screen.addOption(8, "Diane / Hestia", !guildOpen ? guildClosedReason : hestiaStatus, guildOpen, "quest.guild.hestia");
         }
+        if (knowsTournamentDates && (hasGuildTournamentNoticeWindow || player.isTournamentCharacter()))
+        {
+            const std::string label = (hasGuildTournamentNoticeWindow && daysUntilTournamentStart > 0)
+                ? "Vérifier les dates du tournoi prévu"
+                : "Vérifier les dates du tournoi en cours";
+            const std::string hint = hasGuildTournamentNoticeWindow
+                ? (announcedTournament.name + " — " + TournamentSystem::formatPeriodRange(announcedTournament.startDate, announcedTournament.endDate))
+                : player.getTournamentBadgeSummary();
+            screen.addOption(13, label, hint, true, "quest.guild.tournament.dates");
+        }
 
         int choice = TerminalInterface::askMenuChoiceFromOptions(screen, "Choix invalide.");
         Console::clear();
@@ -2659,7 +2816,7 @@ void QuestMenu::openGuild(Player& player)
             return;
         }
 
-        if (!guildOpen && choice != 3)
+        if (!guildOpen && choice != 3 && choice != 13)
         {
             MessageScreen::show(
                 "GUILDE FERMÉE",
@@ -2713,6 +2870,43 @@ void QuestMenu::openGuild(Player& player)
         else if (choice == 12 && crimeLocalOpportunityCount > 0)
         {
             openCrimeLocalOpportunitiesMenu(player);
+        }
+        else if (choice == 13 && knowsTournamentDates && (hasGuildTournamentNoticeWindow || player.isTournamentCharacter()))
+        {
+            std::vector<std::string> dateLines;
+            const std::string today = TournamentSystem::currentLocalDateIso();
+            dateLines.push_back("Date réelle actuelle : " + today + ".");
+            if (hasGuildTournamentNoticeWindow)
+            {
+                dateLines.push_back("Tournoi annoncé : " + announcedTournament.name + ".");
+                dateLines.push_back("Dates officielles : " + TournamentSystem::formatPeriodRange(announcedTournament.startDate, announcedTournament.endDate) + ".");
+                if (daysUntilTournamentStart == 0)
+                {
+                    const int daysLeft = std::max(0, TournamentSystem::daysBetweenIsoDates(today, announcedTournament.endDate));
+                    dateLines.push_back("Statut : EN COURS (encore " + std::to_string(daysLeft) + " jour(s) avant la clôture).");
+                }
+                else
+                {
+                    dateLines.push_back("Statut : OUVERTURE PRÉVUE dans " + std::to_string(daysUntilTournamentStart) + " jour(s).");
+                }
+            }
+            if (player.isTournamentCharacter())
+            {
+                const bool ended = TournamentSystem::isTournamentEnded(player.getTournamentEndDate(), today);
+                dateLines.push_back("");
+                dateLines.push_back("Ton personnage participe au tournoi : " + player.getTournamentBadgeSummary() + ".");
+                dateLines.push_back(
+                    ended
+                        ? "Ce tournoi est clôturé : les nouveaux titres ne comptent plus pour ce palmarès."
+                        : "Ce tournoi est actif : tes nouveaux titres légitimes sont comptabilisés séparément."
+                );
+            }
+            dateLines.push_back("");
+            dateLines.push_back("Règles rappelées par la guilde :");
+            dateLines.push_back("- Nouveau personnage requis à la création pendant les dates officielles.");
+            dateLines.push_back("- Zéro triche, zéro bypass Aventurier, zéro conseils facilitants.");
+            dateLines.push_back("- Trophées de tournoi séparés du compte de base, datés du début à la fin.");
+            MessageScreen::show("DATES DU TOURNOI — GUILDE", "quest.guild.tournament.dates.view", dateLines, true);
         }
         else if (choice == 8 && player.getHestiaStoryState().rescued && player.getHestiaStoryState().materialized)
         {

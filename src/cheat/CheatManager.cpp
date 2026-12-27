@@ -467,6 +467,19 @@ void CheatManager::displayKnownAlterations(const Player& player)
 
 void CheatManager::openAlteredDataMenu(Player& player, DifficultyMode difficulty, DeathRuleMode deathRule)
 {
+    if (player.isTournamentCharacter())
+    {
+        MessageScreen::show(
+            "MODE TOURNOI — TRICHE DÉSACTIVÉE",
+            "cheat.altered_data.tournament_blocked",
+            {
+                "Ce personnage est inscrit au tournoi : " + player.getTournamentBadgeSummary() + ".",
+                "Toutes les commandes de triche, altérations et outils dérogatoires sont strictement désactivés en mode Tournoi."
+            }
+        );
+        return;
+    }
+
     bool menuOpen = true;
 
     while (menuOpen)
@@ -547,6 +560,20 @@ bool CheatManager::activateCode(Player& player, DifficultyMode difficulty, Death
     if (normalizedCode.empty())
     {
         return false;
+    }
+
+    if (player.isTournamentCharacter()
+        && (isKnownCheatCommand(normalizedCode) || normalizedCode == "system_call"))
+    {
+        MessageScreen::show(
+            "MODE TOURNOI — COMMANDE BLOQUÉE",
+            "cheat.tournament.blocked",
+            {
+                "Ce personnage est inscrit au tournoi : " + player.getTournamentBadgeSummary() + ".",
+                "Les codes de triche et commandes altérées sont strictement désactivés pour ce personnage."
+            }
+        );
+        return true;
     }
 
     if (normalizedCode == "dinotofu:13-02313" && protocol13AlreadyUsed(player))

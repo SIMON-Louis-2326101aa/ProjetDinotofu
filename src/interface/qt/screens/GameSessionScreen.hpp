@@ -106,6 +106,7 @@ private:
     bool quickMenuOptionAvailable = false;
     bool enginePrevPageAvailable = false;
     bool engineNextPageAvailable = false;
+    bool hasUnreadNonInteractiveNotice = false;
     std::vector<MenuOption> currentPageDisplayedOptions;
     std::vector<MenuOption> currentPinnedOptions;
     std::vector<MenuOption> activeButtonOptions;

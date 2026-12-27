@@ -35,6 +35,7 @@
 #include "interface/menu/progression/StatisticsMenu.hpp"
 #include "progression/death/LegacyAndScarSystem.hpp"
 #include "progression/DndSystem.hpp"
+#include "progression/TournamentSystem.hpp"
 #include "progression/statistics/DeathRecord.hpp"
 #include "world/home/HomeLifeAndRomanceSystem.hpp"
 #include "interface/menu/quest/QuestMenu.hpp"
@@ -544,6 +545,58 @@ bool Game::runFromGuiSession(
 
         if (!characterLoaded)
         {
+            bool enrolledInTournament = false;
+            TournamentPeriod activeTournament;
+            if (TournamentSystem::findActiveTournament(activeTournament))
+            {
+                MenuScreen tournamentScreen("ÉVÉNEMENT TOURNOI ACTIF", "tournament.creation.prompt");
+                tournamentScreen.addSubtitle(activeTournament.name + " — " + TournamentSystem::formatPeriodRange(activeTournament.startDate, activeTournament.endDate));
+                tournamentScreen.addLine("Une période de tournoi officielle est actuellement ouverte !");
+                tournamentScreen.addLine("Tu peux inscrire ce NOUVEAU personnage au tournoi (un personnage déjà créé ne peut jamais y être inscrit plus tard).");
+                tournamentScreen.addLine("");
+                tournamentScreen.addLine("Règles strictes d'un personnage Tournoi :");
+                tournamentScreen.addLine("- Codes de triche, altérations et identités spéciales désactivés.");
+                tournamentScreen.addLine("- Bypass du test d'entrée Aventurier de la guilde désactivé.");
+                tournamentScreen.addLine("- Conseils facilitants (Dinotofu & indications automatiques) désactivés.");
+                tournamentScreen.addLine("- Titres et trophées enregistrés séparément du compte de base, avec les dates du tournoi.");
+                tournamentScreen.addOption(
+                    1,
+                    "Personnage normal (hors tournoi)",
+                    "Création classique rattachée à la progression normale du compte.",
+                    true,
+                    "tournament.creation.normal"
+                );
+                tournamentScreen.addOption(
+                    2,
+                    "Inscrire ce personnage au tournoi : " + activeTournament.name,
+                    "Période certifiée " + TournamentSystem::formatPeriodRange(activeTournament.startDate, activeTournament.endDate) + " — règles strictes actives.",
+                    true,
+                    "tournament.creation.enroll"
+                );
+
+                const int tournamentChoice = TerminalInterface::askMenuChoiceFromOptions(
+                    tournamentScreen,
+                    "Choisis le statut de ce nouveau personnage."
+                );
+                Console::clear();
+                if (tournamentChoice == 2)
+                {
+                    enrolledInTournament = true;
+                    if (specialIdentityValidated)
+                    {
+                        specialIdentityValidated = false;
+                        MessageScreen::show(
+                            "IDENTITÉ SPÉCIALE ÉCARTÉE",
+                            "tournament.creation.special_identity_disabled",
+                            {
+                                "En mode Tournoi, les identités spéciales prédéfinies sont désactivées pour garder des départs équitables.",
+                                "Tu vas créer ton personnage normalement (race, apparence, classe)."
+                            }
+                        );
+                    }
+                }
+            }
+
             chooseDifficulty();
             chooseDeathRule();
 
@@ -554,6 +607,41 @@ bool Game::runFromGuiSession(
             }
 
             choosePlayerClass();
+
+            if (enrolledInTournament)
+            {
+                mainPlayer.setTournamentMetadata(
+                    true,
+                    activeTournament.id,
+                    activeTournament.name,
+                    activeTournament.startDate,
+                    activeTournament.endDate
+                );
+                mainPlayer.setInterfaceHintFrequency("null");
+                TerminalInterface::syncDisplayPreferences("null", mainPlayer.usesConciseCombatDisplay());
+                saveCurrentProgress("Inscription tournoi : " + activeTournament.name);
+            }
+        }
+
+        if (mainPlayer.isTournamentCharacter())
+        {
+            mainPlayer.setInterfaceHintFrequency("null");
+            TerminalInterface::syncDisplayPreferences("null", mainPlayer.usesConciseCombatDisplay());
+
+            if (characterLoaded && TournamentSystem::isTournamentEnded(mainPlayer.getTournamentEndDate()))
+            {
+                MessageScreen::show(
+                    "TOURNOI CLÔTURÉ — ARCHIVE",
+                    "tournament.ended.notice",
+                    {
+                        "La période officielle du tournoi « " + mainPlayer.getTournamentName() + " » ("
+                            + TournamentSystem::formatPeriodRange(mainPlayer.getTournamentStartDate(), mainPlayer.getTournamentEndDate())
+                            + ") est maintenant terminée.",
+                        "Ton personnage reste jouable et consultable, mais les nouveaux titres gagnés après la date de fin ne s'ajouteront plus au palmarès officiel de ce tournoi.",
+                        "Tu peux exporter ta fiche de score horodatée depuis le Compagnon Dinotofu (ou la Guilde)."
+                    }
+                );
+            }
         }
 
         const std::vector<std::string> titlesBeforeLaunch = mainPlayer.getTitles();
@@ -594,6 +682,8 @@ bool Game::runFromGuiSession(
             AttributeMenu::runInitialRollIfNeeded(mainPlayer);
             if (!characterLoaded)
             {
+                // Synchronise le mana initial avec les attributs D&D fraîchement répartis (évite 21/22 au spawn).
+                mainPlayer.restoreManaToFull();
                 saveCurrentProgress("Attributs D&D initiaux");
             }
         }
@@ -1295,6 +1385,21 @@ bool Game::runFromGuiSession(
                 CombatResumeSystem::clearPendingCombat(accountName, mainPlayer.getName());
             }
         }
+
+        struct QuickMenuOverlayRegistrationGuard
+        {
+            explicit QuickMenuOverlayRegistrationGuard(std::function<void()> fn)
+            {
+                TerminalInterface::setOutOfCombatQuickMenuHandler(std::move(fn));
+            }
+            ~QuickMenuOverlayRegistrationGuard()
+            {
+                TerminalInterface::clearOutOfCombatQuickMenuHandler();
+            }
+        } quickMenuOverlayGuard([this]() {
+            openOutOfCombatUtilityMenu(true);
+            publishGuiHud(false);
+        });
 
         while (sessionOpen)
         {
@@ -3015,6 +3120,8 @@ void Game::saveCurrentProgress(const std::string& reason) const
     {
         return;
     }
+
+    publishGuiHud(Console::isActiveCombatLocked());
 
     if (SaveManager::savePlayerSnapshot(mainPlayer, accountName, selectedDifficulty, selectedDeathRule))
     {

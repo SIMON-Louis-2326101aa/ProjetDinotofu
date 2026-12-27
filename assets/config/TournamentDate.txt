@@ -1,0 +1,17 @@
+# Configuration des periodes de tournoi Dinotofu (TournamentDate.txt)
+#
+# Ce fichier active et desactive automatiquement le mode Tournoi selon la date reelle.
+# Une ligne par tournoi au format :
+#   ID_TOURNOI | NOM_AFFICHE | DATE_DEBUT (YYYY-MM-DD) | DATE_FIN (YYYY-MM-DD)
+#
+# Regles appliquees automatiquement aux personnages inscrits a un tournoi :
+# - Uniquement proposable a la creation d'un NOUVEAU personnage pendant les dates actives.
+# - Un personnage deja cree ne peut jamais etre inscrit a un tournoi.
+# - Codes de triche, alterations, bac a sable et identites speciales cheat desactives.
+# - Bypass du test d'entree Aventurier de la guilde desactive.
+# - Conseils facilitants (Compagnon Dinotofu gameplay, indications automatiques) desactives.
+# - Titres et trophees de tournoi separes des trophees du compte de base, avec dates du tournoi.
+#
+# Exemples (decommenter ou ajouter vos propres periodes) :
+# winter_2026 | Tournoi d'Hiver 2026 | 2026-12-20 | 2027-01-05
+# spring_2027 | Tournoi du Printemps 2027 | 2027-04-01 | 2027-04-15

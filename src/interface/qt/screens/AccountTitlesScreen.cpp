@@ -35,6 +35,8 @@ AccountTitlesScreen::AccountTitlesScreen(const std::string& accountName, QWidget
 {
     const std::vector<AccountUnlockedTitleInfo> unlockedDetails =
         SaveManager::getAccountUnlockedTitleDetails(accountName);
+    const std::vector<AccountTournamentTitleInfo> tournamentDetails =
+        SaveManager::getAccountTournamentTitleDetails(accountName);
     std::set<std::string> unlockedSet;
     for (const auto& info : unlockedDetails)
     {
@@ -77,8 +79,9 @@ AccountTitlesScreen::AccountTitlesScreen(const std::string& accountName, QWidget
     title->setAlignment(Qt::AlignCenter);
 
     auto* summaryLabel = new QLabel(
-        QString("Débloqués : %1   |   Restants à débloquer : %2 (%3 visibles + %4 cachés)   |   Catalogue %5")
+        QString("Compte de base : %1 débloqué(s)   |   Tournois (séparés) : %2   |   Restants : %3 (%4 visibles + %5 cachés)   |   %6")
             .arg(static_cast<int>(unlockedDetails.size()))
+            .arg(static_cast<int>(tournamentDetails.size()))
             .arg(visibleRemaining + hiddenRemaining)
             .arg(visibleRemaining)
             .arg(hiddenRemaining)
@@ -104,12 +107,15 @@ AccountTitlesScreen::AccountTitlesScreen(const std::string& accountName, QWidget
     auto* tabs = new QTabWidget(card);
     unlockedView = new QTextBrowser(card);
     unlockedView->setObjectName("richLogView");
+    tournamentView = new QTextBrowser(card);
+    tournamentView->setObjectName("richLogView");
     visibleRemainingView = new QTextBrowser(card);
     visibleRemainingView->setObjectName("richLogView");
     hiddenCategoriesView = new QTextBrowser(card);
     hiddenCategoriesView->setObjectName("richLogView");
 
     tabs->addTab(unlockedView, QString("Débloqués (%1)").arg(static_cast<int>(unlockedDetails.size())));
+    tabs->addTab(tournamentView, QString("Tournois (%1)").arg(static_cast<int>(tournamentDetails.size())));
     tabs->addTab(visibleRemainingView, QString("Visibles à obtenir (%1)").arg(visibleRemaining));
     tabs->addTab(hiddenCategoriesView, QString("Cachés par catégorie (%1)").arg(hiddenRemaining));
 
@@ -146,6 +152,8 @@ void AccountTitlesScreen::rebuildViews(const QString& filterText)
     const QString needle = filterText.trimmed().toLower();
     const std::vector<AccountUnlockedTitleInfo> unlockedDetails =
         SaveManager::getAccountUnlockedTitleDetails(accountName);
+    const std::vector<AccountTournamentTitleInfo> tournamentDetails =
+        SaveManager::getAccountTournamentTitleDetails(accountName);
     std::set<std::string> unlockedSet;
     for (const auto& info : unlockedDetails) unlockedSet.insert(info.name);
 
@@ -225,4 +233,66 @@ void AccountTitlesScreen::rebuildViews(const QString& filterText)
             "</div>";
     }
     hiddenCategoriesView->setHtml(hiddenHtml);
+
+    QString tournamentHtml;
+    if (tournamentDetails.empty())
+    {
+        tournamentHtml =
+            "<p style='color:#bcc6d6;'>Aucun titre de tournoi enregistré sur ce compte.<br/>"
+            "Les titres obtenus avec un personnage inscrit à un tournoi (dates configurées dans <code>assets/config/TournamentDate.txt</code>) "
+            "s'affichent ici, strictement séparés des trophées du compte de base.</p>";
+    }
+    else
+    {
+        std::map<std::string, std::vector<AccountTournamentTitleInfo>> byTournament;
+        for (const AccountTournamentTitleInfo& info : tournamentDetails)
+        {
+            const std::string key =
+                (info.tournamentName.empty() ? "Tournoi" : info.tournamentName)
+                + " — du " + (info.tournamentStartDate.empty() ? "?" : info.tournamentStartDate)
+                + " au " + (info.tournamentEndDate.empty() ? "?" : info.tournamentEndDate);
+            byTournament[key].push_back(info);
+        }
+
+        int shownTournament = 0;
+        for (const auto& [groupHeader, items] : byTournament)
+        {
+            QString groupBody;
+            int groupCount = 0;
+            for (const AccountTournamentTitleInfo& info : items)
+            {
+                const std::string hint = TitleCatalog::unlockHintFor(info.name);
+                const std::string effect = TitleCatalog::effectFor(info.name);
+                const QString hay = QString::fromStdString(
+                    info.name + " " + hint + " " + effect + " " + info.characterName + " "
+                    + info.tournamentName + " " + info.tournamentStartDate + " " + info.tournamentEndDate
+                ).toLower();
+                if (!needle.isEmpty() && !hay.contains(needle)) continue;
+                ++groupCount;
+                ++shownTournament;
+                const std::string date = info.unlockedAt.empty() ? "date inconnue" : info.unlockedAt;
+                const std::string ch = info.characterName.empty() ? "personnage tournoi" : info.characterName;
+                groupBody +=
+                    "<div style='margin-bottom:12px;'>"
+                    "<span style='color:#6ef2ff;font-weight:700;'>[tournoi]</span> "
+                    "<span style='color:#ffe36e;font-weight:700;font-size:15px;'>" + htmlEscape(info.name) + "</span>"
+                    " <span style='color:#b8c2d2;'>| " + htmlEscape(date) + " | avec " + htmlEscape(ch) + "</span><br/>"
+                    "<span style='color:#c2cbd8;'>&nbsp;&nbsp;Description : " + htmlEscape(hint) + "</span>"
+                    "</div>";
+            }
+            if (groupCount > 0)
+            {
+                tournamentHtml +=
+                    "<div style='margin-top:8px;margin-bottom:10px;padding:8px 10px;border:1px solid #355888;border-radius:8px;background-color:rgba(16,32,54,195);'>"
+                    "<span style='color:#6ef2ff;font-weight:700;font-size:15px;'>" + htmlEscape(groupHeader) + "</span>"
+                    " <span style='color:#ffe36e;'>(" + QString::number(groupCount) + " titre(s))</span>"
+                    "</div>" + groupBody;
+            }
+        }
+        if (shownTournament == 0)
+        {
+            tournamentHtml = "<p style='color:#bcc6d6;'>Aucun titre de tournoi ne correspond à ce filtre.</p>";
+        }
+    }
+    tournamentView->setHtml(tournamentHtml);
 }

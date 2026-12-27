@@ -522,6 +522,68 @@ void Player::setOwnershipMetadata(const std::string& creatorAccount, const std::
     currentOwnerAccountName = currentOwnerAccount;
 }
 
+bool Player::isTournamentCharacter() const
+{
+    return tournamentCharacter;
+}
+
+const std::string& Player::getTournamentId() const
+{
+    return tournamentId;
+}
+
+const std::string& Player::getTournamentName() const
+{
+    return tournamentName;
+}
+
+const std::string& Player::getTournamentStartDate() const
+{
+    return tournamentStartDate;
+}
+
+const std::string& Player::getTournamentEndDate() const
+{
+    return tournamentEndDate;
+}
+
+std::string Player::getTournamentBadgeSummary() const
+{
+    if (!tournamentCharacter)
+    {
+        return "";
+    }
+    std::string label = tournamentName.empty() ? "Tournoi" : tournamentName;
+    if (!tournamentStartDate.empty() && !tournamentEndDate.empty())
+    {
+        label += " (du " + tournamentStartDate + " au " + tournamentEndDate + ")";
+    }
+    return label;
+}
+
+void Player::setTournamentMetadata(
+    bool active,
+    const std::string& id,
+    const std::string& name,
+    const std::string& startDate,
+    const std::string& endDate
+)
+{
+    tournamentCharacter = active;
+    if (!active)
+    {
+        tournamentId.clear();
+        tournamentName.clear();
+        tournamentStartDate.clear();
+        tournamentEndDate.clear();
+        return;
+    }
+    tournamentId = id;
+    tournamentName = name;
+    tournamentStartDate = startDate;
+    tournamentEndDate = endDate;
+}
+
 
 const std::string& Player::getCreatedForVersion() const
 {
@@ -1466,9 +1528,28 @@ bool Player::spendAttributePoint(int attributeChoice)
         return false;
     }
 
+    const int previousMana = getMana();
+    const int previousMaxMana = std::max(1, getMaxMana());
     if (!attributes.increaseByChoice(attributeChoice))
     {
         return false;
+    }
+    const int updatedMaxMana = getMaxMana();
+    if (updatedMaxMana > previousMaxMana)
+    {
+        if (previousMana <= 0)
+        {
+            currentMana = 0;
+        }
+        else if (previousMana >= previousMaxMana)
+        {
+            currentMana = updatedMaxMana;
+        }
+        else
+        {
+            const long long scaledMana = (static_cast<long long>(previousMana) * updatedMaxMana + (previousMaxMana / 2)) / previousMaxMana;
+            currentMana = std::clamp(static_cast<int>(scaledMana), 0, updatedMaxMana);
+        }
     }
 
     unspentAttributePoints--;
@@ -1490,8 +1571,22 @@ bool Player::spendAttributePoint(int attributeChoice)
     }
     else if (attributeChoice == 3)
     {
+        const int previousHp = std::max(0, hp);
+        const int previousMaxHp = std::max(1, maxHp);
         maxHp += 5;
-        hp += 5;
+        if (previousHp <= 0)
+        {
+            hp = 0;
+        }
+        else if (previousHp >= previousMaxHp)
+        {
+            hp = maxHp;
+        }
+        else
+        {
+            const long long scaledHp = (static_cast<long long>(previousHp) * maxHp + (previousMaxHp / 2)) / previousMaxHp;
+            hp = std::clamp(static_cast<int>(scaledHp), 1, maxHp);
+        }
     }
 
     if (maxDamage < minDamage)

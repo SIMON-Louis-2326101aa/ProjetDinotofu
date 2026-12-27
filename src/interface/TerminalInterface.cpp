@@ -30,6 +30,34 @@ namespace
     std::string activeHintFrequency = "faible";
     bool activeConciseCombatDisplay = false;
 
+    std::function<void()>& quickMenuOverlayHandlerState()
+    {
+        static std::function<void()> handler;
+        return handler;
+    }
+
+    bool& quickMenuOverlayActiveFlag()
+    {
+        static bool active = false;
+        return active;
+    }
+
+    void invokeOutOfCombatQuickMenuHandler()
+    {
+        auto handler = quickMenuOverlayHandlerState();
+        if (!handler || quickMenuOverlayActiveFlag() || Console::isActiveCombatLocked())
+        {
+            return;
+        }
+        struct OverlayGuard
+        {
+            OverlayGuard() { quickMenuOverlayActiveFlag() = true; }
+            ~OverlayGuard() { quickMenuOverlayActiveFlag() = false; }
+        } guard;
+        Console::clear();
+        handler();
+    }
+
     std::string normalizeHintFrequencyValue(const std::string& value)
     {
         if (value == "null" || value == "faible" || value == "normal" || value == "forte")
@@ -980,6 +1008,23 @@ void TerminalInterface::syncDisplayPreferences(const std::string& hintFrequency,
     setConciseCombatDisplay(conciseCombatDisplay);
 }
 
+void TerminalInterface::setOutOfCombatQuickMenuHandler(std::function<void()> handler)
+{
+    quickMenuOverlayHandlerState() = std::move(handler);
+}
+
+void TerminalInterface::clearOutOfCombatQuickMenuHandler()
+{
+    quickMenuOverlayHandlerState() = nullptr;
+}
+
+bool TerminalInterface::isOutOfCombatQuickMenuAvailable()
+{
+    return static_cast<bool>(quickMenuOverlayHandlerState())
+        && !quickMenuOverlayActiveFlag()
+        && !Console::isActiveCombatLocked();
+}
+
 void TerminalInterface::renderMenuScreen(const MenuScreen& screen, bool showPrompt)
 {
     if (UiBridge::isActive())
@@ -999,7 +1044,17 @@ int TerminalInterface::askMenuChoice(
 {
     if (UiBridge::isActive())
     {
-        return UiBridge::askMenuChoice(screen, minChoice, maxChoice, invalidMessage, false, false);
+        while (true)
+        {
+            const int chosen = UiBridge::askMenuChoice(screen, minChoice, maxChoice, invalidMessage, false, false);
+            if (chosen == GlobalQuickMenuSentinel && isOutOfCombatQuickMenuAvailable())
+            {
+                invokeOutOfCombatQuickMenuHandler();
+                Console::clear();
+                continue;
+            }
+            return chosen;
+        }
     }
 
     if (Console::isInteractiveArrowMenuAvailable() && !screen.getOptions().empty())
@@ -1074,7 +1129,17 @@ int TerminalInterface::askMenuChoiceFromOptions(
 {
     if (UiBridge::isActive())
     {
-        return UiBridge::askMenuChoice(screen, 0, 0, invalidMessage, true, allowDisabledOptions);
+        while (true)
+        {
+            const int chosen = UiBridge::askMenuChoice(screen, 0, 0, invalidMessage, true, allowDisabledOptions);
+            if (chosen == GlobalQuickMenuSentinel && isOutOfCombatQuickMenuAvailable())
+            {
+                invokeOutOfCombatQuickMenuHandler();
+                Console::clear();
+                continue;
+            }
+            return chosen;
+        }
     }
 
     std::vector<int> allowedChoices;

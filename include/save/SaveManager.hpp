@@ -20,6 +20,7 @@ struct AccountSaveSummary
     std::string path;
     int playableCharacterCount = 0;
     int unlockedTitleCount = 0;
+    int tournamentTitleCount = 0;
     long long totalRealPlayTimeSeconds = 0;
     std::string lastActivityText;
     std::string savedForVersion;
@@ -30,6 +31,17 @@ struct AccountUnlockedTitleInfo
     std::string name;
     std::string unlockedAt;
     std::string characterName;
+};
+
+struct AccountTournamentTitleInfo
+{
+    std::string name;
+    std::string unlockedAt;
+    std::string characterName;
+    std::string tournamentId;
+    std::string tournamentName;
+    std::string tournamentStartDate;
+    std::string tournamentEndDate;
 };
 
 struct CharacterSaveSummary
@@ -59,6 +71,11 @@ struct CharacterSaveSummary
     bool storyModeStarted = false;
     int storyChapter = 0;
     int storyStep = 0;
+    bool tournamentCharacter = false;
+    std::string tournamentId;
+    std::string tournamentName;
+    std::string tournamentStartDate;
+    std::string tournamentEndDate;
     std::string lastActivityText;
     std::string path;
 };
@@ -86,6 +103,28 @@ public:
         const std::string& accountName,
         const std::vector<std::string>& titles,
         const std::string& characterName = ""
+    );
+
+    // Separate tournament trophy history (kept strictly separate from base account titles).
+    static std::vector<AccountTournamentTitleInfo> getAccountTournamentTitleDetails(const std::string& accountName);
+    static bool mergeAccountTournamentUnlockedTitles(
+        const std::string& accountName,
+        const std::vector<std::string>& titles,
+        const std::string& characterName,
+        const std::string& tournamentId,
+        const std::string& tournamentName,
+        const std::string& tournamentStartDate,
+        const std::string& tournamentEndDate
+    );
+
+    // Account-level Adventurer guild entry exam pass tracking (enables exam bypass after 2+ passes on non-tournament characters).
+    static bool recordAccountGuildExamPassed(
+        const std::string& accountName,
+        const std::string& characterName
+    );
+    static int countAccountGuildExamPasses(
+        const std::string& accountName,
+        const std::string& excludeCharacterName = ""
     );
 
     static bool savePlayerSnapshot(

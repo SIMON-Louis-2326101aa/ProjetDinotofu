@@ -28,6 +28,7 @@ private:
     std::string accountName;
     QLineEdit* searchEdit = nullptr;
     QTextBrowser* unlockedView = nullptr;
+    QTextBrowser* tournamentView = nullptr;
     QTextBrowser* visibleRemainingView = nullptr;
     QTextBrowser* hiddenCategoriesView = nullptr;
 };
