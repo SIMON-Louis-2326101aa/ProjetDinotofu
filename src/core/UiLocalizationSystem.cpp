@@ -33,14 +33,109 @@
 
 namespace
 {
+    struct ExternalLanguagePack
+    {
+        std::unordered_map<std::string, std::string> exact;
+        std::vector<std::pair<std::string, std::string>> sortedPrefixes;
+        std::vector<std::pair<std::string, std::string>> phrases;
+    };
+
     bool gInitialized = false;
     bool gUserChosen = false;
     std::string gActiveLanguage = "fr";
-    std::unordered_map<std::string, std::unordered_map<std::string, std::string>> gExternalTables;
+    std::unordered_map<std::string, ExternalLanguagePack> gExternalTables;
 
     std::string trimCopy(const std::string& s)
     {
         return TextUtils::trim(s);
+    }
+
+    bool isAsciiWordChar(unsigned char c)
+    {
+        return std::isalnum(c) != 0 || c == '_';
+    }
+
+    bool isUtf8PunctuationAt(const std::string& text, std::size_t pos)
+    {
+        if (pos >= text.size()) return true;
+        const unsigned char c0 = static_cast<unsigned char>(text[pos]);
+        if (c0 < 0x80)
+        {
+            return !isAsciiWordChar(c0);
+        }
+        // Espaces insécables et guillemets français : U+00A0, U+00AB («), U+00BB (»)
+        if (c0 == 0xC2 && pos + 1 < text.size())
+        {
+            const unsigned char c1 = static_cast<unsigned char>(text[pos + 1]);
+            if (c1 == 0xA0 || c1 == 0xAB || c1 == 0xBB) return true;
+        }
+        // Tirets, apostrophes typographiques, points de suspension, puces : U+2013..U+2026, U+202F
+        if (c0 == 0xE2 && pos + 2 < text.size())
+        {
+            const unsigned char c1 = static_cast<unsigned char>(text[pos + 1]);
+            const unsigned char c2 = static_cast<unsigned char>(text[pos + 2]);
+            if (c1 == 0x80 && (c2 == 0x93 || c2 == 0x94 || c2 == 0x98 || c2 == 0x99 || c2 == 0xA2 || c2 == 0xA6 || c2 == 0xAF))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    bool isWordBoundaryBefore(const std::string& text, std::size_t pos)
+    {
+        if (pos == 0) return true;
+        const unsigned char prev = static_cast<unsigned char>(text[pos - 1]);
+        if (prev < 0x80)
+        {
+            return !isAsciiWordChar(prev);
+        }
+        // Remonte au début du caractère UTF-8 précédent pour vérifier si c'est une ponctuation.
+        std::size_t start = pos - 1;
+        while (start > 0 && (static_cast<unsigned char>(text[start]) & 0xC0) == 0x80)
+        {
+            --start;
+        }
+        return isUtf8PunctuationAt(text, start);
+    }
+
+    bool isWordBoundaryAfter(const std::string& text, std::size_t pos)
+    {
+        return isUtf8PunctuationAt(text, pos);
+    }
+
+    bool endsWithExplicitPrefixDelimiter(const std::string& s)
+    {
+        if (s.empty()) return false;
+        const char last = s.back();
+        if (last == ' ' || last == ':' || last == '(' || last == '[') return true;
+        if (s.size() >= 3 && s.compare(s.size() - 3, 3, "—") == 0) return true;
+        return false;
+    }
+
+    void replaceWholePhrase(std::string& text, const std::string& from, const std::string& to)
+    {
+        if (from.empty() || text.size() < from.size()) return;
+        const bool needBefore = isAsciiWordChar(static_cast<unsigned char>(from.front()))
+            || static_cast<unsigned char>(from.front()) >= 0x80;
+        const bool needAfter = isAsciiWordChar(static_cast<unsigned char>(from.back()))
+            || static_cast<unsigned char>(from.back()) >= 0x80;
+
+        std::size_t pos = 0;
+        while ((pos = text.find(from, pos)) != std::string::npos)
+        {
+            const bool okBefore = !needBefore || isWordBoundaryBefore(text, pos);
+            const bool okAfter = !needAfter || isWordBoundaryAfter(text, pos + from.size());
+            if (okBefore && okAfter)
+            {
+                text.replace(pos, from.size(), to);
+                pos += to.size();
+            }
+            else
+            {
+                pos += from.size();
+            }
+        }
     }
 
     const std::unordered_map<std::string, std::string>& builtInEnglishExactTable()
@@ -71,6 +166,7 @@ namespace
             {"Accès rapides hors combat", "Out-of-combat quick access"},
 
             // Combat & exploration UI
+            {"RENCONTRE PVE", "PVE ENCOUNTER"},
             {"COMBAT", "COMBAT"},
             {"RÉSULTAT DU COMBAT", "COMBAT RESULT"},
             {"ATTAQUE ESQUIVÉE", "ATTACK DODGED"},
@@ -318,10 +414,13 @@ namespace
         return phrases;
     }
 
-    std::string translateSingleSegment(const std::string& segment)
+    std::string translateSingleSegment(const std::string& segment, int depth = 0)
     {
-        if (segment.empty()) return segment;
-        if (segment == "LANGUAGE" || segment.rfind("Language:", 0) == 0 || segment.rfind("Language :", 0) == 0)
+        if (segment.empty() || depth > 3) return segment;
+        if (segment == "LANGUAGE"
+            || segment.rfind("LANGUAGE /", 0) == 0
+            || segment.rfind("Language:", 0) == 0
+            || segment.rfind("Language :", 0) == 0)
         {
             return segment;
         }
@@ -329,16 +428,24 @@ namespace
         const auto extIt = gExternalTables.find(gActiveLanguage);
         if (extIt != gExternalTables.end())
         {
-            const auto exact = extIt->second.find(segment);
-            if (exact != extIt->second.end())
+            const ExternalLanguagePack& pack = extIt->second;
+            const auto exact = pack.exact.find(segment);
+            if (exact != pack.exact.end())
             {
                 return exact->second;
             }
-            for (const auto& [src, dst] : extIt->second)
+            for (const auto& [src, dst] : pack.sortedPrefixes)
             {
-                if (src.size() >= 4 && segment.rfind(src, 0) == 0)
+                if (segment.size() >= src.size()
+                    && segment.rfind(src, 0) == 0
+                    && (endsWithExplicitPrefixDelimiter(src) || isWordBoundaryAfter(segment, src.size())))
                 {
-                    return dst + segment.substr(src.size());
+                    const std::string tail = segment.substr(src.size());
+                    if (tail.empty())
+                    {
+                        return dst;
+                    }
+                    return dst + translateSingleSegment(tail, depth + 1);
                 }
             }
         }
@@ -355,21 +462,36 @@ namespace
             std::string working = segment;
             for (const auto& [prefixFr, prefixEn] : builtInEnglishPrefixes())
             {
-                if (working.rfind(prefixFr, 0) == 0)
+                if (working.size() >= prefixFr.size()
+                    && working.rfind(prefixFr, 0) == 0
+                    && (endsWithExplicitPrefixDelimiter(prefixFr) || isWordBoundaryAfter(working, prefixFr.size())))
                 {
-                    working = prefixEn + working.substr(prefixFr.size());
+                    const std::string tail = working.substr(prefixFr.size());
+                    working = prefixEn + (tail.empty() ? std::string() : translateSingleSegment(tail, depth + 1));
                     break;
                 }
             }
 
+            if (extIt != gExternalTables.end())
+            {
+                for (const auto& [srcPhrase, dstPhrase] : extIt->second.phrases)
+                {
+                    replaceWholePhrase(working, srcPhrase, dstPhrase);
+                }
+            }
             for (const auto& [frPhrase, enPhrase] : builtInEnglishPhrases())
             {
-                std::size_t pos = 0;
-                while ((pos = working.find(frPhrase, pos)) != std::string::npos)
-                {
-                    working.replace(pos, frPhrase.size(), enPhrase);
-                    pos += enPhrase.size();
-                }
+                replaceWholePhrase(working, frPhrase, enPhrase);
+            }
+            return working;
+        }
+
+        if (extIt != gExternalTables.end() && !extIt->second.phrases.empty())
+        {
+            std::string working = segment;
+            for (const auto& [srcPhrase, dstPhrase] : extIt->second.phrases)
+            {
+                replaceWholePhrase(working, srcPhrase, dstPhrase);
             }
             return working;
         }
@@ -429,10 +551,22 @@ namespace
         {
             UiLocalizationSystem::loadExternalLanguagePackFromFile(code, packPath.string());
         }
+        else if (std::filesystem::exists("assets/lang/" + code + ".lang"))
+        {
+            UiLocalizationSystem::loadExternalLanguagePackFromFile(code, "assets/lang/" + code + ".lang");
+        }
         else
         {
-            gExternalTables[code] = {};
+            gExternalTables[code] = ExternalLanguagePack{};
         }
+    }
+
+    bool hasInstalledLanguagePack(const std::string& code)
+    {
+        if (code == "fr" || code == "en") return true;
+        std::error_code ec;
+        const std::filesystem::path packPath(AppPaths::assetsPath("lang/" + code + ".lang"));
+        return std::filesystem::exists(packPath, ec) && std::filesystem::is_regular_file(packPath, ec);
     }
 }
 
@@ -460,17 +594,28 @@ std::string UiLocalizationSystem::detectSystemLanguageCode()
     LANGID langId = GetUserDefaultUILanguage();
     WORD primary = PRIMARYLANGID(langId);
     if (primary == LANG_FRENCH) return "fr";
+    if (primary == LANG_SPANISH && hasInstalledLanguagePack("es")) return "es";
+    if (primary == LANG_GERMAN && hasInstalledLanguagePack("de")) return "de";
+    if (primary == LANG_ITALIAN && hasInstalledLanguagePack("it")) return "it";
+    if (primary == LANG_PORTUGUESE && hasInstalledLanguagePack("pt")) return "pt";
     return "en";
 #else
-    const char* envCandidates[] = {"LC_ALL", "LC_MESSAGES", "LANG"};
+    const char* envCandidates[] = {"LC_ALL", "LC_MESSAGES", "LANGUAGE", "LANG"};
     for (const char* envName : envCandidates)
     {
         const char* val = std::getenv(envName);
         if (val != nullptr && val[0] != '\0')
         {
-            const std::string norm = normalizeLanguageCode(val);
-            if (norm == "fr") return "fr";
+            std::string firstCandidate(val);
+            const std::size_t colonPos = firstCandidate.find(':');
+            if (colonPos != std::string::npos)
+            {
+                firstCandidate = firstCandidate.substr(0, colonPos);
+            }
+            const std::string norm = normalizeLanguageCode(firstCandidate);
             if (norm == "c" || norm == "posix") continue;
+            if (norm == "fr") return "fr";
+            if (hasInstalledLanguagePack(norm)) return norm;
             return "en";
         }
     }
@@ -506,8 +651,8 @@ bool UiLocalizationSystem::loadPreferencesFromFile(const std::string& filePath)
 
     const std::string lang = extractJsonStringField(content, "language", "");
     if (lang.empty()) return false;
-    gActiveLanguage = normalizeLanguageCode(lang);
     gUserChosen = extractJsonBoolField(content, "languageChosenByUser", true);
+    gActiveLanguage = gUserChosen ? normalizeLanguageCode(lang) : detectSystemLanguageCode();
     const std::string playerColor = extractJsonStringField(content, "playerNameColor", "");
     if (!playerColor.empty())
     {
@@ -639,8 +784,10 @@ std::vector<UiLanguageDescriptor> UiLocalizationSystem::availableLanguages()
 int UiLocalizationSystem::loadExternalLanguagePackFromFile(const std::string& langCode, const std::string& filePath)
 {
     const std::string code = normalizeLanguageCode(langCode);
-    std::unordered_map<std::string, std::string>& table = gExternalTables[code];
-    table.clear();
+    ExternalLanguagePack& pack = gExternalTables[code];
+    pack.exact.clear();
+    pack.sortedPrefixes.clear();
+    pack.phrases.clear();
 
     std::ifstream in(filePath);
     if (!in.is_open()) return 0;
@@ -649,18 +796,77 @@ int UiLocalizationSystem::loadExternalLanguagePackFromFile(const std::string& la
     std::string line;
     while (std::getline(in, line))
     {
+        if (!line.empty() && line.back() == '\r')
+        {
+            line.pop_back();
+        }
         const std::string trimmed = trimCopy(line);
         if (trimmed.empty() || trimmed[0] == '#') continue;
-        const std::size_t eq = trimmed.find('=');
-        if (eq == std::string::npos || eq == 0) continue;
-        const std::string src = trimCopy(trimmed.substr(0, eq));
-        const std::string dst = trimCopy(trimmed.substr(eq + 1));
-        if (!src.empty() && !dst.empty())
+
+        bool isPhraseRule = false;
+        bool isPrefixRule = false;
+        std::string payload = line;
+        // Strip uniquement l'indentation initiale, pas l'espace final volontaire des préfixes ("Niveau :  = Level: ")
+        const std::size_t firstNonWs = payload.find_first_not_of(" \t");
+        if (firstNonWs != std::string::npos)
         {
-            table[src] = dst;
-            ++count;
+            payload = payload.substr(firstNonWs);
         }
+
+        if (payload.rfind("@phrase:", 0) == 0)
+        {
+            isPhraseRule = true;
+            payload = payload.substr(8);
+            const std::size_t pStart = payload.find_first_not_of(" \t");
+            if (pStart != std::string::npos) payload = payload.substr(pStart);
+        }
+        else if (payload.rfind("@prefix:", 0) == 0)
+        {
+            isPrefixRule = true;
+            payload = payload.substr(8);
+            const std::size_t pStart = payload.find_first_not_of(" \t");
+            if (pStart != std::string::npos) payload = payload.substr(pStart);
+        }
+
+        const std::size_t eq = payload.find(" = ");
+        std::string src;
+        std::string dst;
+        if (eq != std::string::npos && eq > 0)
+        {
+            src = payload.substr(0, eq);
+            dst = payload.substr(eq + 3);
+        }
+        else
+        {
+            const std::size_t rawEq = payload.find('=');
+            if (rawEq == std::string::npos || rawEq == 0) continue;
+            src = trimCopy(payload.substr(0, rawEq));
+            dst = trimCopy(payload.substr(rawEq + 1));
+        }
+
+        if (src.empty() || dst.empty()) continue;
+
+        if (isPhraseRule)
+        {
+            pack.phrases.emplace_back(src, dst);
+        }
+        else if (isPrefixRule || endsWithExplicitPrefixDelimiter(src))
+        {
+            pack.sortedPrefixes.emplace_back(src, dst);
+            pack.exact[trimCopy(src)] = trimCopy(dst);
+        }
+        else
+        {
+            pack.exact[src] = dst;
+        }
+        ++count;
     }
+
+    std::sort(pack.sortedPrefixes.begin(), pack.sortedPrefixes.end(),
+        [](const auto& a, const auto& b) { return a.first.size() > b.first.size(); });
+    std::sort(pack.phrases.begin(), pack.phrases.end(),
+        [](const auto& a, const auto& b) { return a.first.size() > b.first.size(); });
+
     return count;
 }
 
@@ -671,7 +877,10 @@ std::string UiLocalizationSystem::translate(const std::string& frenchText)
     if (gActiveLanguage == "fr") return frenchText;
 
     // Always keep the Language setting/selector label in English so players can always find it.
-    if (frenchText == "LANGUAGE" || frenchText.rfind("Language:", 0) == 0 || frenchText.rfind("Language :", 0) == 0)
+    if (frenchText == "LANGUAGE"
+        || frenchText.rfind("LANGUAGE /", 0) == 0
+        || frenchText.rfind("Language:", 0) == 0
+        || frenchText.rfind("Language :", 0) == 0)
     {
         return frenchText;
     }
@@ -680,8 +889,8 @@ std::string UiLocalizationSystem::translate(const std::string& frenchText)
     const auto extIt = gExternalTables.find(gActiveLanguage);
     if (extIt != gExternalTables.end())
     {
-        const auto exactExt = extIt->second.find(frenchText);
-        if (exactExt != extIt->second.end())
+        const auto exactExt = extIt->second.exact.find(frenchText);
+        if (exactExt != extIt->second.exact.end())
         {
             return exactExt->second;
         }
@@ -730,9 +939,11 @@ void UiLocalizationSystem::openLanguageSelector(bool firstLaunch)
     const std::string detected = detectSystemLanguageCode();
     const std::vector<UiLanguageDescriptor> langs = availableLanguages();
 
-    // Always presented in English by default so any player can always navigate back to their language.
-    MenuScreen screen("LANGUAGE", "system.language.select");
-    screen.addSubtitle(firstLaunch ? "First launch — select display language" : "Global local display language");
+    // Always presented in English + international cues so any player can always navigate to their language.
+    MenuScreen screen("LANGUAGE / LANGUE / IDIOMA", "system.language.select");
+    screen.addSubtitle(firstLaunch
+        ? "First launch — select display language / Choisis ta langue / Elige tu idioma"
+        : "Global local display language / Langue / Idioma");
     screen.addLine("Language: detected OS locale = " + displayNameForCode(detected) + ".");
     screen.addLine("Language: currently active = " + currentLanguageDisplayName() + ".");
     screen.addLine("Language: saved globally and adjustable anytime (drop assets/lang/<code>.lang to add more languages).");

@@ -682,7 +682,7 @@ void Game::openInterfaceSettingsMenu()
         screen.addOption(3, "Vitesse des pauses : " + Console::getPauseModeLabel(), "Ouvrir le choix direct (normal / rapide / instantané).", true, "settings.submenu.pause_speed");
         screen.addOption(4, std::string("Couleurs terminal (ANSI) : ") + (Console::isAnsiColorUserEnabled() ? "activées" : "désactivées"), "Activer ou désactiver les couleurs dans le terminal.", true, "settings.submenu.ansi_colors");
         screen.addOption(5, "Couleur du nom joueur : " + TerminalColorizer::currentPlayerColorLabel(), "Choisir la couleur de ton nom dans le terminal.", true, "settings.player_color");
-        screen.addOption(6, "Language: " + UiLocalizationSystem::currentLanguageDisplayName(), "Global local display language (FR, EN, or external assets/lang/<code>.lang packs).", true, "settings.language");
+        screen.addOption(6, "Language: " + UiLocalizationSystem::currentLanguageDisplayName(), "Global local display language / Langue / Idioma (FR / EN / ES / assets/lang/*.lang).", true, "settings.language");
         screen.addOption(7, "Posture de tir à l'arc : " + DndSystem::bowDrawStanceLabel(currentBowStance), "Choisir Tir tendu, Tir précis, ou Demander à chaque tir en combat.", true, "settings.submenu.bow_stance");
         screen.addOption(8, std::string("Titres cachés : ") + (mainPlayer.areHiddenTitlesRevealed() ? "affichés" : "masqués"), "Choisir si les titres secrets restent en ???? ou sont révélés (spoilers).", true, "settings.submenu.titles");
         screen.addOption(9,

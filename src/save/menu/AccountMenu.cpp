@@ -271,10 +271,10 @@ std::string AccountMenu::open()
         accountListScreen.addOption(
             51,
             "Language: " + UiLocalizationSystem::currentLanguageDisplayName(),
-            "Change global display language before account selection (FR / EN / assets/lang/*.lang).",
+            "Change global display language / Langue / Idioma (FR / EN / ES / assets/lang/*.lang).",
             true,
             "save.accounts.language",
-            makeAccountMenuItem("language", "Language", "Change global display language.", UiLocalizationSystem::currentLanguageDisplayName())
+            makeAccountMenuItem("language", "Language", "Change global display language (FR / EN / ES).", UiLocalizationSystem::currentLanguageDisplayName())
         );
 
         for (int i = 0; i < static_cast<int>(accounts.size()); i++)

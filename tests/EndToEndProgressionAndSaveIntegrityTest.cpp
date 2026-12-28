@@ -14,6 +14,7 @@
 #include "combat/group/AdventurerRecruitPoolSystem.hpp"
 #include "core/Console.hpp"
 #include "core/Random.hpp"
+#include "core/UiLocalizationSystem.hpp"
 #include "core/VersionInfo.hpp"
 #include "diagnostic/RuntimeLog.hpp"
 #include "economy/shop/ShopCatalog.hpp"
@@ -753,6 +754,74 @@ int main()
         const BossPveSupport::BossPowerAnalysis fitoriaAnalysis =
             BossPveSupport::analyzeBossPower(lvl1Hero, fitoria, DifficultyMode::Hard);
         assert(fitoriaAnalysis.risk == BossPveSupport::BossPowerRisk::ProbableExtermination);
+    }
+
+    // =========================================================================
+    // 10. Multilingual system regression checks (EN & ES packs, strict word
+    //     boundaries: zero "Backner"/"Volverner"/"Equipoment"/"RENCONTRE HPE")
+    // =========================================================================
+    {
+        const std::string savedLang = UiLocalizationSystem::currentLanguageCode();
+        const bool savedUserChosen = UiLocalizationSystem::hasUserChosenLanguage();
+
+        // 1) Built-in English + strict word-boundary checks (zero "RENCONTRE HPE" / "Backner")
+        UiLocalizationSystem::setLanguage("en", false, false);
+        assert(UiLocalizationSystem::translate("RENCONTRE PVE") == "PVE ENCOUNTER");
+        assert(UiLocalizationSystem::translate("Retourner ailleurs").find("Backner") == std::string::npos);
+        assert(UiLocalizationSystem::translate("Language: English (EN)") == "Language: English (EN)");
+
+        // 2) External .lang pack (@prefix, @phrase, exact) with strict word boundaries
+        const std::filesystem::path synthEsPack = tempRoot / "synthetic_es.lang";
+        {
+            std::ofstream out(synthEsPack);
+            out << "Retour = Volver\n"
+                << "Équipe = Equipo\n"
+                << "Équipement = Equipamiento\n"
+                << "RENCONTRE PVE = ENCUENTRO JcE\n"
+                << "Retourner au Menu de voyage. = Volver al Menú de viaje.\n"
+                << "Inspecter cette cible = Inspeccionar este objetivo\n"
+                << "Ration de survie = Ración de supervivencia\n"
+                << "@prefix: Catégorie :  = Categoría: \n"
+                << "@prefix: Prix :  = Precio: \n"
+                << "@prefix: Stock :  = Existencias: \n"
+                << "@phrase: Matériau = Material\n"
+                << "@phrase: électrum = electrum\n"
+                << "@phrase: fer = hierro\n";
+        }
+        UiLocalizationSystem::setLanguage("es", false, false);
+        assert(UiLocalizationSystem::loadExternalLanguagePackFromFile("es", synthEsPack.string()) >= 12);
+        assert(UiLocalizationSystem::translate("RENCONTRE PVE") == "ENCUENTRO JcE");
+        assert(UiLocalizationSystem::translate("Retourner au Menu de voyage.") == "Volver al Menú de viaje.");
+        assert(UiLocalizationSystem::translate("Retourner ailleurs").find("Volverner") == std::string::npos);
+        assert(UiLocalizationSystem::translate("Équipement") == "Equipamiento");
+        assert(UiLocalizationSystem::translate("Équipement spécial").find("Equipoment") == std::string::npos);
+        assert(UiLocalizationSystem::translate("Inspecter cette cible") == "Inspeccionar este objetivo");
+        {
+            const std::string shopLineEs = UiLocalizationSystem::translate(
+                "Ration de survie | Catégorie : Matériau | Prix : 1 électrum, 3 fer | Stock : 3"
+            );
+            assert(shopLineEs == "Ración de supervivencia | Categoría: Material | Precio: 1 electrum, 3 hierro | Existencias: 3");
+        }
+
+        // 3) If run from repo root, also validate real assets/lang/{en,es}.lang packs
+        if (std::filesystem::exists("assets/lang/en.lang"))
+        {
+            UiLocalizationSystem::setLanguage("en", false, false);
+            assert(UiLocalizationSystem::loadExternalLanguagePackFromFile("en", "assets/lang/en.lang") > 150);
+            assert(UiLocalizationSystem::translate("Retourner au Menu de voyage.") == "Return to the Travel Menu.");
+            assert(UiLocalizationSystem::translate("Mort définitive") == "Permanent death");
+            assert(UiLocalizationSystem::translate("Ration de survie | Catégorie : Matériau | Prix : 1 électrum, 3 fer | Stock : 3")
+                == "Survival ration | Category: Material | Price: 1 electrum, 3 iron | Stock: 3");
+        }
+        if (std::filesystem::exists("assets/lang/es.lang"))
+        {
+            UiLocalizationSystem::setLanguage("es", false, false);
+            assert(UiLocalizationSystem::loadExternalLanguagePackFromFile("es", "assets/lang/es.lang") > 150);
+            assert(UiLocalizationSystem::translate("Retourner au Menu de voyage.") == "Volver al Menú de viaje.");
+            assert(UiLocalizationSystem::translate("Équipement") == "Equipamiento");
+        }
+
+        UiLocalizationSystem::setLanguage(savedLang, savedUserChosen, false);
     }
 
     std::filesystem::remove_all(tempRoot, ec);
