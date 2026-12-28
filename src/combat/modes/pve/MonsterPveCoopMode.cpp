@@ -901,7 +901,36 @@ namespace
             false
         );
 
-        return TurnManager::playAITurn(ally, targetEnemy, random, 50, 35);
+        return TurnManager::playAITurn(ally, targetEnemy, random, 50, 35, true);
+    }
+
+    bool hasLivingEnemies(const EnemyCombatQueue& wave)
+    {
+        if (wave.getWaitingEnemyCount() > 0)
+        {
+            return true;
+        }
+        for (int idx = 0; idx < wave.getActiveEnemyCount(); ++idx)
+        {
+            if (!wave.getActiveEnemy(idx).isDead())
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    int findActiveEnemyIndexByInstanceId(const EnemyCombatQueue& wave, const std::string& instanceId)
+    {
+        if (instanceId.empty()) return -1;
+        for (int idx = 0; idx < wave.getActiveEnemyCount(); ++idx)
+        {
+            if (wave.getActiveEnemy(idx).getCombatInstanceId() == instanceId)
+            {
+                return idx;
+            }
+        }
+        return -1;
     }
 
     void runTeamWithWave(
@@ -1140,6 +1169,13 @@ namespace
             );
 
             InitiativeQueue initiative = InitiativeSystem::buildWaveQueue(party, wave, partySummons, random);
+            std::vector<std::string> roundEnemyInstanceIds;
+            roundEnemyInstanceIds.reserve(static_cast<std::size_t>(std::max(0, wave.getActiveEnemyCount())));
+            for (int enemySlot = 0; enemySlot < wave.getActiveEnemyCount(); ++enemySlot)
+            {
+                roundEnemyInstanceIds.push_back(wave.getActiveEnemy(enemySlot).getCombatInstanceId());
+            }
+
             MessageScreen::show(
                 "ORDRE D'INITIATIVE",
                 "pve.coop.initiative." + std::to_string(round),
@@ -1149,7 +1185,7 @@ namespace
 
             for (const InitiativeRoll& entry : initiative.getEntries())
             {
-                if (!wave.hasEnemiesLeft() || escapeSucceeded || countAlivePlayers(party) <= 0)
+                if (!hasLivingEnemies(wave) || escapeSucceeded || countAlivePlayers(party) <= 0)
                 {
                     break;
                 }
@@ -1237,7 +1273,7 @@ namespace
                     else
                     {
                         finished = tryUseHealingPotionOnAlly(*player, party, healingDoneThisTurn);
-                        while (!finished && !player->isDead() && wave.hasEnemiesLeft() && !escapeSucceeded)
+                        while (!finished && !player->isDead() && hasLivingEnemies(wave) && !escapeSucceeded)
                         {
                             finished = PlayerWaveCombatTurn::play(
                                 *player,
@@ -1292,7 +1328,20 @@ namespace
             }
             else if (TurnOrder::isEnemy(entry.id))
             {
-                const int enemyIndex = entry.slotIndex;
+                int enemyIndex = -1;
+                if (entry.slotIndex >= 0
+                    && static_cast<std::size_t>(entry.slotIndex) < roundEnemyInstanceIds.size()
+                    && !roundEnemyInstanceIds[static_cast<std::size_t>(entry.slotIndex)].empty())
+                {
+                    enemyIndex = findActiveEnemyIndexByInstanceId(
+                        wave,
+                        roundEnemyInstanceIds[static_cast<std::size_t>(entry.slotIndex)]
+                    );
+                }
+                else if (wave.isActiveIndexValid(entry.slotIndex))
+                {
+                    enemyIndex = entry.slotIndex;
+                }
                 if (!wave.isActiveIndexValid(enemyIndex)) continue;
                 Monster& monster = wave.getActiveEnemy(enemyIndex);
                 if (monster.isDead()) continue;

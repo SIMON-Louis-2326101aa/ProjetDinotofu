@@ -37,7 +37,7 @@ La progression des boss est ordonnée sans révéler la liste complète au joueu
 
 ## Interface graphique   
 
-L’ancienne interface HTML/CSS a été retirée et remplacée par une nouvelle application desktop **Qt6** (`make gui` -> `output/DinotofuGUI`), encore **en cours de développement**. Elle gère déjà le menu principal et les comptes locaux (création, import, export, suppression) via le vrai moteur `SaveManager`, puis affiche un écran **Interface graphique en production** permettant d'arrêter l'interface et de basculer directement vers le Terminal. Aucun moteur de partie n’est lancé en arrière-plan pendant cette attente. Le terminal reste l’interface complète et le mode lancé par défaut sous Windows et Linux.   
+L’ancienne interface HTML/CSS a été retirée et remplacée par une véritable application desktop **Qt6** (`make gui` -> `output/DinotofuGUI`), désormais **jouable de bout en bout** sur le même moteur C++23 que le Terminal (comptes, personnages, création, session de jeu complète, combats, boutiques, quêtes, Compagnon Dinotofu, onglet Tournois et options). Les sauvegardes sont 100 % partagées entre les deux modes et la bascule reste libre au lancement. Le mode Terminal reste le socle de référence prioritaire sous Windows et Linux.   
 
 ## Installer depuis une release GitHub   
 
@@ -48,7 +48,7 @@ Pour installer Dinotofu sans compiler le projet manuellement :
 3. décompresser le petit pack : sa racine contient uniquement l'installateur et `Documentation/` ;   
 4. lancer **INSTALLER-DINOTOFU**. L'installateur télécharge ensuite le payload technique complet du jeu depuis la release.   
 
-Le raccourci **ProjetDinotofu Launcher** lance actuellement le Terminal par défaut. Le mode graphique est réservé au développement jusqu'à sa refonte.   
+Le raccourci **ProjetDinotofu Launcher** propose de choisir entre le mode **Interface Graphique Qt6** et le mode **Terminal** (en fenêtre graphique si lancé depuis le bureau, ou dans le terminal si lancé en ligne de commande).   
 
 
 ## Structure rapide   
@@ -60,7 +60,7 @@ Le raccourci **ProjetDinotofu Launcher** lance actuellement le Terminal par déf
 - `assets/logo/` : copies propres des logos et du fond de l'interface Qt6 ;   
 - `docs/` : guides techniques bilingues FR/EN (installation, interface Qt6, bible visuelle) et notes techniques ;   
 - `CHEATS_DINOTOFU_FR.md` / `CHEATS_DINOTOFU.md` : règles des codes de triche et introduction à `SYSTEM CALL` ;   
-- `src/interface/qt/` et `styles/dinotofu.qss` : nouvelle interface graphique desktop Qt6 (en développement, compilée via `make gui`) ;   
+- `src/interface/qt/` et `styles/dinotofu.qss` : application graphique desktop native Qt6 (jouable, compilée via `make gui`) ;   
 - `tools/windows/` et `tools/linux/` : launchers/installateurs ;   
 - `scripts/` : packaging, version, release et contrôles ;   
 - `release/` : manifeste et données de publication ;   

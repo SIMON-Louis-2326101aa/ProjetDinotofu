@@ -607,6 +607,7 @@ bool Game::runFromGuiSession(
             }
 
             choosePlayerClass();
+            mainPlayer.setOwnershipMetadata(accountName, accountName);
 
             if (enrolledInTournament)
             {
@@ -747,11 +748,15 @@ bool Game::runFromGuiSession(
                     (pending.kind == PendingCombatKind::PveCoopWave || pending.kind == PendingCombatKind::BossCoop)
                     && !pending.partyAllies.empty();
 
+                const std::string kindLabel = CombatResumeSystem::describeKind(pending.kind);
+                const std::string pendingTitleSuffix =
+                    (!pending.title.empty() && pending.title != kindLabel)
+                        ? (" — " + pending.title)
+                        : "";
                 std::vector<std::string> resumeLines = {
                     "La session précédente a été fermée en plein combat.",
                     "Règle anti-fermeture forcée : impossible d'échapper à un affrontement en quittant le terminal.",
-                    "Affrontement : " + CombatResumeSystem::describeKind(pending.kind)
-                        + (pending.title.empty() ? "" : (" — " + pending.title)),
+                    "Affrontement : " + kindLabel + pendingTitleSuffix,
                     "Tour atteint : " + std::to_string(pending.turnCount + 1)
                         + " | Tes PV restaurés : " + std::to_string(mainPlayer.getHp())
                         + "/" + std::to_string(mainPlayer.getMaxHp())
@@ -1804,6 +1809,11 @@ void Game::displayLastCombatRecap() const
     const CombatRecapSnapshot& before = lastCombatRecap.before;
     const CombatRecapSnapshot& after = lastCombatRecap.after;
 
+    const int levelGain = after.level - before.level;
+    const std::string xpDeltaText = (levelGain > 0)
+        ? ("+" + std::to_string(levelGain) + " niveau(x) atteint(s) (barre actuelle : " + std::to_string(after.experience) + " XP)")
+        : ((after.experience - before.experience >= 0 ? "+" : "") + std::to_string(after.experience - before.experience));
+
     MessageScreen::show(
         "DERNIER RÉCAP DE COMBAT",
         "post_combat.last_recap.detail",
@@ -1823,8 +1833,8 @@ void Game::displayLastCombatRecap() const
                 + " | Total " + Money::formatWalletTotalFromCopper(after.totalCopper),
             "",
             "Variations :",
-            "- Niveau : " + std::to_string(after.level - before.level),
-            "- Expérience : " + std::to_string(after.experience - before.experience),
+            "- Niveau : " + std::to_string(levelGain),
+            "- Expérience : " + xpDeltaText,
             "- PV actuels : " + std::to_string(after.hp - before.hp),
             "- PV max : " + std::to_string(after.maxHp - before.maxHp),
             "- Pièces physiques : " + Money::formatCoinStackDelta(before.coinStacks, after.coinStacks),
@@ -1845,48 +1855,52 @@ void Game::launchSelectedMode()
 
     if (selectedMode == GameMode::Story)
     {
+        lastCombatRecap.available = false;
         launchStoryModePlaceholder();
         saveCurrentProgress("Passage dans le mode histoire");
     }
     else if (selectedMode == GameMode::Challenges)
     {
+        lastCombatRecap.available = false;
         launchChallengeBoard();
         saveCurrentProgress("Quêtes");
     }
     else if (selectedMode == GameMode::Exploration)
     {
+        lastCombatRecap.available = false;
         QuestMenu::openExploration(mainPlayer, selectedDifficulty, selectedDeathRule);
         saveCurrentProgress("Exploration");
     }
     else if (selectedMode == GameMode::Locations)
     {
+        lastCombatRecap.available = false;
         QuestMenu::openLocations(mainPlayer, selectedDifficulty, selectedDeathRule);
         saveCurrentProgress("Lieux notables");
     }
     else if (selectedMode == GameMode::NotableNpcs)
     {
+        lastCombatRecap.available = false;
         QuestMenu::openNotableNpcMenu(mainPlayer);
         saveCurrentProgress("PNJ notables");
     }
     else if (selectedMode == GameMode::Exchange)
     {
+        lastCombatRecap.available = false;
         openExchangeMenu();
         saveCurrentProgress("Échange entre personnages");
     }
     else
     {
         const CombatRecapSnapshot beforeCombatSnapshot = captureCombatRecapSnapshot();
+        const int daysBeforeCombat = mainPlayer.getWorldDaysElapsed();
 
-        mainPlayer.recordCombatStarted();
-        if (selectedMode == GameMode::BossPve)
+        if (selectedMode != GameMode::BossPve)
         {
-            // Un boss représente une vraie expédition : le combat de base compte déjà 1 jour,
-            // on ajoute donc 2 jours pour atteindre 3 jours pleins au total.
-            mainPlayer.advanceWorldDays(2);
+            mainPlayer.recordCombatStarted();
+            mainPlayer.getQuestLog().expireOverdueQuests(mainPlayer.getWorldDaysElapsed());
+            QuestDeadlineSupport::synchronizeQuestConsequences(mainPlayer);
+            ShopTransactionSystem::clearBuybackAfterCombat();
         }
-        mainPlayer.getQuestLog().expireOverdueQuests(mainPlayer.getWorldDaysElapsed());
-        QuestDeadlineSupport::synchronizeQuestConsequences(mainPlayer);
-        ShopTransactionSystem::clearBuybackAfterCombat();
         Console::useCombatTheme();
 
         switch (selectedMode)
@@ -1942,8 +1956,21 @@ void Game::launchSelectedMode()
 
         Console::useNormalTheme();
 
-        updateLastCombatRecap(beforeCombatSnapshot);
-        ShopRotationSystem::markShopsDirtyAfterCombat();
+        const bool combatActuallyOccurred = (selectedMode != GameMode::BossPve)
+            || (mainPlayer.getWorldDaysElapsed() != daysBeforeCombat)
+            || (mainPlayer.getBossesKilled() != beforeCombatSnapshot.bossesKilled)
+            || (mainPlayer.getDefeats() != beforeCombatSnapshot.defeats)
+            || (mainPlayer.getEscapes() != beforeCombatSnapshot.escapes);
+
+        if (combatActuallyOccurred)
+        {
+            if (selectedMode == GameMode::BossPve)
+            {
+                ShopTransactionSystem::clearBuybackAfterCombat();
+            }
+            updateLastCombatRecap(beforeCombatSnapshot);
+            ShopRotationSystem::markShopsDirtyAfterCombat();
+        }
 
         std::vector<std::string> timeReportLines = mainPlayer.consumeWorldTimeReportLines();
         if (!timeReportLines.empty())
@@ -2122,7 +2149,7 @@ void Game::openQuickCharacterMenu(bool inventoryAvailable)
         screen.addOption(
             7,
             "Attributs",
-            "Section encore scellée, conservée dans le menu personnage.",
+            "Consulter tes 6 caractéristiques D&D, dépenser tes points ou replacer tes tirages avant le niveau 3.",
             true,
             "utility.character.attributes",
             makeUtilityItemData(mainPlayer, "open", "Attributs", "Cette voie reste scellée pour l'instant.", "Scellé")
@@ -2634,9 +2661,14 @@ bool Game::openPostCombatMenu()
             const int bossDelta = after.bossesKilled - before.bossesKilled;
             const int hpPercent = after.maxHp > 0 ? (after.hp * 100 / after.maxHp) : 0;
 
+            const int levelGain = after.level - before.level;
+            const std::string xpSummary = (levelGain > 0)
+                ? ("+" + std::to_string(levelGain) + " niv. (barre " + std::to_string(after.experience) + " XP)")
+                : ((xpDelta >= 0 ? "+" : "") + std::to_string(xpDelta));
+
             screen.addLine("Résumé de la sortie : " + lastCombatRecap.modeName + " | " + lastCombatRecap.difficultyName + ".");
             screen.addLine(
-                "Bilan : XP " + std::to_string(xpDelta)
+                "Bilan : XP " + xpSummary
                 + " | Pièces " + Money::formatCoinStackDelta(before.coinStacks, after.coinStacks)
                 + " | Total PC " + std::to_string(before.totalCopper) + " -> " + std::to_string(after.totalCopper)
                 + " | PV " + std::to_string(hpDelta)

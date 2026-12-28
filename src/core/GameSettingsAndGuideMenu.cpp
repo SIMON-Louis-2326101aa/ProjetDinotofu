@@ -343,7 +343,7 @@ void Game::displayDinotofuCompanion()
                 if (localChainsAvail > 0)
                 {
                     guide.push_back("  * " + std::to_string(localChainsAvail)
-                        + " histoire(s) locale(s) en 3-4 étapes t'attendent ici ! Ouvre Monde / Ville > Histoires locales & Chaînes de quêtes.");
+                        + " histoire(s) locale(s) en 3-4 étapes t'attendent ici ! Ouvre Monde / Ville > [93] Histoires locales & Chaînes de quêtes.");
                 }
                 else
                 {
@@ -425,9 +425,20 @@ void Game::displayDinotofuCompanion()
                 lines.push_back("Conseil combat : tu as " + std::to_string(lanternCount) + " lanterne(s). En PvE, Actions tactiques peut les lancer sur une cible ou au sol.");
             }
 
-            if (mainPlayer.isClassSkillReady())
+            if (mainPlayer.getUnlockedActiveSkills().empty())
             {
-                lines.push_back("Conseil compétence : ta compétence active est disponible.");
+                if (mainPlayer.isClassSkillReady())
+                {
+                    lines.push_back("Conseil compétence : ta technique de classe est prête (cooldown 0), mais aucune compétence active supplémentaire n'est encore débloquée.");
+                }
+                else
+                {
+                    lines.push_back("Conseil compétence : technique de classe en récupération encore " + std::to_string(mainPlayer.getClassSkillCooldownTurns()) + " tour(s).");
+                }
+            }
+            else if (mainPlayer.isClassSkillReady())
+            {
+                lines.push_back("Conseil compétence : ta compétence active est disponible (" + std::to_string(mainPlayer.getEquippedActiveSkills().size()) + " équipée(s)).");
             }
             else
             {

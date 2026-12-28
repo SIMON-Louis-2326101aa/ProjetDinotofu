@@ -617,12 +617,29 @@ namespace
         }
 
         int ratioPercent = playerScore * 100 / bossScore;
+        BossPowerRisk risk = getRiskFromRatio(ratioPercent);
+
+        const int recommendedLevel = BossCatalog::getRecommendedLevel(boss.getBossId());
+        const int missingLevels = recommendedLevel - player.getLevel();
+        if (missingLevels >= 10)
+        {
+            ratioPercent = std::min(ratioPercent, 45);
+            risk = BossPowerRisk::ProbableExtermination;
+        }
+        else if (missingLevels >= 6)
+        {
+            ratioPercent = std::min(ratioPercent, 65);
+            if (risk != BossPowerRisk::ProbableExtermination)
+            {
+                risk = BossPowerRisk::MajorDanger;
+            }
+        }
 
         return BossPowerAnalysis{
             playerScore,
             bossScore,
             ratioPercent,
-            getRiskFromRatio(ratioPercent)
+            risk
         };
     }
 
@@ -707,6 +724,11 @@ namespace
         {
             screen.addLine("");
             screen.addLine("Mort définitive détectée.");
+            if (player.getLevel() + 6 <= recommendedLevel)
+            {
+                screen.addLine("DANGER MORTEL IMMÉDIAT : avec " + std::to_string(recommendedLevel - player.getLevel())
+                    + " niveau(x) de retard en Mort définitive, ce boss n'est PAS prenable — reculer est fortement recommandé.");
+            }
             screen.addLine("Si tu meurs ici, ce personnage peut devenir une simple trace dans le registre des morts.");
         }
 

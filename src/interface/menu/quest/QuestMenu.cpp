@@ -1359,7 +1359,7 @@ namespace
                 continue;
             }
 
-            const int localQuestIndex = choice - 10;
+            const int localQuestIndex = choice - 20;
             if (localQuestIndex >= 0 && first + static_cast<std::size_t>(localQuestIndex) < last)
             {
                 openAcceptedQuestActions(
@@ -2099,7 +2099,7 @@ void QuestMenu::displayQuestJournal(const Player& player)
             {
                 const Quest& quest = *displayedQuests[i];
                 const std::string questLabel = questCardLabel(quest);
-                const int localNumber = static_cast<int>(10 + (i - first));
+                const int localNumber = static_cast<int>(20 + (i - first));
                 MenuOptionItemData itemData;
                 itemData.structured = true;
                 itemData.kind = "quest";
@@ -2185,7 +2185,7 @@ void QuestMenu::displayQuestJournal(const Player& player)
             continue;
         }
 
-        const int localQuestIndex = choice - 10;
+        const int localQuestIndex = choice - 20;
         if (localQuestIndex >= 0 && first + static_cast<std::size_t>(localQuestIndex) < last)
         {
             openAcceptedQuestActions(
@@ -2472,6 +2472,7 @@ void QuestMenu::openGuildRegistration(Player& player)
         screen.addLine(question.question);
         screen.addLine("Réponds comme un aventurier qui veut rester vivant et éviter de ruiner le comptoir.");
 
+        screen.addBackOption("Abandonner le test pour plus tard", "quest.guild.registration.abort");
         for (std::size_t optionIndex = 0; optionIndex < question.options.size(); ++optionIndex)
         {
             screen.addOption(
@@ -2485,6 +2486,19 @@ void QuestMenu::openGuildRegistration(Player& player)
 
         int choice = TerminalInterface::askMenuChoiceFromOptions(screen, "Choix invalide.");
         Console::clear();
+
+        if (choice == 0)
+        {
+            MessageScreen::show(
+                "TEST INTERROMPU",
+                "quest.guild.registration.aborted",
+                {
+                    "La gérante referme le formulaire d'inscription sans insister.",
+                    "Tu pourras reprendre le test d'entrée Aventurier plus tard dès que tu te sentiras prêt."
+                }
+            );
+            return;
+        }
 
         if (choice == question.correctChoice)
         {
@@ -3231,7 +3245,7 @@ void QuestMenu::resolveGuildServiceQuest(Player& player)
             continue;
         }
 
-        const int localQuestIndex = choice - 10;
+        const int localQuestIndex = choice - 20;
         if (localQuestIndex < 0 || first + static_cast<std::size_t>(localQuestIndex) >= last)
         {
             MessageScreen::show(
@@ -3381,7 +3395,7 @@ void QuestMenu::resolveGuildServiceQuest(Player& player)
                 continue;
             }
 
-            const int localQuestIndex = choice - 10;
+            const int localQuestIndex = choice - 20;
             if (localQuestIndex < 0 || first + static_cast<std::size_t>(localQuestIndex) >= last)
             {
                 MessageScreen::show(
@@ -4296,6 +4310,18 @@ void QuestMenu::talkToClient(Player& player, const std::string& clientName)
             introLines.push_back("Le vendeur de consommables recompte ses flacons avec inquiétude.");
             offeredQuest = QuestCatalog::createConsumableVendorRequest(player.getLevel());
         }
+        else if (clientName == "Contact du marché noir")
+        {
+            const std::string targetedBiome = randomBiomeForClient(questRandom, clientName);
+            introLines.push_back("Le contact du marché noir baisse la voix et jette un œil à la ruelle.");
+            introLines.push_back("Il cherche quelqu'un de discret pour une affaire non déclarée vers : " + targetedBiome + ".");
+            offeredQuest = QuestCatalog::createBiomeRequest(player.getLevel(), targetedBiome, clientName);
+        }
+        else if (clientName == "Bibliothécaire")
+        {
+            introLines.push_back("La bibliothécaire te montre des notes incomplètes.");
+            offeredQuest = QuestCatalog::createLibrarianRequest(player.getLevel());
+        }
         else if (questRandom.between(1, 100) <= 70)
         {
             std::string targetedBiome = randomBiomeForClient(questRandom, clientName);
@@ -4311,8 +4337,9 @@ void QuestMenu::talkToClient(Player& player, const std::string& clientName)
         }
         else
         {
-            introLines.push_back("La bibliothécaire te montre des notes incomplètes.");
-            offeredQuest = QuestCatalog::createLibrarianRequest(player.getLevel());
+            std::string targetedBiome = randomBiomeForClient(questRandom, clientName);
+            introLines.push_back(clientName + " te confie une demande de terrain hors registre.");
+            offeredQuest = QuestCatalog::createBiomeRequest(player.getLevel(), targetedBiome, clientName);
         }
 
         if (!player.getQuestLog().canAcceptPersonalQuestForClient(offeredQuest.client))
@@ -4683,7 +4710,7 @@ void QuestMenu::completeQuestAtClient(Player& player, const std::string& clientN
             continue;
         }
 
-        const int localQuestIndex = choice - 10;
+        const int localQuestIndex = choice - 20;
         if (localQuestIndex < 0 || first + static_cast<std::size_t>(localQuestIndex) >= last)
         {
             MessageScreen::show(

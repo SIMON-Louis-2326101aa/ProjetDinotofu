@@ -69,6 +69,7 @@ AccountScreen::AccountScreen(QWidget* parent)
     auto* scrollArea = new QScrollArea(card);
     scrollArea->setWidgetResizable(true);
     scrollArea->setFrameShape(QFrame::NoFrame);
+    scrollArea->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
 
     auto* listContainer = new QWidget(scrollArea);
     accountsLayout = new QVBoxLayout(listContainer);
@@ -224,6 +225,7 @@ void AccountScreen::loadAccounts(const QString& filterText)
 
         auto* metaLabel = new QLabel(metaText, itemCard);
         metaLabel->setStyleSheet("color: #d6deea; font-size: 13px;");
+        metaLabel->setWordWrap(true);
 
         infoCol->addWidget(nameLabel);
         infoCol->addWidget(metaLabel);

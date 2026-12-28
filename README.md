@@ -37,7 +37,7 @@ Boss discovery follows an internal ordered progression without exposing the full
 
 ## Graphical interface   
 
-The legacy HTML/CSS prototype has been removed and replaced by a native **Qt6** desktop application (`make gui` -> `output/DinotofuGUI`), currently **under active development**. It already handles the main menu and local accounts (create, list, import, export, delete) directly through `SaveManager`, then displays an **Interface graphique en production** screen with a button to stop the GUI and switch cleanly to Terminal mode. No game engine runs in the background while waiting. Terminal mode remains the complete default experience on Windows and Linux.   
+The legacy HTML/CSS prototype has been removed and replaced by a native **Qt6** desktop application (`make gui` -> `output/DinotofuGUI`), now **playable end-to-end** on the exact same C++23 engine as Terminal mode (accounts, characters, creation, full game session, combat, shops, quests, Dinotofu companion, Tournaments tab and options). Saves are 100% shared between both modes and you can switch freely at launch. Terminal mode remains the primary reference foundation on Windows and Linux.   
 
 ## Installing from a GitHub release   
 
@@ -59,7 +59,7 @@ The **ProjetDinotofu Launcher** currently starts Terminal mode by default. Graph
 - `assets/logo/`: clean source logos and Qt6 main background artwork;   
 - `docs/`: bilingual FR/EN technical guides (releases/installers, Qt6 GUI, pixel-art visual bible) and roadmap notes;   
 - `CHEATS_DINOTOFU.md` / `CHEATS_DINOTOFU_FR.md`: cheat rules and `SYSTEM CALL` introduction;   
-- `src/interface/qt/` and `styles/dinotofu.qss`: native Qt6 desktop interface (in development, built with `make gui`);   
+- `src/interface/qt/` and `styles/dinotofu.qss`: native Qt6 desktop interface (playable, built with `make gui`);   
 - `tools/windows/` and `tools/linux/`: launchers/installers;   
 - `scripts/`: packaging, versioning, release, and validation scripts;   
 - `release/`: release manifest and publication data;   

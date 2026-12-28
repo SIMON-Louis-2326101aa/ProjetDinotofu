@@ -5,6 +5,7 @@
 
 #include "combat/modes/boss/BossPveMode.hpp"
 #include "combat/CombatResumeSystem.hpp"
+#include "interface/menu/quest/QuestDeadlineSupport.hpp"
 #include "combat/modes/boss/BossPveRulesAndConsequences.hpp"
 #include "combat/modes/boss/BossPveCoopSupport.hpp"
 #include "combat/death/PlayerDeathResolver.hpp"
@@ -616,6 +617,13 @@ void BossPveMode::runWithBossInstance(
     }
 
     Console::clear();
+
+    // L'expédition boss (+3 jours au total : 1 jour de combat + 2 jours d'expédition)
+    // n'est décomptée qu'une fois la faille réellement franchie.
+    player1.recordCombatStarted();
+    player1.advanceWorldDays(2);
+    player1.getQuestLog().expireOverdueQuests(player1.getWorldDaysElapsed());
+    QuestDeadlineSupport::synchronizeQuestConsequences(player1);
 
     player1.applyClass(evolvedClass);
     temporaryClassGuard.markActive();
@@ -1682,7 +1690,7 @@ namespace
             false
         );
 
-        return TurnManager::playAITurn(ally, boss, random, potionHealAmount, potionDamageBonus);
+        return TurnManager::playAITurn(ally, boss, random, potionHealAmount, potionDamageBonus, true);
     }
 
     void runTeamWithBoss(
@@ -1810,6 +1818,11 @@ namespace
                 );
                 return;
             }
+
+            leader.recordCombatStarted();
+            leader.advanceWorldDays(2);
+            leader.getQuestLog().expireOverdueQuests(leader.getWorldDaysElapsed());
+            QuestDeadlineSupport::synchronizeQuestConsequences(leader);
 
             Console::clear();
         }

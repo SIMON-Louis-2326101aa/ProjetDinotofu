@@ -68,8 +68,13 @@ private:
     void renderMenuScreenOnUi(const MenuScreen& screen, bool interactiveChoice, int minChoice, int maxChoice, bool fromOptionsOnly, bool allowDisabled);
     int computeOptionColumns() const;
     void rebuildOptionButtons();
+    void refreshOptionButtonElisions();
     void setSelectedOptionIndex(int index);
     void updateDetailPanelForOption(const MenuOption* option);
+    void toggleComparePinForCurrentOption();
+    void clearComparePin();
+    void refreshComparePinnedButtonStyles();
+    bool isSameOptionForCompare(const MenuOption& a, const MenuOption& b) const;
     void showContinueControls();
     void showTextInputControls(const QString& placeholder);
     void hideInteractiveInputs();
@@ -103,10 +108,14 @@ private:
     std::size_t totalPages = 1;
     int lastColumnCount = 2;
     int selectedButtonIndex = -1;
+    int inspectedButtonIndex = -1;
     bool quickMenuOptionAvailable = false;
     bool enginePrevPageAvailable = false;
     bool engineNextPageAvailable = false;
     bool hasUnreadNonInteractiveNotice = false;
+    bool hasComparePinned = false;
+    MenuOption comparePinnedOption{0, ""};
+    std::string compareScreenContextKey;
     std::vector<MenuOption> currentPageDisplayedOptions;
     std::vector<MenuOption> currentPinnedOptions;
     std::vector<MenuOption> activeButtonOptions;
@@ -128,6 +137,9 @@ private:
     QTextBrowser* logView = nullptr;
     QFrame* detailPanel = nullptr;
     QLabel* detailTitleLabel = nullptr;
+    QWidget* compareBar = nullptr;
+    QPushButton* comparePinButton = nullptr;
+    QPushButton* compareClearButton = nullptr;
     QTextBrowser* detailContentView = nullptr;
 
     // Interactive footer widgets

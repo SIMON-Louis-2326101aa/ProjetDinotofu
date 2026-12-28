@@ -666,7 +666,7 @@ public:
     std::vector<std::string> applyHeavyVersionAdaptation(DifficultyMode difficulty);
     // EN: setRace declares or implements a focused behavior used by this module.
     // FR: setRace déclare ou implémente un comportement précis utilisé par ce module.
-    void setRace(CharacterRace selectedRace);
+    void setRace(CharacterRace selectedRace, bool silent = true);
     // EN: applyFlatStatBonus declares or implements a focused behavior used by this module.
     // FR: applyFlatStatBonus déclare ou implémente un comportement précis utilisé par ce module.
     void applyFlatStatBonus(int maxHpBonus, int minDamageBonus, int maxDamageBonus, int criticalDamageBonus);

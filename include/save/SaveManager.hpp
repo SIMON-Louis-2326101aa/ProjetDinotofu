@@ -59,6 +59,7 @@ struct CharacterSaveSummary
     DeathRuleMode deathRule;
     int level;
     bool clone;
+    bool altered = false;
     std::string gameVersion;
     std::string createdAt;
     long long realPlayTimeSeconds = 0;

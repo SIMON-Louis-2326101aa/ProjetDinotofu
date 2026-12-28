@@ -17,8 +17,8 @@ ModeChoiceScreen::ModeChoiceScreen(QWidget* parent)
     : QWidget(parent)
 {
     auto* outerLayout = new QVBoxLayout(this);
-    outerLayout->setContentsMargins(40, 28, 40, 24);
-    outerLayout->setSpacing(18);
+    outerLayout->setContentsMargins(36, 18, 36, 18);
+    outerLayout->setSpacing(12);
 
     // Site logo centered above the mode choice section
     auto* logoLabel = new QLabel(this);
@@ -28,7 +28,7 @@ ModeChoiceScreen::ModeChoiceScreen(QWidget* parent)
     if (!logoPixmap.isNull())
     {
         logoLabel->setPixmap(
-            logoPixmap.scaled(216, 216, Qt::KeepAspectRatio, Qt::SmoothTransformation)
+            logoPixmap.scaled(188, 188, Qt::KeepAspectRatio, Qt::SmoothTransformation)
         );
     }
 
@@ -38,24 +38,27 @@ ModeChoiceScreen::ModeChoiceScreen(QWidget* parent)
 
     auto* card = new QFrame(this);
     card->setObjectName("rpgCard");
-    card->setMaximumWidth(620);
+    card->setMinimumWidth(620);
+    card->setMaximumWidth(700);
 
     auto* cardLayout = new QVBoxLayout(card);
-    cardLayout->setContentsMargins(36, 28, 36, 28);
-    cardLayout->setSpacing(14);
+    cardLayout->setContentsMargins(36, 24, 36, 24);
+    cardLayout->setSpacing(12);
 
     auto* heading = new QLabel("CHOISIS TON MODE DE LANCEMENT", card);
     heading->setObjectName("sectionHeader");
     heading->setAlignment(Qt::AlignCenter);
 
     auto* desc = new QLabel(
-        "Lance l'application graphique Qt6 complète ou bascule sur le mode Terminal classique.\n"
-        "Les sauvegardes, comptes, titres et options sont 100 % partagés entre les deux modes.",
+        "Lance l'application graphique Qt6 native ou bascule sur le mode Terminal.\n"
+        "Sauvegardes, comptes, titres et options sont 100 % partagés entre les deux modes.",
         card
     );
     desc->setAlignment(Qt::AlignCenter);
     desc->setWordWrap(true);
-    desc->setStyleSheet("color: #e2d9c5; font-size: 15px;");
+    desc->setMinimumHeight(56);
+    desc->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+    desc->setStyleSheet("color: #e2d9c5; font-size: 14px;");
 
     auto* guiButton = new QPushButton("Interface Graphique Qt6 (Application native)", card);
     auto* terminalButton = new QPushButton("Mode Terminal (Classique)", card);

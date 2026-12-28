@@ -1420,13 +1420,13 @@ void Player::setAppearanceProfile(int age, const std::string& presentation, cons
     visualVariant = variant.empty() ? "Morphologie standard" : variant;
 }
 
-void Player::setRace(CharacterRace selectedRace)
+void Player::setRace(CharacterRace selectedRace, bool silent)
 {
     race = selectedRace;
     characterAge = std::max(15, std::min(characterAge, RaceCatalog::getMaximumAge(selectedRace)));
     LanguageSystem::ensureStarterLanguages(*this);
     applyRaceStartingBonus(selectedRace);
-    refreshLevelAndIdentitySkills();
+    refreshLevelAndIdentitySkills(silent);
 }
 
 

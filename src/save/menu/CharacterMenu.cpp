@@ -177,6 +177,12 @@ namespace
             status += versionLabel;
         }
 
+        if (character.altered)
+        {
+            if (!status.empty()) status += " · ";
+            status += "Altéré";
+        }
+
         if (status.empty())
         {
             status = "Jouable";
@@ -447,6 +453,7 @@ CharacterMenuResult CharacterMenu::open(const std::string& accountName, Player& 
                 + " | Jeu " + formatRealPlayTime(characters[i].realPlayTimeSeconds)
                 + " | " + Money::formatWalletTotalFromCopper(characters[i].totalCopperCurrency)
                 + " | " + DeathRuleRules::displayName(characters[i].deathRule)
+                + (characters[i].altered ? " | [Altéré]" : "")
                 + (characters[i].clone ? " | CLONE" : "");
 
             if (!versionLabel.empty())

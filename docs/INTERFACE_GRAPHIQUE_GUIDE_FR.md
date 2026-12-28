@@ -6,9 +6,10 @@ L'ancien prototype HTML/CSS/Python (`tools/gui/`) a été retiré au profit d'un
 
 Ce qui est déjà fonctionnel dans `output/DinotofuGUI` (`make gui`) :   
 
-- menu principal (connexion/comptes, options, bascule directe vers le Terminal, quitter) ;   
-- gestion complète des comptes locaux branchée directement sur `SaveManager` (liste, création, import, export, suppression avec confirmation) ;   
-- écran **Interface graphique en production** affiché à la fin du parcours actuel, avec bouton **Arrêter et passer à la version terminale** (sans lancer de moteur caché en arrière-plan).   
+- sélecteur de mode graphique au lancement (`ModeChoiceScreen`) avec logo officiel, lancement direct en Qt6 ou bascule propre vers le Terminal ;   
+- gestion complète des comptes locaux branchée directement sur `SaveManager` (liste scrollable, recherche, création, import, export, suppression avec confirmation) ;   
+- sélection de personnages, badges de difficulté / mort définitive / tournoi / altération / reprise de combat en cours, profil de compte avec onglets **Titres du compte** et **Tournois** ;   
+- session de jeu complète (`GameSessionScreen`) exécutant le vrai moteur C++23 dans un thread dédié via un pont non-dupliqué (`GuiIoBridge`), avec HUD temps réel (PV, Mana, niveau, ville, bourse), grille d'options adaptative (1/2/3 colonnes), raccourcis clavier (`↑`/`↓`, `←`/`→`, `1..9`, `Entrée`), pagination unifiée et bouton constant **Menu rapide** hors combat.   
 
 ## Architecture et séparation des couches   
 

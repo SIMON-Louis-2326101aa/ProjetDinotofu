@@ -182,6 +182,7 @@ namespace
 
         const fs::path tempPath = targetPath + ".tmp";
         std::ofstream out(tempPath, std::ios::trunc);
+        out.imbue(std::locale::classic());
         if (!out.is_open())
         {
             return false;
@@ -827,7 +828,7 @@ EnemyCombatQueue CombatResumeSystem::rebuildQueueFromSnapshot(const PendingComba
         }
         wave.addWaitingEnemy(monster);
     }
-    wave.initializeFrontLine();
+    wave.initializeFrontLine(true);
     return wave;
 }
 

@@ -40,7 +40,8 @@ public:
         Entity& defender,
         Random& random,
         int potionHealAmount,
-        int potionDamageBonus
+        int potionDamageBonus,
+        bool allyControl = false
     );
 
     static bool playBossTurn(

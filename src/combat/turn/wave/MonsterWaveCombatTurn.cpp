@@ -1887,7 +1887,7 @@ namespace
         if (player.hasPassiveSkill("body_reader")) chance -= 1;
         if (player.hasPassiveSkill("terrain_reader")) chance -= 1;
         if (player.hasPassiveSkill("church_oath_silence")) chance -= 1;
-        if (player.hasPassiveSkill("church_oath_open_sky") && monsterProfileContainsAny(monster, {"vol", "aile", "ailé", "ailee", "harpie", "oiseau", "fée", "fee"})) chance -= 1;
+        if (player.hasPassiveSkill("church_oath_open_sky") && monsterProfileContainsAny(monster, {"volant", "en vol", "aile", "ailé", "ailee", "harpie", "oiseau", "fée", "fee", "wyverne", "griffon", "corbeau", "hibou", "faucon", "aigle"})) chance -= 1;
         if (player.hasPassiveSkill("church_oath_roots") && monsterProfileContainsAny(monster, {"araignée", "araignee", "liane", "racine", "ronce", "plante"})) chance -= 1;
         if (player.hasPassiveSkill("church_oath_broken_mirror")) chance -= 2;
         if (player.hasPassiveSkill("church_oath_witness")) chance -= 1;
@@ -1964,7 +1964,11 @@ namespace
             return true;
         }
 
-        if ((hasToken("vol") || hasToken("aile") || hasToken("ailé") || hasToken("ailee") || hasToken("harpie") || hasToken("chauve") || hasToken("oiseau") || hasToken("fée") || hasToken("fee"))
+        if ((hasToken("volant") || hasToken("en vol") || hasToken("aile") || hasToken("ailé") || hasToken("ailee")
+                || hasToken("harpie") || hasToken("chauve") || hasToken("oiseau") || hasToken("fée") || hasToken("fee")
+                || hasToken("wyverne") || hasToken("griffon") || hasToken("corbeau") || hasToken("hibou")
+                || hasToken("faucon") || hasToken("aigle") || hasToken("guêpe") || hasToken("guepe")
+                || hasToken("moustique") || hasToken("libellule") || hasToken("papillon"))
             && !monster.hasFlight())
         {
             const int duration = monster.isElite() || monster.getLevel() >= 35 ? 2 : 1;

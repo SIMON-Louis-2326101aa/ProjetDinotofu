@@ -1214,15 +1214,31 @@ namespace
             buyData.status = canBuyWithGold ? "Disponible" : (accessBlockReason.empty() ? std::string("Bloqué") : "Bloqué : " + accessBlockReason);
             buyData.important = !canBuyWithGold;
 
+            std::string buyBlockDetail;
+            if (!accessBlockReason.empty())
+            {
+                buyBlockDetail = "Achat impossible : " + accessBlockReason + ".";
+            }
+            else if (!ShopTransactionSystem::canBeBoughtNow(item))
+            {
+                buyBlockDetail = "Achat impossible : " + ShopTransactionSystem::purchaseAvailabilityReason(item) + ".";
+            }
+            else if (item.isSoldOut())
+            {
+                buyBlockDetail = "Achat impossible : stock épuisé.";
+            }
+            else
+            {
+                buyBlockDetail = "Achat impossible : fonds insuffisants (" + Money::formatEconomyUnits(finalBuyPrice) + " requis).";
+            }
+
             screen.addOption(0, "Retour", "", true, "shop.item.back");
             screen.addOption(
                 1,
                 "Acheter avec le portefeuille",
                 canBuyWithGold
                     ? "Acheter cet article avec l'ensemble des pièces disponibles, converties automatiquement."
-                    : (accessBlockReason.empty()
-                        ? "Achat impossible : " + ShopTransactionSystem::purchaseAvailabilityReason(item) + "."
-                        : "Achat impossible : " + accessBlockReason + "."),
+                    : buyBlockDetail,
                 canBuyWithGold,
                 "shop.item.buy",
                 buyData

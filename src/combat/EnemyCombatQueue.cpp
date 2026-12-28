@@ -47,11 +47,11 @@ void EnemyCombatQueue::addWaitingEnemy(const Monster& monster)
 
 // EN: initializeFrontLine declares or implements a focused behavior used by this module.
 // FR: initializeFrontLine déclare ou implémente un comportement précis utilisé par ce module.
-void EnemyCombatQueue::initializeFrontLine()
+void EnemyCombatQueue::initializeFrontLine(bool silent)
 {
     while (canAddActiveEnemy() && !waitingEnemies.empty())
     {
-        bringNextEnemyIn(false);
+        bringNextEnemyIn(false, silent);
     }
     frontLineInitialized = true;
 }
@@ -510,7 +510,7 @@ bool EnemyCombatQueue::canAddActiveEnemy() const
 
 // EN: bringNextEnemyIn declares or implements a focused behavior used by this module.
 // FR: bringNextEnemyIn déclare ou implémente un comportement précis utilisé par ce module.
-void EnemyCombatQueue::bringNextEnemyIn(bool delayedEntry)
+void EnemyCombatQueue::bringNextEnemyIn(bool delayedEntry, bool silent)
 {
     if (waitingEnemies.empty())
     {
@@ -527,6 +527,11 @@ void EnemyCombatQueue::bringNextEnemyIn(bool delayedEntry)
     }
 
     activeEnemies.push_back(next);
+
+    if (silent)
+    {
+        return;
+    }
 
     std::string line = next.getName();
 

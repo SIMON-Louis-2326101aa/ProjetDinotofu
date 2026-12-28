@@ -477,7 +477,9 @@ namespace
                 || player.hasPassiveSkill("terrain_reader")
                 || player.hasPassiveSkill("lock_reader");
             target.revealStats();
-            target.applyVulnerability(trained ? 2 : 1, trained ? 10 : 6);
+            // Durée >= 2 tours : le décrément a lieu au tour ennemi juste après,
+            // garantissant au joueur solo au moins 1 tour complet pour exploiter la brèche.
+            target.applyVulnerability(trained ? 3 : 2, trained ? 10 : 6);
             player.recordCanonicalEvent("actions_tactiques_combat", "observation_active", "Observation active", 1);
             player.recordCanonicalEvent("observations_combat", targetName, "Observation tactique de " + targetName, 1);
             if (rogueReader)

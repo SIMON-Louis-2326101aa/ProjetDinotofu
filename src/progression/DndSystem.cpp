@@ -387,8 +387,42 @@ bool DndSystem::reallocateInitialAttributes(
         outLines.push_back("La réattribution gratuite des attributs de départ n'est possible qu'avant d'atteindre le niveau 3.");
         return false;
     }
+    const int oldHp = player.getHp();
+    const int oldMaxHp = std::max(1, player.getMaxHp());
+    const int oldMana = player.getMana();
+    const int oldMaxMana = std::max(1, player.getMaxMana());
+    const bool wasFullHp = (oldHp >= oldMaxHp);
+    const bool wasFullMana = (oldMana >= oldMaxMana);
+
     const int totalEarned = totalExpectedPointsForLevel(player.getLevel());
     player.setLoadedAttributes(newSpawnAttributes, totalEarned);
+
+    const int newMaxHp = std::max(1, player.getMaxHp());
+    const int targetHp = wasFullHp
+        ? newMaxHp
+        : std::clamp(static_cast<int>((static_cast<long long>(oldHp) * newMaxHp + oldMaxHp / 2) / oldMaxHp), 1, newMaxHp);
+    if (player.getHp() < targetHp)
+    {
+        player.heal(targetHp - player.getHp());
+    }
+    else if (player.getHp() > targetHp)
+    {
+        player.takeDamage(player.getHp() - targetHp);
+    }
+
+    const int newMaxMana = std::max(1, player.getMaxMana());
+    const int targetMana = wasFullMana
+        ? newMaxMana
+        : std::clamp(static_cast<int>((static_cast<long long>(oldMana) * newMaxMana + oldMaxMana / 2) / oldMaxMana), 0, newMaxMana);
+    if (player.getMana() < targetMana)
+    {
+        player.restoreMana(targetMana - player.getMana());
+    }
+    else if (player.getMana() > targetMana)
+    {
+        player.spendMana(player.getMana() - targetMana);
+    }
+
     player.recordCanonicalEvent("attributs_dnd", "early_respec", "Réattribution gratuite avant le niveau 3", 1);
     outLines.push_back(
         "Attributs de départ replacés (gratuit avant niv. 3) : "

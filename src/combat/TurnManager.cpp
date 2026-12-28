@@ -67,7 +67,8 @@ bool TurnManager::playAITurn(
     Entity& defender,
     Random& random,
     int potionHealAmount,
-    int potionDamageBonus
+    int potionDamageBonus,
+    bool allyControl
 )
 {
     bool turnFinished = AICombatTurn::play(
@@ -75,7 +76,8 @@ bool TurnManager::playAITurn(
         defender,
         random,
         potionHealAmount,
-        potionDamageBonus
+        potionDamageBonus,
+        allyControl
     );
 
     if (turnFinished)

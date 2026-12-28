@@ -9,6 +9,7 @@
 #include "economy/shop/ShopCatalog.hpp"
 #include "economy/shop/ShopItemCategory.hpp"
 #include "economy/shop/ShopPriceRules.hpp"
+#include "economy/shop/ShopTransactionSystem.hpp"
 #include "item/weapon/WeaponCatalog.hpp"
 #include "story/StoryCampaign.hpp"
 #include "world/CityEconomyDynamicsSystem.hpp"
@@ -349,7 +350,10 @@ namespace ShopMenuSupport
         {
             for (const ShopItem& item : shop.getItems())
             {
-                if (item.getId() == preferredId && item.getBuyPrice() > 0)
+                if (item.getId() == preferredId
+                    && item.getBuyPrice() > 0
+                    && ShopTransactionSystem::canBeBoughtNow(item)
+                    && !item.isSoldOut())
                 {
                     availableIds.push_back(preferredId);
                     break;
@@ -360,7 +364,12 @@ namespace ShopMenuSupport
         {
             for (const ShopItem& item : shop.getItems())
             {
-                if (item.getBuyPrice() > 0) availableIds.push_back(item.getId());
+                if (item.getBuyPrice() > 0
+                    && ShopTransactionSystem::canBeBoughtNow(item)
+                    && !item.isSoldOut())
+                {
+                    availableIds.push_back(item.getId());
+                }
             }
         }
         if (availableIds.empty()) return offer;

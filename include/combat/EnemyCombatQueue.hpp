@@ -25,7 +25,7 @@ public:
     void addWaitingEnemy(const Monster& monster);
     // EN: initializeFrontLine declares or implements a focused behavior used by this module.
     // FR: initializeFrontLine déclare ou implémente un comportement précis utilisé par ce module.
-    void initializeFrontLine();
+    void initializeFrontLine(bool silent = false);
 
     // EN: hasEnemiesLeft declares or implements a focused behavior used by this module.
     // FR: hasEnemiesLeft déclare ou implémente un comportement précis utilisé par ce module.
@@ -124,7 +124,7 @@ private:
     bool canAddActiveEnemy() const;
     // EN: bringNextEnemyIn declares or implements a focused behavior used by this module.
     // FR: bringNextEnemyIn déclare ou implémente un comportement précis utilisé par ce module.
-    void bringNextEnemyIn(bool delayedEntry = true);
+    void bringNextEnemyIn(bool delayedEntry = true, bool silent = false);
 
     // EN: isDamagedAndAlive declares or implements a focused behavior used by this module.
     // FR: isDamagedAndAlive déclare ou implémente un comportement précis utilisé par ce module.

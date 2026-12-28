@@ -791,12 +791,16 @@ void Console::configureTerminalEncoding()
 #if defined(_WIN32)
     std::setlocale(LC_ALL, ".UTF-8");
 #endif
+    // Garde le formatage numérique "C" (sans espace séparateur de milliers) afin
+    // d'éviter les dates "2 026" et les nombres JSON cassés ("3 015") en locale FR.
+    std::setlocale(LC_NUMERIC, "C");
 
     try
     {
-        std::locale::global(std::locale(""));
-        std::cout.imbue(std::locale());
-        std::cin.imbue(std::locale());
+        std::locale utf8ClassicNumeric(std::locale(""), std::locale::classic(), std::locale::numeric);
+        std::locale::global(utf8ClassicNumeric);
+        std::cout.imbue(utf8ClassicNumeric);
+        std::cin.imbue(utf8ClassicNumeric);
     }
     catch (...)
     {

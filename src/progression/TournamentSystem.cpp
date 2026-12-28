@@ -447,6 +447,7 @@ bool TournamentSystem::exportTournamentScoreSheet(
     const std::string signature = computeFnv1aSignature(payload);
 
     std::ofstream out(targetPath, std::ios::trunc);
+    out.imbue(std::locale::classic());
     if (!out.is_open())
     {
         return false;

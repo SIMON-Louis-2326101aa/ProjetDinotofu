@@ -8,11 +8,13 @@
 #include "class_system/ClassPowerPackSystem.hpp"
 #include "combat/CombatResumeSystem.hpp"
 #include "combat/EnemyCombatQueue.hpp"
+#include "combat/modes/boss/BossPveRulesAndConsequences.hpp"
 #include "combat/action/CombatPotion.hpp"
 #include "combat/ai/CombatAI.hpp"
 #include "combat/group/AdventurerRecruitPoolSystem.hpp"
 #include "core/Console.hpp"
 #include "core/Random.hpp"
+#include "core/VersionInfo.hpp"
 #include "diagnostic/RuntimeLog.hpp"
 #include "economy/shop/ShopCatalog.hpp"
 #include "economy/shop/ShopTransactionSystem.hpp"
@@ -26,6 +28,7 @@
 #include "progression/TournamentSystem.hpp"
 #include "quest/LocalizedQuestChainSystem.hpp"
 #include "quest/ProceduralChallengeAndQuestSystem.hpp"
+#include "save/SaveJsonCodec.hpp"
 #include "save/SaveManager.hpp"
 #include "world/ArtisanTradeSystem.hpp"
 #include "world/City.hpp"
@@ -682,6 +685,74 @@ int main()
         }
 
         SaveManager::deleteAccountAndLinkedCharacters(tourneyAccount);
+    }
+
+    // =========================================================================
+    // 9. Playtest P0/P1 regression checks: locale numeric grouping ("2 026" / "3 015"),
+    //    altered summary flag, D&D early respec mana sync, Boss lvl-gap risk escalation
+    // =========================================================================
+    {
+        Console::configureTerminalEncoding();
+
+        // 1) Date formatting never inserts French thousands separator in the year ("2 026")
+        const std::string todayDate = VersionInfo::currentDateText();
+        const std::string todayDateTime = VersionInfo::currentDateTimeText();
+        assert(todayDate.size() == 10); // DD/MM/YYYY
+        assert(todayDate.find(' ') == std::string::npos);
+        assert(todayDateTime.find("2 0") == std::string::npos);
+
+        // 2) Legacy French-grouped JSON numbers ("3 015") still parse cleanly to 3015
+        const std::string legacyJson = "{ \"totalCopperCurrency\": 3 015, \"level\": 1 024 }";
+        assert(SaveJsonCodec::extractLongLongValue(legacyJson, "totalCopperCurrency", 0) == 3015);
+        assert(SaveJsonCodec::extractIntValue(legacyJson, "level", 0) == 1024);
+
+        // 3) Saving a character with >= 1000 copper writes clean JSON (no space) and preserves altered flag
+        const std::string localeAcct = "e2e_locale_json_acct";
+        Player richHero("RichHero", ClassCatalog::createClassByName("Artificier"));
+        richHero.setOwnershipMetadata(localeAcct, localeAcct);
+        richHero.getInventory().setTotalCopper(3015);
+        richHero.markAsAlteredByCheats();
+        assert(SaveManager::savePlayerSnapshot(richHero, localeAcct, DifficultyMode::Normal, DeathRuleMode::NonDefinitive));
+        const std::vector<CharacterSaveSummary> summaries = SaveManager::listPlayableCharacters(localeAcct);
+        bool foundRich = false;
+        for (const CharacterSaveSummary& s : summaries)
+        {
+            if (s.characterName == "RichHero")
+            {
+                foundRich = true;
+                assert(s.totalCopperCurrency == 3015);
+                assert(s.altered);
+                assert(s.currentOwnerAccountName == localeAcct);
+                std::ifstream rawIn(s.path);
+                std::string rawJson((std::istreambuf_iterator<char>(rawIn)), std::istreambuf_iterator<char>());
+                assert(rawJson.find("\"totalCopperCurrency\": 3015") != std::string::npos);
+                assert(rawJson.find("\"totalCopperCurrency\": 3 015") == std::string::npos);
+            }
+        }
+        assert(foundRich);
+        SaveManager::deleteAccountAndLinkedCharacters(localeAcct);
+
+        // 4) D&D initial reallocation keeps full HP and full Mana synced (no 22/23 mismatch)
+        Player respecHero("RespecHero", ClassCatalog::createClassByName("Mage"));
+        std::vector<std::string> respecLines;
+        DndAttributes initAttrs;
+        initAttrs.setValues(10, 12, 12, 14, 12, 10);
+        assert(DndSystem::finalizeInitialAttributes(respecHero, initAttrs, respecLines));
+        respecHero.heal(respecHero.getMaxHp());
+        respecHero.restoreMana(respecHero.getMaxMana());
+        DndAttributes newAttrs;
+        newAttrs.setValues(8, 10, 14, 16, 14, 10);
+        respecLines.clear();
+        assert(DndSystem::reallocateInitialAttributes(respecHero, newAttrs, respecLines));
+        assert(respecHero.getHp() == respecHero.getMaxHp());
+        assert(respecHero.getMana() == respecHero.getMaxMana());
+
+        // 5) Boss power analysis escalates level-1 player vs recommended-level-15 boss to ProbableExtermination
+        Player lvl1Hero("KaelenCheck", ClassCatalog::createClassByName("Chevalier"));
+        Boss fitoria = BossCatalog::createBoss(1);
+        const BossPveSupport::BossPowerAnalysis fitoriaAnalysis =
+            BossPveSupport::analyzeBossPower(lvl1Hero, fitoria, DifficultyMode::Hard);
+        assert(fitoriaAnalysis.risk == BossPveSupport::BossPowerRisk::ProbableExtermination);
     }
 
     std::filesystem::remove_all(tempRoot, ec);

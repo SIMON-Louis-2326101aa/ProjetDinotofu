@@ -69,6 +69,7 @@ namespace SaveJsonCodec
             localtime_r(&time, &local);
 #endif
             std::ostringstream out;
+            out.imbue(std::locale::classic());
             out << std::put_time(&local, "%d/%m/%Y %H:%M");
             return out.str();
         }
@@ -93,6 +94,7 @@ namespace SaveJsonCodec
     bool writeFileContent(const std::string& path, const std::string& content)
     {
         std::ofstream file(path);
+        file.imbue(std::locale::classic());
 
         if (!file.is_open())
         {
@@ -337,26 +339,57 @@ namespace SaveJsonCodec
             start++;
         }
 
-        std::size_t end = start;
+        std::string digits;
+        std::size_t cursor = start;
 
-        if (end < content.size() && content[end] == '-')
+        if (cursor < content.size() && content[cursor] == '-')
         {
-            end++;
+            digits.push_back('-');
+            cursor++;
         }
 
-        while (end < content.size() && std::isdigit(static_cast<unsigned char>(content[end])))
+        while (cursor < content.size())
         {
-            end++;
+            const unsigned char ch = static_cast<unsigned char>(content[cursor]);
+            if (std::isdigit(ch))
+            {
+                digits.push_back(content[cursor]);
+                cursor++;
+                continue;
+            }
+            // Tolère les anciens séparateurs de milliers écrits par locale FR (ex: "3 015")
+            if (ch == ' ' && cursor + 1 < content.size()
+                && std::isdigit(static_cast<unsigned char>(content[cursor + 1])))
+            {
+                cursor++;
+                continue;
+            }
+            if (ch == 0xC2 && cursor + 2 < content.size()
+                && static_cast<unsigned char>(content[cursor + 1]) == 0xA0
+                && std::isdigit(static_cast<unsigned char>(content[cursor + 2])))
+            {
+                cursor += 2;
+                continue;
+            }
+            if (ch == 0xE2 && cursor + 3 < content.size()
+                && static_cast<unsigned char>(content[cursor + 1]) == 0x80
+                && static_cast<unsigned char>(content[cursor + 2]) == 0xAF
+                && std::isdigit(static_cast<unsigned char>(content[cursor + 3])))
+            {
+                cursor += 3;
+                continue;
+            }
+            break;
         }
 
-        if (end == start)
+        if (digits.empty() || digits == "-")
         {
             return fallback;
         }
 
         try
         {
-            return std::stoi(content.substr(start, end - start));
+            return std::stoi(digits);
         }
         catch (...)
         {
@@ -393,26 +426,56 @@ namespace SaveJsonCodec
             start++;
         }
 
-        std::size_t end = start;
+        std::string digits;
+        std::size_t cursor = start;
 
-        if (end < content.size() && content[end] == '-')
+        if (cursor < content.size() && content[cursor] == '-')
         {
-            end++;
+            digits.push_back('-');
+            cursor++;
         }
 
-        while (end < content.size() && std::isdigit(static_cast<unsigned char>(content[end])))
+        while (cursor < content.size())
         {
-            end++;
+            const unsigned char ch = static_cast<unsigned char>(content[cursor]);
+            if (std::isdigit(ch))
+            {
+                digits.push_back(content[cursor]);
+                cursor++;
+                continue;
+            }
+            if (ch == ' ' && cursor + 1 < content.size()
+                && std::isdigit(static_cast<unsigned char>(content[cursor + 1])))
+            {
+                cursor++;
+                continue;
+            }
+            if (ch == 0xC2 && cursor + 2 < content.size()
+                && static_cast<unsigned char>(content[cursor + 1]) == 0xA0
+                && std::isdigit(static_cast<unsigned char>(content[cursor + 2])))
+            {
+                cursor += 2;
+                continue;
+            }
+            if (ch == 0xE2 && cursor + 3 < content.size()
+                && static_cast<unsigned char>(content[cursor + 1]) == 0x80
+                && static_cast<unsigned char>(content[cursor + 2]) == 0xAF
+                && std::isdigit(static_cast<unsigned char>(content[cursor + 3])))
+            {
+                cursor += 3;
+                continue;
+            }
+            break;
         }
 
-        if (end == start)
+        if (digits.empty() || digits == "-")
         {
             return fallback;
         }
 
         try
         {
-            return std::stoll(content.substr(start, end - start));
+            return std::stoll(digits);
         }
         catch (...)
         {

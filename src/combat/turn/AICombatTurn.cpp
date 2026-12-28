@@ -21,13 +21,15 @@ bool AICombatTurn::play(
     Entity& defender,
     Random& random,
     int potionHealAmount,
-    int potionDamageBonus
+    int potionDamageBonus,
+    bool allyControl
 )
 {
+    const std::string turnBanner = allyControl ? "TOUR ALLIÉ (DINOTOFU)" : "TOUR ADVERSAIRE";
     MessageScreen::show(
-        "TOUR ADVERSAIRE",
-        "combat.ai.turn.start",
-        {"Tour de " + ai.getName() + "."},
+        turnBanner,
+        allyControl ? "combat.ally_ai.turn.start" : "combat.ai.turn.start",
+        {"Tour de " + ai.getName() + (allyControl ? " (piloté par Dinotofu)." : ".")},
         false
     );
 
@@ -93,8 +95,8 @@ bool AICombatTurn::play(
     }
 
     MessageScreen::show(
-        "TOUR ADVERSAIRE",
-        "combat.ai.turn.skip",
+        turnBanner,
+        allyControl ? "combat.ally_ai.turn.skip" : "combat.ai.turn.skip",
         {ai.getName() + " hésite, fixe le vide, et passe son tour."},
         false
     );

@@ -7,10 +7,12 @@
 #include "core/Console.hpp"
 #include "core/Game.hpp"
 #include "core/UiLocalizationSystem.hpp"
+#include "economy/Money.hpp"
 #include "interface/TerminalColorizer.hpp"
 #include "interface/TerminalInterface.hpp"
 
 #include <QEvent>
+#include <QFontMetrics>
 #include <QFrame>
 #include <QGridLayout>
 #include <QHBoxLayout>
@@ -20,6 +22,7 @@
 #include <QMetaObject>
 #include <QProgressBar>
 #include <QPushButton>
+#include <QRegularExpression>
 #include <QResizeEvent>
 #include <QScrollArea>
 #include <QScrollBar>
@@ -61,6 +64,443 @@ namespace
             ? TerminalColorizer::colorizeForced(translated, ctx)
             : translated;
         return AnsiRichText::toHtml(colored);
+    }
+
+    struct ParsedOptionDisplay
+    {
+        QString title;
+        QString shortStatus;
+        QStringList extraSegments;
+    };
+
+    QString normalizeCompactStatusToken(const QString& rawStatus)
+    {
+        const QString trimmed = rawStatus.trimmed();
+        if (trimmed.isEmpty())
+        {
+            return {};
+        }
+
+        const QString lower = trimmed.toLower();
+        if (lower == "disponible" || lower == "jouable" || lower == "accessible" || lower == "normal")
+        {
+            return {};
+        }
+        if (lower.contains("épuisé") || lower.contains("epuise") || lower.contains("rupture"))
+        {
+            return "Épuisé";
+        }
+        if (lower.contains("prête") || lower.contains("prete") || lower.contains("prêt à") || lower.contains("pret a"))
+        {
+            return "Prête";
+        }
+        if (lower.contains("proposé") || lower.contains("propose"))
+        {
+            return "Proposée";
+        }
+        if (lower.contains("même lieu") || lower.contains("meme lieu") || lower.contains("sur place"))
+        {
+            return "Même lieu";
+        }
+        if (lower.contains("à continuer") || lower.contains("a continuer"))
+        {
+            return "À continuer";
+        }
+        if (lower.contains("terminé") || lower.contains("termine") || lower.contains("rendu") || lower.contains("accompli"))
+        {
+            return "Terminée";
+        }
+        if (lower.contains("en cours") || lower == "active" || lower == "actif")
+        {
+            return "En cours";
+        }
+        if (lower.contains("équipé") || lower.contains("equipe"))
+        {
+            return "Équipé";
+        }
+        if (lower.contains("déstockage") || lower.contains("destockage") || lower.contains("promo") || lower.contains("réduction") || lower.contains("reduction"))
+        {
+            return "Promo";
+        }
+        if (lower.contains("troc"))
+        {
+            return "Troc";
+        }
+        if (lower.contains("gratuit"))
+        {
+            return "Gratuit";
+        }
+        if (lower.contains("épinglé") || lower.contains("epingle"))
+        {
+            return "Épinglé";
+        }
+        if (lower.contains("favori"))
+        {
+            return "Favori";
+        }
+        if (lower.contains("recommand") || lower.contains("conseill"))
+        {
+            return "Conseillé";
+        }
+        if (lower.contains("verrouill") || lower.contains("bloqué") || lower.contains("bloque") || lower.contains("indisponible"))
+        {
+            return "Verrouillé";
+        }
+        if (lower.contains("argent insuffisant") || lower.contains("fonds insuffisant"))
+        {
+            return "Trop cher";
+        }
+
+        // Ignore les champs descriptifs ("Catégorie : ...", "Prix : ...", etc.) qui ne sont pas un statut.
+        static const QStringList ignoredPrefixes = {
+            "catégorie", "categorie", "prix", "stock", "type", "niveau", "niv.",
+            "dégâts", "degats", "défense", "defense", "durabilité", "durabilite",
+            "poids", "qualité", "qualite", "portée", "portee", "client", "lieu", "rang"
+        };
+        for (const QString& pref : ignoredPrefixes)
+        {
+            if (lower.startsWith(pref))
+            {
+                return {};
+            }
+        }
+
+        // Si le statut est déjà court et explicite, on le conserve tel quel (avant un éventuel séparateur).
+        QString candidate = trimmed;
+        const int dashPos = candidate.indexOf(" - ");
+        if (dashPos > 0) candidate = candidate.left(dashPos).trimmed();
+        const int pipePos = candidate.indexOf(" | ");
+        if (pipePos > 0) candidate = candidate.left(pipePos).trimmed();
+        if (candidate.contains(" : "))
+        {
+            return {};
+        }
+
+        if (!candidate.isEmpty() && candidate.size() <= 18)
+        {
+            const QString candLower = candidate.toLower();
+            if (candLower != "disponible" && candLower != "jouable" && candLower != "accessible")
+            {
+                return candidate;
+            }
+        }
+        return {};
+    }
+
+    QString formatCompactCopperDelta(long long copper)
+    {
+        if (copper <= 0) return "0 PC";
+        QStringList parts;
+        long long rem = copper;
+        const long long pp = rem / Money::COPPER_PER_PLATINUM; rem %= Money::COPPER_PER_PLATINUM;
+        const long long po = rem / Money::COPPER_PER_GOLD; rem %= Money::COPPER_PER_GOLD;
+        const long long peUnit = static_cast<long long>(Money::COPPER_PER_IRON) * Money::IRON_PER_ELECTRUM;
+        const long long pe = rem / peUnit; rem %= peUnit;
+        const long long pf = rem / Money::COPPER_PER_IRON; rem %= Money::COPPER_PER_IRON;
+        const long long pc = rem;
+        if (pp > 0) parts << QString("%1 PP").arg(pp);
+        if (po > 0) parts << QString("%1 PO").arg(po);
+        if (pe > 0) parts << QString("%1 PE").arg(pe);
+        if (pf > 0) parts << QString("%1 PF").arg(pf);
+        if (pc > 0) parts << QString("%1 PC").arg(pc);
+        return parts.join(' ');
+    }
+
+    ParsedOptionDisplay parseOptionDisplay(const MenuOption& opt)
+    {
+        ParsedOptionDisplay parsed;
+        const QString cleanLabel = AnsiRichText::stripAnsi(UiLocalizationSystem::translate(opt.getLabel())).trimmed();
+
+        QStringList pipeParts;
+        for (const QString& part : cleanLabel.split('|'))
+        {
+            const QString trimmedPart = part.trimmed();
+            if (!trimmedPart.isEmpty())
+            {
+                pipeParts << trimmedPart;
+            }
+        }
+
+        if (opt.hasStructuredItemData() && !opt.getItemData().name.empty())
+        {
+            parsed.title = AnsiRichText::stripAnsi(UiLocalizationSystem::translate(opt.getItemData().name)).trimmed();
+            // S'il y avait des infos en plus dans le label Terminal après '|', on garde celles qui apportent un plus.
+            for (int i = 1; i < pipeParts.size(); ++i)
+            {
+                parsed.extraSegments << pipeParts[i];
+            }
+        }
+        else if (!pipeParts.isEmpty())
+        {
+            parsed.title = pipeParts[0];
+            for (int i = 1; i < pipeParts.size(); ++i)
+            {
+                parsed.extraSegments << pipeParts[i];
+            }
+        }
+        else
+        {
+            parsed.title = cleanLabel;
+        }
+
+        // Détection du statut court pour le bouton : "Titre (statut)"
+        if (!opt.isEnabled())
+        {
+            QString lockStatus;
+            if (opt.hasStructuredItemData())
+            {
+                lockStatus = normalizeCompactStatusToken(
+                    AnsiRichText::stripAnsi(UiLocalizationSystem::translate(opt.getItemData().status))
+                );
+            }
+            parsed.shortStatus = (lockStatus == "Épuisé") ? "Épuisé" : "Verrouillé";
+        }
+        else
+        {
+            if (opt.hasStructuredItemData() && !opt.getItemData().status.empty())
+            {
+                parsed.shortStatus = normalizeCompactStatusToken(
+                    AnsiRichText::stripAnsi(UiLocalizationSystem::translate(opt.getItemData().status))
+                );
+            }
+            if (parsed.shortStatus.isEmpty())
+            {
+                for (const QString& seg : parsed.extraSegments)
+                {
+                    const QString detected = normalizeCompactStatusToken(seg);
+                    if (!detected.isEmpty())
+                    {
+                        parsed.shortStatus = detected;
+                        break;
+                    }
+                }
+            }
+        }
+
+        // Évite les doublons du genre "Épée (Verrouillé) (Verrouillé)"
+        if (!parsed.shortStatus.isEmpty()
+            && parsed.title.toLower().contains("(" + parsed.shortStatus.toLower() + ")"))
+        {
+            parsed.shortStatus.clear();
+        }
+
+        return parsed;
+    }
+
+    bool parseCopperValueFromText(const QString& text, long long& outCopper)
+    {
+        if (text.trimmed().isEmpty())
+        {
+            return false;
+        }
+        static const QRegularExpression coinRe(
+            R"((\d+(?:[ \x{00A0}]\d{3})*)\s*(PP|PO|PE|PF|PC|platines?|ors?|électrums?|electrums?|fers?|cuivres?)\b)",
+            QRegularExpression::CaseInsensitiveOption
+        );
+        auto it = coinRe.globalMatch(text);
+        long long total = 0;
+        bool matchedAny = false;
+        while (it.hasNext())
+        {
+            const QRegularExpressionMatch m = it.next();
+            QString digits = m.captured(1);
+            digits.remove(' ');
+            digits.remove(QChar(0x00A0));
+            bool ok = false;
+            const long long value = digits.toLongLong(&ok);
+            if (!ok) continue;
+
+            const QString unit = m.captured(2).toLower();
+            long long multiplier = 1;
+            if (unit == "pp" || unit.startsWith("platine"))
+            {
+                multiplier = Money::COPPER_PER_PLATINUM;
+            }
+            else if (unit == "po" || unit == "or" || unit == "ors")
+            {
+                multiplier = Money::COPPER_PER_GOLD;
+            }
+            else if (unit == "pe" || unit.startsWith("électrum") || unit.startsWith("electrum"))
+            {
+                multiplier = static_cast<long long>(Money::COPPER_PER_IRON) * Money::IRON_PER_ELECTRUM;
+            }
+            else if (unit == "pf" || unit.startsWith("fer"))
+            {
+                multiplier = Money::COPPER_PER_IRON;
+            }
+            else
+            {
+                multiplier = 1;
+            }
+            total += value * multiplier;
+            matchedAny = true;
+        }
+        if (matchedAny)
+        {
+            outCopper = total;
+        }
+        return matchedAny;
+    }
+
+    bool extractOptionPriceCopper(const MenuOption& opt, long long& outCopper)
+    {
+        if (opt.hasStructuredItemData() && !opt.getItemData().price.empty())
+        {
+            if (parseCopperValueFromText(QString::fromStdString(opt.getItemData().price), outCopper))
+            {
+                return true;
+            }
+        }
+        const ParsedOptionDisplay parsed = parseOptionDisplay(opt);
+        for (const QString& seg : parsed.extraSegments)
+        {
+            if (parseCopperValueFromText(seg, outCopper))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    QString buildOptionDetailsBodyHtml(const MenuOption& option)
+    {
+        QString html;
+        const ParsedOptionDisplay parsed = parseOptionDisplay(option);
+
+        if (option.hasStructuredItemData())
+        {
+            const MenuOptionItemData& d = option.getItemData();
+            auto addField = [&](const QString& label, const std::string& val, const QString& color = "#f0e6d2")
+            {
+                if (val.empty()) return;
+                html += QString("<div style='margin-bottom:5px;'><span style='color:#9fb2c9;font-weight:700;'>%1 :</span> "
+                                "<span style='color:%2;'>%3</span></div>")
+                    .arg(label)
+                    .arg(color)
+                    .arg(QString::fromStdString(UiLocalizationSystem::translate(val)).toHtmlEscaped());
+            };
+            addField("Section", d.section, "#6ef2ff");
+            addField("Statut", d.status, d.important ? "#ffae42" : "#5ef286");
+            addField("Prix", d.price, "#ffe36e");
+            addField("Stock", d.stock, "#d6deea");
+            addField("Quantité", d.quantity, "#d6deea");
+            addField("Max achetable", d.maxQuantity, "#d6deea");
+            addField("Récompense", d.reward, "#ffe36e");
+            addField("Progression", d.progress, "#7ab4ff");
+            addField("Propriétaire", d.owner, "#d6deea");
+            addField("Détails", d.detail, "#f0e6d2");
+        }
+
+        if (!parsed.extraSegments.isEmpty())
+        {
+            QStringList usefulExtras;
+            const QString existingLower = html.toLower();
+            for (const QString& seg : parsed.extraSegments)
+            {
+                if (!existingLower.contains(seg.toLower().toHtmlEscaped()))
+                {
+                    usefulExtras << seg;
+                }
+            }
+            if (!usefulExtras.isEmpty())
+            {
+                html += "<div style='margin-top:6px;margin-bottom:4px;'>";
+                for (const QString& seg : usefulExtras)
+                {
+                    html += QString("<div style='color:#d6deea;margin-bottom:3px;'>• %1</div>")
+                        .arg(seg.toHtmlEscaped());
+                }
+                html += "</div>";
+            }
+        }
+
+        if (!option.getHint().empty())
+        {
+            html += "<div style='margin-top:7px;color:#c8d2e0;'>"
+                + colorizedToHtml(option.getHint(), TerminalColorContext::General)
+                + "</div>";
+        }
+
+        if (!option.isEnabled())
+        {
+            html += "<div style='margin-top:8px;color:#ff6b7d;font-weight:700;'>Option actuellement verrouillée.</div>";
+        }
+
+        if (html.isEmpty())
+        {
+            html = "<div style='color:#9fb2c9;'>Aucun détail supplémentaire pour cette option.</div>";
+        }
+
+        return html;
+    }
+
+    QString buildComparisonDiffHtml(const MenuOption& refOpt, const MenuOption& curOpt)
+    {
+        QStringList diffLines;
+
+        long long refPrice = 0;
+        long long curPrice = 0;
+        if (extractOptionPriceCopper(refOpt, refPrice) && extractOptionPriceCopper(curOpt, curPrice))
+        {
+            const long long delta = curPrice - refPrice;
+            if (delta == 0)
+            {
+                diffLines << "<span style='color:#d6deea;'><b>Prix :</b> identique</span>";
+            }
+            else if (delta < 0)
+            {
+                const QString diffText = formatCompactCopperDelta(-delta);
+                diffLines << QString("<span style='color:#5ef286;'><b>Prix :</b> B moins cher de %1</span>").arg(diffText.toHtmlEscaped());
+            }
+            else
+            {
+                const QString diffText = formatCompactCopperDelta(delta);
+                diffLines << QString("<span style='color:#ffae42;'><b>Prix :</b> B plus cher de %1</span>").arg(diffText.toHtmlEscaped());
+            }
+        }
+
+        if (refOpt.hasStructuredItemData() && curOpt.hasStructuredItemData())
+        {
+            const MenuOptionItemData& a = refOpt.getItemData();
+            const MenuOptionItemData& b = curOpt.getItemData();
+
+            long long refRewardCopper = 0;
+            long long curRewardCopper = 0;
+            if (!a.reward.empty() && !b.reward.empty()
+                && parseCopperValueFromText(QString::fromStdString(a.reward), refRewardCopper)
+                && parseCopperValueFromText(QString::fromStdString(b.reward), curRewardCopper))
+            {
+                const long long delta = curRewardCopper - refRewardCopper;
+                if (delta > 0)
+                {
+                    diffLines << QString("<span style='color:#5ef286;'><b>Gain :</b> B rapporte +%1</span>")
+                        .arg(formatCompactCopperDelta(delta).toHtmlEscaped());
+                }
+                else if (delta < 0)
+                {
+                    diffLines << QString("<span style='color:#ffae42;'><b>Gain :</b> A rapporte +%1</span>")
+                        .arg(formatCompactCopperDelta(-delta).toHtmlEscaped());
+                }
+            }
+
+            if (a.progress != b.progress && (!a.progress.empty() || !b.progress.empty()))
+            {
+                const QString prA = a.progress.empty() ? "—" : QString::fromStdString(a.progress);
+                const QString prB = b.progress.empty() ? "—" : QString::fromStdString(b.progress);
+                diffLines << QString("<span style='color:#7ab4ff;'><b>Avancement :</b> A (%1) vs B (%2)</span>")
+                    .arg(prA.toHtmlEscaped(), prB.toHtmlEscaped());
+            }
+        }
+
+        if (diffLines.isEmpty())
+        {
+            return {};
+        }
+
+        return "<table width='100%' cellspacing='0' cellpadding='6' style='background-color:#152b47;border:1px solid #3c6ea0;margin-bottom:8px;font-size:12px;'><tr><td>"
+               "<span style='color:#ffe36e;font-weight:700;'>COMPARAISON RAPIDE (A vs B)</span><br/>"
+               + diffLines.join("<br/>")
+               + "</td></tr></table>";
     }
 }
 
@@ -171,14 +611,35 @@ GameSessionScreen::GameSessionScreen(
     detailLayout->setSpacing(8);
 
     detailTitleLabel = new QLabel("INSPECTION", detailPanel);
-    detailTitleLabel->setStyleSheet("color: #ffe36e; font-size: 16px; font-weight: bold;");
+    detailTitleLabel->setStyleSheet("color: #ffe36e; font-size: 15px; font-weight: bold;");
     detailTitleLabel->setWordWrap(true);
+
+    compareBar = new QWidget(detailPanel);
+    auto* compareBarLayout = new QHBoxLayout(compareBar);
+    compareBarLayout->setContentsMargins(0, 0, 0, 0);
+    compareBarLayout->setSpacing(6);
+
+    comparePinButton = new QPushButton("Épingler pour comparer [C]", compareBar);
+    comparePinButton->setObjectName("comparePinButton");
+    comparePinButton->setFocusPolicy(Qt::NoFocus);
+    comparePinButton->setToolTip("Épingle l'élément inspecté (objet, arme, potion, quête...) pour le comparer en naviguant sur les autres.");
+
+    compareClearButton = new QPushButton("Fermer [X]", compareBar);
+    compareClearButton->setObjectName("compareClearButton");
+    compareClearButton->setFocusPolicy(Qt::NoFocus);
+    compareClearButton->setToolTip("Quitter le mode comparaison (raccourci X ou Échap).");
+    compareClearButton->setVisible(false);
+
+    compareBarLayout->addWidget(comparePinButton, 1);
+    compareBarLayout->addWidget(compareClearButton, 0);
+    compareBar->setVisible(false);
 
     detailContentView = new QTextBrowser(detailPanel);
     detailContentView->setObjectName("richLogView");
     detailContentView->setStyleSheet("border: none; background: transparent; padding: 0px;");
 
     detailLayout->addWidget(detailTitleLabel);
+    detailLayout->addWidget(compareBar);
     detailLayout->addWidget(detailContentView, 1);
 
     middleSplit->addWidget(logView, 3);
@@ -306,6 +767,16 @@ GameSessionScreen::GameSessionScreen(
     connect(continueButton, &QPushButton::clicked, this, [this]()
     {
         submitContinue();
+    });
+
+    connect(comparePinButton, &QPushButton::clicked, this, [this]()
+    {
+        toggleComparePinForCurrentOption();
+    });
+
+    connect(compareClearButton, &QPushButton::clicked, this, [this]()
+    {
+        clearComparePin();
     });
 
     auto submitInputLambda = [this]()
@@ -693,6 +1164,14 @@ void GameSessionScreen::renderMenuScreenOnUi(
     currentAllowDisabled = allowDisabled;
     currentPage = 0;
 
+    // Conserve l'objet/quête épinglé en comparaison tant qu'on reste sur le même écran
+    // (ex: changement de page dans une boutique ou le journal de quêtes), et le nettoie ailleurs.
+    const std::string newCompareContext = screen.getScreenId() + "|" + screen.getTitle();
+    if (!interactiveChoice || (hasComparePinned && newCompareContext != compareScreenContextKey))
+    {
+        clearComparePin();
+    }
+
     const bool combatScreen = combatThemeActive || Console::isActiveCombatLocked() || isCombatScreenId(screen.getScreenId());
     applyCombatVisualTheme(combatScreen);
 
@@ -801,6 +1280,7 @@ void GameSessionScreen::rebuildOptionButtons()
     activeOptionButtons.clear();
     activeButtonOptions.clear();
     selectedButtonIndex = -1;
+    inspectedButtonIndex = -1;
     while (QLayoutItem* item = optionsGrid->takeAt(0))
     {
         if (QWidget* w = item->widget())
@@ -843,7 +1323,8 @@ void GameSessionScreen::rebuildOptionButtons()
             engineNextPageAvailable = true;
             continue;
         }
-        if (opt.hasStructuredItemData() || !opt.getHint().empty())
+        const ParsedOptionDisplay previewParsed = parseOptionDisplay(opt);
+        if (opt.hasStructuredItemData() || !opt.getHint().empty() || !previewParsed.extraSegments.isEmpty())
         {
             hasAnyDetail = true;
         }
@@ -907,26 +1388,31 @@ void GameSessionScreen::rebuildOptionButtons()
 
     auto addOptionButton = [&](const MenuOption& opt, int displayHotkey, bool isPinned)
     {
-        const QString cleanLabel = AnsiRichText::stripAnsi(UiLocalizationSystem::translate(opt.getLabel()));
-        QString btnText;
+        const ParsedOptionDisplay parsed = parseOptionDisplay(opt);
+        const bool isCompareRef = hasComparePinned && isSameOptionForCompare(opt, comparePinnedOption);
+
+        QString prefix;
         if (displayHotkey >= 1 && displayHotkey <= 9 && !isPinned)
         {
-            btnText = QString("[%1]  %2").arg(displayHotkey).arg(cleanLabel);
+            prefix = QString("[%1]  ").arg(displayHotkey);
         }
         else
         {
-            btnText = QString("[%1]  %2").arg(opt.getNumber()).arg(cleanLabel);
+            prefix = QString("[%1]  ").arg(opt.getNumber());
         }
-        if (!opt.isEnabled())
+        if (isCompareRef)
         {
-            btnText += "  [Verrouillé]";
-        }
-        else if (opt.hasStructuredItemData() && !opt.getItemData().price.empty())
-        {
-            btnText += QString("  •  %1").arg(QString::fromStdString(opt.getItemData().price));
+            prefix = "★ " + prefix;
         }
 
-        auto* btn = new QPushButton(btnText, optionsContainer);
+        // Bouton épuré : uniquement Titre + (statut court). Prix et infos détaillées dans le panneau d'inspection !
+        QString fullBtnText = prefix + parsed.title;
+        if (!parsed.shortStatus.isEmpty())
+        {
+            fullBtnText += QString(" (%1)").arg(parsed.shortStatus);
+        }
+
+        auto* btn = new QPushButton(optionsContainer);
         if (!opt.isEnabled())
         {
             btn->setObjectName("lockedOptionButton");
@@ -947,10 +1433,24 @@ void GameSessionScreen::rebuildOptionButtons()
 
         const int listIndex = static_cast<int>(activeOptionButtons.size());
         btn->setFocusPolicy(Qt::NoFocus);
+        btn->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
         btn->setProperty("optionNumber", opt.getNumber());
         btn->setProperty("isPinnedOption", isPinned);
         btn->setProperty("optionListIndex", listIndex);
         btn->setProperty("keyboardSelected", false);
+        btn->setProperty("comparePinned", isCompareRef);
+        btn->setProperty("fullButtonText", fullBtnText);
+
+        QString tooltipText = parsed.title;
+        if (!parsed.shortStatus.isEmpty())
+        {
+            tooltipText += " (" + parsed.shortStatus + ")";
+        }
+        if (!parsed.extraSegments.isEmpty())
+        {
+            tooltipText += "\n" + parsed.extraSegments.join(" | ");
+        }
+        btn->setToolTip(tooltipText);
         btn->installEventFilter(this);
 
         const int chosenNumber = opt.getNumber();
@@ -987,9 +1487,11 @@ void GameSessionScreen::rebuildOptionButtons()
         addOptionButton(pinned, pinned.getNumber(), true);
     }
 
+    refreshOptionButtonElisions();
+
     const int totalRows = (col == 0) ? row : (row + 1);
-    const int desiredHeight = std::max(44, totalRows * 38 + 10);
-    const int maxAllowedHeight = std::max(140, std::min(320, (height() > 0 ? height() : 720) * 42 / 100));
+    const int desiredHeight = std::max(54, totalRows * 48 + 16);
+    const int maxAllowedHeight = std::max(160, std::min(360, (height() > 0 ? height() : 720) * 46 / 100));
     optionsScroll->setFixedHeight(std::min(desiredHeight, maxAllowedHeight));
     optionsScroll->setVisible(true);
 
@@ -1012,7 +1514,10 @@ void GameSessionScreen::rebuildOptionButtons()
         paginationBar->setVisible(false);
     }
 
-    detailPanel->setVisible(hasAnyDetail);
+    // Active le panneau d'inspection dès qu'il y a des détails ou au moins 2 choix comparables.
+    const bool canCompareHere = (regularOptions.size() >= 2) || hasComparePinned;
+    compareBar->setVisible(canCompareHere);
+    detailPanel->setVisible(hasAnyDetail || hasComparePinned);
     if (!activeOptionButtons.empty())
     {
         setSelectedOptionIndex(0);
@@ -1021,11 +1526,127 @@ void GameSessionScreen::rebuildOptionButtons()
     setFocus();
 }
 
+void GameSessionScreen::refreshOptionButtonElisions()
+{
+    if (activeOptionButtons.empty())
+    {
+        return;
+    }
+    const int cols = std::max(1, lastColumnCount);
+    const int viewportWidth = (optionsScroll != nullptr && optionsScroll->viewport() != nullptr && optionsScroll->viewport()->width() > 100)
+        ? optionsScroll->viewport()->width()
+        : std::max(420, (width() > 0 ? width() : 1200) - 90);
+    const int spacing = (optionsGrid != nullptr) ? optionsGrid->horizontalSpacing() : 6;
+    const int perButtonWidth = std::max(140, (viewportWidth - spacing * (cols - 1) - 18) / cols);
+    const int textBudget = std::max(96, perButtonWidth - 28);
+
+    for (QPushButton* btn : activeOptionButtons)
+    {
+        if (btn == nullptr) continue;
+        const QString fullText = btn->property("fullButtonText").toString();
+        const QFontMetrics fm(btn->font());
+        QString elided = fm.elidedText(fullText, Qt::ElideRight, textBudget);
+        // Échappe '&' après élision pour que Qt n'en fasse pas un raccourci mnémonique.
+        elided.replace('&', "&&");
+        btn->setText(elided);
+    }
+}
+
+bool GameSessionScreen::isSameOptionForCompare(const MenuOption& a, const MenuOption& b) const
+{
+    if (!a.getActionId().empty() && !b.getActionId().empty())
+    {
+        return a.getActionId() == b.getActionId() && a.getNumber() == b.getNumber();
+    }
+    return a.getNumber() == b.getNumber() && a.getLabel() == b.getLabel();
+}
+
+void GameSessionScreen::refreshComparePinnedButtonStyles()
+{
+    for (std::size_t i = 0; i < activeOptionButtons.size() && i < activeButtonOptions.size(); ++i)
+    {
+        QPushButton* btn = activeOptionButtons[i];
+        if (btn == nullptr) continue;
+        const bool isRef = hasComparePinned && isSameOptionForCompare(activeButtonOptions[i], comparePinnedOption);
+        btn->setProperty("comparePinned", isRef);
+        QString fullText = btn->property("fullButtonText").toString();
+        if (isRef && !fullText.startsWith("★ "))
+        {
+            fullText = "★ " + fullText;
+            btn->setProperty("fullButtonText", fullText);
+        }
+        else if (!isRef && fullText.startsWith("★ "))
+        {
+            fullText = fullText.mid(2);
+            btn->setProperty("fullButtonText", fullText);
+        }
+        btn->style()->unpolish(btn);
+        btn->style()->polish(btn);
+    }
+    refreshOptionButtonElisions();
+}
+
+void GameSessionScreen::toggleComparePinForCurrentOption()
+{
+    const int targetIdx = (inspectedButtonIndex >= 0 && inspectedButtonIndex < static_cast<int>(activeButtonOptions.size()))
+        ? inspectedButtonIndex
+        : selectedButtonIndex;
+    if (targetIdx < 0 || targetIdx >= static_cast<int>(activeButtonOptions.size()))
+    {
+        return;
+    }
+
+    const MenuOption& chosen = activeButtonOptions[static_cast<std::size_t>(targetIdx)];
+    if (hasComparePinned && isSameOptionForCompare(chosen, comparePinnedOption))
+    {
+        clearComparePin();
+        return;
+    }
+
+    hasComparePinned = true;
+    comparePinnedOption = chosen;
+    compareScreenContextKey = currentScreen.getScreenId() + "|" + currentScreen.getTitle();
+    detailPanel->setMinimumWidth(460);
+    detailPanel->setMaximumWidth(620);
+    detailPanel->setVisible(true);
+    compareClearButton->setVisible(true);
+    refreshComparePinnedButtonStyles();
+    updateDetailPanelForOption(&chosen);
+}
+
+void GameSessionScreen::clearComparePin()
+{
+    const bool wasPinned = hasComparePinned;
+    hasComparePinned = false;
+    compareScreenContextKey.clear();
+    if (detailPanel != nullptr)
+    {
+        detailPanel->setMinimumWidth(280);
+        detailPanel->setMaximumWidth(380);
+    }
+    if (compareClearButton != nullptr)
+    {
+        compareClearButton->setVisible(false);
+    }
+    if (wasPinned)
+    {
+        refreshComparePinnedButtonStyles();
+        const int idx = (inspectedButtonIndex >= 0 && inspectedButtonIndex < static_cast<int>(activeButtonOptions.size()))
+            ? inspectedButtonIndex
+            : selectedButtonIndex;
+        if (idx >= 0 && idx < static_cast<int>(activeButtonOptions.size()))
+        {
+            updateDetailPanelForOption(&activeButtonOptions[static_cast<std::size_t>(idx)]);
+        }
+    }
+}
+
 void GameSessionScreen::setSelectedOptionIndex(int index)
 {
     if (activeOptionButtons.empty())
     {
         selectedButtonIndex = -1;
+        inspectedButtonIndex = -1;
         return;
     }
 
@@ -1034,6 +1655,7 @@ void GameSessionScreen::setSelectedOptionIndex(int index)
 
     if (wrapped == selectedButtonIndex)
     {
+        inspectedButtonIndex = wrapped;
         if (selectedButtonIndex >= 0 && selectedButtonIndex < static_cast<int>(activeButtonOptions.size()))
         {
             updateDetailPanelForOption(&activeButtonOptions[static_cast<std::size_t>(selectedButtonIndex)]);
@@ -1050,6 +1672,7 @@ void GameSessionScreen::setSelectedOptionIndex(int index)
     }
 
     selectedButtonIndex = wrapped;
+    inspectedButtonIndex = wrapped;
     QPushButton* nextBtn = activeOptionButtons[static_cast<std::size_t>(selectedButtonIndex)];
     nextBtn->setProperty("keyboardSelected", true);
     nextBtn->style()->unpolish(nextBtn);
@@ -1080,9 +1703,10 @@ void GameSessionScreen::resizeEvent(QResizeEvent* event)
         else if (optionsGrid != nullptr)
         {
             const int totalRows = std::max(1, optionsGrid->rowCount());
-            const int desiredHeight = std::max(44, totalRows * 38 + 10);
-            const int maxAllowedHeight = std::max(140, std::min(320, (height() > 0 ? height() : 720) * 42 / 100));
+            const int desiredHeight = std::max(54, totalRows * 48 + 16);
+            const int maxAllowedHeight = std::max(160, std::min(360, (height() > 0 ? height() : 720) * 46 / 100));
             optionsScroll->setFixedHeight(std::min(desiredHeight, maxAllowedHeight));
+            refreshOptionButtonElisions();
         }
     }
 }
@@ -1096,44 +1720,66 @@ void GameSessionScreen::updateDetailPanelForOption(const MenuOption* option)
         return;
     }
 
-    const QString title = AnsiRichText::stripAnsi(UiLocalizationSystem::translate(option->getLabel()));
-    detailTitleLabel->setText(title);
+    const ParsedOptionDisplay curParsed = parseOptionDisplay(*option);
+
+    if (!hasComparePinned)
+    {
+        detailTitleLabel->setText(curParsed.title);
+        if (comparePinButton != nullptr)
+        {
+            comparePinButton->setText("Épingler pour comparer [C]");
+        }
+        detailContentView->setHtml(buildOptionDetailsBodyHtml(*option));
+        return;
+    }
+
+    // Mode comparaison actif : affiche la référence épinglée (A) et l'élément actuellement survolé/sélectionné (B).
+    const ParsedOptionDisplay refParsed = parseOptionDisplay(comparePinnedOption);
+    const bool sameAsRef = isSameOptionForCompare(*option, comparePinnedOption);
+
+    detailTitleLabel->setText("COMPARAISON  A  vs  B");
+    if (comparePinButton != nullptr)
+    {
+        comparePinButton->setText(sameAsRef ? "Retirer la réf. [C]" : "Remplacer réf. A [C]");
+    }
 
     QString html;
-    if (option->hasStructuredItemData())
+    if (!sameAsRef)
     {
-        const MenuOptionItemData& d = option->getItemData();
-        auto addField = [&](const QString& label, const std::string& val, const QString& color = "#f0e6d2")
-        {
-            if (val.empty()) return;
-            html += QString("<div style='margin-bottom:6px;'><span style='color:#9fb2c9;font-weight:700;'>%1 :</span> "
-                            "<span style='color:%2;'>%3</span></div>")
-                .arg(label)
-                .arg(color)
-                .arg(QString::fromStdString(UiLocalizationSystem::translate(val)).toHtmlEscaped());
-        };
-        addField("Section", d.section, "#6ef2ff");
-        addField("Statut", d.status, d.important ? "#ffae42" : "#5ef286");
-        addField("Prix", d.price, "#ffe36e");
-        addField("Stock", d.stock, "#d6deea");
-        addField("Quantité", d.quantity, "#d6deea");
-        addField("Récompense", d.reward, "#ffe36e");
-        addField("Progression", d.progress, "#7ab4ff");
-        addField("Propriétaire", d.owner, "#d6deea");
-        addField("Détails", d.detail, "#f0e6d2");
+        html += buildComparisonDiffHtml(comparePinnedOption, *option);
     }
 
-    if (!option->getHint().empty())
+    const QString cardA =
+        "<table width='100%' cellspacing='0' cellpadding='6' style='background-color:#0f2b44;border:1px solid #59d5ff;font-size:12px;'><tr><td>"
+        "<span style='color:#6ef2ff;font-size:11px;font-weight:700;'>★ RÉFÉRENCE (A)</span><br/>"
+        "<span style='color:#ffffff;font-size:13px;font-weight:700;'>" + refParsed.title.toHtmlEscaped() + "</span>"
+        "<div style='margin-top:5px;'>" + buildOptionDetailsBodyHtml(comparePinnedOption) + "</div>"
+        "</td></tr></table>";
+
+    QString cardB;
+    if (sameAsRef)
     {
-        html += "<div style='margin-top:8px;color:#c8d2e0;'>"
-            + colorizedToHtml(option->getHint(), TerminalColorContext::General)
-            + "</div>";
+        cardB =
+            "<table width='100%' cellspacing='0' cellpadding='6' style='background-color:#142238;border:1px solid #4e6c90;font-size:12px;'><tr><td style='color:#b8cbe0;'>"
+            "<b>Sélection (B)</b><br/><br/>"
+            "Survole ou navigue avec les flèches sur un autre objet, arme, potion ou quête (même sur une autre page) pour comparer côte à côte."
+            "</td></tr></table>";
+    }
+    else
+    {
+        cardB =
+            "<table width='100%' cellspacing='0' cellpadding='6' style='background-color:#2b2210;border:1px solid #f4c44c;font-size:12px;'><tr><td>"
+            "<span style='color:#ffe36e;font-size:11px;font-weight:700;'>SÉLECTION (B)</span><br/>"
+            "<span style='color:#ffffff;font-size:13px;font-weight:700;'>" + curParsed.title.toHtmlEscaped() + "</span>"
+            "<div style='margin-top:5px;'>" + buildOptionDetailsBodyHtml(*option) + "</div>"
+            "</td></tr></table>";
     }
 
-    if (!option->isEnabled())
-    {
-        html += "<div style='margin-top:10px;color:#ff6b7d;font-weight:700;'>Option actuellement verrouillée.</div>";
-    }
+    // Affichage côte à côte A (gauche) / B (droite) pour comparer d'un seul coup d'œil sans scroller !
+    html += "<table width='100%' cellspacing='4' cellpadding='0'><tr>"
+            "<td width='50%' valign='top'>" + cardA + "</td>"
+            "<td width='50%' valign='top'>" + cardB + "</td>"
+            "</tr></table>";
 
     detailContentView->setHtml(html);
 }
@@ -1200,6 +1846,7 @@ bool GameSessionScreen::eventFilter(QObject* watched, QEvent* event)
             const int listIdx = btn->property("optionListIndex").toInt();
             if (listIdx >= 0 && listIdx < static_cast<int>(activeButtonOptions.size()))
             {
+                inspectedButtonIndex = listIdx;
                 updateDetailPanelForOption(&activeButtonOptions[static_cast<std::size_t>(listIdx)]);
             }
         }
@@ -1251,6 +1898,18 @@ void GameSessionScreen::keyPressEvent(QKeyEvent* event)
                 return;
             }
         }
+        if (event->key() == Qt::Key_C && compareBar != nullptr && compareBar->isVisible())
+        {
+            toggleComparePinForCurrentOption();
+            event->accept();
+            return;
+        }
+        if (event->key() == Qt::Key_X && hasComparePinned)
+        {
+            clearComparePin();
+            event->accept();
+            return;
+        }
         if (event->key() == Qt::Key_M && !combatThemeActive && !Console::isActiveCombatLocked())
         {
             if (quickMenuOptionAvailable)
@@ -1279,6 +1938,12 @@ void GameSessionScreen::keyPressEvent(QKeyEvent* event)
                     return;
                 }
             }
+        }
+        else if (event->key() == Qt::Key_Escape && hasComparePinned)
+        {
+            clearComparePin();
+            event->accept();
+            return;
         }
         else if (event->key() == Qt::Key_0 || event->key() == Qt::Key_Escape)
         {

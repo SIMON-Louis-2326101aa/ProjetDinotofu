@@ -64,6 +64,7 @@ std::string VersionInfo::currentDateText()
 #endif
 
     std::ostringstream output;
+    output.imbue(std::locale::classic());
     output << std::setfill('0')
            << std::setw(2) << localTime.tm_mday << "/"
            << std::setw(2) << (localTime.tm_mon + 1) << "/"
@@ -83,6 +84,7 @@ std::string VersionInfo::currentDateTimeText()
 #endif
 
     std::ostringstream output;
+    output.imbue(std::locale::classic());
     output << std::setfill('0')
            << std::setw(2) << localTime.tm_mday << "/"
            << std::setw(2) << (localTime.tm_mon + 1) << "/"

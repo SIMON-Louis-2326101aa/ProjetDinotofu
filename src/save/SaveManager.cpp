@@ -109,6 +109,7 @@ namespace
         );
         summary.level = extractIntValue(content, "level", 1);
         summary.clone = extractBoolValue(content, "clone", false);
+        summary.altered = extractBoolValue(content, "altered", false);
         summary.gameVersion = extractStringValue(content, "gameVersion", "inconnue");
         summary.createdAt = extractStringValue(content, "createdAt", "Inconnue");
         summary.realPlayTimeSeconds = extractLongLongValue(content, "realPlayTimeSeconds", 0);
@@ -221,6 +222,7 @@ bool SaveManager::saveAccountSnapshot(
     createBackupIfSaveExists(savePath);
 
     std::ofstream file(savePath);
+    file.imbue(std::locale::classic());
 
     if (!file.is_open())
     {
@@ -633,6 +635,7 @@ bool SaveManager::savePlayerSnapshot(
     createBackupIfSaveExists(savePath);
 
     std::ofstream file(savePath);
+    file.imbue(std::locale::classic());
 
     if (!file.is_open())
     {

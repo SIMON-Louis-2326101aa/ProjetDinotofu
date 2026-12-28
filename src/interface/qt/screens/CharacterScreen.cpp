@@ -84,6 +84,7 @@ CharacterScreen::CharacterScreen(const std::string& accountName, QWidget* parent
     auto* scrollArea = new QScrollArea(card);
     scrollArea->setWidgetResizable(true);
     scrollArea->setFrameShape(QFrame::NoFrame);
+    scrollArea->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
 
     auto* listContainer = new QWidget(scrollArea);
     listLayout = new QVBoxLayout(listContainer);
@@ -207,6 +208,16 @@ void CharacterScreen::rebuildCharacterList(const QString& filterText)
 
         infoCol->addWidget(nameLabel);
         infoCol->addWidget(metaLabel);
+
+        if (summary.altered)
+        {
+            auto* alteredBadge = new QLabel(
+                "[ALTÉRÉ] Codes de triche activés — hors palmarès / trophées de compte",
+                charCard
+            );
+            alteredBadge->setStyleSheet("color: #ff9f43; font-size: 12px; font-weight: bold;");
+            infoCol->addWidget(alteredBadge);
+        }
 
         if (summary.tournamentCharacter)
         {

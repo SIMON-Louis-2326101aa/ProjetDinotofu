@@ -820,6 +820,12 @@ void AIPvpMode::runWithOpponent(
         if (player1.isDead())
         {
             player1.reviveWithHealthPercentage(35);
+            // Anti-exploit : perdre en PvP IA ne doit jamais soigner au-dessus des PV d'entrée.
+            const int maxAllowedReviveHp = std::max(1, playerInitialHp);
+            if (player1.getHp() > maxAllowedReviveHp)
+            {
+                player1.takeDamage(player1.getHp() - maxAllowedReviveHp);
+            }
             playerWasRevived = true;
         }
     }
