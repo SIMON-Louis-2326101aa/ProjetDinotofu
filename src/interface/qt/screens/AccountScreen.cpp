@@ -245,7 +245,7 @@ void AccountScreen::loadAccounts(const QString& filterText)
 
         connect(openButton, &QPushButton::clicked, this, [this, account]()
         {
-            auto* actionScreen = new AccountActionScreen(account, this);
+            auto* actionScreen = new AccountActionScreen(account);
             emit accountSelected(actionScreen);
         });
 

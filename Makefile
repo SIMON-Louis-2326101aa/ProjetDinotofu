@@ -159,6 +159,7 @@ QT_MOC        = $(shell for cand in \
 QT_HEADERS   := $(shell find $(SRC_DIR)/interface/qt -type f \( -name "*.hpp" -o -name "*.h" \) -exec grep -l "Q_OBJECT" {} + 2>/dev/null)
 MOC_SRCS     := $(patsubst $(SRC_DIR)/interface/qt/%.hpp,$(OBJ_DIR)/interface/qt/moc_%.cpp,$(filter %.hpp,$(QT_HEADERS)))
 MOC_OBJS     := $(MOC_SRCS:.cpp=.o)
+MOC_DEPS     := $(MOC_OBJS:.o=.d)
 QT_OBJS      := $(patsubst $(SRC_DIR)/%.cpp,$(OBJ_DIR)/%.o,$(QT_SRCS))
 QT_DEPS      := $(QT_OBJS:.o=.d)
 
@@ -234,6 +235,7 @@ $(GUI_TARGET): $(STATIC_LIB) $(QT_OBJS) $(MOC_OBJS)
 
 -include $(DEPS)
 -include $(QT_DEPS)
+-include $(MOC_DEPS)
 
 
 # =========================================================

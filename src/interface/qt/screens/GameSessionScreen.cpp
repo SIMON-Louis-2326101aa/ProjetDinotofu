@@ -362,6 +362,102 @@ namespace
         return false;
     }
 
+    bool resolveContextualOwnerField(
+        const MenuOptionItemData& d,
+        const QString& title,
+        QString& outLabel,
+        QString& outValue
+    )
+    {
+        if (d.owner.empty())
+        {
+            return false;
+        }
+
+        QString val = QString::fromStdString(UiLocalizationSystem::translate(d.owner)).trimmed();
+        if (val.isEmpty())
+        {
+            return false;
+        }
+
+        const QString lowerVal = val.toLower();
+        // Masque les libellés techniques / génériques sans valeur pour le joueur.
+        if (lowerVal == title.trimmed().toLower()
+            || lowerVal == "ville / hors combat"
+            || lowerVal == "création de personnage"
+            || lowerVal == "creation de personnage"
+            || lowerVal == "sac du personnage"
+            || lowerVal == "registre local"
+            || lowerVal == "registre personnel"
+            || lowerVal == "registre commun"
+            || lowerVal == "arène ia"
+            || lowerVal == "arene ia"
+            || lowerVal == "joueur"
+            || lowerVal == "groupe")
+        {
+            return false;
+        }
+
+        const std::string& k = d.kind;
+        if (k == "quest" || k == "challenge")
+        {
+            outLabel = "Commanditaire";
+            outValue = val;
+            return true;
+        }
+        if (k == "biome" || k == "biome_unknown" || k == "exploration")
+        {
+            if (val.startsWith("Monstres :", Qt::CaseInsensitive))
+            {
+                val = val.mid(10).trimmed();
+            }
+            if (val.isEmpty()) return false;
+            outLabel = "Faune locale";
+            outValue = val;
+            return true;
+        }
+        if (k == "bestiary")
+        {
+            outLabel = "Origine / Habitat";
+            outValue = val;
+            return true;
+        }
+        if (k == "city_destination")
+        {
+            outLabel = "Guilde locale";
+            outValue = val;
+            return true;
+        }
+        if (k == "exchange")
+        {
+            outLabel = "Détenteur";
+            outValue = val;
+            return true;
+        }
+        if (k == "summon" || k == "summon_action" || k == "summon_control" || k == "summon_target")
+        {
+            outLabel = "Invocateur";
+            outValue = val;
+            return true;
+        }
+        if (k == "enemy" || k == "monster")
+        {
+            outLabel = "Espèce";
+            outValue = val;
+            return true;
+        }
+        if (k == "npc")
+        {
+            outLabel = "Contact";
+            outValue = val;
+            return true;
+        }
+
+        // Pour tous les autres menus (entraînement, éveil de mana, actions, lieux, inventaire, combat...),
+        // le champ interne `owner` était du bruit : on ne l'affiche pas.
+        return false;
+    }
+
     QString buildOptionDetailsBodyHtml(const MenuOption& option)
     {
         QString html;
@@ -387,7 +483,14 @@ namespace
             addField("Max achetable", d.maxQuantity, "#d6deea");
             addField("Récompense", d.reward, "#ffe36e");
             addField("Progression", d.progress, "#7ab4ff");
-            addField("Propriétaire", d.owner, "#d6deea");
+            QString ownerLabel;
+            QString ownerValue;
+            if (resolveContextualOwnerField(d, parsed.title, ownerLabel, ownerValue))
+            {
+                html += QString("<div style='margin-bottom:5px;'><span style='color:#9fb2c9;font-weight:700;'>%1 :</span> "
+                                "<span style='color:#d6deea;'>%2</span></div>")
+                    .arg(ownerLabel.toHtmlEscaped(), ownerValue.toHtmlEscaped());
+            }
             addField("Détails", d.detail, "#f0e6d2");
         }
 
