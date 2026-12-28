@@ -139,6 +139,7 @@ public:
     // EN: revealStats declares or implements a focused behavior used by this module.
     // FR: revealStats déclare ou implémente un comportement précis utilisé par ce module.
     void revealStats();
+    bool hasHiddenStats() const;
 
     std::vector<std::string> toDisplayLines() const;
 

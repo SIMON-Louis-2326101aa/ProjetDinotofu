@@ -7,10 +7,12 @@
 #define INCLUDE_INTERFACE_UIBRIDGE_HPP
 
 #include "entity/Player.hpp"
+#include "interface/model/CombatStateSnapshot.hpp"
 #include "interface/model/MenuScreen.hpp"
 
 #include <functional>
 #include <string>
+#include <vector>
 
 struct UiHudSnapshot
 {
@@ -42,6 +44,9 @@ struct UiBridgeCallbacks
     std::function<bool(std::string&)> onReadLine;
     std::function<void(bool)> onThemeChanged;
     std::function<void(const UiHudSnapshot&)> onHudUpdated;
+    std::function<void(const GuiCombatStateSnapshot&)> onCombatStateUpdated;
+    std::function<void()> onCombatStateCleared;
+    std::function<void(const std::vector<std::string>&)> onCombatInitiativeUpdated;
 };
 
 class UiBridge
@@ -73,6 +78,9 @@ public:
         const std::string& deathRuleName,
         bool inCombat
     );
+    static void publishCombatState(const GuiCombatStateSnapshot& snapshot);
+    static void clearCombatState();
+    static void publishCombatInitiative(const std::vector<std::string>& order);
 };
 
 #endif

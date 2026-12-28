@@ -3,6 +3,7 @@
 
 #include "GameSessionScreen.hpp"
 #include "../AnsiRichText.hpp"
+#include "../widgets/CombatTacticalPanel.hpp"
 
 #include "core/Console.hpp"
 #include "core/Game.hpp"
@@ -625,38 +626,24 @@ GameSessionScreen::GameSessionScreen(
     rootLayout->setSpacing(10);
 
     // =========================================================
-    // 1. PERMANENT TOP HUD BAR
+    // 1. PERMANENT TOP HUD BAR (2 responsive rows — zero overlap)
     // =========================================================
     hudFrame = new QFrame(this);
     hudFrame->setObjectName("hudBar");
-    auto* hudLayout = new QHBoxLayout(hudFrame);
-    hudLayout->setContentsMargins(14, 8, 14, 8);
-    hudLayout->setSpacing(14);
+    auto* hudVBox = new QVBoxLayout(hudFrame);
+    hudVBox->setContentsMargins(14, 7, 14, 7);
+    hudVBox->setSpacing(6);
+
+    auto* hudTopRow = new QHBoxLayout();
+    hudTopRow->setContentsMargins(0, 0, 0, 0);
+    hudTopRow->setSpacing(10);
 
     hudIdentityLabel = new QLabel(
         QString("Compte : %1").arg(QString::fromStdString(accountName)),
         hudFrame
     );
     hudIdentityLabel->setStyleSheet("color: #ffe36e; font-size: 15px; font-weight: bold;");
-
-    hudHpBar = new QProgressBar(hudFrame);
-    hudHpBar->setRange(0, 100);
-    hudHpBar->setValue(100);
-    hudHpBar->setFixedWidth(180);
-    hudHpBar->setFormat("PV : --/--");
-
-    hudManaBar = new QProgressBar(hudFrame);
-    hudManaBar->setRange(0, 100);
-    hudManaBar->setValue(100);
-    hudManaBar->setFixedWidth(150);
-    hudManaBar->setFormat("Mana : --/--");
-    hudManaBar->setStyleSheet(
-        "QProgressBar::chunk { background-color: #7b61ff; border-radius: 5px; }"
-    );
-
-    hudMetaLabel = new QLabel("En attente du personnage...", hudFrame);
-    hudMetaLabel->setTextFormat(Qt::RichText);
-    hudMetaLabel->setStyleSheet("color: #d6deea; font-size: 13px;");
+    hudIdentityLabel->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
 
     quickMenuButton = new QPushButton("Menu rapide", hudFrame);
     quickMenuButton->setObjectName("compactButton");
@@ -668,12 +655,45 @@ GameSessionScreen::GameSessionScreen(
     disembodyButton->setObjectName("compactSecondaryButton");
     disembodyButton->setToolTip("Revenir à la sélection des personnages du compte.");
 
-    hudLayout->addWidget(hudIdentityLabel);
-    hudLayout->addWidget(hudHpBar);
-    hudLayout->addWidget(hudManaBar);
-    hudLayout->addWidget(hudMetaLabel, 1);
-    hudLayout->addWidget(quickMenuButton);
-    hudLayout->addWidget(disembodyButton);
+    hudTopRow->addWidget(hudIdentityLabel, 1);
+    hudTopRow->addWidget(quickMenuButton, 0);
+    hudTopRow->addWidget(disembodyButton, 0);
+
+    auto* hudBottomRow = new QHBoxLayout();
+    hudBottomRow->setContentsMargins(0, 0, 0, 0);
+    hudBottomRow->setSpacing(10);
+
+    hudHpBar = new QProgressBar(hudFrame);
+    hudHpBar->setRange(0, 100);
+    hudHpBar->setValue(100);
+    hudHpBar->setMinimumWidth(135);
+    hudHpBar->setMaximumWidth(210);
+    hudHpBar->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
+    hudHpBar->setFormat("PV : --/--");
+
+    hudManaBar = new QProgressBar(hudFrame);
+    hudManaBar->setRange(0, 100);
+    hudManaBar->setValue(100);
+    hudManaBar->setMinimumWidth(115);
+    hudManaBar->setMaximumWidth(185);
+    hudManaBar->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
+    hudManaBar->setFormat("Mana : --/--");
+    hudManaBar->setStyleSheet(
+        "QProgressBar::chunk { background-color: #7b61ff; border-radius: 5px; }"
+    );
+
+    hudMetaLabel = new QLabel("En attente du personnage...", hudFrame);
+    hudMetaLabel->setTextFormat(Qt::RichText);
+    hudMetaLabel->setWordWrap(true);
+    hudMetaLabel->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+    hudMetaLabel->setStyleSheet("color: #d6deea; font-size: 13px;");
+
+    hudBottomRow->addWidget(hudHpBar, 0);
+    hudBottomRow->addWidget(hudManaBar, 0);
+    hudBottomRow->addWidget(hudMetaLabel, 1);
+
+    hudVBox->addLayout(hudTopRow);
+    hudVBox->addLayout(hudBottomRow);
 
     hudHpBar->setVisible(false);
     hudManaBar->setVisible(false);
@@ -694,6 +714,8 @@ GameSessionScreen::GameSessionScreen(
     screenSubtitleLabel->setObjectName("screenSubtitle");
     screenSubtitleLabel->setWordWrap(true);
     screenSubtitleLabel->setVisible(false);
+
+    combatTacticalPanel = new CombatTacticalPanel(mainCard);
 
     auto* middleSplit = new QHBoxLayout();
     middleSplit->setSpacing(12);
@@ -811,6 +833,7 @@ GameSessionScreen::GameSessionScreen(
 
     cardLayout->addWidget(screenTitleLabel);
     cardLayout->addWidget(screenSubtitleLabel);
+    cardLayout->addWidget(combatTacticalPanel);
     cardLayout->addLayout(middleSplit, 1);
     cardLayout->addWidget(optionsScroll);
     cardLayout->addWidget(paginationBar);
@@ -1093,6 +1116,63 @@ void GameSessionScreen::startEngineThread()
             [this, hud]()
             {
                 applyHudSnapshot(hud);
+            },
+            Qt::QueuedConnection
+        );
+    };
+
+    callbacks.onCombatStateUpdated = [this](const GuiCombatStateSnapshot& snapshot)
+    {
+        {
+            std::lock_guard<std::mutex> lock(stateMutex);
+            if (stopRequested) return;
+        }
+        QMetaObject::invokeMethod(
+            this,
+            [this, snapshot]()
+            {
+                if (combatTacticalPanel != nullptr)
+                {
+                    combatTacticalPanel->updateCombatState(snapshot);
+                }
+            },
+            Qt::QueuedConnection
+        );
+    };
+
+    callbacks.onCombatStateCleared = [this]()
+    {
+        {
+            std::lock_guard<std::mutex> lock(stateMutex);
+            if (stopRequested) return;
+        }
+        QMetaObject::invokeMethod(
+            this,
+            [this]()
+            {
+                if (combatTacticalPanel != nullptr)
+                {
+                    combatTacticalPanel->clearState();
+                }
+            },
+            Qt::QueuedConnection
+        );
+    };
+
+    callbacks.onCombatInitiativeUpdated = [this](const std::vector<std::string>& order)
+    {
+        {
+            std::lock_guard<std::mutex> lock(stateMutex);
+            if (stopRequested) return;
+        }
+        QMetaObject::invokeMethod(
+            this,
+            [this, order]()
+            {
+                if (combatTacticalPanel != nullptr)
+                {
+                    combatTacticalPanel->updateInitiativeOrder(order);
+                }
             },
             Qt::QueuedConnection
         );

@@ -4,6 +4,7 @@
 // Français : Ce fichier fait partie de Dinotofu. Les identifiants du code sont en anglais, tandis que les textes affichés au joueur peuvent rester en français.
 
 #include "interface/CombatDisplay.hpp"
+#include "interface/UiBridge.hpp"
 
 #include "core/Console.hpp"
 
@@ -110,6 +111,8 @@ void CombatDisplay::displayCombatResult(
         SpecialCharacterDialogueCatalog::displayVictoryDialogue(combattant1.getName());
         SpecialCharacterDialogueCatalog::displayDefeatDialogue(combattant2.getName());
     }
+
+    UiBridge::clearCombatState();
 }
 
 GuiCombatStateSnapshot CombatDisplay::buildDuelSnapshot(
@@ -176,6 +179,7 @@ void CombatDisplay::displayCombatState(const GuiCombatStateSnapshot& snapshot, b
     }
 
     GuiDebugExporter::exportCombat(snapshot);
+    UiBridge::publishCombatState(snapshot);
 
     MessageScreen::show(
         snapshot.title,

@@ -454,6 +454,11 @@ void Monster::revealStats()
     hiddenStats = false;
 }
 
+bool Monster::hasHiddenStats() const
+{
+    return hiddenStats;
+}
+
 // EN: displayStats declares or implements a focused behavior used by this module.
 // FR: displayStats déclare ou implémente un comportement précis utilisé par ce module.
 std::vector<std::string> Monster::toDisplayLines() const

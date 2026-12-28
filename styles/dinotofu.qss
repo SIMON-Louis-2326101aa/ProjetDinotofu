@@ -381,6 +381,54 @@ QFrame#detailPanel {
     border-radius: 10px;
 }
 
+QFrame#combatTacticalPanel {
+    background-color: rgba(12, 10, 20, 224);
+    border: 1px solid #593244;
+    border-radius: 10px;
+}
+
+QFrame#combatSideAlly {
+    background-color: rgba(10, 24, 46, 200);
+    border: 1px solid #2c5585;
+    border-radius: 8px;
+}
+
+QFrame#combatSideEnemy {
+    background-color: rgba(38, 12, 18, 205);
+    border: 1px solid #8a2f3f;
+    border-radius: 8px;
+}
+
+QFrame#combatCenterStrip {
+    background-color: rgba(10, 16, 28, 185);
+    border: 1px solid #2b4264;
+    border-radius: 8px;
+}
+
+QFrame#combatUnitCardAlly {
+    background-color: rgba(16, 36, 64, 225);
+    border: 1px solid #3a6ea5;
+    border-radius: 7px;
+}
+
+QFrame#combatUnitCardEnemy {
+    background-color: rgba(52, 16, 24, 225);
+    border: 1px solid #a63a4d;
+    border-radius: 7px;
+}
+
+QFrame#combatUnitCardActive {
+    background-color: rgba(46, 36, 16, 235);
+    border: 2px solid #F4C44C;
+    border-radius: 7px;
+}
+
+QFrame#combatUnitCardDead {
+    background-color: rgba(20, 22, 28, 185);
+    border: 1px dashed #4a5260;
+    border-radius: 7px;
+}
+
 QTextBrowser#richLogView {
     background-color: rgba(6, 15, 28, 228);
     color: #f4ecdc;

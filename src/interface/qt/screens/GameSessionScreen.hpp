@@ -15,6 +15,7 @@
 #include <thread>
 #include <vector>
 
+class CombatTacticalPanel;
 class QFrame;
 class QGridLayout;
 class QHBoxLayout;
@@ -134,6 +135,7 @@ private:
     QFrame* mainCard = nullptr;
     QLabel* screenTitleLabel = nullptr;
     QLabel* screenSubtitleLabel = nullptr;
+    CombatTacticalPanel* combatTacticalPanel = nullptr;
     QTextBrowser* logView = nullptr;
     QFrame* detailPanel = nullptr;
     QLabel* detailTitleLabel = nullptr;

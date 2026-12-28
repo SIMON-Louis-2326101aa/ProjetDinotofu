@@ -5,9 +5,11 @@
 
 #include "interface/model/CombatStateSnapshot.hpp"
 
+#include "entity/Boss.hpp"
 #include "entity/Monster.hpp"
 #include "entity/Player.hpp"
 
+#include "combat/group/CombatGroup.hpp"
 #include "combat/group/CombatSide.hpp"
 #include "combat/group/CombatUnitKind.hpp"
 #include "combat/group/CombatUnitSlot.hpp"
@@ -28,13 +30,34 @@ GuiCombatUnitSnapshot CombatStateSnapshot::fromEntity(
     unit.type = entity.getType();
     unit.side = side;
     unit.kind = kind;
-    if (const Monster* monster = dynamic_cast<const Monster*>(&entity))
+    if (const Boss* bossPtr = dynamic_cast<const Boss*>(&entity))
+    {
+        unit.boss = true;
+        unit.bossId = bossPtr->getBossId();
+        unit.statsHidden = !bossPtr->isIdentityRevealed();
+        if (unit.statsHidden)
+        {
+            unit.name = "Entité inconnue";
+            unit.type = "Boss";
+        }
+    }
+    else if (const Monster* monster = dynamic_cast<const Monster*>(&entity))
     {
         unit.level = monster->getLevel();
+        unit.raceName = monster->getRaceText();
+        unit.statsHidden = monster->hasHiddenStats();
+        unit.elite = monster->isElite();
+        if (monster->hasPreparedSignature())
+        {
+            unit.preparedActionLabel = monster->getPreparedSignatureLabel();
+        }
     }
     else if (const Player* player = dynamic_cast<const Player*>(&entity))
     {
         unit.level = player->getLevel();
+        unit.raceName = player->getRaceText();
+        unit.mana = player->getMana();
+        unit.maxMana = player->getMaxMana();
     }
     unit.hp = entity.getHp();
     unit.maxHp = entity.getMaxHp();

@@ -25,6 +25,7 @@
 #include "entity/Monster.hpp"
 #include "entity/Race.hpp"
 #include "interface/CombatDisplay.hpp"
+#include "interface/UiBridge.hpp"
 #include "progression/DifficultyRules.hpp"
 #include "progression/death/DeathPenaltyResult.hpp"
 #include "progression/death/DeathPenaltySystem.hpp"
@@ -852,6 +853,32 @@ void BossPveMode::runWithBossInstance(
 
     while (!player1.isDead() && !boss.isDead())
     {
+        if (UiBridge::isActive())
+        {
+            GuiCombatStateSnapshot bossSnap = CombatDisplay::buildDuelSnapshot(
+                player1,
+                boss,
+                "COMBAT DE BOSS",
+                turn == 1 ? "Tour du joueur" : "Tour du boss",
+                bossCombatTurnCount + 1
+            );
+            for (const auto& ally : recruitedAllies)
+            {
+                GuiCombatUnitSnapshot aUnit;
+                aUnit.unitId = "boss.ally." + ally.name;
+                aUnit.name = ally.name;
+                aUnit.type = ally.job;
+                aUnit.raceName = ally.race;
+                aUnit.side = "Allié";
+                aUnit.kind = "Allié";
+                aUnit.level = ally.estimatedLevel;
+                aUnit.hp = ally.currentHp;
+                aUnit.maxHp = ally.maxHp;
+                aUnit.dead = ally.currentHp <= 0;
+                bossSnap.playerUnits.push_back(aUnit);
+            }
+            UiBridge::publishCombatState(bossSnap);
+        }
         CombatResumeSystem::saveBossCheckpoint(player1, boss, bossCombatTurnCount);
         int aliveAlliesForTurn = 0;
         for (const auto& ally : recruitedAllies)
@@ -1880,6 +1907,33 @@ namespace
 
         while (countAliveBossParty(party) > 0 && !boss.isDead())
         {
+            if (UiBridge::isActive())
+            {
+                GuiCombatStateSnapshot coopBossSnap;
+                coopBossSnap.screenId = "combat.snapshot.boss_coop";
+                coopBossSnap.title = "COMBAT DE BOSS COOP";
+                coopBossSnap.phase = "Tour de groupe";
+                coopBossSnap.turnNumber = round;
+                for (std::size_t pIdx = 0; pIdx < party.size(); ++pIdx)
+                {
+                    if (party[pIdx] == nullptr) continue;
+                    coopBossSnap.playerUnits.push_back(
+                        CombatStateSnapshot::fromEntity(*party[pIdx], "Allié", pIdx == 0 ? "Combattant" : "Allié", !party[pIdx]->isDead())
+                    );
+                }
+                for (const auto& summonsVec : partySummons)
+                {
+                    for (const Summon& s : summonsVec)
+                    {
+                        if (!s.isDead() && !s.isExpired())
+                        {
+                            coopBossSnap.playerUnits.push_back(CombatStateSnapshot::fromSummon(s, "Allié", true));
+                        }
+                    }
+                }
+                coopBossSnap.enemyUnits.push_back(CombatStateSnapshot::fromEntity(boss, "Adversaire", "Boss", !boss.isDead()));
+                UiBridge::publishCombatState(coopBossSnap);
+            }
             for (std::size_t i = 1; i < party.size(); ++i)
             {
                 Player* waitingAlly = pendingReinforcements[i];

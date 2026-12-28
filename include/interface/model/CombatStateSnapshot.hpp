@@ -7,12 +7,15 @@
 #define INCLUDE_INTERFACE_MODEL_COMBATSTATESNAPSHOT_HPP
 
 #include "combat/EnemyCombatQueue.hpp"
-#include "combat/group/CombatGroup.hpp"
+#include "combat/group/CombatSide.hpp"
+#include "combat/group/CombatUnitKind.hpp"
 #include "combat/summon/Summon.hpp"
 #include "entity/Entity.hpp"
 
 #include <string>
 #include <vector>
+
+class CombatGroup;
 
 struct GuiCombatUnitSnapshot
 {
@@ -21,11 +24,14 @@ struct GuiCombatUnitSnapshot
     int targetChoice = -1;
     std::string name;
     std::string type;
+    std::string raceName;
     std::string side;
     std::string kind;
     int level = 0;
     int hp = 0;
     int maxHp = 0;
+    int mana = 0;
+    int maxMana = 0;
     int minDamage = 0;
     int maxDamage = 0;
     int criticalDamage = 0;
@@ -33,6 +39,11 @@ struct GuiCombatUnitSnapshot
     int damagePotionCount = 0;
     bool dead = false;
     bool targetable = false;
+    bool statsHidden = false;
+    bool elite = false;
+    bool boss = false;
+    int bossId = 0;
+    std::string preparedActionLabel;
     bool healingThreatMarked = false;
     bool provoking = false;
     bool defensePostureActive = false;

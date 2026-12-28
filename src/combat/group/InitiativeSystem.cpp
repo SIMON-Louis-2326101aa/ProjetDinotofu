@@ -2,6 +2,7 @@
 // FR: InitiativeSystem.cpp expose les aides d'initiative pour les combats de groupe.
 
 #include "combat/group/InitiativeSystem.hpp"
+#include "interface/UiBridge.hpp"
 
 #include "character/RaceCatalog.hpp"
 #include "combat/EnemyCombatQueue.hpp"
@@ -165,9 +166,11 @@ InitiativeQueue InitiativeSystem::buildBossQueue(
 std::vector<std::string> InitiativeSystem::buildDisplayLines(const InitiativeQueue& queue)
 {
     std::vector<std::string> lines;
+    std::vector<std::string> compactOrder;
     int position = 1;
     for (const InitiativeRoll& entry : queue.getEntries())
     {
+        compactOrder.push_back(entry.label);
         lines.push_back(
             std::to_string(position++) + ". " + entry.label
             + " | base " + std::to_string(entry.baseScore)
@@ -175,6 +178,7 @@ std::vector<std::string> InitiativeSystem::buildDisplayLines(const InitiativeQue
             + " = " + std::to_string(entry.totalScore)
         );
     }
+    UiBridge::publishCombatInitiative(compactOrder);
     if (lines.empty()) lines.push_back("Aucune unité capable d'agir.");
     return lines;
 }

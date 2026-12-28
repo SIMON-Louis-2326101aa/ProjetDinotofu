@@ -986,6 +986,7 @@ void Console::useNormalTheme()
     TerminalColorizer::clearEnemyNames();
     if (UiBridge::isActive())
     {
+        UiBridge::clearCombatState();
         UiBridge::notifyThemeChanged(false);
         return;
     }

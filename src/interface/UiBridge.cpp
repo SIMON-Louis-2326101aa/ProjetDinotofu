@@ -168,3 +168,30 @@ void UiBridge::publishHudFromPlayer(
     hud.inCombat = inCombat;
     publishHud(hud);
 }
+
+void UiBridge::publishCombatState(const GuiCombatStateSnapshot& snapshot)
+{
+    const UiBridgeCallbacks cb = copyCallbacks();
+    if (cb.onCombatStateUpdated)
+    {
+        cb.onCombatStateUpdated(snapshot);
+    }
+}
+
+void UiBridge::clearCombatState()
+{
+    const UiBridgeCallbacks cb = copyCallbacks();
+    if (cb.onCombatStateCleared)
+    {
+        cb.onCombatStateCleared();
+    }
+}
+
+void UiBridge::publishCombatInitiative(const std::vector<std::string>& order)
+{
+    const UiBridgeCallbacks cb = copyCallbacks();
+    if (cb.onCombatInitiativeUpdated)
+    {
+        cb.onCombatInitiativeUpdated(order);
+    }
+}
