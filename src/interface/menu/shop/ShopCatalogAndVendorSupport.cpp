@@ -6,6 +6,7 @@
 
 #include "combat/system/CombatClassSystem.hpp"
 #include "economy/Money.hpp"
+#include "economy/shop/DynamicGearAndBlueprintSystem.hpp"
 #include "economy/shop/ShopCatalog.hpp"
 #include "economy/shop/ShopItemCategory.hpp"
 #include "economy/shop/ShopPriceRules.hpp"
@@ -46,6 +47,7 @@ namespace ShopMenuSupport
                 repairDays,
                 recentEventDays,
                 shop);
+            DynamicGearAndBlueprintSystem::augmentShopForPlayer(player, shop);
         }
     }
 
@@ -64,6 +66,10 @@ namespace ShopMenuSupport
     bool tryCreateWeaponPreviewForShopItem(const ShopItem& item, Weapon& outWeapon)
     {
         const std::string& id = item.getId();
+        if (DynamicGearAndBlueprintSystem::tryCreateDynamicWeapon(id, outWeapon))
+        {
+            return true;
+        }
         if (id == "rusty_sword") outWeapon = WeaponCatalog::createRustySword();
         else if (id == "training_dagger") outWeapon = WeaponCatalog::createTrainingDagger();
         else if (id == "training_spear") outWeapon = WeaponCatalog::createTrainingSpear();

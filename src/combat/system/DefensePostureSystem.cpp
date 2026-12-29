@@ -4,6 +4,7 @@
 // Français : Ce fichier fait partie de Dinotofu. Les identifiants du code sont en anglais, tandis que les textes affichés au joueur peuvent rester en français.
 
 #include "combat/system/DefensePostureSystem.hpp"
+#include "entity/Player.hpp"
 
 #include "combat/DamageReport.hpp"
 #include "combat/system/DamageSystem.hpp"
@@ -135,6 +136,10 @@ void DefensePostureSystem::enterDefensePosture(Entity& entity)
     }
 
     entity.startDefensePosture(reduction, counterChance, label);
+    if (Player* guardingPlayer = dynamic_cast<Player*>(&entity))
+    {
+        guardingPlayer->recordCanonicalEvent("garde_utilisee", "guard", "Posture défensive adoptée", 1);
+    }
 
     std::vector<std::string> lines;
     lines.push_back(entity.getName() + " adopte une " + label + ".");

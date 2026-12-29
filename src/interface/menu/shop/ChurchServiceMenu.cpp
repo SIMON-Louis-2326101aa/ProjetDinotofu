@@ -1484,6 +1484,10 @@ void ChurchServiceMenu::open(Player& player)
                     const OathAcceptanceEvaluation eval = OathSystem::evaluateAcceptance(player, id);
                     if (!eval.allowed)
                     {
+                        if (!eval.hardBlockedByIds.empty())
+                        {
+                            player.grantTitle("J'ai lu les petites lignes");
+                        }
                         std::vector<std::string> refuseLines;
                         refuseLines.push_back("Père Orwan referme son encrier et refuse de graver " + name + ".");
                         refuseLines.insert(refuseLines.end(), eval.lines.begin(), eval.lines.end());

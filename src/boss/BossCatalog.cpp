@@ -193,178 +193,178 @@ Boss BossCatalog::createBoss(int choice)
 
     if (choice == 2)
     {
-        return Boss(2, "Zelef", "Démon", 920, 22, 40, 60, 5, 4, 4, 10);
+        return Boss(2, "Zelef", "Démon", 1050, 22, 40, 60, 5, 4, 4, 10);
     }
 
     if (choice == 3)
     {
-        return Boss(3, "Atlas", "Protecteur universel déchu", 1450, 16, 30, 44, 2, 5, 3, 12);
+        return Boss(3, "Atlas", "Protecteur universel déchu", 1450, 18, 34, 50, 2, 5, 3, 12);
     }
 
     if (choice == 4)
     {
-        return Boss(4, "Écho de Lyknir", "Écho de divinité de la Meute", 980, 9, 19, 30, 2, 2, 3, 5);
+        return Boss(4, "Écho de Lyknir", "Écho de divinité de la Meute", 1650, 28, 50, 76, 2, 2, 3, 5);
     }
 
     if (choice == 5)
     {
-        return Boss(5, "Grinka", "Reine gobeline bénie par l'Avarice", 920, 7, 17, 24, 3, 3, 2, 5);
+        return Boss(5, "Grinka", "Reine gobeline bénie par l'Avarice", 1850, 32, 56, 84, 3, 3, 2, 5);
     }
 
     if (choice == 6)
     {
-        return Boss(6, "Avatar d'Azelanos", "Avatar affaibli du Roi démon", 1350, 8, 18, 28, 2, 3, 3, 6);
+        return Boss(6, "Avatar d'Azelanos", "Avatar affaibli du Roi démon", 2300, 38, 66, 98, 2, 3, 3, 6);
     }
 
     if (choice == 7)
     {
-        return Boss(7, "Fragment de Thamarys", "Fragment draconique divin affaibli", 1500, 10, 22, 34, 2, 3, 3, 7);
+        return Boss(7, "Fragment de Thamarys", "Fragment draconique divin affaibli", 2750, 44, 76, 114, 2, 3, 3, 7);
     }
 
     if (choice == 8)
     {
-        return Boss(8, "Mojo", "Esprit mythique de la Forêt", 1050, 6, 17, 25, 4, 2, 3, 8);
+        return Boss(8, "Mojo", "Esprit mythique de la Forêt", 2950, 48, 82, 124, 4, 2, 3, 8);
     }
 
     if (choice == 9)
     {
-        return Boss(9, "Reflet d'Inakari", "Reflet kitsune autonome", 980, 8, 21, 33, 3, 3, 3, 6);
+        return Boss(9, "Reflet d'Inakari", "Reflet kitsune autonome", 3100, 56, 96, 146, 3, 3, 3, 6);
     }
 
     if (choice == 10)
     {
-        return Boss(10, "Le Jugement Silencieux", "Manifestation affaiblie liée à Lexior", 1180, 9, 24, 36, 2, 3, 3, 7);
+        return Boss(10, "Le Jugement Silencieux", "Manifestation affaiblie liée à Lexior", 3650, 60, 104, 156, 2, 3, 3, 7);
     }
 
     if (choice == 11)
     {
-        return Boss(11, "Émanation de l'Anomalie", "Fragment glitch lié à la Source", 1020, 10, 26, 40, 2, 3, 3, 6);
+        return Boss(11, "Émanation de l'Anomalie", "Fragment glitch lié à la Source", 4050, 70, 120, 182, 2, 3, 3, 6);
     }
 
     if (choice == 12)
     {
-        return Boss(12, "L'Horloge des Chuchotements", "Entité temporelle liée à l'Avarice", 1120, 8, 23, 35, 2, 4, 3, 7);
+        return Boss(12, "L'Horloge des Chuchotements", "Entité temporelle liée à l'Avarice", 4650, 74, 128, 192, 2, 4, 3, 7);
     }
 
     if (choice == 13)
     {
-        return Boss(13, "L'Enfant des Os Enfouis", "Épreuve funéraire antique", 1160, 8, 22, 34, 2, 3, 3, 7);
+        return Boss(13, "L'Enfant des Os Enfouis", "Épreuve funéraire antique", 4600, 72, 122, 184, 2, 3, 3, 7);
     }
 
     if (choice == 14)
     {
-        return Boss(14, "Avatar de Boros", "Avatar affaibli du dieu de la Guerre", 1380, 12, 30, 46, 1, 4, 3, 6);
+        return Boss(14, "Avatar de Boros", "Avatar affaibli du dieu de la Guerre", 5200, 82, 138, 208, 1, 4, 3, 6);
     }
 
     if (choice == 15)
     {
-        return Boss(15, "Avatar d'Anastasia", "Avatar affaibli de la déesse de l'Amour", 1240, 9, 25, 38, 3, 3, 3, 7);
+        return Boss(15, "Avatar d'Anastasia", "Avatar affaibli de la déesse de l'Amour", 5400, 80, 134, 202, 3, 3, 3, 7);
     }
 
     if (choice == 16)
     {
-        return Boss(16, "Avatar de Lexior", "Avatar affaibli du dieu de la Justice", 1320, 10, 28, 42, 2, 3, 3, 7);
+        return Boss(16, "Avatar de Lexior", "Avatar affaibli du dieu de la Justice", 5900, 88, 148, 222, 2, 3, 3, 7);
     }
 
     if (choice == 17)
     {
-        return Boss(17, "Fragment de Luna / Onyrae", "Fragment onirique lunaire instable", 1180, 9, 27, 41, 3, 4, 3, 6);
+        return Boss(17, "Fragment de Luna / Onyrae", "Fragment onirique lunaire instable", 6100, 96, 160, 240, 3, 4, 3, 6);
     }
 
     if (choice == 18)
     {
-        return Boss(18, "Fragment de Syvaranelya", "Fragment élémentaire supérieur", 1420, 11, 29, 44, 2, 3, 3, 6);
+        return Boss(18, "Fragment de Syvaranelya", "Fragment élémentaire supérieur", 6700, 102, 170, 256, 2, 3, 3, 6);
     }
 
     if (choice == 19)
     {
-        return Boss(19, "Écho d'Hitogami", "Écho affaibli du demi-dieu humain", 1280, 10, 30, 45, 2, 3, 3, 6);
+        return Boss(19, "Écho d'Hitogami", "Écho affaibli du demi-dieu humain", 7000, 110, 182, 274, 2, 3, 3, 6);
     }
 
     if (choice == 20)
     {
-        return Boss(20, "Écho de Sérendys", "Écho de chance et de destin", 1150, 9, 28, 42, 3, 4, 3, 6);
+        return Boss(20, "Écho de Sérendys", "Écho de chance et de destin", 7400, 115, 192, 288, 3, 4, 3, 6);
     }
 
     if (choice == 21)
     {
-        return Boss(21, "Le Gardien du Seuil", "Gardien provisoire des paliers", 1500, 11, 31, 46, 2, 3, 3, 7);
+        return Boss(21, "Le Gardien du Seuil", "Gardien provisoire des paliers", 8500, 126, 210, 316, 2, 3, 3, 7);
     }
 
     if (choice == 22)
     {
-        return Boss(22, "Le Roi Sans Salle", "Roi oublié sans royaume", 1560, 12, 33, 48, 2, 3, 3, 7);
+        return Boss(22, "Le Roi Sans Salle", "Roi oublié sans royaume", 9500, 138, 228, 342, 2, 3, 3, 7);
     }
 
     if (choice == 23)
     {
-        return Boss(23, "La Bête qui n'avait pas de nom", "Créature impossible à classer", 1480, 13, 35, 52, 1, 3, 3, 6);
+        return Boss(23, "La Bête qui n'avait pas de nom", "Créature impossible à classer", 10200, 150, 248, 372, 1, 3, 3, 6);
     }
 
     if (choice == 24)
     {
-        return Boss(24, "Aldebaroth", "Démon primordial affaibli", 1620, 13, 36, 54, 2, 4, 3, 7);
+        return Boss(24, "Aldebaroth", "Démon primordial affaibli", 11300, 162, 268, 402, 2, 4, 3, 7);
     }
 
     if (choice == 25)
     {
-        return Boss(25, "Asterion et Nihilon", "Jumeaux Création / Destruction", 1760, 12, 34, 52, 2, 4, 3, 8);
+        return Boss(25, "Asterion et Nihilon", "Jumeaux Création / Destruction", 12400, 174, 288, 432, 2, 4, 3, 8);
     }
 
     if (choice == 26)
     {
-        return Boss(26, "Écho fragmenté d'Obérion", "Fragment du dieu universel", 1880, 14, 40, 60, 2, 4, 3, 9);
+        return Boss(26, "Écho fragmenté d'Obérion", "Fragment du dieu universel", 13800, 190, 315, 472, 2, 4, 3, 9);
     }
 
     if (choice == 27)
     {
-        return Boss(27, "Avatar affaibli de FireFlight", "Avatar limité du créateur", 2300, 17, 48, 72, 2, 4, 3, 8);
+        return Boss(27, "Avatar affaibli de FireFlight", "Avatar limité du créateur", 36000, 425, 690, 1035, 2, 4, 3, 8);
     }
 
     if (choice == 28)
     {
-        return Boss(28, "Le Souffle sans Visage", "Entité respiratoire inconnue", 1540, 13, 37, 55, 1, 3, 3, 7);
+        return Boss(28, "Le Souffle sans Visage", "Entité respiratoire inconnue", 14700, 204, 336, 504, 1, 3, 3, 7);
     }
 
     if (choice == 29)
     {
-        return Boss(29, "La Marionnette aux Mille Clous", "Création cousue de douleurs anciennes", 1600, 12, 38, 56, 2, 3, 3, 7);
+        return Boss(29, "La Marionnette aux Mille Clous", "Création cousue de douleurs anciennes", 15800, 218, 358, 538, 2, 3, 3, 7);
     }
 
     if (choice == 30)
     {
-        return Boss(30, "Manifestation de Moiran", "Manifestation affaiblie du Destin", 1720, 13, 40, 60, 2, 4, 3, 8);
+        return Boss(30, "Manifestation de Moiran", "Manifestation affaiblie du Destin", 17400, 234, 384, 576, 2, 4, 3, 8);
     }
 
     if (choice == 31)
     {
-        return Boss(31, "Le Cerf des Âmes Égarées", "Gardien funéraire sylvestre", 1660, 12, 39, 58, 3, 3, 3, 7);
+        return Boss(31, "Le Cerf des Âmes Égarées", "Gardien funéraire sylvestre", 18600, 246, 404, 606, 3, 3, 3, 7);
     }
 
     if (choice == 32)
     {
-        return Boss(32, "Gorvald", "Roi des Orcs", 1780, 14, 42, 62, 1, 3, 3, 8);
+        return Boss(32, "Gorvald", "Roi des Orcs", 20600, 262, 430, 645, 1, 3, 3, 8);
     }
 
     if (choice == 33)
     {
-        return Boss(33, "Serana", "Reine Vampire", 1640, 13, 40, 60, 3, 4, 3, 8);
+        return Boss(33, "Serana", "Reine Vampire", 21200, 275, 450, 675, 3, 4, 3, 8);
     }
 
     if (choice == 34)
     {
-        return Boss(34, "Draiite", "Reine Araignée", 1700, 12, 39, 58, 2, 4, 3, 8);
+        return Boss(34, "Draiite", "Reine Araignée", 22600, 290, 474, 712, 2, 4, 3, 8);
     }
 
     if (choice == 35)
     {
-        return Boss(35, "Les Jumelles du Miroir Fendu", "Vérité et mensonge liés à Velyssia", 1820, 13, 43, 64, 2, 4, 3, 8);
+        return Boss(35, "Les Jumelles du Miroir Fendu", "Vérité et mensonge liés à Velyssia", 25000, 312, 510, 765, 2, 4, 3, 8);
     }
 
     if (choice == 36)
     {
-        return Boss(36, "Source stable de l'Anomalie", "Source d'interface presque stabilisée", 2050, 15, 46, 70, 2, 4, 3, 8);
+        return Boss(36, "Source stable de l'Anomalie", "Source d'interface presque stabilisée", 29500, 360, 585, 878, 2, 4, 3, 8);
     }
 
-    return Boss(3, "Atlas", "Protecteur universel déchu", 1450, 16, 30, 44, 2, 5, 3, 12);
+    return Boss(3, "Atlas", "Protecteur universel déchu", 1450, 18, 34, 50, 2, 5, 3, 12);
 }

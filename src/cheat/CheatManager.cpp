@@ -138,7 +138,7 @@ namespace
     {
         if (!player.getCurrentOwnerAccountName().empty())
         {
-            SaveManager::mergeAccountUnlockedTitles(player.getCurrentOwnerAccountName(), {"On ne dira rien..."});
+            SaveManager::mergeAccountUnlockedTitles(player.getCurrentOwnerAccountName(), {"On ne dira rien..."}, player.getName());
         }
     }
 
@@ -866,9 +866,10 @@ bool CheatManager::activateCode(Player& player, DifficultyMode difficulty, Death
 
     if (normalizedCode == "oopsallbosses")
     {
-        player.unlockBossRegistryExceptFinal(BossCatalog::getMaximumBossId(), -1);
+        // Keep secret final boss #27 strictly hidden until all 35 other bosses are genuinely defeated.
+        player.unlockBossRegistryExceptFinal(BossCatalog::getMaximumBossId(), 27);
         player.recordCanonicalEvent("cheat_effects", "oops_all_bosses", "Tous les boss actuels sont révélés par chaos", 1);
-        displayInstantResult("le registre révèle tous les boss actuels, y compris les rencontres normalement tardives.");
+        displayInstantResult("le registre révèle tous les boss standards (1..26 et 28..36) ; le boss secret ultime reste verrouillé tant que les 35 autres n'ont pas été vaincus.");
         return true;
     }
 

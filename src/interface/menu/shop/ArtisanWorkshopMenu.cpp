@@ -157,6 +157,10 @@ namespace
         {
             player.grantTitle("Ça tenait avec du fil");
         }
+        if (profile.repairCapPercent >= 95)
+        {
+            player.grantTitle("Mieux vaut payer le vrai pro");
+        }
         player.recordCanonicalEvent("reparations_forge_locale", player.getCurrentCityId(), "Réparation d'arme à " + currentCityDisplayName(player), 1);
         std::vector<std::string> doneLines = {
             "Le forgeron de " + currentCityDisplayName(player) + " remet " + weapon->getName() + " en état.",
@@ -280,6 +284,10 @@ namespace
         if (bareThreadRepair)
         {
             player.grantTitle("Ça tenait avec du fil");
+        }
+        if (profile.repairCapPercent >= 95)
+        {
+            player.grantTitle("Mieux vaut payer le vrai pro");
         }
         player.recordCanonicalEvent("reparations_forge_locale", player.getCurrentCityId(), "Réparation d'armure à " + currentCityDisplayName(player), 1);
         showLocalServiceResult(
@@ -586,6 +594,7 @@ void ArtisanWorkshopMenu::openAlchemist(Player& player)
                 true
             ));
             player.recordCanonicalEvent("preparations_alchimie_locale", player.getCurrentCityId(), profile.signatureName, 1);
+            player.recordCanonicalEvent("specialites_locales_achetees", player.getCurrentCityId(), profile.signatureName, 1);
             showLocalServiceResult(
                 "FORMULE PRÉPARÉE",
                 "shop.alchemist.workshop.signature.done",

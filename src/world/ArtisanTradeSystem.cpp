@@ -251,6 +251,7 @@ ArtisanWorkResult ArtisanTradeSystem::fulfillCommission(
     // gratuitement si une commande du soir/nuit déborde sur le lendemain).
     const std::string effectiveDayKey = "day_" + std::to_string(dayAfter);
     player.recordCanonicalEvent("metier_artisan", "commandes_honorees", commission.title, 1);
+    player.recordCanonicalEvent("atelier_ville_commandes", player.getCurrentCityId(), commission.title, 1);
     player.recordCanonicalEvent("metier_artisan_jour", effectiveDayKey, commission.id, 1);
     if (dayAfter > dayBefore)
     {

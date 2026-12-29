@@ -483,6 +483,17 @@ bool TutorialSystem::run(const std::string& accountName)
 {
     Console::clear();
     grantAccountTutorialTitle(accountName, StartedTitle);
+    if (!accountName.empty())
+    {
+        for (const CharacterSaveSummary& summary : SaveManager::listPlayableCharacters(accountName))
+        {
+            if (summary.level >= 20)
+            {
+                grantAccountTutorialTitle(accountName, "Syndicat des cobayes");
+                break;
+            }
+        }
+    }
 
     MessageScreen::show(
         "BIENVENUE DANS LE TUTORIEL",

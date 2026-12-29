@@ -2,6 +2,7 @@
 // FR: SavePackageTransfer.cpp gère les sauvegardes de sécurité, l'archivage des morts, suppressions, transferts et exports/imports de comptes.
 
 #include "save/SaveManager.hpp"
+#include "combat/CombatResumeSystem.hpp"
 #include "save/SaveJsonCodec.hpp"
 #include "core/VersionInfo.hpp"
 #include "diagnostic/RuntimeLog.hpp"
@@ -136,7 +137,13 @@ bool SaveManager::deletePlayableCharacter(const CharacterSaveSummary& summary)
             return false;
         }
 
-        return std::filesystem::remove(summary.path);
+        const bool removed = std::filesystem::remove(summary.path);
+        if (removed)
+        {
+            // Also purge any pending active combat checkpoint so recreating a character with the same name never resumes a stale fight.
+            CombatResumeSystem::clearPendingCombat(summary.accountName, summary.characterName);
+        }
+        return removed;
     }
     catch (const std::exception& ex)
     {

@@ -19,6 +19,7 @@
 #include "combat/ai/AdaptiveBossLearningSystem.hpp"
 
 #include "core/Console.hpp"
+#include "economy/shop/DynamicGearAndBlueprintSystem.hpp"
 #include "core/VersionInfo.hpp"
 #include "economy/Money.hpp"
 #include "class_system/ClassCatalog.hpp"
@@ -424,7 +425,7 @@ namespace
             return;
         }
 
-        player.recordDeath();
+        player.recordDeath(true);
         lines.push_back(player.getName() + " ne revient pas : mort définitive enregistrée.");
         showBossPveLines("MORT DÉFINITIVE COOP", "boss.coop.lethal.death", lines);
     }
@@ -574,6 +575,96 @@ void BossPveMode::runWithBossInstance(
 )
 {
     const bool resumedFromCheckpoint = (resumeSnapshot != nullptr);
+
+    // Restores temporary boss-fight disruptions on exit:
+    // - Boss #27 (FireFlight) cheat purge ("pour ce combat") restores prior cheat flags after combat
+    // - Boss #26 (Oberion) forced unequip re-equips the player's previous gear once the seal lifts
+    struct ScopedBossCombatSessionRestorer
+    {
+        Player& target;
+        int targetBossId;
+        bool hadGodMode = false;
+        bool hadInfiniteConsumables = false;
+        bool hadIndestructible = false;
+        bool hadEquipmentProtection = false;
+        bool hadStorySkip = false;
+        bool hadSpecialChallenge = false;
+        bool hadWeapon = false;
+        std::string weaponPersistentId;
+        std::string weaponName;
+        bool hadArmor = false;
+        std::string armorPersistentId;
+        std::string armorName;
+
+        ScopedBossCombatSessionRestorer(Player& p, int bId)
+            : target(p), targetBossId(bId)
+        {
+            hadGodMode = p.isGodModeEnabled();
+            hadInfiniteConsumables = p.hasInfiniteConsumables();
+            hadIndestructible = p.hasIndestructibleEquipment();
+            hadEquipmentProtection = p.hasEquipmentProtection();
+            hadStorySkip = p.hasStorySkip();
+            hadSpecialChallenge = p.hasSpecialChallengeAccess();
+            if (p.hasEquippedWeapon())
+            {
+                hadWeapon = true;
+                weaponPersistentId = p.getEquippedWeapon().getPersistentId();
+                weaponName = p.getEquippedWeapon().getName();
+            }
+            if (p.hasEquippedArmor())
+            {
+                hadArmor = true;
+                armorPersistentId = p.getEquippedArmor().getPersistentId();
+                armorName = p.getEquippedArmor().getName();
+            }
+        }
+
+        ~ScopedBossCombatSessionRestorer()
+        {
+            target.clearBossEquipmentSeal();
+            if (targetBossId == 27 && !target.isDead())
+            {
+                if (hadGodMode && !target.isGodModeEnabled()) target.enableGodMode();
+                if (hadInfiniteConsumables && !target.hasInfiniteConsumables()) target.enableInfiniteConsumables();
+                if (hadIndestructible && !target.hasIndestructibleEquipment()) target.enableIndestructibleEquipment();
+                if (hadEquipmentProtection && !target.hasEquipmentProtection()) target.enableEquipmentProtection();
+                if (hadStorySkip && !target.hasStorySkip()) target.enableStorySkip();
+                if (hadSpecialChallenge && !target.hasSpecialChallengeAccess()) target.unlockSpecialChallengeAccess();
+            }
+            if (targetBossId == 26 && !target.isDead())
+            {
+                if (hadWeapon && !target.hasEquippedWeapon())
+                {
+                    const Inventory& inv = target.getInventory();
+                    for (int idx = 0; idx < inv.getWeaponCount(); ++idx)
+                    {
+                        const Weapon& w = inv.getWeapon(idx);
+                        if ((!weaponPersistentId.empty() && w.getPersistentId() == weaponPersistentId)
+                            || w.getName() == weaponName)
+                        {
+                            target.equipWeapon(idx);
+                            break;
+                        }
+                    }
+                }
+                if (hadArmor && !target.hasEquippedArmor())
+                {
+                    const Inventory& inv = target.getInventory();
+                    for (int idx = 0; idx < inv.getArmorCount(); ++idx)
+                    {
+                        const Armor& a = inv.getArmor(idx);
+                        if ((!armorPersistentId.empty() && a.getPersistentId() == armorPersistentId)
+                            || a.getName() == armorName)
+                        {
+                            target.equipArmor(idx);
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+    };
+    ScopedBossCombatSessionRestorer scopedBossRestorer(player1, boss.getBossId());
     const bool employerMissionAvailableForBoss = TeamEmploymentSystem::hasActiveContract(player1)
         && TeamEmploymentMissionSystem::hasOpenEmployerMission(player1);
 
@@ -1429,7 +1520,7 @@ void BossPveMode::runWithBossInstance(
                 return;
             }
             LegacyAndScarSystem::recordLastFatalContext(player1, "Chute face à un boss", boss.getName(), "Arène de boss : " + boss.getName());
-            player1.recordDeath();
+            player1.recordDeath(true);
             DeathPenaltySystem::displayLethalDeathCorruption();
             return;
         }
@@ -1606,7 +1697,7 @@ void BossPveMode::runWithBossInstance(
                     DeathPenaltySystem::displayLethalSurvivalAnomaly();
                     return;
                 }
-                player1.recordDeath();
+                player1.recordDeath(true);
                 DeathPenaltySystem::displayLethalDeathCorruption();
                 return;
             }
@@ -1629,8 +1720,40 @@ void BossPveMode::runWithBossInstance(
         player1.recordVictory();
         player1.recordBossKill();
         player1.recordBossKillByName(boss.getName());
+        BestiaryRuntimeProgress::recordKill(
+            boss.getName(),
+            "Boss",
+            boss.getType() + " (niv. conseillé " + std::to_string(BossCatalog::getRecommendedLevel(boss.getBossId())) + "). Entité vaincue en arène."
+        );
 
         grantBossVictoryTitles(player1, boss, false);
+        if (player1.getLevel() + 5 <= BossCatalog::getRecommendedLevel(boss.getBossId()))
+        {
+            player1.grantTitle("L'avertissement était juste décoratif");
+            player1.grantTitle("Plus gros que prévu");
+        }
+        if (player1.getDefeats() >= 1)
+        {
+            player1.grantTitle("Tu m'avais oublié ?");
+            player1.grantTitle("Maintenant je te connais");
+        }
+        if (player1.getDefeats() >= 2)
+        {
+            player1.grantTitle("J'avais dit qu'il tomberait");
+        }
+        if (boss.getBossId() == 27)
+        {
+            player1.grantTitle("La marque n'a pas suffi");
+            player1.grantTitle("Toujours debout");
+        }
+        if (bossCombatTurnCount >= 4)
+        {
+            player1.grantTitle("Le boss prend des notes");
+        }
+        if (player1.getCanonicalJournalRecordCount("observations_combat", boss.getName()) == 0)
+        {
+            player1.grantTitle("La science attendra");
+        }
 
         bool newEntityDetected = player1.recordBossVictoryInRegistry(boss.getBossId());
         if (LunarCycleSystem::activeMoonFor(player1) == LunarMoonType::PureWhite)
@@ -1779,10 +1902,21 @@ void BossPveMode::runWithBossInstance(
             );
         }
         persistBossRecruitedAllyVitals(player1, recruitedAllies, "boss_victoire");
+        if (player1.getLevel() >= Player::MAX_LEVEL)
+        {
+            playerBossReward = CombatReward(0, playerBossReward.getEconomyUnits());
+        }
         CombatRewardSystem::displayReward(playerBossReward);
         CombatRewardSystem::giveRewardToPlayer(player1, playerBossReward);
 
         LootGenerator::giveDefeatedBossLoot(player1, boss, random, difficulty);
+        {
+            std::vector<std::string> bpLines;
+            if (DynamicGearAndBlueprintSystem::tryDiscoverBlueprintFromBoss(player1, boss.getBossId(), random, bpLines))
+            {
+                showBossPveLines("PLAN D'ARTISANAT DÉCOUVERT", "boss.victory.blueprint_discovered", bpLines, false);
+            }
+        }
     }
 }
 
@@ -1890,6 +2024,110 @@ namespace
 
         Player& leader = *party[0];
         const bool resumedFromCheckpoint = (resumeSnapshot != nullptr);
+
+    // Restores temporary boss-fight disruptions on exit:
+    // - Boss #27 (FireFlight) cheat purge ("pour ce combat") restores prior cheat flags after combat
+    // - Boss #26 (Oberion) forced unequip re-equips the player's previous gear once the seal lifts
+    struct ScopedCoopBossSessionRestorer
+    {
+        Player* target = nullptr;
+        int targetBossId = 0;
+        bool hadGodMode = false;
+        bool hadInfiniteConsumables = false;
+        bool hadIndestructible = false;
+        bool hadEquipmentProtection = false;
+        bool hadStorySkip = false;
+        bool hadSpecialChallenge = false;
+        bool hadWeapon = false;
+        std::string weaponPersistentId;
+        std::string weaponName;
+        bool hadArmor = false;
+        std::string armorPersistentId;
+        std::string armorName;
+
+        ScopedCoopBossSessionRestorer(Player* p, int bId)
+            : target(p), targetBossId(bId)
+        {
+            if (p == nullptr) return;
+            hadGodMode = p->isGodModeEnabled();
+            hadInfiniteConsumables = p->hasInfiniteConsumables();
+            hadIndestructible = p->hasIndestructibleEquipment();
+            hadEquipmentProtection = p->hasEquipmentProtection();
+            hadStorySkip = p->hasStorySkip();
+            hadSpecialChallenge = p->hasSpecialChallengeAccess();
+            if (p->hasEquippedWeapon())
+            {
+                hadWeapon = true;
+                weaponPersistentId = p->getEquippedWeapon().getPersistentId();
+                weaponName = p->getEquippedWeapon().getName();
+            }
+            if (p->hasEquippedArmor())
+            {
+                hadArmor = true;
+                armorPersistentId = p->getEquippedArmor().getPersistentId();
+                armorName = p->getEquippedArmor().getName();
+            }
+        }
+
+        void restoreNow()
+        {
+            if (target == nullptr) return;
+            target->clearBossEquipmentSeal();
+            if (targetBossId == 27 && !target->isDead())
+            {
+                if (hadGodMode && !target->isGodModeEnabled()) target->enableGodMode();
+                if (hadInfiniteConsumables && !target->hasInfiniteConsumables()) target->enableInfiniteConsumables();
+                if (hadIndestructible && !target->hasIndestructibleEquipment()) target->enableIndestructibleEquipment();
+                if (hadEquipmentProtection && !target->hasEquipmentProtection()) target->enableEquipmentProtection();
+                if (hadStorySkip && !target->hasStorySkip()) target->enableStorySkip();
+                if (hadSpecialChallenge && !target->hasSpecialChallengeAccess()) target->unlockSpecialChallengeAccess();
+            }
+            if (targetBossId == 26 && !target->isDead())
+            {
+                if (hadWeapon && !target->hasEquippedWeapon())
+                {
+                    const Inventory& inv = target->getInventory();
+                    for (int idx = 0; idx < inv.getWeaponCount(); ++idx)
+                    {
+                        const Weapon& w = inv.getWeapon(idx);
+                        if ((!weaponPersistentId.empty() && w.getPersistentId() == weaponPersistentId)
+                            || w.getName() == weaponName)
+                        {
+                            target->equipWeapon(idx);
+                            break;
+                        }
+                    }
+                }
+                if (hadArmor && !target->hasEquippedArmor())
+                {
+                    const Inventory& inv = target->getInventory();
+                    for (int idx = 0; idx < inv.getArmorCount(); ++idx)
+                    {
+                        const Armor& a = inv.getArmor(idx);
+                        if ((!armorPersistentId.empty() && a.getPersistentId() == armorPersistentId)
+                            || a.getName() == armorName)
+                        {
+                            target->equipArmor(idx);
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+    };
+    struct ScopedCoopBossPartyRestorer
+    {
+        std::vector<ScopedCoopBossSessionRestorer> items;
+        ~ScopedCoopBossPartyRestorer()
+        {
+            for (auto& item : items) item.restoreNow();
+        }
+    };
+    ScopedCoopBossPartyRestorer scopedPartyRestorer;
+    for (Player* member : party)
+    {
+        if (member != nullptr) scopedPartyRestorer.items.emplace_back(member, boss.getBossId());
+    }
 
         std::vector<CoopAllyTakeoverMode> liveModes = allyTakeoverModes;
         if (liveModes.size() < party.size())
@@ -2742,6 +2980,10 @@ namespace
         );
         showBossPveLines("PARTICIPATION BOSS", "boss.coop.reward.contribution", contributionLines);
 
+        if (player->getLevel() >= Player::MAX_LEVEL)
+        {
+            individualReward = CombatReward(0, individualReward.getEconomyUnits());
+        }
         CombatRewardSystem::displayReward(individualReward);
         CombatRewardSystem::giveRewardToPlayer(*player, individualReward);
 
@@ -2750,7 +2992,26 @@ namespace
             player->recordVictory();
             player->recordBossKill();
             player->recordBossKillByName(boss.getName());
+            BestiaryRuntimeProgress::recordKill(
+                boss.getName(),
+                "Boss",
+                boss.getType() + " (niv. conseillé " + std::to_string(BossCatalog::getRecommendedLevel(boss.getBossId())) + "). Entité vaincue en arène coop."
+            );
             grantBossVictoryTitles(*player, boss, true);
+            if (player->getLevel() + 5 <= BossCatalog::getRecommendedLevel(boss.getBossId()))
+            {
+                player->grantTitle("L'avertissement était juste décoratif");
+                player->grantTitle("Plus gros que prévu");
+            }
+            if (boss.getBossId() == 27)
+            {
+                player->grantTitle("La marque n'a pas suffi");
+                player->grantTitle("Toujours debout");
+                if (!atLeastOnePartyMemberDownAtReward)
+                {
+                    player->grantTitle("Tout le monde respire");
+                }
+            }
             if (!player->isDead() && atLeastOnePartyMemberDownAtReward && player->grantTitle("Dernier debout du groupe"))
             {
                 showBossPveLines(

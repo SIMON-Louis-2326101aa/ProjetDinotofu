@@ -1120,7 +1120,7 @@ public:
     void recordEscape();
     // EN: recordDeath declares or implements a focused behavior used by this module.
     // FR: recordDeath déclare ou implémente un comportement précis utilisé par ce module.
-    void recordDeath();
+    void recordDeath(bool permanentDeath = false);
     // EN: recordEnemyKills declares or implements a focused behavior used by this module.
     // FR: recordEnemyKills déclare ou implémente un comportement précis utilisé par ce module.
     void recordEnemyKills(int amount);

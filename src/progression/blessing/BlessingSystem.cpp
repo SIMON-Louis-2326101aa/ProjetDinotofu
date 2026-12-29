@@ -123,6 +123,7 @@ bool BlessingSystem::tryTriggerLethalSurvival(Player& player)
     }
 
     player.consumeAllBlessings();
+    player.grantTitle("L'au-delà était complet");
     player.unequipWeapon();
     player.unequipArmor();
     player.getInventory().clearAll();

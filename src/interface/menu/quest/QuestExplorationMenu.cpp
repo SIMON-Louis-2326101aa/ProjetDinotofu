@@ -37,6 +37,7 @@
 #include "item/material/MaterialCatalog.hpp"
 #include "item/equipment/EquipmentWeightRules.hpp"
 #include "item/inventory/CarryLoadSystem.hpp"
+#include "economy/shop/DynamicGearAndBlueprintSystem.hpp"
 #include "progression/bestiary/BestiaryRuntimeProgress.hpp"
 #include "quest/QuestCatalog.hpp"
 #include "story/StoryCampaign.hpp"
@@ -3259,6 +3260,8 @@ namespace
                     if (!detailMasteryNote.empty()) rewardLines.push_back(detailMasteryNote);
                     const std::string trapNote = ActionMasterySystem::recordPractice(player, ActionMasteryKind::TrapSense, 1);
                     if (!trapNote.empty()) rewardLines.push_back(trapNote);
+                    player.recordCanonicalEvent("pieges_dejoues_explo", biome.name, "Piège naturel déjoué en exploration", 1);
+                    DynamicGearAndBlueprintSystem::tryDiscoverBlueprintInExploration(player, random, rewardLines);
                     const std::string forageNote = ActionMasterySystem::recordPractice(player, ActionMasteryKind::WildernessForaging, 1);
                     if (!forageNote.empty()) rewardLines.push_back(forageNote);
                     if (player.getCurrentDayPartName() == "Nuit")
@@ -3277,6 +3280,7 @@ namespace
                     rawDamage = std::max(2, rawDamage * 80 / 100);
                 }
                 int damage = std::min(rawDamage, std::max(0, player.getHp() - 1));
+                player.recordCanonicalEvent("pieges_declenches_explo", "day_" + std::to_string(player.getWorldDaysElapsed()), "Piège déclenché en exploration", 1);
                 std::vector<std::string> lines = {
                     wisdomBonus <= -3
                         ? "Tu réagis trop tard aux signes du terrain : la zone répond sèchement à ta récupération."

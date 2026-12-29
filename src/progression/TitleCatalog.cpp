@@ -128,6 +128,14 @@ namespace TitleCatalog
             title("Tradition familiale douteuse", "Drôle / héritage", "Honorer la tombe d'un personnage mort au niveau 1 en Mort définitive et hériter de son Bonnet d'âne.", false, "Trophée secret d'héritage : certains héritent d'une épée ancestrale, d'autres d'un chapeau qui fait parler toute la taverne.", false),
             title("Inscrit au registre des rivalités", "Tournoi / système", "Créer un personnage officiellement inscrit dans une période de tournoi active.", true, "Trophée de tournoi : ton nom figure officiellement au registre d'une saison des rivalités.", false),
             title("Bilan scellé", "Tournoi / système", "Exporter une fiche de score officielle de tournoi avec son empreinte de vérification.", true, "Trophée de tournoi : ton bilan de parcours a été scellé et archivé proprement.", false),
+            title("Chasseur de bonnes affaires", "Économie / boutiques", "Acheter un article marqué [PROMO] lors d'une rotation dynamique de boutique.", true, "Les marchands chuchotent que tu flaires les réductions avant même qu'ils ne retournent l'ardoise.", false),
+            title("Premier devant l'étal", "Économie / boutiques", "Acheter un arrivage limité [Jour J !] en boutique.", true, "Arrivé tôt au comptoir : les pièces d'un seul jour ne t'échappent pas.", false),
+            title("Ça vaut son prix", "Économie / boutiques", "Acheter un article marqué [CONVOITÉ] malgré la hausse locale de tarif.", true, "Quand on veut une pièce précise, on ne discute pas la file d'attente.", false),
+            title("Carnet d'atelier", "Artisanat / plans", "Connaître au moins 5 plans d'artisanat différents (plans de départ compris).", true, "Ton carnet commence à ressembler à celui d'un vrai compagnon artisan.", false),
+            title("Bibliothèque d'artisan", "Artisanat / plans", "Connaître l'intégralité des 18 plans d'artisanat du catalogue.", true, "Plus aucun schéma d'arme, d'armure ou d'élixir avancé n'a de secret pour ton établi.", true),
+            title("Trouvé dans la poussière", "Exploration / artisanat", "Découvrir un plan d'artisanat sur le terrain (exploration ou butin de boss).", true, "Les meilleurs schémas ne dorment pas toujours sur une étagère de librairie.", false),
+            title("Sceau du maître-œuvre", "Artisanat / forge", "Forger une arme ou assembler une armure de qualité [Maître-œuvre] depuis un plan.", true, "Ta signature d'atelier donne à l'acier une trempe supérieure aux modèles standards.", false),
+            title("Alchimie proportionnelle", "Artisanat / alchimie", "Fabriquer une potion proportionnelle (% PV ou % dégâts) à l'atelier.", true, "Fini les fioles dépassées au bout de dix niveaux : tes mélanges suivent enfin ton échelle.", false),
             title("Aventurier", "Guilde", "Réussir l'inscription officielle de la guilde.", true),
             title("Aventurier rang F", "Guilde", "Valider des contrats officiels après inscription.", true),
             title("Aventurier rang E", "Guilde", "Monter le dossier de guilde avec assez de contrats et de niveau.", true),
@@ -552,10 +560,10 @@ namespace TitleCatalog
             title("Operational-Reaper", "REAPERS-13", "Obtenir officiellement le grade Operational Reaper.", false, "Grade officiel Reaper, jamais accordé par simple puissance brute.", false),
             title("Reaper-Warden", "REAPERS-13", "Obtenir officiellement le grade Reapers Warden.", false, "Grade officiel extrêmement élevé, non requis pour la complétion générale.", false),
             title("Black Flag", "REAPERS-13", "Intégrer l'unité principale du Reaper-13 si elle conserve ce nom officiel.", false, "Titre d'unité classifié et non requis pour la complétion générale.", false),
-            title("La fuite est terminée", "REAPERS-13", "Capturer une cible majeure après une longue traque Reaper.", false),
-            title("Pas pour la gloire", "REAPERS-13", "Terminer plusieurs opérations Reaper en privilégiant l'objectif à la récompense personnelle.", false),
-            title("Observer avant d'agir", "REAPERS-13", "Réussir une mission dangereuse après une vraie phase de renseignement.", false),
-            title("Aucune erreur", "REAPERS-13", "Terminer une opération Reaper difficile sans perte, fuite de cible ni victime collatérale.", false),
+            title("La fuite est terminée", "REAPERS-13", "Capturer une cible majeure après une longue traque Reaper.", false, "", false),
+            title("Pas pour la gloire", "REAPERS-13", "Terminer plusieurs opérations Reaper en privilégiant l'objectif à la récompense personnelle.", false, "", false),
+            title("Observer avant d'agir", "REAPERS-13", "Réussir une mission dangereuse après une vraie phase de renseignement.", false, "", false),
+            title("Aucune erreur", "REAPERS-13", "Terminer une opération Reaper difficile sans perte, fuite de cible ni victime collatérale.", false, "", false),
             title("Cible prioritaire", "REAPERS-13 / secret", "Devenir une cible prioritaire du clan après un acte exceptionnellement hostile envers sa hiérarchie.", false, "Titre extrêmement secret ; il ne remplace jamais le grade Reaper-13.", false),
 
             title("Luck is a skill", "Chance / secret", "Prouver légitimement, sur plusieurs situations réellement improbables, que la chance n'était peut-être pas qu'un accident.", false),
@@ -569,8 +577,8 @@ namespace TitleCatalog
             title("Partage de prime propre", "Coop", "Recevoir une récompense de groupe avec vraie participation.", false),
             title("Dernier debout du groupe", "Coop", "Survivre à une victoire de groupe quand le combat a vraiment coûté cher.", false),
 
-            title("Fin de chapitre", "Histoire", "Terminer le mode histoire principal lorsqu'il sera branché.", false),
-            title("Et ce n'était que le début...", "Histoire", "Terminer le mode histoire et révéler que la suite commence seulement.", false),
+            title("Fin de chapitre", "Histoire", "Terminer le mode histoire principal lorsqu'il sera branché.", false, "", false),
+            title("Et ce n'était que le début...", "Histoire", "Terminer le mode histoire et révéler que la suite commence seulement.", false, "", false),
             title("La fin ???", "Complétion", "Atteindre la vraie conclusion globale du jeu.", false, "Titre de conclusion : volontairement exclu du prérequis du titre ultime.", false),
             title("Complétionniste de l'impossible", "Complétion", "Posséder tous les titres requis d'une aventure légitime sauf lui-même et La fin ???.", false, "Titre ultime (1 aventure) : preuve que le personnage a accompli tous les grands systèmes du registre.", false),
             title("Légende absolue du registre", "Complétion / compte", "Réunir sur un même compte (multi-runs, toutes races, classes et parcours) l'intégralité des titres légitimes du catalogue, hors triche et La fin ???.", false, "Ultime de l'Ultime (trophée de compte multi-runs) : preuve absolue que le compte a exploré, survécu, raté et conquis absolument tout Dinotofu.", false),
@@ -982,6 +990,20 @@ namespace TitleCatalog
         if (definition.name == accountUltimateOfUltimatesTitleName()) return false;
         if (definition.name == "La fin ???") return false;
         if (definition.name == "On ne dira rien...") return false;
+        // Tournament-scoped titles live in tournamentUnlockedTitles rather than accountUnlockedTitles.
+        if (definition.name == "Inscrit au registre des rivalités") return false;
+        if (definition.name == "Bilan scellé") return false;
+        // Future unimplemented arcs (final Story Mode & future REAPERS-13 ranks/operations) must not block 100% completion today.
+        if (definition.name == "Fin de chapitre" || definition.name == "Et ce n'était que le début...") return false;
+        if (definition.name == "Ils t'ont choisi" || definition.name == "La treizième ligne"
+            || definition.name == "Echo dans l'ombre" || definition.name == "Operational-Reaper"
+            || definition.name == "Reaper-Warden" || definition.name == "Black Flag"
+            || definition.name == "La fuite est terminée" || definition.name == "Pas pour la gloire"
+            || definition.name == "Observer avant d'agir" || definition.name == "Aucune erreur"
+            || definition.name == "Cible prioritaire")
+        {
+            return false;
+        }
         return true;
     }
 
@@ -1025,6 +1047,14 @@ namespace TitleCatalog
         if (canonical == "Tradition familiale douteuse") return TitleRarity::Rare;
         if (canonical == "Inscrit au registre des rivalités") return TitleRarity::Rare;
         if (canonical == "Bilan scellé") return TitleRarity::Uncommon;
+        if (canonical == "Chasseur de bonnes affaires") return TitleRarity::Common;
+        if (canonical == "Premier devant l'étal") return TitleRarity::Uncommon;
+        if (canonical == "Ça vaut son prix") return TitleRarity::Uncommon;
+        if (canonical == "Carnet d'atelier") return TitleRarity::Uncommon;
+        if (canonical == "Bibliothèque d'artisan") return TitleRarity::Rare;
+        if (canonical == "Trouvé dans la poussière") return TitleRarity::Uncommon;
+        if (canonical == "Sceau du maître-œuvre") return TitleRarity::Rare;
+        if (canonical == "Alchimie proportionnelle") return TitleRarity::Common;
         if (canonical == "365 jours de mauvaises décisions avec Dinotofu") return TitleRarity::Legendary;
         if (canonical == "Aventurier rang A" || canonical == "Le temps passe vite quand on survit") return TitleRarity::Epic;
 
@@ -1089,6 +1119,14 @@ namespace TitleCatalog
         if (canonical == "Tradition familiale douteuse") return TitleDifficulty::Normal;
         if (canonical == "Inscrit au registre des rivalités") return TitleDifficulty::Easy;
         if (canonical == "Bilan scellé") return TitleDifficulty::Easy;
+        if (canonical == "Chasseur de bonnes affaires") return TitleDifficulty::Easy;
+        if (canonical == "Premier devant l'étal") return TitleDifficulty::Easy;
+        if (canonical == "Ça vaut son prix") return TitleDifficulty::Normal;
+        if (canonical == "Carnet d'atelier") return TitleDifficulty::Normal;
+        if (canonical == "Bibliothèque d'artisan") return TitleDifficulty::Hard;
+        if (canonical == "Trouvé dans la poussière") return TitleDifficulty::Normal;
+        if (canonical == "Sceau du maître-œuvre") return TitleDifficulty::Hard;
+        if (canonical == "Alchimie proportionnelle") return TitleDifficulty::Normal;
 
         const TitleDefinition* def = findTitleDefinition(canonical);
         if (def == nullptr) return TitleDifficulty::Normal;

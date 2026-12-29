@@ -232,6 +232,15 @@ bool CombatPotionUse::useHealingPotion(
     }
 
     const int hpBefore = player.getHp();
+    if (player.getMaxHp() > 0 && (player.getMaxHp() - hpBefore) * 100 < player.getMaxHp() * 5 && (player.getMaxHp() - hpBefore) > 0)
+    {
+        player.grantTitle("Ordonnance pour un gaspilleur imaginaire");
+    }
+    player.recordCanonicalEvent("potions_combat_types", "soin", "Potion de soin utilisée en combat", 1);
+    if (player.getCanonicalJournalRecordCount("potions_combat_types", "offensif") > 0)
+    {
+        player.grantTitle("Une fiole pour eux, une fiole pour moi");
+    }
     std::vector<std::string> notes;
     bool curedStatus = applyCurativeStatusEffect(player, potion, notes);
     const int baseHeal = potion.getHealingAmountForMaxHp(player.getMaxHp());
@@ -296,6 +305,11 @@ bool CombatPotionUse::useSelectedPotion(
 
     if (type == ConsumableType::Damage)
     {
+        player.recordCanonicalEvent("potions_combat_types", "offensif", "Potion offensive utilisée en combat", 1);
+        if (player.getCanonicalJournalRecordCount("potions_combat_types", "soin") > 0)
+        {
+            player.grantTitle("Une fiole pour eux, une fiole pour moi");
+        }
         int totalBonus = potion.isPercentageBasedEffect()
             ? potion.getEffectAmountForBase(std::max(1, player.getMaxDamage()))
             : potion.getPower();
@@ -439,6 +453,15 @@ bool CombatPotionUse::useSelectedPotion(
         }
 
         const int hpBefore = player.getHp();
+    if (player.getMaxHp() > 0 && (player.getMaxHp() - hpBefore) * 100 < player.getMaxHp() * 5 && (player.getMaxHp() - hpBefore) > 0)
+    {
+        player.grantTitle("Ordonnance pour un gaspilleur imaginaire");
+    }
+    player.recordCanonicalEvent("potions_combat_types", "soin", "Potion de soin utilisée en combat", 1);
+    if (player.getCanonicalJournalRecordCount("potions_combat_types", "offensif") > 0)
+    {
+        player.grantTitle("Une fiole pour eux, une fiole pour moi");
+    }
         int stabilisation = potion.isPercentageBasedEffect()
             ? potion.getEffectAmountForBase(player.getMaxHp())
             : std::max(1, potion.getPower() / 3);

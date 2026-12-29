@@ -18,7 +18,7 @@ int main()
 
     assert(TitleCatalog::catalogVersion() == "V3.70.02");
     const auto& titles = TitleCatalog::availableTitleDefinitions();
-    assert(titles.size() == 646);
+    assert(titles.size() == 654);
 
     const auto* lvl1PermadeathTitle = TitleCatalog::findTitleDefinition("Premier pas, dernier souffle");
     assert(lvl1PermadeathTitle != nullptr && !lvl1PermadeathTitle->requiredForUltimate);
@@ -44,15 +44,24 @@ int main()
         "L'ombre du premier jour",
         "Tradition familiale douteuse",
         "Inscrit au registre des rivalités",
-        "Bilan scellé"
+        "Bilan scellé",
+        "Chasseur de bonnes affaires",
+        "Premier devant l'étal",
+        "Ça vaut son prix",
+        "Carnet d'atelier",
+        "Trouvé dans la poussière",
+        "Sceau du maître-œuvre",
+        "Alchimie proportionnelle"
     };
     for (const char* tName : newFeatureTrophies)
     {
         const auto* def = TitleCatalog::findTitleDefinition(tName);
         assert(def != nullptr && !def->requiredForUltimate);
     }
+    const auto* fullBpTitle = TitleCatalog::findTitleDefinition("Bibliothèque d'artisan");
+    assert(fullBpTitle != nullptr && fullBpTitle->requiredForUltimate);
 
-    // Ensure zero duplicate title names across all 646 entries
+    // Ensure zero duplicate title names across all 654 entries
     std::set<std::string> uniqueNames;
     for (const auto& def : titles)
     {

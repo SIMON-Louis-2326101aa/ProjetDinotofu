@@ -28,7 +28,8 @@ int main()
     assert(player.hasBlessing("cheat_plot_armor"));
 
     assert(CheatManager::tryActivateHiddenCode(player, DifficultyMode::Normal, DeathRuleMode::NonDefinitive, "oopsallbosses"));
-    assert(player.isBossUnlocked(27));
+    assert(player.isBossUnlocked(36));
+    assert(!player.isBossUnlocked(27));
 
     player.takeDamage(7);
     const int damagedHp = player.getHp();

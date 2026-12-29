@@ -749,6 +749,14 @@ void OathSystem::applyOathBreakConsequences(
 
     player.unlockPassiveSkill("church_oath_broken_trace", "Trace de serment rompu", true);
     player.recordCanonicalEvent("serments_rompus", req.oathId, req.oathName, 1);
+    if (activeOathCount(player) >= 1)
+    {
+        player.grantTitle("Deux serments, un choix");
+    }
+    if (req.family == OathBreakFamily::WitnessTribute)
+    {
+        player.grantTitle("Encre indélébile");
+    }
     player.recordCanonicalEvent("serments_fragilises", "rupture:" + req.oathId, "Rupture de " + req.oathName, 1);
     player.recordHistoricalEvent("oath_broken", req.oathId, "Rupture de " + req.oathName + " (" + req.familyLabel + ")", false);
     player.recordCanonicalEvent("eglise", "rupture_serment", "Le joueur a rompu un serment d'église", 1);

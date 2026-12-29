@@ -747,6 +747,7 @@ namespace
         }
 
         winner.getInventory().addWeapon(weapon);
+        winner.grantTitle("Trophée de guerre");
         PvpEquipmentHistory::recordWeaponTransfer(winner, loser, weapon, true, true);
         lootLines.push_back(winner.getName() + " récupère l'arme portée par le défunt : " + weapon.getName() + ".");
         return true;
@@ -793,6 +794,7 @@ namespace
         }
 
         winner.getInventory().addArmor(armor);
+        winner.grantTitle("Trophée de guerre");
         PvpEquipmentHistory::recordArmorTransfer(winner, loser, armor, true, true);
         lootLines.push_back(winner.getName() + " récupère l'armure portée par le défunt : " + armor.getName() + ".");
         return true;

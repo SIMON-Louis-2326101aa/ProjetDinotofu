@@ -166,6 +166,86 @@ void Player::recordVictory()
     victories++;
     recordWeaponCategoryUsed(playerWeaponCategoryLabel(getEquippedWeapon().getType()));
     reduceWorldGazeDurationAfterCombat();
+
+    if (getMaxMana() > 0 && currentMana == 0)
+    {
+        grantTitle("À sec");
+    }
+    if (manaExhaustionTurns > 0)
+    {
+        grantTitle("Plus rien dans les veines");
+    }
+    if (hp > 0 && maxHp > 0 && hp * 100 <= maxHp * 15)
+    {
+        grantTitle("Promis c'était calculé");
+        grantTitle("Le plan était de survivre");
+    }
+    if (hp > 0 && maxHp > 0 && hp * 100 <= maxHp * 10)
+    {
+        grantTitle("Encore entier, c'est l'essentiel");
+    }
+    if (DndSystem::playerArmorClass(*this) >= 22)
+    {
+        grantTitle("Touche-moi si tu peux");
+    }
+
+    // Origin / Race situational combat trophies
+    const bool isNightPart = (worldDayProgressUnits >= 4);
+    const bool isNoonPart = (worldDayProgressUnits == 1);
+    if (isNightPart && (race == CharacterRace::Vampire || race == CharacterRace::DarkElf || race == CharacterRace::Demon))
+    {
+        grantTitle("Allergique au midi");
+    }
+    if (isNoonPart && race == CharacterRace::Vampire)
+    {
+        grantTitle("Crème solaire indice 500");
+    }
+    if ((race == CharacterRace::SemiLizard || race == CharacterRace::AwakenedSlime)
+        && (currentCityId == "palentopia" || currentCityId == "port_lanterne"))
+    {
+        grantTitle("Comme un lézard dans l'eau");
+    }
+    if ((race == CharacterRace::Dwarf || race == CharacterRace::MinerKobold || race == CharacterRace::ForgeAutomaton)
+        && currentCityId == "karak_nain")
+    {
+        grantTitle("Né sous la roche");
+    }
+    if ((race == CharacterRace::Elf || race == CharacterRace::Fairy || race == CharacterRace::Kitsune || race == CharacterRace::SemiWolf)
+        && currentCityId == "fleche_lymerie")
+    {
+        grantTitle("Murmure de la canopée");
+    }
+
+    // Streaks: 5 undamaged victories & 10 no-healing-potion victories
+    const bool undamagedThisFight = (challengeCombatDamageTaken == 0);
+    if (undamagedThisFight)
+    {
+        recordCanonicalEvent("combats_sans_degats_suite", "streak", "Combats victorieux sans subir de dégât", 1);
+        if (getCanonicalJournalRecordCount("combats_sans_degats_suite", "streak") >= 5)
+        {
+            grantTitle("Sans une égratignure");
+        }
+    }
+    else
+    {
+        const int cur = getCanonicalJournalRecordCount("combats_sans_degats_suite", "streak");
+        if (cur > 0) recordCanonicalEvent("combats_sans_degats_suite", "streak", "Série réinitialisée", -cur);
+    }
+
+    if (challengeCombatConsumablesUsed == 0)
+    {
+        recordCanonicalEvent("combats_sans_potion_suite", "streak", "Combats victorieux sans potion", 1);
+        if (getCanonicalJournalRecordCount("combats_sans_potion_suite", "streak") >= 10)
+        {
+            grantTitle("À la dure");
+        }
+    }
+    else
+    {
+        const int cur = getCanonicalJournalRecordCount("combats_sans_potion_suite", "streak");
+        if (cur > 0) recordCanonicalEvent("combats_sans_potion_suite", "streak", "Série réinitialisée", -cur);
+    }
+
     refreshCareerSkillProgress();
 }
 
@@ -179,17 +259,32 @@ void Player::recordDefeat()
 void Player::recordEscape()
 {
     escapes++;
+    if (escapes >= 10)
+    {
+        grantTitle("Par ici la sortie (de secours)");
+    }
+    if (getCanonicalJournalRecordCount("dnd_ecart_ca_avertissement", "vu") > 0)
+    {
+        grantTitle("Fuite stratégique, ça se respecte");
+    }
     reduceWorldGazeDurationAfterCombat();
     refreshCareerSkillProgress();
 }
 
-void Player::recordDeath()
+void Player::recordDeath(bool permanentDeath)
 {
     deaths++;
     if (deaths >= 1)
     {
-        grantTitle("Première chute officielle");
-        grantTitle("Survivant administratif");
+        if (!permanentDeath)
+        {
+            grantTitle("Première chute officielle");
+            grantTitle("Survivant administratif");
+        }
+        else if (level >= 30)
+        {
+            grantTitle("Belle mort, zéro regret (presque)");
+        }
         grantTitle("J'ai glissé chef");
     }
     refreshCareerSkillProgress();
@@ -233,11 +328,13 @@ void Player::recordBossKill()
 void Player::recordPvpVictory()
 {
     pvpVictories++;
+    grantTitle("Ça compte pas, je m'échauffais");
 }
 
 void Player::recordPvpDefeat()
 {
     pvpDefeats++;
+    grantTitle("Ça compte pas, je m'échauffais");
 }
 
 void Player::recordPvpLethalElimination(const std::string& characterName, const std::string& accountName)
@@ -433,6 +530,19 @@ void Player::levelUp()
     const int previousMaxMana = std::max(1, getMaxMana());
 
     level++;
+
+    if (level >= 15 && hasEquippedWeapon())
+    {
+        const std::string wName = getEquippedWeapon().getName();
+        if (wName.find("entraînement") != std::string::npos
+            || wName.find("rouillée") != std::string::npos
+            || wName.find("apprenti") != std::string::npos
+            || wName.find("émoussée") != std::string::npos
+            || wName.find("en bois") != std::string::npos)
+        {
+            grantTitle("Valeur sentimentale");
+        }
+    }
 
     maxHp += 20;
     if (previousHp <= 0)

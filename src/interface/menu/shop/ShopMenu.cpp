@@ -2258,7 +2258,21 @@ void ShopMenu::openShopOfType(Player& player, ShopType type)
         return;
     }
 
+    const int buysBefore = player.getCanonicalJournalCategoryTotal("achats_boutique");
     openSingleShop(player, shops.front());
+    const int buysAfter = player.getCanonicalJournalCategoryTotal("achats_boutique");
+    if (buysAfter == buysBefore)
+    {
+        player.recordCanonicalEvent("boutiques_visitees_sans_achat", "streak", "Boutique visitée sans achat", 1);
+    }
+    else
+    {
+        const int cur = player.getCanonicalJournalRecordCount("boutiques_visitees_sans_achat", "streak");
+        if (cur > 0)
+        {
+            player.recordCanonicalEvent("boutiques_visitees_sans_achat", "streak", "Série lèche-vitrine réinitialisée", -cur);
+        }
+    }
 }
 
 void ShopMenu::openSellOnly(Player& player, ShopType type, const std::string& deskName)

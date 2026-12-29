@@ -788,7 +788,7 @@ namespace
             return true;
         }
 
-        player.recordDeath();
+        player.recordDeath(true);
         MessageScreen::show(
             "MORT DÉFINITIVE COOP",
             "pve.coop.lethal_team_rescue.death." + contextId,

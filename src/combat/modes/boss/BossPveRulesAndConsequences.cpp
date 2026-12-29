@@ -1866,6 +1866,7 @@ namespace
         if (idInList(defeatedBossIds, bossId))
         {
             Boss knownBoss = BossCatalog::createBoss(bossId);
+            knownBoss.revealIdentity();
             name = knownBoss.getName() + " [Battu]";
         }
 
@@ -1939,8 +1940,16 @@ namespace
         {
             const int id = visibleBossIds[index];
             const bool enabled = std::find(enabledBossIds.begin(), enabledBossIds.end(), id) != enabledBossIds.end();
+            const bool alreadyDefeated = idInList(defeatedBossIds, id);
             const std::string discoveryLocation = registryOwner.getBossDiscoveryLocation(id);
-            std::string hint = BossCatalog::getRegistryHint(id)
+            std::string baseHint = BossCatalog::getRegistryHint(id);
+            if (alreadyDefeated)
+            {
+                Boss knownBoss = BossCatalog::createBoss(id);
+                knownBoss.revealIdentity();
+                baseHint = knownBoss.getType() + " — Entité déjà identifiée et vaincue.";
+            }
+            std::string hint = baseHint
                 + " Danger estimé : niveau conseillé " + std::to_string(BossCatalog::getRecommendedLevel(id))
                 + " (non bloquant).";
             if (!discoveryLocation.empty())

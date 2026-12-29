@@ -648,6 +648,10 @@ bool Game::runFromGuiSession(
         }
 
         const std::vector<std::string> titlesBeforeLaunch = mainPlayer.getTitles();
+        if (characterLoaded)
+        {
+            mainPlayer.recordCanonicalEvent("sessions_jeu", "session", "Session chargée", 1);
+        }
         mainPlayer.grantTitle("Bienvenue dans Dinotofu");
         mainPlayer.grantTitle("Voix du terminal");
 

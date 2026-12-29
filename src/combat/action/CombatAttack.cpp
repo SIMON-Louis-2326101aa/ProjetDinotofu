@@ -20,6 +20,7 @@
 #include "entity/Boss.hpp"
 #include "entity/Monster.hpp"
 #include "item/weapon/WeaponType.hpp"
+#include "item/equipment/EquipmentWeightRules.hpp"
 #include "item/inventory/CarryLoadSystem.hpp"
 #include "story/HestiaSoulArtifactSystem.hpp"
 #include "core/Console.hpp"
@@ -844,6 +845,36 @@ void CombatAttack::executeBoostedAttack(
         if (allyFlankingAdvantage)
         {
             dndHitNotes.push_back("Prise en tenaille : tes alliés occupent la garde de " + defender.getName() + " (Avantage tactique).");
+            if (Player* flankPlayer = dynamic_cast<Player*>(&attacker))
+            {
+                flankPlayer->recordCanonicalEvent("tenaille_avantage", defender.getName(), "Avantage tactique par prise en tenaille", 1);
+            }
+        }
+        if (dndCheck.d20.natural1)
+        {
+            if (Player* rollPlayer = dynamic_cast<Player*>(&attacker))
+            {
+                rollPlayer->recordCanonicalEvent("d20_crit_fail", defender.getName(), "Échec critique naturel (1 sur d20)", 1);
+            }
+        }
+        if (dndCheck.d20.natural20)
+        {
+            if (Player* rollPlayer = dynamic_cast<Player*>(&attacker))
+            {
+                rollPlayer->recordCanonicalEvent("d20_crit_success", defender.getName(), "Réussite critique naturelle (20 sur d20)", 1);
+                if (dndCheck.gapAboveMaxRoll > 0)
+                {
+                    rollPlayer->grantTitle("L'impossible était en promotion");
+                    rollPlayer->grantTitle("Je savais que ça marcherait");
+                }
+            }
+        }
+        if (dndCheck.gapAboveMaxRoll > 5)
+        {
+            if (Player* warnPlayer = dynamic_cast<Player*>(&attacker))
+            {
+                warnPlayer->recordCanonicalEvent("dnd_ecart_ca_avertissement", defender.getName(), "Avertissement écart de CA > 5", 1);
+            }
         }
         if (dndCheck.outcome == AttackCheckOutcome::OutOfReach
             || dndCheck.outcome == AttackCheckOutcome::QuasiImpossibleMiss)
@@ -864,11 +895,46 @@ void CombatAttack::executeBoostedAttack(
         }
         if (dndCheck.outcome == AttackCheckOutcome::Miss)
         {
+            if (Player* dodgePlayer = dynamic_cast<Player*>(&defender))
+            {
+                dodgePlayer->recordCanonicalEvent("combat_esquives_consecutives", "streak", "Esquives consécutives en combat", 1);
+                if (dodgePlayer->getCanonicalJournalRecordCount("combat_esquives_consecutives", "streak") >= 3)
+                {
+                    dodgePlayer->grantTitle("Tu tapes où là ?");
+                }
+            }
+            if (Player* missPlayer = dynamic_cast<Player*>(&attacker))
+            {
+                missPlayer->recordCanonicalEvent("combat_rates_consecutifs", "streak", "Attaques ratées consécutives", 1);
+                if (missPlayer->getCanonicalJournalRecordCount("combat_rates_consecutifs", "streak") >= 3)
+                {
+                    missPlayer->grantTitle("Champion de l'escrime aérienne (Le vent a pris cher)");
+                }
+            }
             std::vector<std::string> missLines = dndCheck.rpLines;
             missLines.push_back(defender.getName() + " dévie ou esquive l'assaut de " + attacker.getName() + ".");
             MessageScreen::show("ATTAQUE DÉVIÉE", "combat.attack.dnd.miss", missLines, false);
             DefensePostureSystem::tryCounterAfterMiss(defender, attacker, random);
             return;
+        }
+        if (Player* hitPlayer = dynamic_cast<Player*>(&attacker))
+        {
+            const int oldMissStreak = hitPlayer->getCanonicalJournalRecordCount("combat_rates_consecutifs", "streak");
+            if (oldMissStreak > 0)
+            {
+                hitPlayer->recordCanonicalEvent("combat_rates_consecutifs", "streak", "Série de ratés réinitialisée", -oldMissStreak);
+            }
+            if (meleeStrike && defender.hasFlight() && hitPlayer->hasPassiveSkill("church_oath_open_sky"))
+            {
+                hitPlayer->grantTitle("Ciel ouvert, tête en l'air");
+            }
+            if (hitPlayer->hasEquippedArmor()
+                && EquipmentWeightRules::getArmorWeightClass(hitPlayer->getEquippedArmor()) == EquipmentWeightClass::Heavy
+                && hitPlayer->getAttributes().getStrength() < 13
+                && hitPlayer->getAttributes().getConstitution() < 12)
+            {
+                hitPlayer->grantTitle("Boîte de conserve essoufflée");
+            }
         }
         if (dndCheck.outcome == AttackCheckOutcome::CriticalHit)
         {
@@ -1977,9 +2043,46 @@ void CombatAttack::executeBoostedAttack(
             followUpBuffer << soul.reason << std::endl;
         }
     }
+    if (Player* hitDefPlayer = dynamic_cast<Player*>(&defender))
+    {
+        if (rapport.receivedDamage > 0)
+        {
+            const int oldDodge = hitDefPlayer->getCanonicalJournalRecordCount("combat_esquives_consecutives", "streak");
+            if (oldDodge > 0)
+            {
+                hitDefPlayer->recordCanonicalEvent("combat_esquives_consecutives", "streak", "Série d'esquives réinitialisée", -oldDodge);
+            }
+        }
+    }
     if (attackingPlayer != nullptr)
     {
+        const bool wasBurning = defender.hasBurning();
+        const bool wasFrost = defender.hasFrost();
+        const bool wasShock = defender.hasShock();
+        const bool wasPoison = defender.hasPoison();
+        if (defender.isDead() && rapport.receivedDamage > 0 && rapport.receivedDamage <= 3)
+        {
+            attackingPlayer->grantTitle("Finition économique");
+        }
+        if (critical && defender.getMaxHp() > 0 && rapport.receivedDamage >= defender.getMaxHp() * 3)
+        {
+            attackingPlayer->grantTitle("Fallait vraiment être sûr qu'il bouge plus");
+        }
         applyAmmunitionStatusIfNeeded(*attackingPlayer, defender, rapport.receivedDamage, followUpBuffer);
+        if (!wasBurning && defender.hasBurning()) attackingPlayer->recordCanonicalEvent("element_burn_applied", defender.getName(), "Brûlure infligée", 1);
+        if (!wasFrost && defender.hasFrost()) attackingPlayer->recordCanonicalEvent("element_frost_applied", defender.getName(), "Givre infligé", 1);
+        if (!wasShock && defender.hasShock()) attackingPlayer->recordCanonicalEvent("element_shock_applied", defender.getName(), "Choc infligé", 1);
+        if (!wasPoison && defender.hasPoison()) attackingPlayer->recordCanonicalEvent("element_poison_applied", defender.getName(), "Poison infligé", 1);
+        int activeDefStatuses = (defender.hasBurning() ? 1 : 0) + (defender.hasFrost() ? 1 : 0)
+            + (defender.hasShock() ? 1 : 0) + (defender.hasPoison() ? 1 : 0);
+        if (activeDefStatuses >= 2)
+        {
+            attackingPlayer->recordCanonicalEvent("element_reactions", defender.getName(), "Synergie d'états élémentaires", 1);
+        }
+        if (attackingPlayer->hasEquippedWeapon() && attackingPlayer->getEquippedWeapon().isBroken())
+        {
+            attackingPlayer->recordCanonicalEvent("armes_cassees_combat", attackingPlayer->getEquippedWeapon().getName(), "Arme cassée au combat", 1);
+        }
 
         Monster* defendingMonsterAfterImpact = dynamic_cast<Monster*>(&defender);
         if (defendingMonsterAfterImpact != nullptr)

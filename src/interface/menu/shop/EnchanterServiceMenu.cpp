@@ -361,6 +361,7 @@ namespace
             lines.push_back("Échec critique : les runes se mordent entre elles.");
             if (consumeRunicSafetySeal(player, weaponName, lines))
             {
+                player.grantTitle("Pas cette fois");
                 showShopResult("SCEAU ANTI-CASSE BRISÉ", "shop.enchanter.weapon.safety_seal", lines);
                 return;
             }
@@ -369,6 +370,8 @@ namespace
                 player.unequipWeapon();
             }
             player.getInventory().removeWeapon(weaponIndex);
+            player.grantTitle("Ça valait le coup ?");
+            player.grantTitle("Oups, le marteau a glissé");
             player.recordHistoricalEvent(
                 "equipment_destroyed", weaponHistoryId,
                 "Équipement détruit : " + weaponName + " lors d’un échec critique d’enchantement.", true
@@ -385,6 +388,7 @@ namespace
         if (weapon != nullptr)
         {
             weapon->addEnchantment(offer.effectLabel);
+            if (risk >= 25) player.grantTitle("Ça passe ou ça casse (c'est passé)");
             lines.push_back("Enchantement réussi : " + offer.effectLabel + " gravé sur " + weapon->getName() + ".");
             lines.push_back("Nouveau total : " + std::to_string(weapon->getEnchantmentCount()) + " enchantement(s).");
             lines.push_back("Effet : l'équipement est maintenant reconnu par les règles de résistance combat/exploration via son résumé runique.");
@@ -452,6 +456,7 @@ namespace
             lines.push_back("Échec critique : la trame de l'armure se fend et refuse toute réparation.");
             if (consumeRunicSafetySeal(player, armorName, lines))
             {
+                player.grantTitle("Pas cette fois");
                 showShopResult("SCEAU ANTI-CASSE BRISÉ", "shop.enchanter.armor.safety_seal", lines);
                 return;
             }
@@ -460,6 +465,8 @@ namespace
                 player.unequipArmor();
             }
             player.getInventory().removeArmor(armorIndex);
+            player.grantTitle("Ça valait le coup ?");
+            player.grantTitle("Oups, le marteau a glissé");
             player.recordHistoricalEvent(
                 "equipment_destroyed", armorHistoryId,
                 "Équipement détruit : " + armorName + " lors d’un échec critique d’enchantement.", true
@@ -476,6 +483,7 @@ namespace
         if (armor != nullptr)
         {
             armor->addEnchantment(offer.effectLabel);
+            if (risk >= 25) player.grantTitle("Ça passe ou ça casse (c'est passé)");
             lines.push_back("Enchantement réussi : " + offer.effectLabel + " gravé sur " + armor->getName() + ".");
             lines.push_back("Nouveau total : " + std::to_string(armor->getEnchantmentCount()) + " enchantement(s).");
             lines.push_back("Effet : l’armure compte dans les protections de température et les affinités élémentaires.");

@@ -93,6 +93,7 @@ void DeathStatisticsMenu::open(
 
         if (choice == 2)
         {
+            player.recordCanonicalEvent("archives_morts_consultees", accountName.empty() ? "local" : accountName, "Consultation des archives des morts", 1);
             std::vector<std::string> lines;
             if (allRecords.empty())
             {

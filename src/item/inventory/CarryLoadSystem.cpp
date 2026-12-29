@@ -174,6 +174,18 @@ int CarryLoadSystem::armorLoad(const Armor& armor)
 
 int CarryLoadSystem::materialLoad(const Material& material)
 {
+    // Boss fragments, unique proofs, invitations and MJ/heirloom keepsakes should never
+    // trigger combat encumbrance penalties ("GESTE ENCOMBRÉ").
+    const std::string& id = material.getId();
+    const std::string& cat = material.getCategory();
+    if (id.rfind("mj_", 0) == 0 || id.rfind("boss_", 0) == 0
+        || cat.find("Boss") != std::string::npos || cat.find("boss") != std::string::npos
+        || cat.find("Unique") != std::string::npos || cat.find("unique") != std::string::npos
+        || cat.find("Héritage") != std::string::npos || cat.find("Invitation") != std::string::npos
+        || cat.find("Souvenir") != std::string::npos || cat.find("Cadeau") != std::string::npos)
+    {
+        return 0;
+    }
     const int quantity = std::max(1, material.getQuantity());
     if (Inventory::isAmmunitionMaterialId(material.getId()))
     {

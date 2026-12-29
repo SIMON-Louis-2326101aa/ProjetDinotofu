@@ -6,6 +6,7 @@
 // Français : Implémente les achats de boutique et les règles de revente sécurisée.
 
 #include "economy/shop/ShopTransactionSystem.hpp"
+#include "economy/shop/DynamicGearAndBlueprintSystem.hpp"
 #include "progression/language/LanguageSystem.hpp"
 #include "progression/TechniqueProgressionRules.hpp"
 #include "progression/magic/MagicStudyRules.hpp"
@@ -493,6 +494,12 @@ bool ShopTransactionSystem::canBeBoughtNow(const ShopItem& item)
 {
     const std::string id = item.getId();
 
+    if (DynamicGearAndBlueprintSystem::isDynamicItemId(id)
+        || DynamicGearAndBlueprintSystem::isBlueprintShopItemId(id))
+    {
+        return true;
+    }
+
     return id == "minor_healing_potion"
         || id == "basic_healing_potion"
         || id == "mana_potion"
@@ -926,6 +933,34 @@ bool ShopTransactionSystem::buyItem(
     {
         player.getInventory().addConsumable(ConsumableCatalog::createUnluckyPotion());
     }
+    else if (DynamicGearAndBlueprintSystem::isDynamicItemId(item.getId()))
+    {
+        if (DynamicGearAndBlueprintSystem::isBlueprintShopItemId(item.getId()))
+        {
+            const std::string bpId = DynamicGearAndBlueprintSystem::blueprintIdFromShopItemId(item.getId());
+            std::vector<std::string> bpLines;
+            DynamicGearAndBlueprintSystem::learnBlueprint(player, bpId, "achat en boutique", bpLines);
+            for (const std::string& line : bpLines) addTransactionNote(line);
+        }
+        else
+        {
+            Weapon dynWpn;
+            Armor dynArm;
+            Consumable dynPot;
+            if (DynamicGearAndBlueprintSystem::tryCreateDynamicWeapon(item.getId(), dynWpn))
+            {
+                player.getInventory().addWeapon(dynWpn);
+            }
+            else if (DynamicGearAndBlueprintSystem::tryCreateDynamicArmor(item.getId(), dynArm))
+            {
+                player.getInventory().addArmor(dynArm);
+            }
+            else if (DynamicGearAndBlueprintSystem::tryCreateDynamicConsumable(item.getId(), dynPot))
+            {
+                player.getInventory().addConsumable(dynPot);
+            }
+        }
+    }
     else if (item.getId() == "rusty_sword")
     {
         player.getInventory().addWeapon(WeaponCatalog::createRustySword());
@@ -1191,6 +1226,31 @@ bool ShopTransactionSystem::buyItem(
     applyMagicLearningEffect(player, item);
 
     player.recordCanonicalEvent("achats_boutique", item.getId(), item.getName(), 1);
+    if (item.getName().find("[PROMO") != std::string::npos)
+    {
+        player.recordCanonicalEvent("achats_boutique_promo", item.getId(), item.getName(), 1);
+    }
+    if (item.getName().find("[Jour J !]") != std::string::npos)
+    {
+        player.recordCanonicalEvent("achats_boutique_jour_j", item.getId(), item.getName(), 1);
+    }
+    if (item.getName().find("[CONVOITÉ") != std::string::npos)
+    {
+        player.recordCanonicalEvent("achats_boutique_convoite", item.getId(), item.getName(), 1);
+    }
+    if (DndSystem::charismaShopBuyModifierPercent(player) < 0)
+    {
+        player.recordCanonicalEvent("rabais_charisme_boutique", item.getId(), "Rabais de charisme en boutique", 1);
+        if (item.getBuyPrice() < 20)
+        {
+            player.grantTitle("Radin olympique. Il y a pas de petites économies !");
+        }
+    }
+    player.recordCanonicalEvent("depenses_boutique_jour", "day_" + std::to_string(player.getWorldDaysElapsed()), "Dépense boutique", std::max(0, item.getBuyPrice()));
+    if (player.getCanonicalJournalRecordCount("depenses_boutique_jour", "day_" + std::to_string(player.getWorldDaysElapsed())) >= 10000)
+    {
+        player.grantTitle("L'argent, c'est fait pour brûler");
+    }
     ActionMasterySystem::recordPractice(player, ActionMasteryKind::CounterBargaining, 1);
     return true;
 }

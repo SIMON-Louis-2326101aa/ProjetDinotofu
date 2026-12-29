@@ -24,10 +24,12 @@
 #include "core/VersionInfo.hpp"
 #include "diagnostic/RuntimeLog.hpp"
 #include "economy/GuildFinanceSystem.hpp"
+#include "economy/shop/DynamicGearAndBlueprintSystem.hpp"
 #include "economy/shop/ShopCatalog.hpp"
 #include "economy/shop/ShopTransactionSystem.hpp"
 #include "entity/Player.hpp"
 #include "interface/menu/PostCombatMenu.hpp"
+#include "item/inventory/CarryLoadSystem.hpp"
 #include "item/material/MaterialCatalog.hpp"
 #include "progression/ActionMasterySystem.hpp"
 #include "progression/DndSystem.hpp"
@@ -1405,6 +1407,240 @@ int main()
         leaderBreakWave.getActiveEnemy(0).takeDamage(9999);
         leaderBreakWave.removeDeadAndReplace();
         assert(leaderBreakWave.didBreakEliteLeaderAura());
+    }
+
+    // -------------------------------------------------------------------------
+    // 16. QA Fixes: 16 Repaired Trophies, Permanent-Death Title Guard, Boss Curve 15->255 & Boss #27 Strict Gate
+    // -------------------------------------------------------------------------
+    {
+        // A) Boss scaling curve across tiers (no flat curve anymore; Grinka > Fitoria, endgame scales cleanly to lvl 255)
+        const Boss b1 = BossCatalog::createBoss(1);
+        const Boss b5 = BossCatalog::createBoss(5);
+        const Boss b14 = BossCatalog::createBoss(14);
+        const Boss b26 = BossCatalog::createBoss(26);
+        const Boss b36 = BossCatalog::createBoss(36);
+        const Boss b27 = BossCatalog::createBoss(27);
+        assert(b1.getMaxHp() == 980);
+        assert(b5.getMaxHp() > b1.getMaxHp() && b5.getMaxDamage() > b1.getMaxDamage());
+        assert(b14.getMaxHp() >= 5000 && b14.getMaxDamage() >= 130);
+        assert(b26.getMaxHp() >= 13000 && b26.getMaxDamage() >= 300);
+        assert(b36.getMaxHp() >= 28000 && b36.getMaxDamage() >= 550);
+        assert(b27.getMaxHp() >= 35000 && b27.getMaxDamage() >= 650);
+
+        // B) Secret Boss #27 stays strictly locked until all 35 other bosses are defeated
+        Player bossGateHero("BossGateTest", ClassCatalog::createClassByName("Chevalier"));
+        bossGateHero.unlockBossRegistryExceptFinal(BossCatalog::getMaximumBossId(), 27);
+        assert(!bossGateHero.isBossUnlocked(27));
+        assert(bossGateHero.isBossUnlocked(36));
+
+        // C) Permanent death MUST NOT grant non-definitive titles ("Première chute officielle" / "Survivant administratif")
+        Player permDeathHero("PermDeathTest", ClassCatalog::createClassByName("Chevalier"));
+        permDeathHero.recordDeath(true);
+        assert(!permDeathHero.hasTitle("Première chute officielle"));
+        assert(!permDeathHero.hasTitle("Survivant administratif"));
+        assert(permDeathHero.hasTitle("J'ai glissé chef"));
+
+        // D) Account Ultimate excludes Tournament-scoped titles (stored in tournamentUnlockedTitles)
+        const auto* tInscrit = TitleCatalog::findTitleDefinition("Inscrit au registre des rivalités");
+        const auto* tBilan = TitleCatalog::findTitleDefinition("Bilan scellé");
+        assert(tInscrit != nullptr && !TitleCatalog::isRequiredForAccountUltimateOfUltimates(*tInscrit));
+        assert(tBilan != nullptr && !TitleCatalog::isRequiredForAccountUltimateOfUltimates(*tBilan));
+
+        // E) Repaired canonical-event trophy triggers in TitleProgressSystem
+        Player fixHero("TrophyFixTest", ClassCatalog::createClassByName("Chevalier"));
+        fixHero.recordCanonicalEvent("metier_artisan", "commandes_honorees", "Commande locale", 1);
+        assert(fixHero.hasTitle("Client exigeant"));
+        fixHero.recordCanonicalEvent("serments_eglise", "oath_1", "Serment 1", 1);
+        assert(fixHero.hasTitle("Parole gravée"));
+        fixHero.recordCanonicalEvent("serments_eglise", "oath_2", "Serment 2", 1);
+        fixHero.recordCanonicalEvent("serments_eglise", "oath_3", "Serment 3", 1);
+        assert(fixHero.hasTitle("Porteur de trois vœux"));
+        fixHero.recordCanonicalEvent("eglise", "rupture_serment", "Rupture", 1);
+        assert(fixHero.hasTitle("Retour à la case prière"));
+        fixHero.recordCanonicalEvent("cicatrices", "scar_1", "Cicatrice", 1);
+        assert(fixHero.hasTitle("Marqué par le terrain"));
+        fixHero.recordCanonicalEvent("eglise", "veille_contre_le_seuil", "Veille", 1);
+        assert(fixHero.hasTitle("Pas aujourd'hui la faucheuse"));
+        fixHero.recordCanonicalEvent("heritage", "tombe:test", "Hommage", 1);
+        assert(fixHero.hasTitle("Passage de flambeau"));
+        fixHero.recordCanonicalEvent("attributs_dnd", "points_depenses", "Points D&D", 1);
+        assert(fixHero.hasTitle("Enfant du d20"));
+        fixHero.recordCanonicalEvent("archives_morts_consultees", "acct", "Archives", 1);
+        assert(fixHero.hasTitle("Mémoire des anciens"));
+        fixHero.recordCanonicalEvent("rabais_charisme_boutique", "item_1", "Rabais", 1);
+        assert(fixHero.hasTitle("Baratin de comptoir"));
+        for (int i = 1; i <= 10; ++i)
+        {
+            fixHero.recordCanonicalEvent("lieux_visites", "city_" + std::to_string(i), "Ville", 1);
+        }
+        assert(fixHero.hasTitle("Citoyen des dix bannières"));
+        fixHero.recordCanonicalEvent("tenaille_avantage", "mob", "Tenaille", 10);
+        assert(fixHero.hasTitle("Deux contre un, c'est mathématique"));
+
+        // F) Boss fragments & unique keepsakes weigh 0 in CarryLoadSystem (no GESTE ENCOMBRE penalty from boss loot)
+        const Material bossFrag("boss_test_frag", "Fragment de boss", "Preuve", "Objet unique — Boss", 0, 25);
+        assert(CarryLoadSystem::materialLoad(bossFrag) == 0);
+        // Future unimplemented arcs are excluded from 1-run & account ultimates
+        const auto* storyEnd = TitleCatalog::findTitleDefinition("Fin de chapitre");
+        assert(storyEnd != nullptr && !storyEnd->requiredForUltimate && !TitleCatalog::isRequiredForAccountUltimateOfUltimates(*storyEnd));
+        // Newly wired trophies check
+        fixHero.recordCanonicalEvent("voyages", "v_all", "Voyages", 25);
+        assert(fixHero.hasTitle("Semelles usées jusqu'à la corde"));
+        fixHero.recordCanonicalEvent("garde_utilisee", "guard", "Garde", 25);
+        assert(fixHero.hasTitle("Bloquer, c'est tout un art"));
+        fixHero.recordPvpVictory();
+        assert(fixHero.hasTitle("Ça compte pas, je m'échauffais"));
+
+        // G) Final 6 TrophyHunter V2 fixes: traps, window-shopping, settings explorer, and real city IDs (karak_nain, fleche_lymerie)
+        fixHero.recordCanonicalEvent("pieges_dejoues_explo", "foret", "Piège déjoué", 10);
+        assert(fixHero.hasTitle("Démineur au pas de velours"));
+        fixHero.recordCanonicalEvent("pieges_declenches_explo", "day_1", "Piège déclenché", 3);
+        assert(fixHero.hasTitle("Aimant à pièges"));
+        fixHero.recordCanonicalEvent("boutiques_visitees_sans_achat", "streak", "Sans achat", 5);
+        assert(fixHero.hasTitle("Lèche-vitrine"));
+        for (int m = 1; m <= 4; ++m)
+        {
+            fixHero.recordCanonicalEvent("menus_parametres_ouverts", "opt_" + std::to_string(m), "Menu", 1);
+        }
+        assert(fixHero.hasTitle("Explorateur de menus"));
+        Player dwarfHero("NainTest", ClassCatalog::createClassByName("Chevalier"));
+        dwarfHero.setRace(CharacterRace::Dwarf);
+        dwarfHero.setCurrentCityId("karak_nain");
+        dwarfHero.recordVictory();
+        assert(dwarfHero.hasTitle("Né sous la roche"));
+        Player elfHero("ElfeTest", ClassCatalog::createClassByName("Archer"));
+        elfHero.setRace(CharacterRace::Elf);
+        elfHero.setCurrentCityId("fleche_lymerie");
+        elfHero.recordVictory();
+        assert(elfHero.hasTitle("Murmure de la canopée"));
+    }
+
+    // -------------------------------------------------------------------------
+    // 17. Dynamic Level-Scaled Gear & Shop Cycles (Constant/3d/Daily + Promo/Demand), Blueprints Crafting & Delete Active Combat Purge
+    // -------------------------------------------------------------------------
+    {
+        assert(DynamicGearAndBlueprintSystem::tierForPlayerLevel(15) == 1);
+        assert(DynamicGearAndBlueprintSystem::tierForPlayerLevel(70) == 3);
+        assert(DynamicGearAndBlueprintSystem::tierForPlayerLevel(150) == 4);
+        assert(DynamicGearAndBlueprintSystem::tierForPlayerLevel(248) == 6);
+        assert(DynamicGearAndBlueprintSystem::totalBlueprintCount() == 18);
+
+        Player highLvlHero("CraftScaleHero", ClassCatalog::createClassByName("Chevalier"));
+        highLvlHero.setLoadedProgress(150, 0, 3500);
+        highLvlHero.getInventory().earnCopper(500000);
+
+        // Dynamic shop offers adapt to level 150 (Tier 4 weapons/armors + % healing potions + blueprints)
+        ShopInventory wpnShop = ShopCatalog::createPreviewShop(ShopType::Weapon);
+        DynamicGearAndBlueprintSystem::augmentShopForPlayer(highLvlHero, wpnShop);
+        bool sawDynT4Wpn = false;
+        bool sawConstantTag = false;
+        bool sawWeeklyTag = false;
+        bool saw3DayTag = false;
+        bool sawDailyTag = false;
+        int dynWpnIdx = -1;
+        auto& wpnItems = wpnShop.getMutableItems();
+        for (int i = 0; i < static_cast<int>(wpnItems.size()); ++i)
+        {
+            const ShopItem& it = wpnItems[i];
+            if (it.getId().rfind("dyn_wpn_t4_", 0) == 0)
+            {
+                sawDynT4Wpn = true;
+                if (dynWpnIdx < 0) dynWpnIdx = i;
+            }
+            if (it.getName().find("[Constant]") != std::string::npos) sawConstantTag = true;
+            if (it.getName().find("[Semaine 7j]") != std::string::npos) sawWeeklyTag = true;
+            if (it.getName().find("[Offre 3j]") != std::string::npos) saw3DayTag = true;
+            if (it.getName().find("[Jour J !]") != std::string::npos) sawDailyTag = true;
+        }
+        assert(sawDynT4Wpn && sawConstantTag && sawWeeklyTag && saw3DayTag && sawDailyTag && dynWpnIdx >= 0);
+
+        // Buying a dynamic weapon adds the exact Tier 4 weapon to inventory
+        const int wpnsBefore = highLvlHero.getInventory().getWeaponCount();
+        assert(ShopTransactionSystem::buyItem(highLvlHero, wpnItems[dynWpnIdx], wpnItems[dynWpnIdx].getBuyPrice()));
+        assert(highLvlHero.getInventory().getWeaponCount() == wpnsBefore + 1);
+        assert(highLvlHero.getInventory().getWeapon(wpnsBefore).getMaxDamageBonus() >= 130);
+
+        // Percentage healing potions (45%, 65%, 85%) appear in Consumable shop
+        ShopInventory potShop = ShopCatalog::createPreviewShop(ShopType::Consumable);
+        DynamicGearAndBlueprintSystem::augmentShopForPlayer(highLvlHero, potShop);
+        auto& potItems = potShop.getMutableItems();
+        int pot85Idx = -1;
+        for (int i = 0; i < static_cast<int>(potItems.size()); ++i)
+        {
+            if (potItems[i].getId() == "dyn_pot_heal_85") pot85Idx = i;
+        }
+        assert(pot85Idx >= 0);
+        assert(ShopTransactionSystem::buyItem(highLvlHero, potItems[pot85Idx], potItems[pot85Idx].getBuyPrice()));
+
+        // Buying a blueprint in Library learns it permanently via canonical journal
+        ShopInventory libShop = ShopCatalog::createPreviewShop(ShopType::Library);
+        DynamicGearAndBlueprintSystem::augmentShopForPlayer(highLvlHero, libShop);
+        auto& libItems = libShop.getMutableItems();
+        int bpIdx = -1;
+        std::string boughtBpId;
+        for (int i = 0; i < static_cast<int>(libItems.size()); ++i)
+        {
+            if (DynamicGearAndBlueprintSystem::isBlueprintShopItemId(libItems[i].getId()))
+            {
+                bpIdx = i;
+                boughtBpId = DynamicGearAndBlueprintSystem::blueprintIdFromShopItemId(libItems[i].getId());
+                break;
+            }
+        }
+        assert(bpIdx >= 0 && !boughtBpId.empty());
+        assert(!DynamicGearAndBlueprintSystem::isBlueprintKnown(highLvlHero, boughtBpId));
+        assert(ShopTransactionSystem::buyItem(highLvlHero, libItems[bpIdx], libItems[bpIdx].getBuyPrice()));
+        assert(DynamicGearAndBlueprintSystem::isBlueprintKnown(highLvlHero, boughtBpId));
+
+        // Crafting from starter blueprints (potion 35% + Tier 1 weapon + Tier 1 armor)
+        assert(DynamicGearAndBlueprintSystem::isBlueprintKnown(highLvlHero, "bp_pot_heal_35"));
+        highLvlHero.getInventory().addMaterial(MaterialCatalog::createBitterHealingLeaf(2));
+        highLvlHero.getInventory().addMaterial(MaterialCatalog::createSlimeResidue(1));
+        std::vector<std::string> craftLines;
+        assert(DynamicGearAndBlueprintSystem::craftBlueprint(highLvlHero, "bp_pot_heal_35", craftLines));
+        assert(highLvlHero.hasTitle("Alchimie proportionnelle"));
+
+        // Verify the other 7 new dynamic-shop & blueprint trophies wire cleanly
+        ShopItem promoDailyConvoite("dyn_pot_heal_35", "Décoction [Jour J !] [PROMO -15%] [CONVOITÉ +15%]", "Test", ShopItemCategory::Consumable, 50, 15, 2);
+        assert(ShopTransactionSystem::buyItem(highLvlHero, promoDailyConvoite, 50));
+        assert(highLvlHero.hasTitle("Chasseur de bonnes affaires"));
+        assert(highLvlHero.hasTitle("Premier devant l'étal"));
+        assert(highLvlHero.hasTitle("Ça vaut son prix"));
+
+        std::vector<std::string> bpNotes;
+        for (const auto& bp : DynamicGearAndBlueprintSystem::allBlueprints())
+        {
+            if (!bp.starterKnown)
+            {
+                DynamicGearAndBlueprintSystem::learnBlueprint(highLvlHero, bp.id, "test", bpNotes);
+            }
+        }
+        assert(highLvlHero.hasTitle("Carnet d'atelier"));
+        assert(highLvlHero.hasTitle("Bibliothèque d'artisan"));
+        highLvlHero.recordCanonicalEvent("plans_decouverts_terrain", "bp_test", "Découverte test", 1);
+        assert(highLvlHero.hasTitle("Trouvé dans la poussière"));
+
+        Player smithHero("ForgeronTest", ClassCatalog::createClassByName("Forgeron"));
+        smithHero.getInventory().addMaterial(MaterialCatalog::createRustedMetalFragment(4));
+        smithHero.getInventory().addMaterial(MaterialCatalog::createWolfFang(2));
+        assert(DynamicGearAndBlueprintSystem::craftBlueprint(smithHero, "bp_wpn_t1_sword", craftLines));
+        assert(smithHero.hasTitle("Sceau du maître-œuvre"));
+
+        // Deleting a playable character purges its stale active_combats checkpoint
+        const std::string delAcct = "delete_purge_combat_acct";
+        Player delHero("GhostFightHero", ClassCatalog::createClassByName("Chevalier"));
+        delHero.setOwnershipMetadata(delAcct, delAcct);
+        assert(SaveManager::savePlayerSnapshot(delHero, delAcct, DifficultyMode::Normal, DeathRuleMode::NonDefinitive));
+        CombatResumeSystem::setActiveSession(delAcct, delHero.getName(), DifficultyMode::Normal, DeathRuleMode::NonDefinitive, true);
+        Boss testBoss = BossCatalog::createBoss(1);
+        assert(CombatResumeSystem::saveBossCheckpoint(delHero, testBoss, 3));
+        PendingCombatSnapshot pendingSnap;
+        assert(CombatResumeSystem::loadPendingCombat(delAcct, delHero.getName(), pendingSnap));
+        const auto delSummaries = SaveManager::listPlayableCharacters(delAcct);
+        assert(!delSummaries.empty());
+        assert(SaveManager::deletePlayableCharacter(delSummaries.front()));
+        assert(!CombatResumeSystem::loadPendingCombat(delAcct, delHero.getName(), pendingSnap));
+        CombatResumeSystem::clearActiveSession();
     }
 
     std::filesystem::remove_all(tempRoot, ec);

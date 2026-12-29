@@ -168,6 +168,22 @@ bool LanguageSystem::applyStudyItem(Player& player, const std::string& itemId, s
     }
 
     player.setLanguageKnowledgeLevel(languageId, target, false);
+    if (target >= 1) player.grantTitle("Ça ressemblait à du gobelin");
+    if (target >= 2)
+    {
+        player.grantTitle("Je crois avoir compris...");
+        player.grantTitle("Les mots ouvrent des portes");
+    }
+    if (target >= 3) player.grantTitle("Sans traducteur");
+    {
+        int learnedForeign = 0;
+        for (const LanguageDefinition& def : getCatalog())
+        {
+            if (def.id != "commun" && player.getLanguageKnowledgeLevel(def.id) >= 2)
+                ++learnedForeign;
+        }
+        if (learnedForeign >= 2) player.grantTitle("Polyglotte");
+    }
     player.recordHistoricalEvent(
         "apprentissage_langue",
         languageId,
@@ -210,6 +226,18 @@ bool LanguageSystem::applyGuidedPractice(Player& player, const std::string& lang
     player.addLanguageStudyProgress(languageId, gain);
     const int after = player.getLanguageStudyProgress(languageId);
     const bool mastered = player.getLanguageKnowledgeLevel(languageId) >= 3;
+    if (mastered)
+    {
+        player.grantTitle("Sans traducteur");
+        player.grantTitle("Les mots ouvrent des portes");
+        int learnedForeign = 0;
+        for (const LanguageDefinition& def : getCatalog())
+        {
+            if (def.id != "commun" && player.getLanguageKnowledgeLevel(def.id) >= 2)
+                ++learnedForeign;
+        }
+        if (learnedForeign >= 2) player.grantTitle("Polyglotte");
+    }
 
     player.recordHistoricalEvent(
         mastered ? "maitrise_langue" : "pratique_langue",

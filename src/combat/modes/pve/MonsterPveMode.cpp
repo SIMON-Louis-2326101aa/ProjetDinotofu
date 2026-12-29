@@ -2228,7 +2228,7 @@ void MonsterPveMode::run(
                 return;
             }
             LegacyAndScarSystem::recordLastFatalContext(player, "Chute en combat PvE", highestEnemyName, "Combat sur le terrain");
-            player.recordDeath();
+            player.recordDeath(true);
             DeathPenaltySystem::displayLethalDeathCorruption();
             return;
         }
@@ -2364,8 +2364,13 @@ void MonsterPveMode::run(
     }
 
     reward = splitCombatRewardWithRecruitedAllies(player, reward, recruitedAllies, "victory");
+    if (player.getLevel() >= Player::MAX_LEVEL)
+    {
+        reward = CombatReward(0, reward.getEconomyUnits());
+    }
     CombatRewardSystem::displayReward(reward);
     CombatRewardSystem::giveRewardToPlayer(player, reward);
+    player.grantTitle("C'était un raccourci, promis");
     player.recordVictory();
     player.recordEnemyKills(wave.getDefeatedEnemyCount());
     if (wave.getReinforcementCallCount() >= 2)
@@ -2379,6 +2384,17 @@ void MonsterPveMode::run(
     if (wave.getDefeatedEnemyCount() >= 8)
     {
         player.grantTitle("Vague interminable ? Même pas peur");
+    }
+    if (combatTurnCount <= 1)
+    {
+        for (int i = 0; i < wave.getDefeatedEnemyCount(); ++i)
+        {
+            if (wave.getDefeatedEnemy(i).getLevel() >= player.getLevel())
+            {
+                player.grantTitle("Bonjour, au revoir");
+                break;
+            }
+        }
     }
     if (wave.didBreakEliteLeaderAura())
     {
@@ -2875,7 +2891,7 @@ bool MonsterPveMode::runExplorationWave(
                 return false;
             }
             LegacyAndScarSystem::recordLastFatalContext(player, "Chute en exploration", highestEnemyName, "Vague d'exploration");
-            player.recordDeath();
+            player.recordDeath(true);
             DeathPenaltySystem::displayLethalDeathCorruption();
             return false;
         }
@@ -3013,8 +3029,13 @@ bool MonsterPveMode::runExplorationWave(
         // A municipal guard never takes loot or money, but real assistance slightly reduces personal combat XP.
         reward = reward.getModified(90, 100);
     }
+    if (player.getLevel() >= Player::MAX_LEVEL)
+    {
+        reward = CombatReward(0, reward.getEconomyUnits());
+    }
     CombatRewardSystem::displayReward(reward);
     CombatRewardSystem::giveRewardToPlayer(player, reward);
+    player.grantTitle("C'était un raccourci, promis");
     player.recordVictory();
     player.recordEnemyKills(wave.getDefeatedEnemyCount());
     if (wave.getReinforcementCallCount() >= 2)
@@ -3028,6 +3049,17 @@ bool MonsterPveMode::runExplorationWave(
     if (wave.getDefeatedEnemyCount() >= 8)
     {
         player.grantTitle("Vague interminable ? Même pas peur");
+    }
+    if (combatTurnCount <= 1)
+    {
+        for (int i = 0; i < wave.getDefeatedEnemyCount(); ++i)
+        {
+            if (wave.getDefeatedEnemy(i).getLevel() >= player.getLevel())
+            {
+                player.grantTitle("Bonjour, au revoir");
+                break;
+            }
+        }
     }
     if (wave.didBreakEliteLeaderAura())
     {

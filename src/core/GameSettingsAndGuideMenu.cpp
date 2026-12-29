@@ -569,22 +569,26 @@ void Game::openQuickSessionOptionsMenu()
         }
         if (choice == 1)
         {
+            mainPlayer.recordCanonicalEvent("menus_parametres_ouverts", "opt_1", "Paramètres interface consultés", 1);
             openInterfaceSettingsMenu();
             continue;
         }
         if (choice == 2)
         {
+            mainPlayer.recordCanonicalEvent("menus_parametres_ouverts", "opt_2", "Gardien du monde consulté", 1);
             openGuardianInputMenu();
             continue;
         }
         if (choice == 3)
         {
+            mainPlayer.recordCanonicalEvent("menus_parametres_ouverts", "opt_3", "Compagnon Dinotofu consulté", 1);
             displayDinotofuCompanion();
             saveCurrentProgress("Consultation du compagnon Dinotofu");
             continue;
         }
         if (choice == 4)
         {
+            mainPlayer.recordCanonicalEvent("menus_parametres_ouverts", "opt_4", "Journal technique / diagnostic consulté", 1);
             MenuScreen diag("JOURNAL TECHNIQUE / DIAGNOSTIC", "utility.session.beta_log.menu");
             diag.addSubtitle("Emplacement : " + RuntimeLog::currentLogPath());
             diag.addLine("Ce fichier enregistre silencieusement les actions et signaux pour aider au diagnostic si besoin ; il peut être supprimé sans risque.");
@@ -617,6 +621,7 @@ void Game::openQuickSessionOptionsMenu()
         }
         if (choice == 5)
         {
+            mainPlayer.recordCanonicalEvent("menus_parametres_ouverts", "opt_5", "Codes cadeaux consultés", 1);
             GiftCodeSystem::openGiftMenu(mainPlayer, accountName);
             saveCurrentProgress("Codes cadeaux & récompenses MJ");
             continue;

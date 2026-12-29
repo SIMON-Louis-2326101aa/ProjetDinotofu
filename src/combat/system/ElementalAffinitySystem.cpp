@@ -415,6 +415,20 @@ void ElementalAffinitySystem::applyDamageStatus(Entity& target, const std::strin
     int finalTurns = scaleTurnsByModifier(turns, modifier);
     int finalDamage = std::max(1, damage * modifier / 100);
 
+    if (Player* targetPlayer = dynamic_cast<Player*>(&target))
+    {
+        const CharacterRace r = targetPlayer->getRace();
+        if ((r == CharacterRace::ScholarSkeleton || r == CharacterRace::ForgeAutomaton)
+            && (elementId == "poison" || elementId == "bleeding"))
+        {
+            targetPlayer->grantTitle("Immunisé par manque d'organes");
+        }
+        if (r == CharacterRace::AwakenedSlime && elementId == "poison")
+        {
+            targetPlayer->grantTitle("Gelée comestible");
+        }
+    }
+
     printAffinityIfChanged(target, elementId, modifier);
 
     if (finalTurns <= 0)

@@ -984,6 +984,40 @@ namespace
 
         if (success)
         {
+            if (sacrificeMaterial)
+            {
+                player->grantTitle("Le prix de la puissance");
+            }
+            if (useMaterialRecipe)
+            {
+                player->grantTitle("À la bonne qualité");
+            }
+            if (activeStyle == "Incantation pure (catalyseur brisé)")
+            {
+                player->grantTitle("Le bâton est mort, pas moi");
+            }
+            if (activeStyle == "Incantation pure (sans catalyseur)")
+            {
+                player->recordCanonicalEvent("magie_sans_catalyseur", "incantation", "Incantation pure sans catalyseur", 1);
+                if (player->getCanonicalJournalRecordCount("magie_sans_catalyseur", "incantation") >= 3)
+                {
+                    player->grantTitle("Sans catalyseur");
+                }
+            }
+            const std::string magicPathKey = (useMaterialRecipe || !materialToUse.empty())
+                ? "materiaux"
+                : (catalystToWear != nullptr ? "catalyseur" : "pure");
+            player->recordCanonicalEvent("magie_voies_utilisees", magicPathKey, "Voie magique utilisée : " + magicPathKey, 1);
+            if (player->getCanonicalJournalRecordCount("magie_voies_utilisees", "materiaux") > 0
+                && player->getCanonicalJournalRecordCount("magie_voies_utilisees", "catalyseur") > 0
+                && player->getCanonicalJournalRecordCount("magie_voies_utilisees", "pure") > 0)
+            {
+                player->grantTitle("Trois voies, une seule magie");
+            }
+            if (successChance <= 35)
+            {
+                player->grantTitle("Pourquoi ça marche ?");
+            }
             if (activeStyle.find("Incantation pure") != std::string::npos)
             {
                 player->applyPowerBoost(1, 10);
@@ -993,6 +1027,10 @@ namespace
                 player->applyPowerBoost(1, pendingPowerBoostPercent);
                 lines.push_back("Puissance canalisée : prochain impact magique +" + std::to_string(pendingPowerBoostPercent) + "%.");
             }
+        }
+        else if (useMaterialRecipe || !materialToUse.empty())
+        {
+            player->grantTitle("Ça devait marcher...");
         }
 
         if (player->getMana() == 0)

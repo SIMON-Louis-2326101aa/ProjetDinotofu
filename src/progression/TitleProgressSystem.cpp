@@ -179,37 +179,47 @@ void TitleProgressSystem::onCanonicalEvent(
     // Cross-training, cities, artisans, oaths, scars & legacy.
     if (category == "entrainement_croise" && total(player, category) > 0)
         player.grantTitle("Qui a dit qu'un guerrier ne savait pas lire ?");
-    if (category == "villes_visitees" && distinctKeys(player, category) >= 10)
+    if ((category == "villes_visitees" || category == "lieux_visites")
+        && std::max(distinctKeys(player, "villes_visitees"), distinctKeys(player, "lieux_visites")) >= 10)
         player.grantTitle("Citoyen des dix bannières");
-    if (category == "atelier_ville_commandes" && total(player, category) > 0)
+    if ((category == "atelier_ville_commandes" && total(player, category) > 0)
+        || (category == "metier_artisan" && key == "commandes_honorees" && total(player, category) > 0))
         player.grantTitle("Client exigeant");
     if (category == "atelier_ville_commandes" && distinctKeys(player, category) >= 5)
         player.grantTitle("Pèlerin des comptoirs");
     if (category == "specialites_locales_achetees" && distinctKeys(player, category) >= 6)
         player.grantTitle("Connaisseur des terroirs");
-    if (category == "serments_actifs" && total(player, category) > 0)
+    if ((category == "serments_actifs" && total(player, category) > 0)
+        || (category == "serments_eglise" && total(player, category) > 0))
         player.grantTitle("Parole gravée");
-    if (category == "serments_actifs" && distinctKeys(player, category) >= 3)
+    if ((category == "serments_actifs" || category == "serments_eglise")
+        && std::max(distinctKeys(player, "serments_actifs"), distinctKeys(player, "serments_eglise")) >= 3)
         player.grantTitle("Porteur de trois vœux");
     if (category == "serments_rompus" && total(player, category) >= 1)
         player.grantTitle("Parole en carton");
     if (category == "serments_rompus" && distinctKeys(player, category) >= 2)
         player.grantTitle("Pas très catholique tout ça");
-    if (category == "serments_penitence" && total(player, category) > 0)
+    if ((category == "serments_penitence" && total(player, category) > 0)
+        || (category == "eglise" && key == "rupture_serment" && total(player, category) > 0))
         player.grantTitle("Retour à la case prière");
-    if (category == "traumatismes_recus" && total(player, category) >= 1)
-        player.grantTitle("Marqué par le terrain");
-    if (category == "traumatismes_recus" && total(player, category) >= 3)
-        player.grantTitle("Collectionneur de pansements");
+    if (category == "traumatismes_recus" || category == "traumatismes" || category == "cicatrices")
+    {
+        const int combinedTrauma = total(player, "traumatismes_recus") + total(player, "traumatismes") + total(player, "cicatrices");
+        if (combinedTrauma >= 1) player.grantTitle("Marqué par le terrain");
+        if (combinedTrauma >= 3) player.grantTitle("Collectionneur de pansements");
+    }
     if (category == "traumatismes_apaises" && total(player, category) > 0)
         player.grantTitle("Thérapeutiquement validé");
-    if (category == "benediction_veille" && total(player, category) > 0)
+    if ((category == "benediction_veille" && total(player, category) > 0)
+        || (category == "eglise" && key == "veille_contre_le_seuil" && countFor(player, "eglise", "veille_contre_le_seuil") > 0))
         player.grantTitle("Pas aujourd'hui la faucheuse");
-    if (category == "heritage_recueilli" && total(player, category) > 0)
+    if ((category == "heritage_recueilli" && total(player, category) > 0)
+        || (category == "heritage" && total(player, category) > 0))
         player.grantTitle("Passage de flambeau");
     if (category == "archives_morts_consultees" && total(player, category) > 0)
         player.grantTitle("Mémoire des anciens");
-    if (category == "attributs_dnd_depenses" && total(player, category) > 0)
+    if ((category == "attributs_dnd_depenses" && total(player, category) > 0)
+        || (category == "attributs_dnd" && key == "points_depenses" && countFor(player, "attributs_dnd", "points_depenses") > 0))
         player.grantTitle("Enfant du d20");
     if (category == "tenaille_avantage" && total(player, category) >= 10)
         player.grantTitle("Deux contre un, c'est mathématique");
@@ -306,9 +316,9 @@ void TitleProgressSystem::onCanonicalEvent(
     }
     if (player.getCanonicalJournalRecords().size() >= 100u)
         player.grantTitle("Le registre est vivant");
-    if ((category == "atelier_ville_commandes" || category == "reparations_forge_locale"
-            || category == "preparations_alchimie_locale")
-        && total(player, "atelier_ville_commandes") > 0
+    if ((category == "atelier_ville_commandes" || category == "metier_artisan"
+            || category == "reparations_forge_locale" || category == "preparations_alchimie_locale")
+        && (total(player, "atelier_ville_commandes") + countFor(player, "metier_artisan", "commandes_honorees")) > 0
         && total(player, "reparations_forge_locale") > 0
         && total(player, "preparations_alchimie_locale") > 0)
     {
@@ -368,4 +378,437 @@ void TitleProgressSystem::onCanonicalEvent(
         player.grantTitle("Encore un caillou ?");
     if (player.getInventory().getConsumableCount() >= 20)
         player.grantTitle("La pharmacie ambulante");
+
+    // -------------------------------------------------------------------------
+    // Complete canonical-event wiring for economy, companions, exploration,
+    // oaths, rumors, rivals, bestiary, survival, morphology, and integrity.
+    // -------------------------------------------------------------------------
+    // Quests & Guild contracts
+    if (category == "sessions_grand_rangement" || category == "sessions_rangement_radical" || category == "reparations_forge_locale")
+    {
+        if (total(player, category) >= 1) player.grantTitle("Intendant de terrain");
+    }
+    if (category == "chaines_quetes_finies" && total(player, category) >= 1)
+        player.grantTitle("Chaîne tenue");
+    if ((category == "quetes_groupe_terminees" || category == "tests_groupe_guilde_reussis") && total(player, category) >= 1)
+        player.grantTitle("Partenaire fiable");
+    if (category == "contrats_proceduraux_jour" && countFor(player, category, key) >= 5)
+        player.grantTitle("Le panneau est vide, chef");
+    if ((category == "contrats_encadres_bas_rang" && total(player, category) >= 3)
+        || (category == "micro_quetes_route_partielles" && total(player, category) >= 2))
+        player.grantTitle("Pas payé assez cher pour ça");
+    if ((category == "micro_quetes_route_partielles" || category == "missions_deleguees_partielles") && total(player, category) >= 1)
+        player.grantTitle("Presque héroïque");
+    if ((category == "quetes_echouees" && total(player, category) >= 3)
+        || (category == "amendes_guilde_payees" && total(player, category) >= 2))
+        player.grantTitle("Désolé la guilde");
+
+    // Economy, Vaults, Guild finance & Exchanges
+    if (category == "coffres_achetes" || category == "monnaie_deposee_coffre"
+        || category == "objets_deposes" || category == "materiaux_deposes" || category == "foyer_coffre_depots")
+    {
+        const int deposits = total(player, "monnaie_deposee_coffre")
+            + total(player, "objets_deposes")
+            + total(player, "materiaux_deposes")
+            + total(player, "foyer_coffre_depots");
+        if ((player.hasCityVault() || total(player, "coffres_achetes") > 0) && deposits >= 1)
+            player.grantTitle("Sous clé");
+        if (deposits >= 10)
+            player.grantTitle("Écureuil prévoyant");
+    }
+    if (player.getInventory().getTotalCopper() >= 100000)
+        player.grantTitle("Client VIP du continent");
+    if (player.getInventory().getTotalCopper() >= 50000 && !player.hasCityVault())
+        player.grantTitle("Toute ma fortune sur moi");
+    if (player.getLevel() >= 2 && player.getInventory().getTotalCopper() == 0)
+        player.grantTitle("Compte à zéro, style au max");
+    if (player.getWorldDaysElapsed() >= 15 && player.getInventory().getTotalCopper() < 50 && total(player, "remboursements_guilde") == 0)
+        player.grantTitle("Chaque pièce compte");
+    if (category == "remboursements_guilde" || category == "guild_finance_credit_services")
+    {
+        const int repayments = total(player, "remboursements_guilde");
+        if (repayments >= 1 && player.getInventory().getTotalCopper() < 25)
+            player.grantTitle("Jusqu'au dernier cuivre");
+        if (repayments >= 1)
+            player.grantTitle("Dans le rouge");
+        if (repayments >= 2)
+            player.grantTitle("Dette réglée");
+        if (repayments >= 3)
+            player.grantTitle("La parole vaut de l'or");
+    }
+    if ((category == "achats_boutique" && total(player, category) >= 50)
+        || (category == "consommables_utilises" && total(player, category) >= 50))
+        player.grantTitle("Sponsor officiel de l'apothicaire");
+    if (category == "ventes_boutique" && total(player, category) >= 30)
+        player.grantTitle("Vide-grenier ambulant");
+    if ((category == "echanges_donnes" || category == "echanges_recus") && total(player, category) >= 1)
+        player.grantTitle("Marché conclu");
+    if (category == "loyers_logement_payes" && total(player, category) >= 4)
+        player.grantTitle("Le propriétaire avait déjà les clés en main");
+    if ((category == "retours_ville_charge_extreme" && total(player, category) >= 1)
+        || (category == "sorties_equipement_lourd" && total(player, category) >= 3))
+        player.grantTitle("Inventaire trop lourd");
+    if (category == "consommables_utilises" && total(player, category) >= 15)
+        player.grantTitle("Potion avant réflexion");
+
+    // Companions, Command, Duo & Employer Teams
+    if (category == "recrues_engagees")
+    {
+        if (distinctKeys(player, category) >= 5)
+            player.grantTitle("La bande est réunie");
+        if (distinctKeys(player, category) >= 4)
+            player.grantTitle("Chef de bande internationale");
+    }
+    if (category == "salaires_recrues_payes" && total(player, category) >= 10 && total(player, "salaires_recrues_impayes") == 0)
+        player.grantTitle("RH exemplaire");
+    if (category == "equipement_recrues" && distinctKeys(player, category) >= 3)
+        player.grantTitle("Garde-robe d'escouade");
+    if ((category == "recrues_evacuees_infirmerie" || category == "recrues_retour_soins") && total(player, category) >= 1)
+        player.grantTitle("Personne derrière");
+    if ((total(player, "recrues_evacuees_infirmerie") + total(player, "recrues_infirmerie_recuperees")) >= 3)
+        player.grantTitle("On te ramènera");
+    if (category == "quetes_personnelles_recrues_terminees" && total(player, category) >= 1)
+        player.grantTitle("Ce n'était pas qu'un contrat");
+    if (category == "semaines_actives_recrues" && total(player, category) >= 4)
+        player.grantTitle("Vieille équipe");
+    if (category == "paiements_dettes_infirmerie" && total(player, category) >= 1)
+        player.grantTitle("La facture est réglée");
+    if ((category == "ordres_tactiques_joueur" || category == "ordre_manuel_recrues") && total(player, category) >= 5)
+        player.grantTitle("À vos ordres");
+    if ((category == "rotations_tactiques_alliees" || category == "rotations_tactiques_alliees_boss"
+            || category == "rotations_tactiques_employeur" || category == "rotations_tactiques_employeur_boss")
+        && (total(player, "rotations_tactiques_alliees") + total(player, "rotations_tactiques_alliees_boss")
+            + total(player, "rotations_tactiques_employeur") + total(player, "rotations_tactiques_employeur_boss")) >= 3)
+        player.grantTitle("Chef de terrain");
+    if (category == "participation_recrues" && total(player, category) >= 5 && total(player, "recrues_tombees_combat") == 0)
+        player.grantTitle("Tout le monde rentre");
+    if ((category == "sauvetages_relation_recrues" || category == "sauvetages_groupes_reussis")
+        && (total(player, "sauvetages_relation_recrues") + total(player, "sauvetages_groupes_reussis")) >= 2)
+        player.grantTitle("Je couvre tes arrières");
+    if (category == "relation_recrues" && total(player, category) >= 10)
+        player.grantTitle("Pas besoin de le répéter");
+    if (category == "recrues_refus_ordres_dangereux" && total(player, category) >= 1)
+    {
+        player.grantTitle("Tu avais raison");
+        player.grantTitle("Mauvais ordre");
+    }
+    if (category == "switch_recrues_combat" && total(player, category) >= 1)
+        player.grantTitle("Relève assurée");
+    if ((category == "rotations_tactiques_alliees_boss" || category == "team_employer_order_reviews") && total(player, category) >= 1)
+    {
+        player.grantTitle("Le chef tombe, l'équipe reste");
+        player.grantTitle("Je prends la suite");
+    }
+    if (category == "team_employer_reserve_entries" && total(player, category) >= 1)
+    {
+        player.grantTitle("Relève assurée");
+        player.grantTitle("À mon tour");
+    }
+    if (category == "soins_relation_recrues" && total(player, category) >= 1)
+        player.grantTitle("T'avais pas le droit de tomber");
+    if (category == "techniques_combinees_alliees")
+    {
+        const int duos = total(player, category);
+        if (duos >= 1 && total(player, "duo_combats_partages") >= 1) player.grantTitle("Mieux à deux");
+        if (duos >= 3) player.grantTitle("Comme un seul homme");
+        if (duos >= 6) player.grantTitle("Sans un mot");
+        if (duos >= 10) player.grantTitle("Parfaitement synchronisés");
+    }
+    if (category == "sauvetages_relation_recrues" && total(player, category) >= 2)
+        player.grantTitle("Je savais que tu serais là");
+    if (category == "duo_combats_partages")
+    {
+        if (total(player, category) >= 5) player.grantTitle("Jusqu'au bout");
+        if (total(player, category) >= 10) player.grantTitle("Confiance aveugle");
+    }
+    if (category == "team_employment_history" && total(player, category) >= 1)
+        player.grantTitle("Sous contrat");
+    if (category == "team_employment_missions_completed")
+    {
+        if (total(player, category) >= 3 && total(player, "team_employment_discipline_history") == 0)
+            player.grantTitle("Employé modèle");
+        if (total(player, category) >= 5 && distinctKeys(player, "team_employment_history") >= 2)
+            player.grantTitle("Sans rancune");
+    }
+    if (category == "team_employment_discipline_history")
+    {
+        if (total(player, category) >= 1) player.grantTitle("Mise à pied");
+        if (total(player, category) >= 2) player.grantTitle("Vous êtes viré.");
+    }
+    if (category == "boss_finie_par_recrues" || category == "boss_finie_par_equipe_employeuse_reserve"
+        || category == "team_victories_without_personal_clear")
+    {
+        if (total(player, category) >= 1) player.grantTitle("Mission accomplie, techniquement");
+    }
+
+    // Survival, Lethal Rescue, Mana & Hybrid Mastery
+    if (category == "survies_lethales_equipe" || category == "tentatives_sauvetage_lethal_equipe")
+    {
+        if (total(player, "survies_lethales_equipe") >= 1)
+        {
+            player.grantTitle("Deuxième souffle");
+            player.grantTitle("Ils m'ont ramené");
+            player.grantTitle("Revenu de loin");
+            player.grantTitle("Je leur dois la vie");
+        }
+    }
+    if ((category == "survies_lethales_esprit" || category == "survies_lethales_equipe")
+        && (total(player, "survies_lethales_esprit") + total(player, "survies_lethales_equipe")) >= 2)
+        player.grantTitle("Pas aujourd'hui");
+    if ((category == "recrues_tombees_combat" || category == "team_employer_members_fallen")
+        && total(player, category) >= 1 && player.getVictories() > 0)
+    {
+        player.grantTitle("Le dernier témoin");
+        player.grantTitle("Dernier rempart");
+    }
+    if ((category == "soins_infirmerie_joueur" || category == "infirmerie_joueur_transferts") && total(player, category) >= 1)
+        player.grantTitle("On me croyait mort");
+    if (category == "mana_awakening" && key != "cheat_awakening" && total(player, category) >= 1)
+        player.grantTitle("Je le sens...");
+    if (category == "competences_actives_utilisees")
+    {
+        if (total(player, "mana_awakening") >= 1 && total(player, category) >= 5) player.grantTitle("Premier écho");
+        if (total(player, "mana_awakening") >= 1 && total(player, category) >= 25) player.grantTitle("Résonance");
+    }
+    if (category == "entrainement_croise" && total(player, category) >= 1)
+    {
+        player.grantTitle("Pas né pour ça");
+        player.grantTitle("Finalement, peut-être");
+    }
+    if (category == "maitrise_action")
+    {
+        if (total(player, category) >= 20) player.grantTitle("Maître de sa voie");
+        if (distinctKeys(player, category) >= 2) player.grantTitle("Finalement, peut-être");
+        if (distinctKeys(player, category) >= 4) player.grantTitle("Deux voies, un seul combattant");
+    }
+    if ((category == "artisanat_combat" && total(player, category) >= 3)
+        || (category == "categories_armes_utilisees" && distinctKeys(player, category) >= 3))
+        player.grantTitle("Tout est une arme");
+    if (category == "interruptions_competences_ennemies")
+    {
+        if (total(player, category) >= 2) player.grantTitle("J'avais prévu le coup");
+        if (total(player, category) >= 5) player.grantTitle("Casseur de rythme");
+    }
+    if (category == "actions_tactiques_combat" && total(player, category) >= 15)
+        player.grantTitle("Pas besoin de force brute");
+    if (category == "posture_tir" && total(player, category) >= 1)
+        player.grantTitle("Corde tendue à bloc");
+
+    // Exploration, Biomes, Rumors, Rivals, Reputation, Oaths, Equipment Memory & Bestiary
+    if (category == "voyages" && total(player, category) >= 25)
+        player.grantTitle("Semelles usées jusqu'à la corde");
+    if (category == "lieux_visites")
+    {
+        if (distinctKeys(player, category) >= 5
+            && (player.getInventory().getWeaponCount() + player.getInventory().getArmorCount()) >= 5)
+            player.grantTitle("Pas là pour les cartes postales");
+        if (distinctKeys(player, category) >= 6)
+            player.grantTitle("Plus loin encore");
+    }
+    if ((category == "repos_auberge" || category == "repos_maison")
+        && (total(player, "repos_auberge") + total(player, "repos_maison")) >= 30)
+        player.grantTitle("Encore cinq minutes...");
+    if ((category == "nuits_lunaires" || category == "nuits_securisees" || category == "lunes_participees")
+        && (total(player, "nuits_lunaires") + total(player, "nuits_securisees") + total(player, "lunes_participees")) >= 15)
+        player.grantTitle("Pas peur du noir");
+    if (category == "materiaux_ramasses" && total(player, category) >= 50)
+        player.grantTitle("Cueilleur compulsif");
+    if (category == "interactions_non_combat_biome")
+    {
+        if (distinctKeys(player, category) >= 3) player.grantTitle("Curieux de nature");
+        if (total(player, category) >= 10) player.grantTitle("Rien n'est décoratif");
+    }
+    if ((category == "micro_evenements_biome" && total(player, category) >= 1)
+        || (category == "decouvertes_route" && total(player, category) >= 3))
+        player.grantTitle("Là où personne ne regarde");
+    if ((total(player, "evenements_route") + total(player, "micro_evenements_biome") + total(player, "interactions_non_combat_biome")) >= 15)
+        player.grantTitle("J'ai laissé des traces");
+    if (category == "decouvertes_route" && total(player, category) >= 5)
+        player.grantTitle("Plus loin encore");
+    if (category == "world_rumors" || category == "rumeurs_route" || category == "rumeurs_groupes_pnj" || category == "rumeurs_rivaux")
+    {
+        const int rumorCount = total(player, "world_rumors") + total(player, "rumeurs_route")
+            + total(player, "rumeurs_groupes_pnj") + total(player, "rumeurs_rivaux");
+        if (rumorCount >= 1) player.grantTitle("On raconte que...");
+        if (rumorCount >= 3) player.grantTitle("On parle de toi");
+        if (rumorCount >= 20) player.grantTitle("Radio taverne officielle");
+        if (distinctKeys(player, "world_rumors") >= 2) player.grantTitle("De bouche à oreille");
+        if (distinctKeys(player, "world_rumors") >= 5) player.grantTitle("Tout se sait");
+    }
+    if (category == "world_rumor_contradictions" && total(player, category) >= 1)
+        player.grantTitle("J'ai entendu autre chose");
+    if (category == "world_rumor_confirmations" && total(player, category) >= 2)
+        player.grantTitle("La vérité voyage lentement");
+    if (category == "rivaux_confirmes" || category == "rumeurs_rivaux")
+    {
+        const int rivals = total(player, "rivaux_confirmes");
+        if (rivals >= 1) player.grantTitle("On se connaît, non ?");
+        if (rivals >= 2)
+        {
+            player.grantTitle("Cicatrices partagées");
+            player.grantTitle("Il revient encore...");
+        }
+        if (rivals >= 3)
+        {
+            player.grantTitle("Cette fois, c'est fini");
+            player.grantTitle("Une vieille affaire");
+            player.grantTitle("Chasseur de chasseurs");
+        }
+    }
+    if ((category == "biens_voles_recuperes" || category == "grinka_biens_recuperes") && total(player, category) >= 1)
+        player.grantTitle("Pas touche à mes affaires !");
+    if (category == "objets_avec_memoire")
+    {
+        if (total(player, category) >= 3) player.grantTitle("Cette lame a une histoire");
+        if (total(player, category) >= 5)
+        {
+            player.grantTitle("Pas qu'un bout de métal");
+            player.grantTitle("Lié à l'acier");
+        }
+        if (total(player, category) >= 10) player.grantTitle("Je ne la remplacerai pas");
+    }
+    if (category == "battlefield_recovery_success" && total(player, category) >= 1)
+        player.grantTitle("C'est bien la mienne");
+    if (category == "serments_eglise" && total(player, category) >= 1)
+    {
+        player.grantTitle("Ma parole me lie");
+        if (total(player, "serments_rompus") == 0 && player.getWorldDaysElapsed() >= 15)
+        {
+            player.grantTitle("Parole tenue");
+            if (distinctKeys(player, "serments_eglise") >= 2)
+                player.grantTitle("Équilibre sur le fil");
+        }
+    }
+    if (category == "serments_rompus" && total(player, category) >= 1)
+        player.grantTitle("Parjure");
+    if (category == "reputation_locale_positive" || category == "reputation_locale_negative"
+        || category == "rehabilitations_locales" || category == "pardons_guilde_progressifs"
+        || category == "bannissements_guilde_actifs")
+    {
+        int highCities = 0;
+        int badCities = 0;
+        for (const City& city : City::getCatalog())
+        {
+            const int sc = LocalReputationSystem::score(player, city.getId());
+            if (sc >= 25) player.grantTitle("Enfant du pays");
+            if (sc >= 10) ++highCities;
+            if (sc <= -5) ++badCities;
+        }
+        if (badCities >= 1 || total(player, "bannissements_guilde_actifs") >= 1)
+            player.grantTitle("Persona non grata");
+        if (total(player, "rehabilitations_locales") >= 1 || total(player, "pardons_guilde_progressifs") >= 1)
+            player.grantTitle("Racheter ses erreurs");
+        if (highCities >= 1 && badCities >= 1)
+            player.grantTitle("Deux villes, deux visages");
+        if (countPositiveReputationCities(player) >= 8)
+            player.grantTitle("Tout le monde me connaît");
+        if (total(player, "reputation_locale_positive") >= 5 && total(player, "reputation_locale_negative") >= 3)
+            player.grantTitle("Pas partout en bien");
+    }
+    if (player.getHistoricalEvents().size() >= 40u)
+        player.grantTitle("Une histoire à raconter");
+    if ((total(player, "relations_pnj_positives") + total(player, "groupes_pnj_contacts") + total(player, "reseau_aventuriers_retenus")) >= 5)
+        player.grantTitle("Je connais quelqu'un");
+    if (player.getLevel() >= 25 && total(player, "team_employment_history") == 0 && total(player, "clan_hq_state") == 0)
+        player.grantTitle("Aucun camp");
+    if (player.getCanonicalJournalRecords().size() >= 60u)
+        player.grantTitle("Plusieurs vies");
+    if (category == "reapers13_protocol_responses" && total(player, category) >= 1)
+        player.grantTitle("Signal reçu");
+    if (category == "reapers13_observation" && total(player, category) >= 1)
+        player.grantTitle("Sous observation");
+    if (!player.isAlteredByCheats() && player.getLevel() >= 30)
+        player.grantTitle("Rien à signaler");
+    if (!player.isAlteredByCheats() && (player.getLevel() >= 100 || player.getBossesKilled() >= 10))
+        player.grantTitle("Pur jusqu'au bout");
+    if (category == "changements_morphologie" || category == "programme_morphologie")
+    {
+        if (contains(label, "Fine") || contains(label, "Fin"))
+        {
+            player.grantTitle("Plume au vent");
+            if (total(player, "changements_morphologie") >= 1) player.grantTitle("Affûté comme une lame");
+        }
+    }
+    if (category == "ennemis_tues" || category == "ennemis_croises")
+    {
+        int slimes = 0;
+        int wolves = 0;
+        int undead = 0;
+        int goblins = 0;
+        for (const PlayerJournalRecord& rec : player.getCanonicalJournalRecords())
+        {
+            if (rec.category != "ennemis_tues" || rec.count <= 0) continue;
+            const std::string low = rec.key + " " + rec.label;
+            if (contains(low, "Slime") || contains(low, "slime") || contains(low, "Gelée") || contains(low, "gelée")) slimes += rec.count;
+            if (contains(low, "Loup") || contains(low, "loup") || contains(low, "Bête") || contains(low, "bête")) wolves += rec.count;
+            if (contains(low, "Squelette") || contains(low, "squelette") || contains(low, "Goule") || contains(low, "goule") || contains(low, "Mort") || contains(low, "mort")) undead += rec.count;
+            if (contains(low, "Gobelin") || contains(low, "gobelin") || contains(low, "Pillard") || contains(low, "pillard")) goblins += rec.count;
+        }
+        if (slimes >= 10) player.grantTitle("Encore un slime ?");
+        if (slimes >= 25) player.grantTitle("Ça colle aux bottes");
+        if (wolves >= 20) player.grantTitle("Plus un os pour les loups");
+        if (undead >= 10) player.grantTitle("Os remis au silence");
+        if (undead >= 20) player.grantTitle("Démonteur de squelettes");
+        if (goblins >= 25) player.grantTitle("Pas touche à mon sac !");
+        if (std::max(distinctKeys(player, "ennemis_croises"), distinctKeys(player, "ennemis_tues")) >= 30)
+            player.grantTitle("Bestiaire bien garni");
+    }
+    if (category == "boss_tues" && (player.isBossDefeated(11) || player.isBossDefeated(36)))
+    {
+        player.grantTitle("Erreur impossible");
+        player.grantTitle("Je lis les menus maintenant");
+    }
+    if (category == "heritage" && total(player, category) >= 1)
+        player.grantTitle("C'est technique, c'est dans la famille");
+    if (category == "d20_crit_fail" && total(player, category) >= 5)
+        player.grantTitle("Banni de la chance");
+    if (category == "d20_crit_success")
+    {
+        if (total(player, category) >= 10) player.grantTitle("Les dés sont pipés ?");
+        if (total(player, category) >= 5) player.grantTitle("Luck is a skill");
+        if (total(player, category) >= 15) player.grantTitle("C'était prévu.");
+    }
+    if (category == "element_burn_applied" && total(player, category) >= 20)
+        player.grantTitle("Ça sent le roussi par ici");
+    if (category == "element_frost_applied" && total(player, category) >= 20)
+        player.grantTitle("Reste cool (littéralement)");
+    if (category == "element_shock_applied" && total(player, category) >= 20)
+        player.grantTitle("Coup de jus maison");
+    if (category == "element_poison_applied" && total(player, category) >= 20)
+        player.grantTitle("Ça pique un peu, non ?");
+    if (category == "element_reactions" && total(player, category) >= 15)
+        player.grantTitle("Réaction en chaîne");
+    if (category == "garde_utilisee" && total(player, category) >= 25)
+        player.grantTitle("Bloquer, c'est tout un art");
+    if (category == "armes_cassees_combat" && total(player, category) >= 3)
+        player.grantTitle("Encore une arme au cimetière");
+    if (category == "pieges_declenches_explo" && countFor(player, category, key) >= 3)
+        player.grantTitle("Aimant à pièges");
+    if (category == "pieges_dejoues_explo" && total(player, category) >= 10)
+        player.grantTitle("Démineur au pas de velours");
+    if (category == "sessions_jeu" && total(player, category) >= 10)
+        player.grantTitle("Et c'est reparti !");
+    if (category == "menus_parametres_ouverts" && distinctKeys(player, category) >= 4)
+        player.grantTitle("Explorateur de menus");
+    if (category == "boutiques_visitees_sans_achat" && total(player, category) >= 5)
+        player.grantTitle("Lèche-vitrine");
+    if (category == "achats_boutique_promo" && total(player, category) >= 1)
+        player.grantTitle("Chasseur de bonnes affaires");
+    if (category == "achats_boutique_jour_j" && total(player, category) >= 1)
+        player.grantTitle("Premier devant l'étal");
+    if (category == "achats_boutique_convoite" && total(player, category) >= 1)
+        player.grantTitle("Ça vaut son prix");
+    if (category == "plans_artisanat_appris")
+    {
+        // 3 plans de depart sont connus de base -> +2 appris = 5 connus, +15 appris = les 18 du catalogue.
+        const int learnedCount = distinctKeys(player, category);
+        if (learnedCount >= 2) player.grantTitle("Carnet d'atelier");
+        if (learnedCount >= 15) player.grantTitle("Bibliothèque d'artisan");
+    }
+    if (category == "plans_decouverts_terrain" && total(player, category) >= 1)
+        player.grantTitle("Trouvé dans la poussière");
+    if (category == "crafts_maitre_oeuvre" && total(player, category) >= 1)
+        player.grantTitle("Sceau du maître-œuvre");
+    if (category == "crafts_potions_pct" && total(player, category) >= 1)
+        player.grantTitle("Alchimie proportionnelle");
 }

@@ -219,6 +219,7 @@ namespace MagicStudyRules
         }
 
         player.unlockActiveSkill(requirement->skillId, requirement->skillName);
+        player.grantTitle("Je l'ai enfin compris");
         notes.push_back("Étude réussie : " + requirement->skillName + ".");
         notes.push_back(
             "Compréhension magique : " + std::to_string(magicKnowledgeScore(player))

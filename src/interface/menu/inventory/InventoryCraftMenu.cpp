@@ -5,6 +5,7 @@
 #include "interface/menu/inventory/InventoryCraftSupport.hpp"
 
 #include "core/Console.hpp"
+#include "economy/shop/DynamicGearAndBlueprintSystem.hpp"
 #include "interface/TerminalInterface.hpp"
 #include "interface/menu/common/MessageScreen.hpp"
 #include "interface/menu/common/PagedMenu.hpp"
@@ -1865,12 +1866,24 @@ bool InventorySelection::openCraft(Player& player)
         if (recipes.empty())
         {
             MenuScreen emptyScreen("CRAFT / SCHÉMAS", "inventory.craft.empty");
-            emptyScreen.addLine("Aucun schéma n'est encore déverrouillé.");
-            emptyScreen.addLine("Une recette apparaît seulement après la découverte de chacun de ses composants.");
-            emptyScreen.addLine("Schémas encore masqués : " + std::to_string(lockedRecipeCount));
-            TerminalInterface::renderMenuScreen(emptyScreen, false);
-            Console::waitForEnter();
+            emptyScreen.addLine("Aucun schéma de base par matériaux découverts n'est encore déverrouillé (" + std::to_string(lockedRecipeCount) + " masqués).");
+            emptyScreen.addLine("Tu peux néanmoins ouvrir tes Plans & Artisanat avancé (Potions, Armes & Armures) !");
+            emptyScreen.addBackOption("Retour");
+            emptyScreen.addOption(
+                90,
+                "Plans & Artisanat avancé (" + std::to_string(DynamicGearAndBlueprintSystem::knownBlueprintCount(player))
+                    + "/" + std::to_string(DynamicGearAndBlueprintSystem::totalBlueprintCount()) + " plans)",
+                "Crafter potions %, armes et armures à partir de tes plans achetés ou découverts.",
+                true,
+                "inventory.craft.blueprints.open"
+            );
+            const int emptyPick = TerminalInterface::askMenuChoiceFromOptions(emptyScreen, "Choisis une option affichée.");
             Console::clear();
+            if (emptyPick == 90)
+            {
+                DynamicGearAndBlueprintSystem::openBlueprintWorkshopMenu(player);
+                continue;
+            }
             return false;
         }
 
@@ -1931,6 +1944,14 @@ bool InventorySelection::openCraft(Player& player)
             );
         }
 
+        screen.addOption(
+            90,
+            "Plans & Artisanat avancé (" + std::to_string(DynamicGearAndBlueprintSystem::knownBlueprintCount(player))
+                + "/" + std::to_string(DynamicGearAndBlueprintSystem::totalBlueprintCount()) + " plans)",
+            "Crafter potions %, armes et armures depuis tes plans achetés en boutique ou découverts en aventure.",
+            true,
+            "inventory.craft.blueprints.open"
+        );
         PagedMenu::addNavigationOptions(screen, pageIndex, totalPages);
         screen.addFooterLine("Une recette ne révèle ni son nom ni ses composants tant que tous les objets nécessaires ne sont pas connus.");
         screen.addFooterLine("Les max utilisent l'équivalence de qualité : faible/impur compte moins, pur/haute qualité/exceptionnel compte plus.");
@@ -1944,6 +1965,12 @@ bool InventorySelection::openCraft(Player& player)
         if (choice == 0)
         {
             return false;
+        }
+
+        if (choice == 90)
+        {
+            DynamicGearAndBlueprintSystem::openBlueprintWorkshopMenu(player);
+            continue;
         }
 
         if (choice == 98 && pageIndex > 0)
