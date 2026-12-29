@@ -57,6 +57,7 @@ namespace
             {"Gardien de porte", 275, 8, 23, 35, 5, 2, "tenir un passage, empêcher le contournement", ClassCategory::Melee},
             {"Lame brisée", 180, 14, 32, 50, 3, 4, "risque, revanche et coups décisifs", ClassCategory::Melee},
             {"Martelier", 250, 14, 33, 50, 2, 3, "marteau, armure et brise-construction", ClassCategory::Melee},
+            {"Voleur", 155, 11, 27, 46, 5, 3, "discret, agile, dissimulation dès le niveau 1 et lecture d'ouvertures", ClassCategory::Melee},
 
             {"Archer", 158, 10, 30, 46, 4, 3, "distance pure, précision et mobilité", ClassCategory::Distance},
             {"Rôdeur", 185, 9, 27, 40, 5, 3, "distance polyvalente, pistage et survie", ClassCategory::Distance},

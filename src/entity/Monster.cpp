@@ -41,7 +41,9 @@ Monster::Monster()
       preparedSignatureActive(false),
       preparedSignatureHpSnapshot(0),
       preparedSignatureTier(0),
-      preparedSignatureLabel("")
+      preparedSignatureLabel(""),
+      eliteLeaderAuraActive(false),
+      eliteLeaderAuraSource("")
 {
 }
 
@@ -99,7 +101,9 @@ Monster::Monster(
       preparedSignatureActive(false),
       preparedSignatureHpSnapshot(0),
       preparedSignatureTier(0),
-      preparedSignatureLabel("")
+      preparedSignatureLabel(""),
+      eliteLeaderAuraActive(false),
+      eliteLeaderAuraSource("")
 {
 }
 
@@ -134,6 +138,22 @@ bool Monster::isInvocation() const
 bool Monster::isElite() const
 {
     return elite;
+}
+
+bool Monster::hasEliteLeaderAura() const
+{
+    return eliteLeaderAuraActive && !elite;
+}
+
+const std::string& Monster::getEliteLeaderAuraSource() const
+{
+    return eliteLeaderAuraSource;
+}
+
+void Monster::setEliteLeaderAura(bool active, const std::string& sourceName)
+{
+    eliteLeaderAuraActive = active && !elite;
+    eliteLeaderAuraSource = eliteLeaderAuraActive ? sourceName : "";
 }
 
 // EN: isEvolved declares or implements a focused behavior used by this module.

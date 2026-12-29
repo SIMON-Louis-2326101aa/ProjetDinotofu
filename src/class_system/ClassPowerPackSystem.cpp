@@ -363,6 +363,7 @@ ClassPowerPack ClassPowerPackSystem::getPackForClass(const std::string& classNam
             pack.identityIsActive = true;
             pack.identitySummary = "Ouvre l'accès aux frappes d'angle mort et accélère les exécutions.";
             pack.techniques = {
+                {"voile_dissimulation", "Voile de dissimulation", 2, 3, "Niv. 2 : efface la menace, pose 2 tours de dissimulation/esquive et prépare une ouverture précise (+2 d20).", false},
                 {"shadow_step", "Pas dans l'angle mort", TechniqueProgressionRules::classTechniqueUnlockLevel("shadow_step"), 3, "Frappe d'angle mort avec saignement préparé.", false},
                 {"low_disappearance", "Disparition basse", TechniqueProgressionRules::classTechniqueUnlockLevel("low_disappearance"), 4, "Défense d'esquive + blessure longue.", false},
                 {"eclipse_execution", "Exécution d'éclipse", TechniqueProgressionRules::classTechniqueUnlockLevel("eclipse_execution"), 5, "Palier éveillé/haut niveau : exécution amplifiée sur cible blessée ou affaiblie.", true}
@@ -384,6 +385,7 @@ ClassPowerPack ClassPowerPackSystem::getPackForClass(const std::string& classNam
             pack.identityIsActive = true;
             pack.identitySummary = "Accentue les coups opportunistes, la fuite et la lecture des faiblesses.";
             pack.techniques = {
+                {"voile_dissimulation", "Voile de dissimulation", 1, 3, "Niv. 1 : dissimulation multi-aspects (efface la menace, esquive/illusions 2 tours, ouverture précise +2 d20).", false},
                 {"opportunist_hit", "Coup opportuniste", TechniqueProgressionRules::classTechniqueUnlockLevel("opportunist_hit"), 3, "Vulnérabilité courte + coup vif.", false},
                 {"escape_powder", "Poudre d'échappée", TechniqueProgressionRules::classTechniqueUnlockLevel("escape_powder"), 4, "Garde d'esquive + affaiblissement de la cible.", false},
                 {"pocket_strike", "Frappe aux poches", TechniqueProgressionRules::classTechniqueUnlockLevel("pocket_strike"), 5, "Blessure sale + gêne durable.", false},

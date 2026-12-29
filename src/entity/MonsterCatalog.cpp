@@ -182,31 +182,35 @@ namespace
 
     std::vector<Monster> createTierFivePlusMonsters()
     {
+        // Séparation claire : créatures standards de palier 5+ (elite=false) vs vrais chefs / colosses (elite=true)
+        // afin que les taux d'élite ambiants (0/5/8/11/14 %) soient réellement respectés.
         return {
-            createMonster("Ours brun", "Bête massive", Race::Bete, 5, 160, 18, 34, 42, 0, 0, false, true),
-            createMonster("Orc berserker", "Briseur sauvage", Race::Orc, 5, 170, 20, 38, 50, 0, 1, false, true),
-            createMonster("Revenant silencieux", "Mort-vivant tenace", Race::MortVivant, 5, 145, 16, 33, 45, 0, 0, false, true, true),
-            createMonster("Démon mineur", "Créature infernale", Race::Demon, 5, 150, 18, 36, 48, 0, 1, false, true, true),
-            createMonster("Élémentaire instable", "Énergie condensée", Race::Elementaire, 5, 140, 16, 39, 52, 0, 1, false, true, true),
-            createMonster("Chevalier sans âme", "Armure morte", Race::MortVivant, 6, 190, 18, 35, 48, 0, 0, false, true, true),
+            // Monstres standards de palier 5+
+            createMonster("Ours brun", "Bête massive", Race::Bete, 5, 160, 18, 34, 42, 0, 0, false, false),
+            createMonster("Orc berserker", "Briseur sauvage", Race::Orc, 5, 170, 20, 38, 50, 0, 1, false, false),
+            createMonster("Revenant silencieux", "Mort-vivant tenace", Race::MortVivant, 5, 145, 16, 33, 45, 0, 0, false, false, true),
+            createMonster("Démon mineur", "Créature infernale", Race::Demon, 5, 150, 18, 36, 48, 0, 1, false, false, true),
+            createMonster("Élémentaire instable", "Énergie condensée", Race::Elementaire, 5, 140, 16, 39, 52, 0, 1, false, false, true),
+            createMonster("Chevalier sans âme", "Armure morte", Race::MortVivant, 6, 190, 18, 35, 48, 0, 0, false, false, true),
+            createMonster("Mage de verre", "Humain arcanique fragile", Race::Humain, 6, 118, 14, 44, 68, 1, 2, false, false, true),
+            createMonster("Araignée cuirassée", "Insectoïde protégé", Race::Insectoide, 6, 185, 18, 36, 48, 0, 0, false, false),
+            createMonster("Loup de cendre blanche", "Prédateur marqué par une ancienne braise", Race::Bete, 6, 210, 24, 46, 62, 0, 1, false, false, true),
+            createMonster("Garde-lame hobgobelin", "Soldat organisé de route", Race::Hobgobelin, 6, 205, 20, 43, 58, 1, 1, false, false, true),
+            createMonster("Écorceuse ancienne", "Plante qui râpe les armures", Race::Plante, 7, 240, 19, 42, 60, 0, 1, false, false, true),
+            createMonster("Moineau de verre", "Bête fragile aux ailes coupantes", Race::Bete, 5, 120, 22, 48, 68, 0, 0, false, false, true),
+            createMonster("Scribe gobelin taxeur", "Gobelin qui soutient les voleurs par des dettes absurdes", Race::Gobelin, 6, 150, 12, 34, 50, 2, 1, false, false, true),
+            createMonster("Éclat de sentinelle", "Petit reste de construction encore actif", Race::Construction, 6, 260, 17, 38, 52, 0, 0, false, false, true),
+            createMonster("Démon de poche contrarié", "Petit démon invoqué trop vite", Race::Demon, 7, 230, 24, 50, 75, 0, 2, false, false, true),
+            createMonster("Larve de ruine", "Insectoïde nourri par poussière arcanique", Race::Insectoide, 6, 185, 21, 44, 60, 0, 1, false, false, true),
+            // Vrais Élites / Chefs / Colosses de palier 5+ (rares / peu communs)
             createMonster("Colosse sauvage", "Bête humanoïde", Race::Aberration, 7, 260, 22, 46, 60, 0, 1, false, true, true),
             createMonster("Dragon mineur", "Jeune menace draconique", Race::Dragon, 8, 320, 25, 55, 75, 0, 2, false, true, true),
-            createMonster("Mage de verre", "Humain arcanique fragile", Race::Humain, 6, 118, 14, 44, 68, 1, 2, false, true, true),
-            createMonster("Araignée cuirassée", "Insectoïde protégé", Race::Insectoide, 6, 185, 18, 36, 48, 0, 0, false, true),
             createMonster("Golem d'atelier", "Construction usée", Race::Construction, 7, 310, 19, 41, 54, 0, 0, false, true, true),
             createMonster("Avatar mineur d'une dette oubliée", "Anomalie contractuelle", Race::AnomalieArcanique, 7, 430, 26, 65, 100, 0, 2, false, true, true),
             createMonster("Dragonnet d'obsidienne adulte", "Dragon sombre", Race::Dragon, 8, 520, 28, 70, 108, 0, 2, false, true, true),
             createMonster("Paladin déchu du vieux serment", "Humanoïde sacré corrompu", Race::Humain, 7, 480, 24, 62, 95, 2, 1, false, true, true),
             createMonster("Ange de registre cassé", "Ange déformé", Race::Ange, 8, 455, 27, 68, 106, 1, 2, false, true, true),
             createMonster("Bête lunaire sans ombre", "Bête onirique", Race::Bete, 8, 500, 30, 73, 115, 0, 1, false, true, true),
-            createMonster("Loup de cendre blanche", "Prédateur marqué par une ancienne braise", Race::Bete, 6, 210, 24, 46, 62, 0, 1, false, true, true),
-            createMonster("Garde-lame hobgobelin", "Soldat organisé de route", Race::Hobgobelin, 6, 205, 20, 43, 58, 1, 1, false, true, true),
-            createMonster("Écorceuse ancienne", "Plante qui râpe les armures", Race::Plante, 7, 240, 19, 42, 60, 0, 1, false, true, true),
-            createMonster("Moineau de verre", "Bête fragile aux ailes coupantes", Race::Bete, 5, 120, 22, 48, 68, 0, 0, false, true, true),
-            createMonster("Scribe gobelin taxeur", "Gobelin qui soutient les voleurs par des dettes absurdes", Race::Gobelin, 6, 150, 12, 34, 50, 2, 1, false, true, true),
-            createMonster("Éclat de sentinelle", "Petit reste de construction encore actif", Race::Construction, 6, 260, 17, 38, 52, 0, 0, false, true, true),
-            createMonster("Démon de poche contrarié", "Petit démon invoqué trop vite", Race::Demon, 7, 230, 24, 50, 75, 0, 2, false, true, true),
-            createMonster("Larve de ruine", "Insectoïde nourri par poussière arcanique", Race::Insectoide, 6, 185, 21, 44, 60, 0, 1, false, true, true),
             createMonster("Alpha aux côtes blanches", "Chef de meute rameuteur", Race::Bete, 6, 245, 22, 50, 72, 0, 1, false, true, true),
             createMonster("Capitaine gobelin au cor fendu", "Chef gobelin rameuteur", Race::Gobelin, 6, 230, 18, 47, 70, 1, 1, false, true, true)
         };

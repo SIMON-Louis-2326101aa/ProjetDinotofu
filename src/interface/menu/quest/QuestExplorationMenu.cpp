@@ -15,6 +15,7 @@
 #include "progression/ActionMasterySystem.hpp"
 #include "progression/DndSystem.hpp"
 #include "quest/ProceduralChallengeAndQuestSystem.hpp"
+#include "world/LunarCycleSystem.hpp"
 
 #include "adventure/flavor/ExplorationBiomeFlavor.hpp"
 #include "adventure/flavor/ExplorationLanguageTrace.hpp"
@@ -949,7 +950,8 @@ namespace
             level = 1;
         }
 
-        return MonsterCatalog::createRandomMonsterForBiome(biome.name, level, random);
+        Monster native = MonsterCatalog::createRandomMonsterForBiome(biome.name, level, random);
+        return LunarCycleSystem::maybeApplyLunarBiomeSpawn(player, biome.name, level, native, random);
     }
 
     Monster createExplorationEliteForBiome(const Player& player, Random& random, const ExplorationBiome& biome, const ExplorationIntensity& intensity)
@@ -4623,6 +4625,20 @@ void QuestMenu::openExplorationMenu(Player& player, DifficultyMode difficulty, D
         std::vector<std::string> eventLabels;
         std::set<std::string> currentRunEventKeys;
         auto runExplorationEvent = [&](int eventRoll, int eventIndex) {
+            // Sous une Lune spéciale active (Nuit 5/5), probabilité de croiser des monstres x2 (sans jamais être garantie à 100%).
+            const LunarMoonType activeMoon = LunarCycleSystem::activeMoonFor(player);
+            if (activeMoon != LunarMoonType::None)
+            {
+                LunarCycleSystem::recordLunarNightParticipation(player);
+            }
+            if (activeMoon != LunarMoonType::None && eventRoll < 50)
+            {
+                const int lunarCombatChance = LunarCycleSystem::explorationEncounterChancePercent(player, 26);
+                if (random.between(1, 100) <= lunarCombatChance)
+                {
+                    eventRoll = random.between(54, 78);
+                }
+            }
             eventRoll = std::clamp(eventRoll, 1, 100);
             const std::string eventKey = explorationEventKeyFromRoll(eventRoll);
             const std::string eventLabel = explorationEventLabelFromRoll(eventRoll);
@@ -4658,6 +4674,13 @@ void QuestMenu::openExplorationMenu(Player& player, DifficultyMode difficulty, D
                 {
                     lines.push_back("Une ressource utile pousse à découvert, visible depuis le passage.");
                     quantity = random.between(1, 2);
+                }
+                const int gatherBonusPct = LunarCycleSystem::explorationGatheringBonusPercent(player);
+                if (gatherBonusPct > 100)
+                {
+                    quantity = std::max(quantity + 1, (quantity * gatherBonusPct + 50) / 100);
+                    lines.push_back(LunarCycleSystem::moonName(LunarCycleSystem::activeMoonFor(player))
+                        + " : abondance nocturne (récolte augmentée).");
                 }
                 else if (eventKey == "main_gather_hidden")
                 {

@@ -7,6 +7,7 @@
 
 #include "combat/action/CombatAttack.hpp"
 #include "combat/threat/ThreatSystem.hpp"
+#include "world/LunarCycleSystem.hpp"
 #include "combat/system/DefensePostureSystem.hpp"
 #include "combat/system/DamageSystem.hpp"
 #include "combat/system/ElementalAffinitySystem.hpp"
@@ -233,7 +234,13 @@ bool CombatPotionUse::useHealingPotion(
     const int hpBefore = player.getHp();
     std::vector<std::string> notes;
     bool curedStatus = applyCurativeStatusEffect(player, potion, notes);
-    const int announcedHeal = potion.getHealingAmountForMaxHp(player.getMaxHp());
+    const int baseHeal = potion.getHealingAmountForMaxHp(player.getMaxHp());
+    const int lunarHealPct = LunarCycleSystem::healingEffectMultiplierPercent(player);
+    const int announcedHeal = baseHeal > 0 ? std::max(1, (baseHeal * lunarHealPct + 50) / 100) : 0;
+    if (lunarHealPct > 100)
+    {
+        notes.push_back("Lune de Sève (Verte) : efficacité des soins augmentée (+30%).");
+    }
     player.heal(announcedHeal);
     ThreatSystem::markSelfHealingAction(player);
 

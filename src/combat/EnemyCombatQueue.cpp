@@ -54,6 +54,7 @@ void EnemyCombatQueue::initializeFrontLine(bool silent)
         bringNextEnemyIn(false, silent);
     }
     frontLineInitialized = true;
+    synchronizeEliteLeaderAuras(!silent);
 }
 
 // EN: hasEnemiesLeft declares or implements a focused behavior used by this module.
@@ -362,6 +363,75 @@ bool EnemyCombatQueue::moveActiveEnemyToFront(int activeIndex)
 
 // EN: removeDeadAndReplace declares or implements a focused behavior used by this module.
 // FR: removeDeadAndReplace déclare ou implémente un comportement précis utilisé par ce module.
+void EnemyCombatQueue::synchronizeEliteLeaderAuras(bool announceChanges)
+{
+    std::vector<std::pair<Race, std::string>> activeLeaders;
+    for (const Monster& m : activeEnemies)
+    {
+        if (!m.isDead() && m.isElite())
+        {
+            bool raceAlreadyListed = false;
+            for (const auto& entry : activeLeaders)
+            {
+                if (entry.first == m.getRace())
+                {
+                    raceAlreadyListed = true;
+                    break;
+                }
+            }
+            if (!raceAlreadyListed)
+            {
+                activeLeaders.emplace_back(m.getRace(), m.getName());
+            }
+        }
+    }
+
+    std::vector<std::string> announcements;
+    for (Monster& m : activeEnemies)
+    {
+        if (m.isDead() || m.isElite())
+        {
+            m.setEliteLeaderAura(false);
+            continue;
+        }
+
+        const bool hadAura = m.hasEliteLeaderAura();
+        const std::string previousLeader = m.getEliteLeaderAuraSource();
+        std::string foundLeader;
+        for (const auto& entry : activeLeaders)
+        {
+            if (entry.first == m.getRace())
+            {
+                foundLeader = entry.second;
+                break;
+            }
+        }
+
+        const bool hasNow = !foundLeader.empty();
+        m.setEliteLeaderAura(hasNow, foundLeader);
+
+        if (announceChanges && hasNow && !hadAura)
+        {
+            announcements.push_back(
+                "Aura de meneur : guidé par " + foundLeader + ", " + m.getName()
+                + " (" + m.getRaceText() + ") gagne +12% de dégâts et +10% de résistance."
+            );
+        }
+        else if (announceChanges && !hasNow && hadAura)
+        {
+            announcements.push_back(
+                "Rupture d'aura : " + previousLeader + " n'est plus là — " + m.getName()
+                + " perd son bonus de meneur (+12% dégâts / +10% résistance)."
+            );
+        }
+    }
+
+    if (announceChanges && !announcements.empty())
+    {
+        MessageScreen::show("AURA DE MENEUR ÉLITE", "combat.wave.elite_leader_aura", announcements, false);
+    }
+}
+
 void EnemyCombatQueue::removeDeadAndReplace()
 {
     int i = 0;
@@ -389,6 +459,8 @@ void EnemyCombatQueue::removeDeadAndReplace()
 
         ++i;
     }
+
+    synchronizeEliteLeaderAuras(true);
 }
 
 // EN: getActiveEnemyDisplayLines returns active enemies as reusable interface lines.
@@ -429,6 +501,11 @@ std::vector<std::string> EnemyCombatQueue::getActiveEnemyDisplayLines() const
         else if (monster.isElite())
         {
             line << " | élite";
+        }
+
+        if (monster.hasEliteLeaderAura())
+        {
+            line << " | aura meneur (+12% ATQ/+10% DEF)";
         }
 
         if (monster.isProvoking())

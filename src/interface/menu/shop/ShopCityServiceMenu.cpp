@@ -20,6 +20,7 @@
 #include "item/material/Material.hpp"
 #include "quest/Quest.hpp"
 #include "world/City.hpp"
+#include "world/LunarCycleSystem.hpp"
 #include "world/CityProfileSystem.hpp"
 #include "world/CityArtisanServiceSystem.hpp"
 #include "world/CityEconomyDynamicsSystem.hpp"
@@ -1677,6 +1678,11 @@ namespace ShopCityServiceMenu
 
             MenuScreen screen("AUBERGE DU REPOS BRUYANT", "shop.lodging.services");
             screen.addLine("Tavia propose des services utiles, mais jamais gratuits en temps : manger ou dormir peut faire avancer les délais.");
+            const std::string taviaMoonLine = LunarCycleSystem::innRumorLine(player);
+            if (!taviaMoonLine.empty())
+            {
+                screen.addLine(taviaMoonLine);
+            }
             screen.addLine("Les bons sont des prépaiements : acheter un carnet au comptoir ne sert PAS automatiquement le repas ou la nuit.");
             screen.addLine("PV : " + std::to_string(player.getHp()) + "/" + std::to_string(player.getMaxHp()));
             screen.addLine("Temps : " + worldTimeLineForPlayer(player));
@@ -1781,6 +1787,19 @@ namespace ShopCityServiceMenu
             }
             else if (choice == 2)
             {
+                int innSleepMode = 2;
+                if (player.getWorldDayProgressUnits() < 3)
+                {
+                    MenuScreen napScreen("DURÉE DU REPOS — AUBERGE", "shop.lodging.sleep.duration");
+                    napScreen.addLine("Il fait encore jour (" + player.formatWorldDayPartLine() + ").");
+                    napScreen.addBackOption("Annuler", "shop.lodging.sleep.duration.cancel");
+                    napScreen.addOption(1, "Sieste jusqu'à la Nuit (5/5)", "Attend la tombée de la nuit le même jour sans sauter jusqu'au lendemain.", true, "shop.lodging.sleep.nap");
+                    napScreen.addOption(2, "Dormir jusqu'au lendemain Matin (1/5)", "Nuit complète en lit commun.", true, "shop.lodging.sleep.full");
+                    innSleepMode = TerminalInterface::askMenuChoiceFromOptions(napScreen, "Choix invalide.");
+                    Console::clear();
+                    if (innSleepMode == 0) continue;
+                }
+
                 std::vector<std::string> lines;
                 if (!payServiceWithSubscriptionVoucherOrGold(player, "lodging", "lodging_bed_token", "Bon de lit commun", commonBedCostCopper, lines))
                 {
@@ -1790,7 +1809,21 @@ namespace ShopCityServiceMenu
 
                 const int beforeHp = player.getHp();
                 const int beforeMana = player.getMana();
-                const int bedRecoveryCapPercent = std::clamp(42 + lodgingContext.serviceQualityScore / 4, 47, 65);
+                if (innSleepMode == 1)
+                {
+                    const int napCapPercent = std::clamp(30 + lodgingContext.serviceQualityScore / 5, 34, 48);
+                    const int targetHp = std::max(1, player.getMaxHp() * napCapPercent / 100);
+                    if (player.getHp() < targetHp) player.heal(targetHp - player.getHp());
+                    player.restoreMana(std::max(5, player.getMaxMana() / 2));
+                    player.napUntilNight();
+                    lines.push_back("Sieste en lit commun jusqu'à la tombée de la nuit (" + player.formatWorldDateTimeLine() + ").");
+                    lines.push_back("PV : " + std::to_string(beforeHp) + " -> " + std::to_string(player.getHp()) + "/" + std::to_string(player.getMaxHp()) + ".");
+                    showLocalServiceResult("SIESTE TERMINÉE", "shop.lodging.nap.success", player, lines, 0);
+                    continue;
+                }
+
+                const Player::SleepRestOutcome rest = player.restForNight();
+                const int bedRecoveryCapPercent = std::clamp(42 + lodgingContext.serviceQualityScore / 4 + (rest.wokeAtNoon ? 5 : 0), 47, 70);
                 const int targetHp = std::max(1, player.getMaxHp() * bedRecoveryCapPercent / 100);
                 if (player.getHp() < targetHp)
                 {
@@ -1803,10 +1836,19 @@ namespace ShopCityServiceMenu
                     + " (" + std::to_string(beforeHp) + " -> " + std::to_string(player.getHp()) + ").");
                 player.restoreManaToFull();
                 lines.push_back("Mana : repos complet " + std::to_string(beforeMana) + " -> " + std::to_string(player.getMana()) + "/" + std::to_string(player.getMaxMana()) + ".");
+                if (rest.wokeAtNoon)
+                {
+                    lines.push_back("Fatigue accumulée (" + std::to_string(rest.consecutiveLateNights) + " nuits tardives d'affilée) : tu dors profondément jusqu'à Midi (2/5) !");
+                }
+                else if (rest.wasLateNight)
+                {
+                    lines.push_back("Couché en pleine nuit : réveil au Matin (1/5), mais attention à ne pas trop enchaîner les couchers tardifs.");
+                }
                 lines.push_back("Rappel : dormir peut faire échouer les quêtes urgentes si la date limite passe pendant la nuit.");
                 player.recordCanonicalEvent("repos_auberge", player.getCurrentCityId(), "Nuit en lit commun à l'auberge");
                 player.recordCanonicalEvent("fatigue_route_reduite", player.getCurrentCityId(), "Lit commun : fatigue de route réduite");
-                showLocalServiceResult("NUIT TERMINÉE", "shop.lodging.sleep.success", player, lines, 2);
+                lines.push_back("Réveil : " + player.formatWorldDateTimeLine() + " (les boutiques rouvrent au matin).");
+                showLocalServiceResult("NUIT TERMINÉE", "shop.lodging.sleep.success", player, lines, 0);
             }
             else if (choice == 3)
             {

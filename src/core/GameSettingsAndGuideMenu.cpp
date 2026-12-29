@@ -532,7 +532,23 @@ void Game::openQuickSessionOptionsMenu()
         screen.addOption(2, "Parler au gardien / saisie libre", "Écrire une phrase, un choix ou une commande.", true, "utility.session.guardian", makeUtilityItemData(mainPlayer, "guardian", "Gardien du monde", "Saisie libre hors combat."));
         screen.addOption(3, "Compagnon Dinotofu", "Conseils courts selon la situation actuelle.", true, "utility.session.companion", makeUtilityItemData(mainPlayer, "inspect", "Compagnon Dinotofu", "Assistant du logo, utile pour savoir quoi faire ensuite.", "Guide"));
         screen.addOption(4, "Journal technique / diagnostic", "Voir l'emplacement du journal local (utile uniquement en cas de souci technique).", true, "utility.session.beta_log", makeUtilityItemData(mainPlayer, "inspect", "Journal technique", "Chemin du fichier de logs local.", "Logs"));
-        screen.addOption(5, "Codes cadeaux & récompenses MJ", "Activer un code signé FireFlight (personnage ou compte entier) ou consulter ses récompenses.", true, "utility.session.gifts", makeUtilityItemData(mainPlayer, "reward", "Codes cadeaux MJ", "Codes signés Ed25519 et récompenses de compte opt-in.", "Cadeaux"));
+        screen.addOption(5, "Codes cadeaux & récompenses MJ", "Activer un code cadeau officiel signé (personnage ou compte entier) ou consulter ses récompenses.", true, "utility.session.gifts", makeUtilityItemData(mainPlayer, "reward", "Codes cadeaux MJ", "Codes signés Ed25519 et récompenses de compte opt-in.", "Cadeaux"));
+
+        const bool canSealLatePermadeath =
+            !DifficultyRules::isPermanentDeath(selectedDifficulty, selectedDeathRule)
+            && mainPlayer.getLevel() >= 12
+            && !mainPlayer.isTournamentCharacter();
+        if (canSealLatePermadeath)
+        {
+            screen.addOption(
+                7,
+                "Sceller le serment de Mort définitive (irréversible)",
+                "Passage définitif en Mort définitive (statut spécial distinct du niveau 1 + titre optionnel).",
+                true,
+                "utility.session.late_permadeath",
+                makeUtilityItemData(mainPlayer, "oath", "Serment de Mort définitive tardif", "Passage irréversible en Mort définitive dès le niveau 12.", "Irréversible")
+            );
+        }
 
         if (mainPlayer.isAlteredByCheats())
         {
@@ -604,6 +620,40 @@ void Game::openQuickSessionOptionsMenu()
         {
             CheatManager::openAlteredDataMenu(mainPlayer, selectedDifficulty, selectedDeathRule);
             saveCurrentProgress("Données altérées");
+            continue;
+        }
+        if (choice == 7 && canSealLatePermadeath)
+        {
+            MenuScreen confirmScreen("SERMENT DE MORT DÉFINITIVE TARDIF", "utility.session.late_permadeath.confirm");
+            confirmScreen.addSubtitle("Décision irréversible — Niveau " + std::to_string(mainPlayer.getLevel()));
+            confirmScreen.addLine("Tu t'apprêtes à passer " + mainPlayer.getName() + " en MORT DÉFINITIVE pour toute la suite de son aventure.");
+            confirmScreen.addLine("- Si ce personnage meurt au combat, sa partie est définitivement terminée (Registre des morts).");
+            confirmScreen.addLine("- Un statut spécial « Serment de Mort définitive tardif (scellé au niv. " + std::to_string(mainPlayer.getLevel()) + ") » sera gravé sur sa fiche.");
+            confirmScreen.addLine("- Débloque aussi le titre optionnel « Serment du seuil tardif » (hors complétion ultime).");
+            confirmScreen.addBackOption("Annuler et rester en mort non définitive", "utility.session.late_permadeath.cancel");
+            confirmScreen.addOption(1, "Sceller irréversiblement la Mort définitive", "Confirmer ce passage définitif.", true, "utility.session.late_permadeath.accept");
+            const int confirm = TerminalInterface::askMenuChoiceFromOptions(confirmScreen, "Choix invalide.");
+            Console::clear();
+            if (confirm == 1)
+            {
+                selectedDeathRule = DeathRuleMode::Definitive;
+                const std::string statusLabel = "Serment de Mort définitive tardif (scellé au niv. " + std::to_string(mainPlayer.getLevel()) + ")";
+                mainPlayer.recordCanonicalEvent("statuts_speciaux", "serment_mort_definitive_tardif", statusLabel, mainPlayer.getLevel());
+                mainPlayer.recordHistoricalEvent("serment_mort_definitive", "scelle_tardif", statusLabel, true);
+                mainPlayer.grantTitle("Serment du seuil tardif");
+                saveCurrentProgress("Serment de Mort définitive tardif");
+                MessageScreen::show(
+                    "SERMENT SCELLÉ",
+                    "utility.session.late_permadeath.done",
+                    {
+                        mainPlayer.getName() + " entre désormais en MORT DÉFINITIVE.",
+                        "Statut spécial gravé : " + statusLabel + ".",
+                        "Titre optionnel débloqué : Serment du seuil tardif.",
+                        "La sauvegarde a été immédiatement mise à jour."
+                    },
+                    false
+                );
+            }
             continue;
         }
     }

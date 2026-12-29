@@ -4,6 +4,10 @@
 // Français : Ce fichier fait partie de Dinotofu. Les identifiants du code sont en anglais, tandis que les textes affichés au joueur peuvent rester en français.
 
 #include "interface/UiBridge.hpp"
+#include "world/City.hpp"
+#include "world/CityTravelRules.hpp"
+#include "world/ClandestineUnderworldSystem.hpp"
+#include "world/LunarCycleSystem.hpp"
 
 #include <atomic>
 #include <mutex>
@@ -153,6 +157,10 @@ void UiBridge::publishHudFromPlayer(
     hud.active = !player.getName().empty() && player.getName() != "Inconnu";
     hud.accountName = accountName;
     hud.playerName = player.getName();
+    if (ClandestineUnderworldSystem::isDisguiseActive(player))
+    {
+        hud.disguiseAlias = ClandestineUnderworldSystem::activePublicIdentityName(player);
+    }
     hud.className = player.getType();
     hud.raceName = player.getRaceText();
     hud.level = player.getLevel();
@@ -161,11 +169,43 @@ void UiBridge::publishHudFromPlayer(
     hud.mana = player.getMana();
     hud.maxMana = player.getMaxMana();
     hud.walletLine = player.getInventory().getWalletLine();
-    hud.cityName = player.getCurrentCityId().empty() ? "valebrume" : player.getCurrentCityId();
+    const City* currentCity = City::findById(player.getCurrentCityId());
+    hud.cityName = (currentCity != nullptr) ? currentCity->getName() : (player.getCurrentCityId().empty() ? "Valebrume" : player.getCurrentCityId());
     hud.dayPart = player.formatWorldDayPartLine();
+    const LunarCycleForecast lunarFc = LunarCycleSystem::evaluate(player);
+    hud.lunarBanner = LunarCycleSystem::shortBannerText(player);
+    const LunarMoonType badgeMoon = (lunarFc.activeMoon != LunarMoonType::None) ? lunarFc.activeMoon : lunarFc.upcomingMoon;
+    switch (badgeMoon)
+    {
+        case LunarMoonType::BloodRed: hud.lunarColorHex = "#ff5e6c"; break;
+        case LunarMoonType::ArcaneBlue: hud.lunarColorHex = "#58b8ff"; break;
+        case LunarMoonType::SapGreen: hud.lunarColorHex = "#5ef286"; break;
+        case LunarMoonType::PureWhite: hud.lunarColorHex = "#f0f4ff"; break;
+        case LunarMoonType::AmberYellow: hud.lunarColorHex = "#ffe36e"; break;
+        case LunarMoonType::None:
+        default: hud.lunarColorHex = "#b8c2d2"; break;
+    }
     hud.difficultyName = difficultyName;
     hud.deathRuleName = deathRuleName;
     hud.inCombat = inCombat;
+
+    // Règle anti-spoil stricte : n'expose QUE les villes débloquées (non visitées affichées sous filtre gris/brumeux).
+    for (const City& city : City::getCatalog())
+    {
+        if (!CityTravelRules::evaluateAccess(player, city).allowed) continue;
+        UiWorldMapNode node;
+        node.id = city.getId();
+        node.name = city.getName();
+        node.current = (city.getId() == player.getCurrentCityId());
+        node.visited = node.current
+            || city.isStartingCity()
+            || player.isRegisteredAtCityGuild(city.getId())
+            || player.getCanonicalJournalRecordCount("villes_visitees", city.getId()) > 0
+            || player.getCanonicalJournalRecordCount("repos_auberge", city.getId()) > 0
+            || player.getCanonicalJournalRecordCount("reputation_locale_positive", city.getId()) > 0;
+        hud.unlockedCities.push_back(std::move(node));
+    }
+
     publishHud(hud);
 }
 

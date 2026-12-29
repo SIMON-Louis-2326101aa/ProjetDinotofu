@@ -237,9 +237,51 @@ bool SaveManager::exportAccountPackage(const std::string& accountName, std::stri
 
     try
     {
-        if (std::filesystem::exists(packageRoot))
+        const std::string accountPrefix = safeAccount + "__";
+        const std::vector<std::pair<std::string, std::string>> folders = {
+            {SAVE_ROOT + "/characters/playable", packageRoot + "/characters/playable"},
+            {SAVE_ROOT + "/characters/dead", packageRoot + "/characters/dead"},
+            {SAVE_ROOT + "/bestiary", packageRoot + "/bestiary"},
+            {SAVE_ROOT + "/materials", packageRoot + "/materials"}
+        };
+
+        // Garde-fou anti-perte : vérifie s'il existe réellement des fichiers locaux à transférer
+        // et ne supprime JAMAIS un export précédent qui contiendrait déjà les personnages déplacés !
+        bool hasLocalLinkedFiles = false;
+        for (const auto& folderPair : folders)
         {
-            std::filesystem::remove_all(packageRoot);
+            if (!std::filesystem::exists(folderPair.first)) continue;
+            for (const std::filesystem::directory_entry& entry : std::filesystem::directory_iterator(folderPair.first))
+            {
+                if (!entry.is_regular_file()) continue;
+                const std::string fileName = entry.path().filename().string();
+                if (fileName.rfind(accountPrefix, 0) == 0 || fileName.rfind(safeAccount + ".", 0) == 0)
+                {
+                    hasLocalLinkedFiles = true;
+                    break;
+                }
+            }
+            if (hasLocalLinkedFiles) break;
+        }
+
+        auto directoryHasFiles = [](const std::string& dir) {
+            if (!std::filesystem::exists(dir)) return false;
+            for (const auto& entry : std::filesystem::directory_iterator(dir))
+            {
+                if (entry.is_regular_file()) return true;
+            }
+            return false;
+        };
+
+        const bool existingExportHasCharacters =
+            directoryHasFiles(packageRoot + "/characters/playable")
+            || directoryHasFiles(packageRoot + "/characters/dead");
+
+        if (existingExportHasCharacters && !hasLocalLinkedFiles)
+        {
+            // Un export précédent contient déjà les personnages déplacés et il n'y a plus rien en local :
+            // refuser un second export évite d'écraser l'archive avec un dossier vide.
+            return false;
         }
 
         std::filesystem::create_directories(packageRoot + "/accounts");
@@ -255,15 +297,6 @@ bool SaveManager::exportAccountPackage(const std::string& accountName, std::stri
             packageRoot + "/accounts/" + safeAccount + ".json",
             std::filesystem::copy_options::overwrite_existing
         );
-
-        std::string accountPrefix = safeAccount + "__";
-
-        std::vector<std::pair<std::string, std::string>> folders = {
-            {SAVE_ROOT + "/characters/playable", packageRoot + "/characters/playable"},
-            {SAVE_ROOT + "/characters/dead", packageRoot + "/characters/dead"},
-            {SAVE_ROOT + "/bestiary", packageRoot + "/bestiary"},
-            {SAVE_ROOT + "/materials", packageRoot + "/materials"}
-        };
 
         for (const auto& folderPair : folders)
         {

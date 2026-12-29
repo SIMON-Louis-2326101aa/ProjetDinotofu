@@ -18,9 +18,20 @@ int main()
 
     assert(TitleCatalog::catalogVersion() == "V3.70.02");
     const auto& titles = TitleCatalog::availableTitleDefinitions();
-    assert(titles.size() == 624);
+    assert(titles.size() == 632);
 
-    // Ensure zero duplicate title names across all 624 entries
+    const auto* lvl1PermadeathTitle = TitleCatalog::findTitleDefinition("Premier pas, dernier souffle");
+    assert(lvl1PermadeathTitle != nullptr && !lvl1PermadeathTitle->requiredForUltimate);
+    const auto* latePermadeathTitle = TitleCatalog::findTitleDefinition("Serment du seuil tardif");
+    assert(latePermadeathTitle != nullptr && !latePermadeathTitle->requiredForUltimate);
+    assert(TitleCatalog::findTitleDefinition("Témoin de la Lune de Sang") != nullptr);
+    assert(TitleCatalog::findTitleDefinition("Veilleur de la Lune d'Arcane") != nullptr);
+    assert(TitleCatalog::findTitleDefinition("Éveillé de la Lune de Sève") != nullptr);
+    assert(TitleCatalog::findTitleDefinition("Sous la Lune d'Éclat") != nullptr);
+    assert(TitleCatalog::findTitleDefinition("Chasseur de la Lune d'Ambre") != nullptr);
+    assert(TitleCatalog::findTitleDefinition("Sous les cinq lunes") != nullptr);
+
+    // Ensure zero duplicate title names across all 632 entries
     std::set<std::string> uniqueNames;
     for (const auto& def : titles)
     {

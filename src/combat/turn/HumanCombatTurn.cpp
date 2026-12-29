@@ -87,8 +87,8 @@ namespace
         const bool brokenWeapon = (player != nullptr && CombatActions::hasBrokenEquippedWeapon(*player));
         const bool classSkillBlockedByBrokenWeapon = (brokenWeapon && player != nullptr && CombatActions::classSkillRequiresIntactWeapon(*player));
 
-        MenuScreen screen("TYPE D'ATTAQUE", "combat.attack_type");
-        screen.addSubtitle("Action offensive de " + attackerName);
+        MenuScreen screen("ACTION OFFENSIVE", "combat.attack_type");
+        screen.addSubtitle("Tour de " + attackerName);
         screen.addLine("Choisis le style d'attaque à exécuter.");
         if (brokenWeapon)
         {

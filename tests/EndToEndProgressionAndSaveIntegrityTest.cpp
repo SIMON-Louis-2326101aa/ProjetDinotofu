@@ -12,6 +12,11 @@
 #include "combat/action/CombatPotion.hpp"
 #include "combat/ai/CombatAI.hpp"
 #include "combat/group/AdventurerRecruitPoolSystem.hpp"
+#include "combat/system/DamageSystem.hpp"
+#include "combat/system/ElementalAffinitySystem.hpp"
+#include "combat/wave/WaveGenerator.hpp"
+#include "progression/death/LegacyAndScarSystem.hpp"
+#include "progression/statistics/DeathRecord.hpp"
 #include "core/Console.hpp"
 #include "core/Random.hpp"
 #include "core/UiLocalizationSystem.hpp"
@@ -37,6 +42,8 @@
 #include "world/ArtisanTradeSystem.hpp"
 #include "world/City.hpp"
 #include "world/CityTravelRules.hpp"
+#include "world/ClandestineUnderworldSystem.hpp"
+#include "world/LunarCycleSystem.hpp"
 #include "world/home/HomeLifeAndRomanceSystem.hpp"
 
 #include <algorithm>
@@ -1011,6 +1018,234 @@ int main()
         assert(SaveManager::loadPlayerSnapshot(heroSummary, loadedTampered, d1, r1));
         assert(loadedTampered.isAlteredByCheats());
         assert(loadedTampered.getCanonicalJournalRecordCount("save_integrity_tamper", "json_tamper") >= 1);
+    }
+
+    // -------------------------------------------------------------------------
+    // 12. Round 4 Fixes: Morning Wakeup, Status Clear, Real Elites + Compatibility + Leader Aura, Level-1 Heirloom Dunce Cap
+    // -------------------------------------------------------------------------
+    {
+        // A) Sleeping at Nuit (5/5) MUST wake up at Matin (1/5) on the next day AND clear combat debuffs
+        Player sleeper("SleepHero", ClassCatalog::createClassByName("Chevalier"));
+        sleeper.advanceWorldDayUnits(4); // Nuit (5/5)
+        assert(sleeper.formatWorldDayPartLine().find("Nuit") != std::string::npos);
+        ElementalAffinitySystem::applyFrost(sleeper, 3);
+        ElementalAffinitySystem::applyShock(sleeper, 2);
+        assert(sleeper.hasActiveCombatStatus());
+        const int dayBeforeSleep = sleeper.getWorldDaysElapsed();
+        sleeper.restUntilNextMorning();
+        assert(sleeper.getWorldDaysElapsed() == dayBeforeSleep + 1);
+        assert(sleeper.formatWorldDayPartLine().find("Matin") != std::string::npos);
+        assert(!sleeper.hasActiveCombatStatus());
+
+        // B) Elite race compatibility rules (goblin+beast OK, construct+spirit OK, beast+construct FORBIDDEN)
+        assert(WaveGenerator::areEliteRacesCompatible(Race::Gobelin, Race::Bete));
+        assert(WaveGenerator::areEliteRacesCompatible(Race::Construction, Race::Esprit));
+        assert(!WaveGenerator::areEliteRacesCompatible(Race::Bete, Race::Construction));
+        assert(!WaveGenerator::areEliteRacesCompatible(Race::Gobelin, Race::Ange));
+
+        // C) Tier 5+ waves must NOT be 100% Elites anymore (max 1 elite in Normal, max 2 compatible elites in Hard)
+        Player lvl12Hero("WaveBalanceHero", ClassCatalog::createClassByName("Chevalier"));
+        lvl12Hero.gainExperience(10000);
+        Random waveRng(4242);
+        int totalEnemiesSampled = 0;
+        int totalElitesSampled = 0;
+        for (int w = 0; w < 20; ++w)
+        {
+            EnemyCombatQueue normalWave = WaveGenerator::createWaveForPlayer(lvl12Hero, waveRng, DifficultyMode::Normal);
+            int elitesInThisWave = 0;
+            for (int i = 0; i < normalWave.getActiveEnemyCount(); ++i)
+            {
+                ++totalEnemiesSampled;
+                if (normalWave.getActiveEnemy(i).isElite()) ++elitesInThisWave;
+            }
+            for (int i = 0; i < normalWave.getWaitingEnemyCount(); ++i)
+            {
+                ++totalEnemiesSampled;
+                if (normalWave.getWaitingEnemy(i).isElite()) ++elitesInThisWave;
+            }
+            assert(elitesInThisWave <= 2); // Normal = max 2 compatible elites per wave (Easy=1, Normal=2, Hard=3, Nightmare=4, Lethal=5)
+            totalElitesSampled += elitesInThisWave;
+        }
+        assert(totalEnemiesSampled >= 100);
+        assert(totalElitesSampled < totalEnemiesSampled / 3); // Nowhere near 100% elites!
+
+        // D) Elite Leader Aura: +12% ATK / +10% DEF for same-race non-elite while Elite lives, drops when Elite dies
+        EnemyCombatQueue auraWave;
+        Monster eliteWolf("Loup Alpha", "Chef de meute", Race::Bete, 6, 200, 20, 30, 40, 0, 0, false, true);
+        Monster packWolf("Loup gris", "Meute", Race::Bete, 5, 120, 12, 20, 28, 0, 0, false, false);
+        Monster strayGoblin("Gobelin", "Pillard", Race::Gobelin, 5, 100, 10, 18, 24, 0, 0, false, false);
+        auraWave.addWaitingEnemy(eliteWolf);
+        auraWave.addWaitingEnemy(packWolf);
+        auraWave.addWaitingEnemy(strayGoblin);
+        auraWave.initializeFrontLine(true);
+
+        assert(!auraWave.getActiveEnemy(0).hasEliteLeaderAura()); // Elite does not buff itself
+        assert(auraWave.getActiveEnemy(1).hasEliteLeaderAura());  // Same-race wolf gets aura!
+        assert(!auraWave.getActiveEnemy(2).hasEliteLeaderAura()); // Different-race goblin does NOT!
+
+        const DamageReport boostedHit = DamageSystem::calculateReceivedDamage(auraWave.getActiveEnemy(1), 100, DamageNature::Physical);
+        auraWave.getActiveEnemy(0).takeDamage(9999);
+        auraWave.removeDeadAndReplace();
+        assert(!auraWave.getActiveEnemy(0).hasEliteLeaderAura()); // Now packWolf is index 0 and lost aura!
+        const DamageReport unboostedHit = DamageSystem::calculateReceivedDamage(auraWave.getActiveEnemy(0), 100, DamageNature::Physical);
+        assert(boostedHit.receivedDamage < unboostedHit.receivedDamage); // +10% resistance really worked!
+
+        // E) Level-1 Permadeath Tomb Legacy grants non-sellable Heirloom Bonnet d'ane d'heritage
+        DeathRecordData lvl1Tomb;
+        lvl1Tomb.accountName = "TestLegacyAcct";
+        lvl1Tomb.characterName = "AncetreNiv1";
+        lvl1Tomb.className = "Chevalier";
+        lvl1Tomb.cityId = "valebrume";
+        lvl1Tomb.cityName = "Valebrume";
+        lvl1Tomb.killerName = "Rat geant";
+        lvl1Tomb.epitaph = "Tombe au premier pas.";
+        lvl1Tomb.level = 1;
+        lvl1Tomb.permanentDeath = true;
+        lvl1Tomb.legacyClaimed = false;
+
+        Player heirHero("HeritierTest", ClassCatalog::createClassByName("Chevalier"));
+        std::vector<std::string> legacyOut;
+        assert(LegacyAndScarSystem::honorTombAndClaimLegacy(heirHero, DifficultyMode::Normal, DeathRuleMode::Definitive, lvl1Tomb, legacyOut));
+        assert(heirHero.getInventory().countMaterialById("mj_heritage_bonnet_dane") == 1);
+
+        // F) Anti-data-loss guard: double-exporting an account MUST NEVER wipe previously exported characters!
+        const std::string expAcct = "double_export_guard_acct";
+        Player expHero("SafeExportHero", ClassCatalog::createClassByName("Chevalier"));
+        assert(SaveManager::savePlayerSnapshot(expHero, expAcct, DifficultyMode::Normal, DeathRuleMode::NonDefinitive));
+        std::string exportedDir;
+        assert(SaveManager::exportAccountPackage(expAcct, exportedDir));
+        const std::filesystem::path exportedHeroFile =
+            std::filesystem::path(exportedDir) / "characters" / "playable" / "double_export_guard_acct__safeexporthero.json";
+        assert(std::filesystem::exists(exportedHeroFile));
+        // Second export when local account has no characters left MUST refuse and preserve exportedHeroFile!
+        assert(!SaveManager::exportAccountPackage(expAcct, exportedDir));
+        assert(std::filesystem::exists(exportedHeroFile));
+    }
+
+    // -------------------------------------------------------------------------
+    // 13. Sleep Rules (Nap until Night, Evening -> Morning, 2nd+ Late Night -> 20% Noon) & 10-day / 2-night 5-Moon Cycle
+    // -------------------------------------------------------------------------
+    {
+        // A) Daytime nap advances to Nuit (5/5) on the SAME day without skipping to tomorrow
+        Player napHero("NapHero", ClassCatalog::createClassByName("Chevalier"));
+        const int startDay = napHero.getCurrentWorldDayNumber();
+        assert(napHero.getWorldDayProgressUnits() == 0); // Matin (1/5)
+        napHero.napUntilNight();
+        assert(napHero.getCurrentWorldDayNumber() == startDay);
+        assert(napHero.getWorldDayProgressUnits() == 4); // Nuit (5/5)
+
+        // B) Evening sleep ALWAYS wakes at Matin (1/5) and resets late-night streak
+        // First late-night sleep -> Matin (streak=1, never oversleeps on 1st night)
+        const auto night1 = napHero.restForNight(5); // even with low roll 5 <= 20, 1st night never wakes at noon!
+        assert(night1.wasLateNight && night1.consecutiveLateNights == 1 && !night1.wokeAtNoon);
+        assert(napHero.getWorldDayProgressUnits() == 0); // Matin
+
+        // Second consecutive late-night sleep -> roll <= 20 wakes at Midi (2/5)
+        napHero.napUntilNight();
+        const auto night2Noon = napHero.restForNight(15);
+        assert(night2Noon.wasLateNight && night2Noon.consecutiveLateNights == 2 && night2Noon.wokeAtNoon);
+        assert(napHero.getWorldDayProgressUnits() == 1); // Midi (2/5)
+
+        // Evening sleep resets streak back to 0 and guarantees Matin (1/5)
+        napHero.advanceWorldDayUnits(2); // Soir (4/5) -> unit 3
+        assert(napHero.getWorldDayProgressUnits() == 3);
+        const auto eveningRest = napHero.restForNight(1);
+        assert(!eveningRest.wasLateNight && eveningRest.consecutiveLateNights == 0 && !eveningRest.wokeAtNoon);
+        assert(napHero.getWorldDayProgressUnits() == 0); // Matin (1/5)
+
+        // C) 10-day / 2-night lunar cycle (J10-11, J20-21, J30-31, J40-41, J50-51) & shuffle-bag 5/5 guarantee
+        assert(!LunarCycleSystem::isLunarWindowDay(1));
+        assert(!LunarCycleSystem::isLunarWindowDay(9));
+        assert(LunarCycleSystem::isLunarWindowDay(10));
+        assert(LunarCycleSystem::isLunarWindowDay(11));
+        assert(!LunarCycleSystem::isLunarWindowDay(12));
+        assert(LunarCycleSystem::isLunarWindowDay(20));
+        assert(LunarCycleSystem::isLunarWindowDay(21));
+
+        std::set<int> bag1Moons;
+        for (int c = 0; c < 5; ++c)
+        {
+            bag1Moons.insert(static_cast<int>(LunarCycleSystem::moonTypeForCycleIndex(c, 123456u)));
+        }
+        assert(bag1Moons.size() == 5); // All 5 colors guaranteed once every 5 cycles (50 days)!
+
+        // Active ONLY at Nuit (5/5) on lunar days; forecasted strictly 1 day before (NOT 2 days before!)
+        const auto day8Forecast = LunarCycleSystem::evaluateForDayAndPart(8, 0, 123456u);
+        assert(day8Forecast.activeMoon == LunarMoonType::None && day8Forecast.upcomingMoon == LunarMoonType::None);
+        const auto day9Forecast = LunarCycleSystem::evaluateForDayAndPart(9, 0, 123456u);
+        assert(day9Forecast.activeMoon == LunarMoonType::None && day9Forecast.upcomingMoon != LunarMoonType::None && day9Forecast.daysUntilUpcomingMoon == 1);
+        const auto day10Morning = LunarCycleSystem::evaluateForDayAndPart(10, 0, 123456u);
+        assert(day10Morning.activeMoon == LunarMoonType::None && day10Morning.upcomingMoon != LunarMoonType::None && day10Morning.daysUntilUpcomingMoon == 0);
+        const auto day10Night = LunarCycleSystem::evaluateForDayAndPart(10, 4, 123456u);
+        const auto day11Night = LunarCycleSystem::evaluateForDayAndPart(11, 4, 123456u);
+        assert(day10Night.activeMoon != LunarMoonType::None && day10Night.activeMoon == day11Night.activeMoon);
+        assert(day10Night.nightIndex == 1 && day11Night.nightIndex == 2);
+        // Day after (J12): aftermath village results & Guild closing notice!
+        const auto day12Morning = LunarCycleSystem::evaluateForDayAndPart(12, 0, 123456u);
+        assert(day12Morning.activeMoon == LunarMoonType::None && day12Morning.justEndedMoon == day10Night.activeMoon);
+
+        // D) Spectral out-of-biome variant & exploration encounter x2 (capped < 100%)
+        Monster baseWolf("Loup de plaine", "Prédateur", Race::Bete, 5, 100, 10, 20, 28, 0, 0);
+        Monster spiritWolf = LunarCycleSystem::makeSpectralMoonVariant(baseWolf, LunarMoonType::ArcaneBlue);
+        assert(spiritWolf.getName() == "Esprit de Loup de plaine");
+        assert(spiritWolf.getRace() == Race::Esprit);
+
+        // Put a hero directly onto a Lunar Night and verify exploration x2 multiplier & banner
+        Player lunarHero("LunarTestHero", ClassCatalog::createClassByName("Mage"));
+        lunarHero.advanceWorldDays(9); // Jour 10!
+        lunarHero.napUntilNight();     // Nuit (5/5)!
+        assert(LunarCycleSystem::activeMoonFor(lunarHero) != LunarMoonType::None);
+        assert(LunarCycleSystem::explorationEncounterChancePercent(lunarHero, 26) == 52);
+        assert(LunarCycleSystem::explorationEncounterChancePercent(lunarHero, 60) == 85); // Never 100%!
+        assert(lunarHero.formatWorldDateTimeLine().find("ACTIVE") != std::string::npos);
+        assert(LunarCycleSystem::recordLunarNightParticipation(lunarHero));
+        assert(lunarHero.hasTitle(LunarCycleSystem::trophyTitleForMoon(LunarCycleSystem::activeMoonFor(lunarHero))));
+    }
+
+    // -------------------------------------------------------------------------
+    // 14. Trophies V2 (Rarity + Difficulty + Guild RP Rewards), Voleur Lvl 1 Stealth, Clandestine Network & Double Identity
+    // -------------------------------------------------------------------------
+    {
+        // A) Trophies V2: Independent Rarity & Difficulty axes (Steam rarity + Difficulty) + rare Guild RP rewards
+        assert(TitleCatalog::rarityFor("Premier pas, dernier souffle") == TitleCatalog::TitleRarity::Rare);
+        assert(TitleCatalog::difficultyFor("Premier pas, dernier souffle") == TitleCatalog::TitleDifficulty::Easy);
+        assert(TitleCatalog::rarityFor("Légende absolue du registre") == TitleCatalog::TitleRarity::Mythic);
+        assert(TitleCatalog::difficultyFor("Légende absolue du registre") == TitleCatalog::TitleDifficulty::Extreme);
+        assert(TitleCatalog::findGuildTrophyReward("Aventurier rang C") != nullptr);
+        assert(TitleCatalog::findGuildTrophyReward("Une sorte de titre ?") == nullptr); // Rare & RP only!
+
+        // B) Voleur playable at Level 1 with Level 1-2 multi-aspect stealth ("Voile de dissimulation")
+        const PlayerClass thiefClass = ClassCatalog::createClassByName("Voleur");
+        assert(thiefClass.getName() == "Voleur");
+        const ClassPowerPack thiefPack = ClassPowerPackSystem::getPackForClass("Voleur");
+        assert(thiefPack.archetype == ClassArchetype::OpportunistRogue);
+        bool foundEarlyStealth = false;
+        for (const auto& t : thiefPack.techniques)
+        {
+            if (t.id == "voile_dissimulation" && t.unlockLevel == 1) foundEarlyStealth = true;
+        }
+        assert(foundEarlyStealth);
+
+        // C) Clandestine Underworld: Illegal goods tagging, Double Identity Mask & Guard Searches
+        Player rogueHero("OmbreTest", thiefClass);
+        rogueHero.getInventory().earnCopper(500);
+        assert(ClandestineUnderworldSystem::isStealthArchetypeClass(rogueHero));
+        rogueHero.getInventory().addMaterial(ClandestineUnderworldSystem::createIdentityMaskItem());
+        rogueHero.getInventory().addMaterial(ClandestineUnderworldSystem::createContrabandItemById("illegal_venom_vial"));
+        assert(ClandestineUnderworldSystem::countIllegalMaterials(rogueHero) == 2);
+
+        std::vector<std::string> disguiseLines;
+        assert(ClandestineUnderworldSystem::activateDoubleIdentity(rogueHero, "MomonTest", disguiseLines));
+        assert(ClandestineUnderworldSystem::isDisguiseActive(rogueHero));
+        assert(ClandestineUnderworldSystem::activePublicIdentityName(rogueHero) == "MomonTest");
+
+        // Guard search compliance confiscates all [ILLEGAL] goods & fines the carrier
+        Random guardRng(777);
+        const GuardInspectionResult searchRes = ClandestineUnderworldSystem::resolveGuardInspection(rogueHero, 1, guardRng, true);
+        assert(searchRes.triggered && !searchRes.evaded);
+        assert(searchRes.confiscatedItemsCount == 2);
+        assert(searchRes.finePaidCopper > 0);
+        assert(ClandestineUnderworldSystem::countIllegalMaterials(rogueHero) == 0);
     }
 
     std::filesystem::remove_all(tempRoot, ec);

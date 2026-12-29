@@ -393,7 +393,7 @@ namespace
             "marteau_sonne_faux",
             "Le Marteau qui Sonne Faux",
             "karak_nain",
-            "Un jeune apprenti de Karak-Nain risque l'expulsion après la fissure d'une enclume d'honneur.",
+            "Un jeune apprenti de Karak-Sous-Pierre risque l'expulsion après la fissure d'une enclume d'honneur.",
             "Maître Borin, gardien des fours",
             8,
             {
@@ -423,7 +423,7 @@ namespace
                 }
             },
             "Réhabiliter publiquement l'apprenti devant le conseil des fours",
-            "Haute estime à Karak-Nain et récompense d'honneur.",
+            "Haute estime à Karak-Sous-Pierre et récompense d'honneur.",
             "L'apprenti garde son tablier et les maîtres nains lèvent leurs chopes à ta clairvoyance.",
             470, 290, 5,
             "Régler l'affaire à l'amiable contre un dédommagement du saboteur",

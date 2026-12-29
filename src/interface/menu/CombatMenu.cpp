@@ -163,10 +163,12 @@ MenuScreen CombatMenu::buildTurnScreen(const Entity& entity, bool teamOrdersAvai
         2,
         "Potion de soin rapide",
         hintFor(
-            "Liste seulement les potions de soin utilisables rapidement.",
+            hasHealingTool
+                ? "Utilise rapidement une potion de soin."
+                : "Aucune potion de soin en poche.",
             (lowHealth && hasHealingTool) ? "PV bas : soin recommandé." : ""
         ),
-        true,
+        hasHealingTool,
         quickHealActionId,
         buildCombatTurnActionData(
             entity,

@@ -23,6 +23,7 @@
 #include "class_system/ClassCatalog.hpp"
 #include "boss/BossCatalog.hpp"
 #include "class_system/ClassPowerPackSystem.hpp"
+#include "world/LunarCycleSystem.hpp"
 #include "entity/Monster.hpp"
 #include "entity/Race.hpp"
 #include "interface/CombatDisplay.hpp"
@@ -558,7 +559,7 @@ void BossPveMode::resumePendingBoss(
     }
 
     Boss boss = CombatResumeSystem::rebuildBossFromSnapshot(snapshot);
-    runWithBossInstance(player1, boss, random, difficulty, deathRule, snapshot.turnCount);
+    runWithBossInstance(player1, boss, random, difficulty, deathRule, snapshot.turnCount, &snapshot);
 }
 
 void BossPveMode::runWithBossInstance(
@@ -567,9 +568,11 @@ void BossPveMode::runWithBossInstance(
     Random& random,
     DifficultyMode difficulty,
     DeathRuleMode deathRule,
-    int startingTurnCount
+    int startingTurnCount,
+    const PendingCombatSnapshot* resumeSnapshot
 )
 {
+    const bool resumedFromCheckpoint = (resumeSnapshot != nullptr);
     const bool employerMissionAvailableForBoss = TeamEmploymentSystem::hasActiveContract(player1)
         && TeamEmploymentMissionSystem::hasOpenEmployerMission(player1);
 
@@ -599,9 +602,10 @@ void BossPveMode::runWithBossInstance(
     bool employerReserveAssignmentResolved = false;
     int employerBossTeamRound = 0;
 
-    const auto buildArenaResonanceClass = [](const Player& player) -> PlayerClass
+    const auto buildArenaResonanceClass = [](const Player& player, bool includeGreenMoonHp) -> PlayerClass
     {
-        const int hpBonus = std::max(15, (player.getMaxHp() * 12 + 50) / 100);
+        const int hpPct = 12 + (includeGreenMoonHp ? 12 : 0);
+        const int hpBonus = std::max(15, (player.getMaxHp() * hpPct + 50) / 100);
         const int minBonus = std::max(1, (player.getMinDamage() * 12 + 50) / 100);
         const int maxBonus = std::max(2, (player.getMaxDamage() * 12 + 50) / 100);
         const int critBonus = std::max(3, (player.getCriticalDamage() * 12 + 50) / 100);
@@ -616,98 +620,171 @@ void BossPveMode::runWithBossInstance(
         );
     };
 
+    const LunarMoonType activeMoon = LunarCycleSystem::activeMoonFor(player1);
+    const bool greenMoonActive = (activeMoon == LunarMoonType::SapGreen);
+    const int lunarBossBoostPct = LunarCycleSystem::bossStatBoostPercent(player1);
     const int bossRecommendedLevel = BossCatalog::getRecommendedLevel(boss.getBossId());
     const bool arenaResonanceEligible = (player1.getLevel() < bossRecommendedLevel + 5);
+    const bool alreadyHasResumedArenaStats = resumedFromCheckpoint
+        && resumeSnapshot->leaderMaxHp > 0
+        && player1.getMaxHp() >= resumeSnapshot->leaderMaxHp;
 
     TemporaryClassGuard temporaryClassGuard(player1);
-    const PlayerClass arenaBuffedClass = buildArenaResonanceClass(player1);
-    Player simulatedPlayer = player1;
-    if (arenaResonanceEligible)
+    const PlayerClass arenaBuffedClass = buildArenaResonanceClass(player1, greenMoonActive);
+
+    if (!resumedFromCheckpoint)
     {
-        simulatedPlayer.applyClass(arenaBuffedClass);
-    }
+        Player simulatedPlayer = player1;
+        if (arenaResonanceEligible)
+        {
+            simulatedPlayer.applyClass(arenaBuffedClass);
+        }
 
-    Console::clear();
+        Console::clear();
 
-    BossPowerAnalysis powerAnalysis = analyzeBossPower(simulatedPlayer, boss, difficulty);
-    displayBossPowerAnalysis(simulatedPlayer, boss, difficulty, deathRule, powerAnalysis);
+        BossPowerAnalysis powerAnalysis = analyzeBossPower(simulatedPlayer, boss, difficulty);
+        displayBossPowerAnalysis(simulatedPlayer, boss, difficulty, deathRule, powerAnalysis);
 
-    if (!askBossFightConfirmation(powerAnalysis))
-    {
-        MessageScreen::show(
-            "FAILLE REFERMÉE",
-            "boss.pve.confirmation.back",
+        if (!askBossFightConfirmation(powerAnalysis))
+        {
+            MessageScreen::show(
+                "FAILLE REFERMÉE",
+                "boss.pve.confirmation.back",
+                {
+                    "Le registre referme la faille avant qu'elle ne devienne une tombe.",
+                    "L'entité reste quelque part dans le brouillard, en attendant que tu sois vraiment prêt."
+                }
+            );
+            return;
+        }
+
+        Console::clear();
+
+        // Nettoie d'éventuels statuts résiduels d'un combat précédent avant l'entrée en arène.
+        player1.clearAllCombatStatuses();
+        LunarCycleSystem::recordLunarNightParticipation(player1);
+
+        if (lunarBossBoostPct > 0)
+        {
+            boss.scaleCombatStats(100 + lunarBossBoostPct, 100 + lunarBossBoostPct);
+            MessageScreen::show(
+                "INFLUENCE LUNAIRE SUR LE BOSS",
+                "boss.pve.lunar_boost",
+                {
+                    LunarCycleSystem::moonName(activeMoon) + " (" + LunarCycleSystem::moonColorLabel(activeMoon) + ") renforce aussi " + boss.getName() + " !",
+                    "PV et dégâts du boss augmentés de +" + std::to_string(lunarBossBoostPct) + "% pour cette nuit lunaire."
+                },
+                false
+            );
+        }
+        else if (greenMoonActive)
+        {
+            boss.scaleCombatStats(112, 100);
+            MessageScreen::show(
+                "LUNE DE SÈVE DANS L'ARÈNE",
+                "boss.pve.green_moon",
+                {
+                    "La Lune de Sève (Verte) gonfle la vitalité de tous les combattants (+12% PV max et actuels pour toi et " + boss.getName() + ")."
+                },
+                false
+            );
+        }
+
+        // L'expédition boss (+3 jours au total : 1 jour de combat + 2 jours d'expédition)
+        // n'est décomptée qu'une fois la faille réellement franchie.
+        player1.recordCombatStarted();
+        player1.advanceWorldDays(2);
+        player1.getQuestLog().expireOverdueQuests(player1.getWorldDaysElapsed());
+        QuestDeadlineSupport::synchronizeQuestConsequences(player1);
+
+        if (arenaResonanceEligible)
+        {
+            const int hpBeforeResonance = player1.getHp();
+            const int maxHpBeforeResonance = std::max(1, player1.getMaxHp());
+            player1.applyClass(arenaBuffedClass);
+            temporaryClassGuard.markActive();
+            // Maintien strictement proportionnel des PV (jamais de full-heal gratuit si blessé).
+            const int targetHp = std::clamp(
+                (hpBeforeResonance * player1.getMaxHp() + maxHpBeforeResonance / 2) / maxHpBeforeResonance,
+                1,
+                player1.getMaxHp()
+            );
+            if (player1.getHp() > targetHp)
             {
-                "Le registre referme la faille avant qu'elle ne devienne une tombe.",
-                "L'entité reste quelque part dans le brouillard, en attendant que tu sois vraiment prêt."
+                player1.takeDamage(player1.getHp() - targetHp);
             }
-        );
-        return;
-    }
 
-    Console::clear();
+            MessageScreen::show(
+                "RÉSONANCE D'ARÈNE",
+                "boss.pve.arena_resonance",
+                {
+                    player1.getName() + ", la salle du boss est saturée de puissance et de mana.",
+                    "Tes capacités reçoivent un renfort temporaire (+12% PV et dégâts) le temps du combat, sans modifier ta classe (" + player1.getType() + ").",
+                    "Après le combat, cette résonance se dissipera naturellement."
+                },
+                false
+            );
+        }
+        else
+        {
+            MessageScreen::show(
+                "ENTRÉE DANS L'ARÈNE",
+                "boss.pve.arena_no_resonance",
+                {
+                    player1.getName() + " domine déjà la pression de la salle (+5 niveaux ou plus sur le palier conseillé du boss).",
+                    "Aucun renfort temporaire de résonance ne s'applique : tu combats avec tes seules capacités réelles."
+                },
+                false
+            );
+        }
 
-    // L'expédition boss (+3 jours au total : 1 jour de combat + 2 jours d'expédition)
-    // n'est décomptée qu'une fois la faille réellement franchie.
-    player1.recordCombatStarted();
-    player1.advanceWorldDays(2);
-    player1.getQuestLog().expireOverdueQuests(player1.getWorldDaysElapsed());
-    QuestDeadlineSupport::synchronizeQuestConsequences(player1);
+        player1.displayStats();
+        Console::pauseSeconds(3);
 
-    if (arenaResonanceEligible)
-    {
-        player1.applyClass(arenaBuffedClass);
-        temporaryClassGuard.markActive();
+        if (boss.getBossId() == 27)
+        {
+            boss.revealIdentity();
+            displayFireFlightFirstEntrance(player1);
+            Console::pauseSeconds(3);
+        }
+
+        LegendTriggerSystem::maybeDisplayBossRoomLegend(boss, random);
 
         MessageScreen::show(
-            "RÉSONANCE D'ARÈNE",
-            "boss.pve.arena_resonance",
+            "PRÉPARATION DU BOSS",
+            "boss.pve.preparation",
             {
-                player1.getName() + ", la salle du boss est saturée de puissance et de mana.",
-                "Tes capacités reçoivent un renfort temporaire (+12% PV et dégâts) le temps du combat, sans modifier ta classe (" + player1.getType() + ").",
-                "Après le combat, cette résonance se dissipera naturellement."
+                "Préparation du boss...",
+                boss.getName() + " entre dans l'arène.",
+                boss.getName() + " est de type : " + boss.getType() + ".",
+                "Fais attention : ce combat pourrait vraiment te coûter cher."
             },
             false
         );
+        Console::pauseSeconds(2);
     }
     else
     {
-        MessageScreen::show(
-            "ENTRÉE DANS L'ARÈNE",
-            "boss.pve.arena_no_resonance",
-            {
-                player1.getName() + " domine déjà la pression de la salle (+5 niveaux ou plus sur le palier conseillé du boss).",
-                "Aucun renfort temporaire de résonance ne s'applique : tu combats avec tes seules capacités réelles."
-            },
-            false
-        );
-    }
-
-    player1.displayStats();
-
-    Console::pauseSeconds(3);
-
-    if (boss.getBossId() == 27)
-    {
-        boss.revealIdentity();
-        displayFireFlightFirstEntrance(player1);
-        Console::pauseSeconds(3);
-    }
-
-    LegendTriggerSystem::maybeDisplayBossRoomLegend(boss, random);
-
-    MessageScreen::show(
-        "PRÉPARATION DU BOSS",
-        "boss.pve.preparation",
+        // Reprise de combat Boss : applique la résonance au maximum UNE fois (jamais de cumul)
+        // et restaure exactement les PV sauvegardés dans le checkpoint (zéro full-heal gratuit).
+        if (arenaResonanceEligible && !alreadyHasResumedArenaStats)
         {
-            "Préparation du boss...",
-            boss.getName() + " entre dans l'arène.",
-            boss.getName() + " est de type : " + boss.getType() + ".",
-            "Fais attention : ce combat pourrait vraiment te coûter cher."
-        },
-        false
-    );
-    Console::pauseSeconds(2);
+            player1.applyClass(arenaBuffedClass);
+            temporaryClassGuard.markActive();
+        }
+        if (resumeSnapshot->leaderHp > 0)
+        {
+            const int targetHp = std::clamp(resumeSnapshot->leaderHp, 1, player1.getMaxHp());
+            if (player1.getHp() > targetHp)
+            {
+                player1.takeDamage(player1.getHp() - targetHp);
+            }
+            else if (player1.getHp() < targetHp)
+            {
+                player1.heal(targetHp - player1.getHp());
+            }
+        }
+    }
 
     if (employerBossTeam && employerPlayerInReserve)
     {
@@ -1829,8 +1906,26 @@ namespace
             }
 
             const int coopBossRecommendedLevel = BossCatalog::getRecommendedLevel(boss.getBossId());
-            if (player->getLevel() < coopBossRecommendedLevel + 5)
+            const int expectedResumedMaxHp = resumedFromCheckpoint
+                ? (partyIndex == 0
+                    ? resumeSnapshot->leaderMaxHp
+                    : ((partyIndex - 1) < resumeSnapshot->partyAllies.size()
+                        ? resumeSnapshot->partyAllies[partyIndex - 1].maxHp
+                        : 0))
+                : 0;
+            const bool alreadyHasCoopArenaStats = resumedFromCheckpoint
+                && expectedResumedMaxHp > 0
+                && player->getMaxHp() >= expectedResumedMaxHp;
+
+            if (!resumedFromCheckpoint)
             {
+                player->clearAllCombatStatuses();
+            }
+
+            if (player->getLevel() < coopBossRecommendedLevel + 5 && !alreadyHasCoopArenaStats)
+            {
+                const int hpBefore = player->getHp();
+                const int maxBefore = std::max(1, player->getMaxHp());
                 classGuards.push_back(std::make_unique<TemporaryClassGuard>(*player));
                 const int coopHpBonus = std::max(15, (player->getMaxHp() * 12 + 50) / 100);
                 const int coopMinBonus = std::max(1, (player->getMinDamage() * 12 + 50) / 100);
@@ -1847,6 +1942,14 @@ namespace
                 );
                 player->applyClass(arenaBuffedClass);
                 classGuards.back()->markActive();
+                if (!resumedFromCheckpoint)
+                {
+                    const int propHp = std::clamp((hpBefore * player->getMaxHp() + maxBefore / 2) / maxBefore, 1, player->getMaxHp());
+                    if (player->getHp() > propHp)
+                    {
+                        player->takeDamage(player->getHp() - propHp);
+                    }
+                }
             }
 
             if (resumedFromCheckpoint)

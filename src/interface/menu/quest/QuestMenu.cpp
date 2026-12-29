@@ -4,7 +4,9 @@
 // FR: Les rangs de guilde, récompenses équilibrées et suivis Prunigil/marchands légendaires vivent dans QuestGuildStandingAndRewardsSupport.cpp.
 
 #include "interface/menu/quest/QuestMenu.hpp"
+#include "progression/TitleCatalog.hpp"
 #include "progression/TournamentSystem.hpp"
+#include "world/LunarCycleSystem.hpp"
 #include "save/SaveManager.hpp"
 #include "interface/menu/quest/GuildFinanceMenu.hpp"
 #include "interface/menu/quest/QuestGuildStandingAndRewardsSupport.hpp"
@@ -2643,6 +2645,11 @@ void QuestMenu::openGuild(Player& player)
         screen.addLine("La guilde centralise les quêtes officielles.");
         screen.addLine("Temps actuel : " + player.formatWorldDateTimeLine());
         screen.addLine(guildOpeningLine(player));
+        const std::string guildMoonLine = LunarCycleSystem::guildNoticeLine(player);
+        if (!guildMoonLine.empty())
+        {
+            screen.addLine(guildMoonLine);
+        }
         screen.addLine("Ville actuelle : " + currentCityName(player) + ".");
         screen.addLine("Statut d'inscription : " + std::string(isAdventurer ? "Aventurier inscrit" : "Non inscrit"));
         if (isAdventurer)
@@ -2822,6 +2829,31 @@ void QuestMenu::openGuild(Player& player)
             screen.addOption(13, label, hint, true, "quest.guild.tournament.dates");
         }
 
+        int claimableTrophyRewards = 0;
+        if (!player.isTournamentCharacter())
+        {
+            for (const TitleCatalog::GuildTrophyRewardSpec& spec : TitleCatalog::guildTrophyRewards())
+            {
+                if (player.hasTitle(spec.titleName)
+                    && player.getCanonicalJournalRecordCount("recompenses_trophees_guilde", spec.rewardId) == 0)
+                {
+                    ++claimableTrophyRewards;
+                }
+            }
+        }
+        if (claimableTrophyRewards > 0)
+        {
+            screen.addOption(
+                14,
+                "Récompenses d'exploits reconnus (" + std::to_string(claimableTrophyRewards) + ")",
+                !guildOpen
+                    ? guildClosedReason
+                    : "Retirer au comptoir les rares primes/médailles RP liées à tes grands exploits.",
+                guildOpen,
+                "quest.guild.trophy_rewards"
+            );
+        }
+
         int choice = TerminalInterface::askMenuChoiceFromOptions(screen, "Choix invalide.");
         Console::clear();
 
@@ -2884,6 +2916,39 @@ void QuestMenu::openGuild(Player& player)
         else if (choice == 12 && crimeLocalOpportunityCount > 0)
         {
             openCrimeLocalOpportunitiesMenu(player);
+        }
+        else if (choice == 14 && claimableTrophyRewards > 0 && !player.isTournamentCharacter())
+        {
+            std::vector<std::string> lines;
+            for (const TitleCatalog::GuildTrophyRewardSpec& spec : TitleCatalog::guildTrophyRewards())
+            {
+                if (!player.hasTitle(spec.titleName)) continue;
+                if (player.getCanonicalJournalRecordCount("recompenses_trophees_guilde", spec.rewardId) > 0) continue;
+
+                player.recordCanonicalEvent("recompenses_trophees_guilde", spec.rewardId, spec.titleName, 1);
+                lines.push_back("Exploit reconnu : « " + spec.titleName + " » (" + TitleCatalog::rarityAndDifficultyBadge(spec.titleName) + ")");
+                lines.push_back("  " + spec.rpDeliveryLine);
+                if (spec.copperReward > 0)
+                {
+                    player.getInventory().earnCopper(spec.copperReward);
+                    lines.push_back("  Prime remise : +" + Money::formatCopper(spec.copperReward) + ".");
+                }
+                if (!spec.souvenirItemId.empty())
+                {
+                    const Material souvenir(
+                        spec.souvenirItemId,
+                        spec.souvenirItemName,
+                        "Récompense officielle d'exploit remise en main propre par la Guilde (non vendable).",
+                        "Objet unique — Souvenir de guilde",
+                        0,
+                        1
+                    );
+                    player.getInventory().addMaterial(souvenir);
+                    lines.push_back("  Souvenir remis : " + spec.souvenirItemName + " (non vendable).");
+                }
+                lines.push_back("");
+            }
+            MessageScreen::show("RÉCOMPENSES D'EXPLOITS — GUILDE", "quest.guild.trophy_rewards.claimed", lines, false);
         }
         else if (choice == 13 && knowsTournamentDates && (hasGuildTournamentNoticeWindow || player.isTournamentCharacter()))
         {

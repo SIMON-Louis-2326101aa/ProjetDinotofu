@@ -8,6 +8,7 @@
 #include "core/CanonicalJournalUtils.hpp"
 #include "economy/Money.hpp"
 #include "entity/Player.hpp"
+#include "item/material/Material.hpp"
 #include "item/material/MaterialCatalog.hpp"
 #include "progression/DifficultyRules.hpp"
 #include "progression/OathSystem.hpp"
@@ -548,6 +549,21 @@ bool LegacyAndScarSystem::honorTombAndClaimLegacy(
         heir.getInventory().addMaterial(MaterialCatalog::createById("sanctuary_wax_seal", 1));
     }
 
+    const bool levelOneDunceCapLegacy = (tomb.level <= 1 && tomb.permanentDeath);
+    if (levelOneDunceCapLegacy)
+    {
+        const Material heritageDunceCap(
+            "mj_heritage_bonnet_dane",
+            "Bonnet d'âne d'héritage",
+            "Souvenir transmis sur la stèle d'un ancêtre tombé au niveau 1 en Mort définitive ("
+                + tomb.characterName + "). Non vendable : un rappel humble et glorieux à porter en descendance.",
+            "Objet unique — Héritage de tombe",
+            0,
+            1
+        );
+        heir.getInventory().addMaterial(heritageDunceCap);
+    }
+
     heir.recordCanonicalEvent(
         "heritage",
         "tombe:" + tomb.characterName,
@@ -565,6 +581,10 @@ bool LegacyAndScarSystem::honorTombAndClaimLegacy(
     outLines.push_back("Tu te recueilles devant la stèle de " + tomb.characterName + " à " + tomb.cityName + ".");
     outLines.push_back("Souvenir gravé : " + tomb.epitaph);
     outLines.push_back("Hommage transmis : " + Money::formatEconomyUnits(legacyGold) + " et Note de bénédiction x1 (lettre scellée).");
+    if (levelOneDunceCapLegacy)
+    {
+        outLines.push_back("Héritage particulier de niveau 1 : posé sur la stèle, tu récupères le Bonnet d'âne d'héritage de " + tomb.characterName + " (objet souvenir non vendable).");
+    }
     if (oathResonance)
     {
         outLines.push_back("Résonance de serment (Mémoire / Héritage) : tu récupères aussi un Sceau de cire sanctuaire x1 intact.");

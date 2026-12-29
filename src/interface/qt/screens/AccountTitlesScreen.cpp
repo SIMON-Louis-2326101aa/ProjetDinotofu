@@ -168,10 +168,14 @@ void AccountTitlesScreen::rebuildViews(const QString& filterText)
         ++shownUnlocked;
         const std::string date = info.unlockedAt.empty() ? "date inconnue" : info.unlockedAt;
         const std::string ch = info.characterName.empty() ? "personnage historique" : info.characterName;
+        const auto rarity = TitleCatalog::rarityFor(info.name);
+        const auto diff = TitleCatalog::difficultyFor(info.name);
         unlockedHtml +=
             "<div style='margin-bottom:14px;'>"
             "<span style='color:#5ef286;font-weight:700;'>[obtenu]</span> "
             "<span style='color:#ffe36e;font-weight:700;font-size:15px;'>" + htmlEscape(info.name) + "</span>"
+            " <span style='color:" + htmlEscape(TitleCatalog::rarityColorHex(rarity)) + ";font-weight:700;'>[" + htmlEscape(TitleCatalog::rarityLabel(rarity)) + "]</span>"
+            " <span style='color:" + htmlEscape(TitleCatalog::difficultyColorHex(diff)) + ";font-weight:700;'>[" + htmlEscape(TitleCatalog::difficultyLabel(diff)) + "]</span>"
             " <span style='color:#b8c2d2;'>| " + htmlEscape(date) + " | avec " + htmlEscape(ch) + "</span><br/>"
             "<span style='color:#c2cbd8;'>&nbsp;&nbsp;Description : " + htmlEscape(hint) + "</span><br/>"
             "<span style='color:#c2cbd8;'>&nbsp;&nbsp;Effet : " + htmlEscape(effect) + "</span>"
@@ -195,10 +199,14 @@ void AccountTitlesScreen::rebuildViews(const QString& filterText)
             const QString hay = QString::fromStdString(def.name + " " + def.unlockHint + " " + def.effect + " " + def.category).toLower();
             if (!needle.isEmpty() && !hay.contains(needle)) continue;
             ++visibleCount;
+            const auto rarity = TitleCatalog::rarityFor(def.name);
+            const auto diff = TitleCatalog::difficultyFor(def.name);
             visibleHtml +=
                 "<div style='margin-bottom:14px;'>"
                 "<span style='color:#b8c2d2;'>[à obtenir]</span> "
-                "<span style='color:#ffe36e;font-weight:700;font-size:15px;'>" + htmlEscape(def.name) + "</span><br/>"
+                "<span style='color:#ffe36e;font-weight:700;font-size:15px;'>" + htmlEscape(def.name) + "</span>"
+                " <span style='color:" + htmlEscape(TitleCatalog::rarityColorHex(rarity)) + ";font-weight:700;'>[" + htmlEscape(TitleCatalog::rarityLabel(rarity)) + "]</span>"
+                " <span style='color:" + htmlEscape(TitleCatalog::difficultyColorHex(diff)) + ";font-weight:700;'>[" + htmlEscape(TitleCatalog::difficultyLabel(diff)) + "]</span><br/>"
                 "<span style='color:#c2cbd8;'>&nbsp;&nbsp;Description : " + htmlEscape(def.unlockHint) + "</span>";
             if (!def.effect.empty())
             {

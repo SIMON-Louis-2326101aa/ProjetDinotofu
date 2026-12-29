@@ -11,6 +11,35 @@
 
 namespace TitleCatalog
 {
+    enum class TitleRarity
+    {
+        Common,
+        Uncommon,
+        Rare,
+        Epic,
+        Legendary,
+        Mythic
+    };
+
+    enum class TitleDifficulty
+    {
+        Easy,
+        Normal,
+        Hard,
+        Extreme,
+        GameMasterChallenge
+    };
+
+    struct GuildTrophyRewardSpec
+    {
+        std::string titleName;
+        std::string rewardId;
+        int copperReward = 0;
+        std::string souvenirItemId;
+        std::string souvenirItemName;
+        std::string rpDeliveryLine;
+    };
+
     struct TitleDefinition
     {
         std::string name;
@@ -30,6 +59,15 @@ namespace TitleCatalog
     std::string unlockHintFor(const std::string& titleName);
     std::string effectFor(const std::string& titleName);
     bool isVisibleBeforeUnlock(const std::string& titleName);
+    TitleRarity rarityFor(const std::string& titleName);
+    TitleDifficulty difficultyFor(const std::string& titleName);
+    std::string rarityLabel(TitleRarity rarity);
+    std::string difficultyLabel(TitleDifficulty difficulty);
+    std::string rarityColorHex(TitleRarity rarity);
+    std::string difficultyColorHex(TitleDifficulty difficulty);
+    std::string rarityAndDifficultyBadge(const std::string& titleName);
+    const std::vector<GuildTrophyRewardSpec>& guildTrophyRewards();
+    const GuildTrophyRewardSpec* findGuildTrophyReward(const std::string& titleName);
     bool hasAllUltimatePrerequisites(const std::vector<std::string>& ownedTitles);
     std::string accountUltimateOfUltimatesTitleName();
     bool isRequiredForAccountUltimateOfUltimates(const TitleDefinition& definition);

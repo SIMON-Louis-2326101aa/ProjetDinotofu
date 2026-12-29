@@ -11,6 +11,7 @@
 #include "item/armor/Armor.hpp"
 #include "item/weapon/Weapon.hpp"
 #include "progression/DifficultyRules.hpp"
+#include "world/LunarCycleSystem.hpp"
 #include "interface/TerminalInterface.hpp"
 #include "interface/model/MenuScreen.hpp"
 
@@ -89,6 +90,12 @@ DeathPenaltyResult DeathPenaltySystem::applyNonLethalDeathPenalty(
 )
 {
     DeathPenaltyResult result;
+    const bool whiteMoonNoTheft = LunarCycleSystem::isTheftBlocked(player);
+    const bool whiteMoonNoBreak = LunarCycleSystem::preventsIrreparableBreak(player);
+    if (whiteMoonNoTheft)
+    {
+        canStealEquipment = false;
+    }
 
     int economyLossPercentage = DifficultyRules::getNonLethalDeathEconomyLossPercentage(difficulty);
     int experienceLossPercentage = DifficultyRules::getNonLethalDeathExperienceLossPercentage(difficulty);
@@ -175,6 +182,7 @@ DeathPenaltyResult DeathPenaltySystem::applyNonLethalDeathPenalty(
                 }
 
                 if (weapon->isBroken()
+                    && !whiteMoonNoBreak
                     // EN: rollChance declares or implements a focused behavior used by this module.
                     // FR: rollChance déclare ou implémente un comportement précis utilisé par ce module.
                     && rollChance(random, DifficultyRules::getDeathEquipmentIrreparableChance(difficulty)))
@@ -257,6 +265,7 @@ DeathPenaltyResult DeathPenaltySystem::applyNonLethalDeathPenalty(
                 }
 
                 if (armor->isBroken()
+                    && !whiteMoonNoBreak
                     // EN: rollChance declares or implements a focused behavior used by this module.
                     // FR: rollChance déclare ou implémente un comportement précis utilisé par ce module.
                     && rollChance(random, DifficultyRules::getDeathEquipmentIrreparableChance(difficulty)))
@@ -296,8 +305,9 @@ void DeathPenaltySystem::displayNonLethalDeathPenalty(
     MenuScreen screen("CONSÉQUENCES DE LA MORT", "death.non_lethal.penalty");
     screen.addLine("Ton personnage survit, mais la mort ne repart jamais les mains vides.");
     screen.addLine("");
-    screen.addLine("Argent perdu : " + Money::formatEconomyUnits(result.getLostEconomyUnits()));
-    screen.addLine("Expérience perdue : " + std::to_string(result.getLostExperience()));
+    screen.addLine("Argent perdu (pénalité de mort) : " + Money::formatEconomyUnits(result.getLostEconomyUnits()));
+    screen.addLine("Expérience perdue (pénalité de défaite) : -" + std::to_string(result.getLostExperience()) + " XP");
+    screen.addLine("Note : d'éventuels frais de transfert à l'infirmerie peuvent s'ajouter séparément au bilan.");
     screen.addLine("Consommables perdus : " + std::to_string(result.getLostConsumables()));
     screen.addLine("Durabilité perdue sur l'arme équipée : " + std::to_string(result.getWeaponDurabilityLost()));
     screen.addLine("Durabilité perdue sur l'armure équipée : " + std::to_string(result.getArmorDurabilityLost()));

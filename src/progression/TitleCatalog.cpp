@@ -106,6 +106,14 @@ namespace TitleCatalog
             title("Œil de serrure", "Combat / observation", "Avec un profil discret, répéter l'observation tactique jusqu'à apprendre à lire serrures, pièges et failles.", false, "Titre d'apprentissage : marque l'acquisition de la lecture des serrures et failles. Il reste hors complétion ultime car son accès dépend du profil joué.", false),
             title("Une sorte de titre ?", "Système", "Obtenir son premier titre, quel qu'il soit.", true, "Et une sorte de description..."),
             title("On ne dira rien...", "Système / altération", "Altérer volontairement au moins un personnage du compte avec un code de triche officiel.", false, "Trophée spécial de compte : le registre a parfaitement vu ce qui s'est passé. Il reste le seul trophée de compte accordé par la triche et ne compte jamais pour la complétion ultime.", false),
+            title("Premier pas, dernier souffle", "Drôle / mort définitive", "Mourir au niveau 1 en Mort définitive.", false, "Trophée secret hors complétion ultime : les tavernes raconteront longtemps cet exploit éclair, et tout héritier qui honore cette tombe repartira avec un Bonnet d'âne d'héritage.", false),
+            title("Serment du seuil tardif", "Système / mort définitive", "Passer volontairement et irréversiblement en Mort définitive en cours d'aventure (dès le niveau 12).", false, "Trophée optionnel hors complétion ultime : distingue un personnage ayant scellé la Mort définitive en cours de route plutôt que dès le niveau 1.", false),
+            title("Témoin de la Lune de Sang", "Exploration / cycle lunaire", "Participer à une nuit de Lune de Sang (Rouge) en combat ou en exploration.", true, "Trophée lunaire : prouve que tu as affronté la nuit rouge et ses créatures déchaînées.", false),
+            title("Veilleur de la Lune d'Arcane", "Exploration / cycle lunaire", "Participer à une nuit de Lune d'Arcane (Bleue) en combat ou en exploration.", true, "Trophée lunaire : prouve que tu as traversé une nuit saturée d'énergie arcanique.", false),
+            title("Éveillé de la Lune de Sève", "Exploration / cycle lunaire", "Participer à une nuit de Lune de Sève (Verte) en combat ou en exploration.", true, "Trophée lunaire : prouve que tu as marché sous la vitalité débordante de la lune verte.", false),
+            title("Sous la Lune d'Éclat", "Exploration / cycle lunaire", "Participer à une nuit de Lune d'Éclat (Blanche pure) en combat ou en exploration.", true, "Trophée lunaire : prouve que tu as agi sous la clarté blanche qui interdit tout vol.", false),
+            title("Chasseur de la Lune d'Ambre", "Exploration / cycle lunaire", "Participer à une nuit de Lune d'Ambre (Jaune) en combat ou en exploration.", true, "Trophée lunaire : prouve que tu as tenté ta fortune durant une nuit de lune d'ambre.", false),
+            title("Sous les cinq lunes", "Exploration / cycle lunaire", "Avoir participé aux cinq nuits lunaires différentes (Sang, Arcane, Sève, Éclat et Ambre).", true, "Trophée lunaire complet : salue un aventurier ayant affronté chacune des cinq lunes nocturnes.", false),
             title("Aventurier", "Guilde", "Réussir l'inscription officielle de la guilde.", true),
             title("Aventurier rang F", "Guilde", "Valider des contrats officiels après inscription.", true),
             title("Aventurier rang E", "Guilde", "Monter le dossier de guilde avec assez de contrats et de niveau.", true),
@@ -977,5 +985,234 @@ namespace TitleCatalog
             }
         }
         return true;
+    }
+
+    TitleRarity rarityFor(const std::string& titleName)
+    {
+        const std::string canonical = canonicalizeTitleName(titleName);
+        if (canonical == accountUltimateOfUltimatesTitleName() || canonical == "La fin ???")
+        {
+            return TitleRarity::Mythic;
+        }
+        if (canonical == "Premier pas, dernier souffle") return TitleRarity::Rare;
+        if (canonical == "Serment du seuil tardif") return TitleRarity::Epic;
+        if (canonical == "On ne dira rien...") return TitleRarity::Uncommon;
+        if (canonical == "365 jours de mauvaises décisions avec Dinotofu") return TitleRarity::Legendary;
+        if (canonical == "Aventurier rang A" || canonical == "Le temps passe vite quand on survit") return TitleRarity::Epic;
+
+        const TitleDefinition* def = findTitleDefinition(canonical);
+        if (def == nullptr) return TitleRarity::Uncommon;
+
+        const std::string& cat = def->category;
+        const std::string& hint = def->unlockHint;
+        if (cat.find("Complétion") != std::string::npos || cat.find("Completion") != std::string::npos)
+        {
+            return TitleRarity::Mythic;
+        }
+        if (hint.find("255") != std::string::npos || hint.find("Léthal") != std::string::npos
+            || hint.find("tous les boss") != std::string::npos || hint.find("FireFlight") != std::string::npos)
+        {
+            return TitleRarity::Legendary;
+        }
+        if (cat.find("Boss") != std::string::npos || cat.find("Anomalie") != std::string::npos
+            || cat.find("Malédictions") != std::string::npos || hint.find("rang A") != std::string::npos
+            || hint.find("rang B") != std::string::npos)
+        {
+            return def->visibleBeforeUnlock ? TitleRarity::Epic : TitleRarity::Legendary;
+        }
+        if (!def->visibleBeforeUnlock)
+        {
+            return TitleRarity::Rare;
+        }
+        if (cat.find("Système") != std::string::npos || cat.find("tutoriel") != std::string::npos
+            || canonical == "Aventurier" || canonical == "Aventurier rang F" || canonical == "Une sorte de titre ?")
+        {
+            return TitleRarity::Common;
+        }
+        if (cat.find("Guilde") != std::string::npos || cat.find("Ville") != std::string::npos
+            || cat.find("Économie") != std::string::npos)
+        {
+            return TitleRarity::Uncommon;
+        }
+        return TitleRarity::Rare;
+    }
+
+    TitleDifficulty difficultyFor(const std::string& titleName)
+    {
+        const std::string canonical = canonicalizeTitleName(titleName);
+        if (canonical == accountUltimateOfUltimatesTitleName() || canonical == "La fin ???")
+        {
+            return TitleDifficulty::Extreme;
+        }
+        if (canonical == "Premier pas, dernier souffle") return TitleDifficulty::Easy;
+        if (canonical == "Serment du seuil tardif") return TitleDifficulty::Hard;
+        if (canonical == "On ne dira rien...") return TitleDifficulty::Easy;
+
+        const TitleDefinition* def = findTitleDefinition(canonical);
+        if (def == nullptr) return TitleDifficulty::Normal;
+
+        const std::string& cat = def->category;
+        const std::string& hint = def->unlockHint;
+        if (hint.find("FireFlight") != std::string::npos || hint.find("Anomalie") != std::string::npos)
+        {
+            return TitleDifficulty::GameMasterChallenge;
+        }
+        if (hint.find("Léthal") != std::string::npos || hint.find("Mort définitive") != std::string::npos
+            || hint.find("255") != std::string::npos || hint.find("tous les boss") != std::string::npos
+            || cat.find("Complétion") != std::string::npos)
+        {
+            return TitleDifficulty::Extreme;
+        }
+        if (cat.find("Boss") != std::string::npos || cat.find("Malédictions") != std::string::npos
+            || hint.find("rang A") != std::string::npos || hint.find("rang B") != std::string::npos
+            || hint.find("100") != std::string::npos || hint.find("365") != std::string::npos)
+        {
+            return TitleDifficulty::Hard;
+        }
+        if (cat.find("Système") != std::string::npos || cat.find("tutoriel") != std::string::npos
+            || cat.find("Drôle") != std::string::npos || canonical == "Aventurier"
+            || canonical == "Aventurier rang F" || canonical == "Une sorte de titre ?")
+        {
+            return TitleDifficulty::Easy;
+        }
+        return TitleDifficulty::Normal;
+    }
+
+    std::string rarityLabel(TitleRarity rarity)
+    {
+        switch (rarity)
+        {
+            case TitleRarity::Common: return "Commun";
+            case TitleRarity::Uncommon: return "Peu commun";
+            case TitleRarity::Rare: return "Rare";
+            case TitleRarity::Epic: return "Épique";
+            case TitleRarity::Legendary: return "Légendaire";
+            case TitleRarity::Mythic: return "Mythique";
+            default: return "Commun";
+        }
+    }
+
+    std::string difficultyLabel(TitleDifficulty difficulty)
+    {
+        switch (difficulty)
+        {
+            case TitleDifficulty::Easy: return "Facile";
+            case TitleDifficulty::Normal: return "Normal";
+            case TitleDifficulty::Hard: return "Difficile";
+            case TitleDifficulty::Extreme: return "Extrême";
+            case TitleDifficulty::GameMasterChallenge: return "Défi MJ";
+            default: return "Normal";
+        }
+    }
+
+    std::string rarityColorHex(TitleRarity rarity)
+    {
+        switch (rarity)
+        {
+            case TitleRarity::Common: return "#b8c2d2";
+            case TitleRarity::Uncommon: return "#5ef286";
+            case TitleRarity::Rare: return "#58b8ff";
+            case TitleRarity::Epic: return "#c678ff";
+            case TitleRarity::Legendary: return "#ffb347";
+            case TitleRarity::Mythic: return "#ff5e84";
+            default: return "#b8c2d2";
+        }
+    }
+
+    std::string difficultyColorHex(TitleDifficulty difficulty)
+    {
+        switch (difficulty)
+        {
+            case TitleDifficulty::Easy: return "#7de29c";
+            case TitleDifficulty::Normal: return "#8ecaff";
+            case TitleDifficulty::Hard: return "#ffbd59";
+            case TitleDifficulty::Extreme: return "#ff6b6b";
+            case TitleDifficulty::GameMasterChallenge: return "#ff7ce5";
+            default: return "#8ecaff";
+        }
+    }
+
+    std::string rarityAndDifficultyBadge(const std::string& titleName)
+    {
+        return "Rareté : " + rarityLabel(rarityFor(titleName))
+            + " | Difficulté : " + difficultyLabel(difficultyFor(titleName));
+    }
+
+    const std::vector<GuildTrophyRewardSpec>& guildTrophyRewards()
+    {
+        // Très peu de trophées offrent une récompense, et uniquement en RP au comptoir de la Guilde
+        // pour des exploits majeurs (jamais de spawn magique en forêt pour une action banale).
+        static const std::vector<GuildTrophyRewardSpec> rewards = {
+            {
+                "Un bon entraînement",
+                "guild_trophy_torvald",
+                80,
+                "guild_trophy_torvald_ribbon",
+                "Ruban d'arène de Torvald",
+                "Torvald te jette un ruban d'honneur et une petite bourse d'entraînement : « Tu tiens ta garde, c'est mérité. »"
+            },
+            {
+                "Aventurier rang D",
+                "guild_trophy_rank_d",
+                150,
+                "",
+                "",
+                "La réceptionniste tamponne ton passage au Rang D et te remet la prime réglementaire de promotion."
+            },
+            {
+                "Aventurier rang C",
+                "guild_trophy_rank_c",
+                350,
+                "guild_trophy_rank_c_medal",
+                "Médaille de rang C de la Guilde",
+                "Le comptoir te remet la Médaille de rang C gravée à ton nom ainsi qu'une bourse officielle."
+            },
+            {
+                "Aventurier rang A",
+                "guild_trophy_rank_a",
+                1000,
+                "guild_trophy_rank_a_insignia",
+                "Insigne d'or du Haut Conseil",
+                "Le Haut Conseil de la Guilde salue ton rang A : un Insigne d'or et une bourse d'honneur te sont remis."
+            },
+            {
+                "Vague interminable ? Même pas peur",
+                "guild_trophy_wave_8",
+                200,
+                "",
+                "",
+                "Les guetteurs confirment ta tenue face à une vague massive : prime de bravoure versée par la Guilde."
+            },
+            {
+                "Le temps passe vite quand on survit",
+                "guild_trophy_100_days",
+                500,
+                "guild_trophy_hourglass_100",
+                "Sablier gravé des cent aubes",
+                "Pour cent jours d'aventure enregistrés, l'archiviste t'offre un Sablier gravé et une bourse de vétéran."
+            },
+            {
+                "Serment du seuil tardif",
+                "guild_trophy_late_permadeath",
+                0,
+                "guild_trophy_wax_seal_threshold",
+                "Sceau de cire du seuil tardif",
+                "L'archiviste scelle ton passage volontaire en Mort définitive et te remet ce sceau honorifique."
+            }
+        };
+        return rewards;
+    }
+
+    const GuildTrophyRewardSpec* findGuildTrophyReward(const std::string& titleName)
+    {
+        const std::string canonical = canonicalizeTitleName(titleName);
+        for (const GuildTrophyRewardSpec& spec : guildTrophyRewards())
+        {
+            if (canonicalizeTitleName(spec.titleName) == canonical)
+            {
+                return &spec;
+            }
+        }
+        return nullptr;
     }
 }

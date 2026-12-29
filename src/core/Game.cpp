@@ -2007,6 +2007,10 @@ void Game::launchSelectedMode()
 
         if (mainPlayer.isDead() && DifficultyRules::isPermanentDeath(selectedDifficulty, selectedDeathRule))
         {
+            if (mainPlayer.getLevel() <= 1)
+            {
+                mainPlayer.grantTitle("Premier pas, dernier souffle");
+            }
             std::string fatalCause;
             std::string fatalKiller;
             std::string fatalLocation;

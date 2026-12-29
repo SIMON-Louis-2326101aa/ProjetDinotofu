@@ -18,6 +18,7 @@
 #include "combat/group/CombatIndividualSwitchSystem.hpp"
 #include "combat/group/CombatReserveSpilloverSystem.hpp"
 #include "combat/system/MonsterPreparedActionSystem.hpp"
+#include "world/LunarCycleSystem.hpp"
 #include "combat/rival/RivalEmergenceSystem.hpp"
 #include "combat/flavor/MonsterFlavorCatalog.hpp"
 #include "item/inventory/CarryLoadSystem.hpp"
@@ -109,6 +110,10 @@ namespace
     EscapeTheftBundle stealCompactPropertyOnEscape(Player& player, Random& random)
     {
         EscapeTheftBundle bundle;
+        if (LunarCycleSystem::isTheftBlocked(player))
+        {
+            return bundle;
+        }
         Inventory& inventory = player.getInventory();
 
         std::vector<int> commonMaterialCandidates;

@@ -14,6 +14,8 @@
 class WaveGenerator
 {
 public:
+    static bool areEliteRacesCompatible(Race first, Race second);
+
     static EnemyCombatQueue createWaveForPlayer(
         const Player& player,
         Random& random

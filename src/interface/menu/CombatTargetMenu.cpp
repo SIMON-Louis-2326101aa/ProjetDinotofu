@@ -226,32 +226,15 @@ bool CombatTargetMenu::openForClassSkill(
     const int veteranRallyLevel = TechniqueProgressionRules::genericMasteryUnlockLevel("veteran_rally");
     const int masterExecutionLevel = TechniqueProgressionRules::genericMasteryUnlockLevel("master_execution");
     const int perfectGuardBreakLevel = TechniqueProgressionRules::genericMasteryUnlockLevel("perfect_guard_break");
-    const int firstTechniqueLevel = TechniqueProgressionRules::genericTechniqueUnlockLevel("safe_rally");
     const std::string chainName = rangedWeapon
         ? (level >= quadrupleChainLevel ? "Quadruple tir" : (level >= tripleChainLevel ? "Triple tir" : "Double tir"))
         : (magicProfile
             ? (level >= quadrupleChainLevel ? "Résonance canalisée" : "Écho canalisé")
             : (level >= quadrupleChainLevel ? "Quadruple coup" : (level >= tripleChainLevel ? "Triple coup" : "Double coup")));
 
-    if (level < firstTechniqueLevel)
-    {
-        MessageScreen::show(
-            "TECHNIQUES À APPRENDRE",
-            "combat.wave.class_skill.none_unlocked",
-            {
-                player.getName() + " n'a pas encore assez de pratique pour une technique active fiable.",
-                "Ralliement prudent, geste simple de survie, devient accessible au niveau " + std::to_string(firstTechniqueLevel) + ".",
-                "Le niveau maximal est 255 : les techniques fortes sont désormais étalées sur une vraie progression au lieu d'être concentrées au début."
-            },
-            false
-        );
-        return false;
-    }
-
     MenuScreen screen("COMPÉTENCE ACTIVE", "combat.wave.class_skill.selector");
-    screen.addSubtitle("Techniques réellement maîtrisées par " + player.getName());
-    screen.addLine("Les techniques se débloquent progressivement. Une technique absente de cette liste n'est pas encore maîtrisée.");
-    screen.addLine("Toutes consomment le tour et déclenchent un cooldown.");
+    screen.addSubtitle("Compétence de classe et techniques maîtrisées par " + player.getName());
+    screen.addLine("Les techniques se débloquent progressivement. Toutes consomment le tour et déclenchent une récupération.");
     if (level >= quadrupleChainLevel)
     {
         screen.addLine("Maîtrise tardive : les enchaînements universels ont atteint leur quatrième impulsion.");
@@ -261,31 +244,74 @@ bool CombatTargetMenu::openForClassSkill(
         screen.addLine("Maîtrise de niveau 240 : les techniques de rupture les plus anciennes ont atteint leur forme experte.");
     }
     screen.addBackOption("Retour", "combat.wave.class_skill.back");
-    if (level >= chainUnlockLevel) screen.addOption(1, chainName, rangedWeapon
+
+    // Numérotation séquentielle [1], [2], [3]... sans trous, avec la compétence de classe en [1].
+    std::vector<int> actionMap;
+    auto pushSkillOption = [&](int internalId, const std::string& label, const std::string& hint, bool enabled, const std::string& actionId) {
+        const int displayNum = static_cast<int>(actionMap.size()) + 1;
+        actionMap.push_back(internalId);
+        screen.addOption(displayNum, label, hint, enabled, actionId);
+    };
+
+    const bool brokenWeapon = CombatActions::hasBrokenEquippedWeapon(player);
+    const bool classSkillBlockedByBrokenWeapon = brokenWeapon && CombatActions::classSkillRequiresIntactWeapon(player);
+    pushSkillOption(
+        100,
+        "Compétence de classe (" + player.getType() + ")",
+        classSkillBlockedByBrokenWeapon
+            ? "Bloquée tant que ton arme équipée est cassée (sauf Observation tactique)."
+            : "Utilise une compétence active de ta classe (Observation tactique, techniques débloquées niv. 8+, etc.).",
+        true,
+        "combat.wave.skill.class_identity"
+    );
+
+    if (level >= chainUnlockLevel) pushSkillOption(1, chainName, rangedWeapon
         ? "2 tirs, 3 au niveau " + std::to_string(tripleChainLevel) + ", puis 4 au niveau " + std::to_string(quadrupleChainLevel) + ". Chaque tir consomme sa propre munition ; la salve s'arrête si les projectiles manquent. Recharge 3 tours." + (rangedAmmunitionAvailable ? "" : " Aucune munition compatible disponible.")
         : (magicProfile
             ? "Deux impulsions, trois au niveau " + std::to_string(tripleChainLevel) + ", puis quatre au niveau " + std::to_string(quadrupleChainLevel) + " : coût, support et risque suivent toujours ta voie magique. Recharge 3 tours."
             : "2 coups, 3 au niveau " + std::to_string(tripleChainLevel) + ", puis 4 au niveau " + std::to_string(quadrupleChainLevel) + ". Recharge 3 tours."),
         rangedAmmunitionAvailable, "combat.wave.skill.chain_target");
-    if (level >= TechniqueProgressionRules::genericTechniqueUnlockLevel("line_sweep")) screen.addOption(2,
+    if (level >= TechniqueProgressionRules::genericTechniqueUnlockLevel("line_sweep")) pushSkillOption(2,
         level >= battlefieldMasteryLevel ? (rangedWeapon ? "Balayage de tirs maîtrisé" : "Balayage de ligne maîtrisé") : (rangedWeapon ? "Balayage de tirs" : "Balayage de ligne"), "Frappe tous les ennemis actifs, dégâts plus faibles par cible." + std::string(rangedWeapon ? " Chaque cible demande une munition ; le balayage s'arrête si le carquois se vide." : "") + " Recharge 4 tours." + (rangedAmmunitionAvailable ? "" : " Aucune munition compatible disponible."), rangedAmmunitionAvailable, "combat.wave.skill.line_sweep");
-    if (level >= TechniqueProgressionRules::genericTechniqueUnlockLevel("random_ricochet")) screen.addOption(3, rangedWeapon ? "Salve imprévisible" : "Ricochets imprévisibles", "3 frappes sur des ennemis actifs aléatoires. Peut retomber sur la même cible." + std::string(rangedWeapon ? " Chaque projectile est réel et la salve s'arrête si les munitions manquent." : "") + " Recharge 4 tours." + (rangedAmmunitionAvailable ? "" : " Aucune munition compatible disponible."), rangedAmmunitionAvailable, "combat.wave.skill.random_ricochet");
-    if (level >= TechniqueProgressionRules::genericTechniqueUnlockLevel("guard_break")) screen.addOption(4, level >= perfectGuardBreakLevel ? "Brise-garde parfait" : "Brise-garde", "Choisis une cible : dégâts moyens, affaiblissement et vulnérabilité. Recharge 3 tours.", true, "combat.wave.skill.guard_break");
-    if (level >= TechniqueProgressionRules::genericTechniqueUnlockLevel("safe_rally")) screen.addOption(5, level >= veteranRallyLevel ? "Ralliement vétéran" : "Ralliement prudent", "Ne cible personne : récupère un peu, passe en garde et prépare l'équipe. Recharge 4 tours.", true, "combat.wave.skill.safe_rally");
-    if (level >= TechniqueProgressionRules::genericTechniqueUnlockLevel("environment_move")) screen.addOption(6, "Manœuvre d'environnement", "Utilise le terrain/la torche/la poussière : contrôle léger sur une cible ou sur la ligne. Recharge 4 tours.", true, "combat.wave.skill.environment_move");
-    if (level >= TechniqueProgressionRules::genericTechniqueUnlockLevel("stop_hit")) screen.addOption(7, rangedWeapon ? "Tir d'arrêt" : "Coup d'arrêt", "Choisis une cible : faibles dégâts et affaiblissement pour casser son prochain rythme. Recharge 3 tours.", true, "combat.wave.skill.stop_hit");
-    if (level >= TechniqueProgressionRules::genericTechniqueUnlockLevel("opportunist_execute")) screen.addOption(8, level >= masterExecutionLevel ? "Exécution maîtresse" : "Exécution opportuniste", "Choisis une cible : très forte si elle est blessée ou déjà altérée, sinon pose une ouverture. Recharge 4 tours.", true, "combat.wave.skill.opportunist_execute");
-    if (level >= TechniqueProgressionRules::genericTechniqueUnlockLevel("unstable_mix")) screen.addOption(9, "Mélange instable", "Lance deux fioles improvisées sur des cibles aléatoires : poison, choc, brûlure ou saignement. Recharge 5 tours.", true, "combat.wave.skill.unstable_mix");
-    if (level >= TechniqueProgressionRules::genericTechniqueUnlockLevel("line_break")) screen.addOption(10, "Rupture de ligne", "Choisis une cible : frappe principale puis impact secondaire sur une autre cible si possible. Recharge 4 tours.", true, "combat.wave.skill.line_break");
-    if (level >= TechniqueProgressionRules::genericTechniqueUnlockLevel("field_suture")) screen.addOption(11, "Suture de fortune", "Ne cible personne : soin immédiat modéré + régénération courte, jamais un full heal. Recharge 5 tours.", true, "combat.wave.skill.field_suture");
-    if (level >= TechniqueProgressionRules::genericTechniqueUnlockLevel("focus_signal")) screen.addOption(12, "Signal de focus", "Choisis une cible : peu de dégâts, mais grosse ouverture pour les alliés et prochaines frappes. Recharge 2 tours.", true, "combat.wave.skill.focus_signal");
+    if (level >= TechniqueProgressionRules::genericTechniqueUnlockLevel("random_ricochet")) pushSkillOption(3, rangedWeapon ? "Salve imprévisible" : "Ricochets imprévisibles", "3 frappes sur des ennemis actifs aléatoires. Peut retomber sur la même cible." + std::string(rangedWeapon ? " Chaque projectile est réel et la salve s'arrête si les munitions manquent." : "") + " Recharge 4 tours." + (rangedAmmunitionAvailable ? "" : " Aucune munition compatible disponible."), rangedAmmunitionAvailable, "combat.wave.skill.random_ricochet");
+    if (level >= TechniqueProgressionRules::genericTechniqueUnlockLevel("guard_break")) pushSkillOption(4, level >= perfectGuardBreakLevel ? "Brise-garde parfait" : "Brise-garde", "Choisis une cible : dégâts moyens, affaiblissement et vulnérabilité. Recharge 3 tours.", true, "combat.wave.skill.guard_break");
+    if (level >= TechniqueProgressionRules::genericTechniqueUnlockLevel("safe_rally")) pushSkillOption(5, level >= veteranRallyLevel ? "Ralliement vétéran" : "Ralliement prudent", "Ne cible personne : récupère un peu, passe en garde et prépare l'équipe. Recharge 4 tours.", true, "combat.wave.skill.safe_rally");
+    if (level >= TechniqueProgressionRules::genericTechniqueUnlockLevel("environment_move")) pushSkillOption(6, "Manœuvre d'environnement", "Utilise le terrain/la torche/la poussière : contrôle léger sur une cible ou sur la ligne. Recharge 4 tours.", true, "combat.wave.skill.environment_move");
+    if (level >= TechniqueProgressionRules::genericTechniqueUnlockLevel("stop_hit")) pushSkillOption(7, rangedWeapon ? "Tir d'arrêt" : "Coup d'arrêt", "Choisis une cible : faibles dégâts et affaiblissement pour casser son prochain rythme. Recharge 3 tours.", true, "combat.wave.skill.stop_hit");
+    if (level >= TechniqueProgressionRules::genericTechniqueUnlockLevel("opportunist_execute")) pushSkillOption(8, level >= masterExecutionLevel ? "Exécution maîtresse" : "Exécution opportuniste", "Choisis une cible : très forte si elle est blessée ou déjà altérée, sinon pose une ouverture. Recharge 4 tours.", true, "combat.wave.skill.opportunist_execute");
+    if (level >= TechniqueProgressionRules::genericTechniqueUnlockLevel("unstable_mix")) pushSkillOption(9, "Mélange instable", "Lance deux fioles improvisées sur des cibles aléatoires : poison, choc, brûlure ou saignement. Recharge 5 tours.", true, "combat.wave.skill.unstable_mix");
+    if (level >= TechniqueProgressionRules::genericTechniqueUnlockLevel("line_break")) pushSkillOption(10, "Rupture de ligne", "Choisis une cible : frappe principale puis impact secondaire sur une autre cible si possible. Recharge 4 tours.", true, "combat.wave.skill.line_break");
+    if (level >= TechniqueProgressionRules::genericTechniqueUnlockLevel("field_suture")) pushSkillOption(11, "Suture de fortune", "Ne cible personne : soin immédiat modéré + régénération courte, jamais un full heal. Recharge 5 tours.", true, "combat.wave.skill.field_suture");
+    if (level >= TechniqueProgressionRules::genericTechniqueUnlockLevel("focus_signal")) pushSkillOption(12, "Signal de focus", "Choisis une cible : peu de dégâts, mais grosse ouverture pour les alliés et prochaines frappes. Recharge 2 tours.", true, "combat.wave.skill.focus_signal");
 
-    int choice = TerminalInterface::askMenuChoiceFromOptions(screen, "Choix invalide.");
+    int rawChoice = TerminalInterface::askMenuChoiceFromOptions(screen, "Choix invalide.");
     Console::clear();
 
-    if (choice == 0)
+    if (rawChoice == 0 || rawChoice < 1 || rawChoice > static_cast<int>(actionMap.size()))
     {
         return false;
+    }
+
+    const int choice = actionMap[static_cast<std::size_t>(rawChoice - 1)];
+
+    if (choice == 100)
+    {
+        int targetIndex = chooseTarget(wave);
+        Console::clear();
+        if (targetIndex < 0 || !wave.isActiveIndexValid(targetIndex))
+        {
+            return false;
+        }
+        Monster& target = wave.getActiveEnemy(targetIndex);
+        if (resolvedTargetName != nullptr) *resolvedTargetName = target.getName();
+        if (resolvedTargetId != nullptr) *resolvedTargetId = target.getCombatInstanceId();
+        const bool used = CombatActions::executeClassSkill(player, target, random);
+        if (used)
+        {
+            ThreatSystem::consumeForcedTargetIfNeeded(target);
+            wave.removeDeadAndReplace();
+        }
+        return used;
     }
 
     auto finishCooldown = [&](int turns) {

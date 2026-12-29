@@ -213,6 +213,7 @@ public:
     int getGuardReductionPercent() const;
     int applyPowerBoostToDamage(int damage) const;
     bool hasActiveCombatStatus() const;
+    void clearAllCombatStatuses();
     void processStatusTickAtTurnStart();
 
     int getClassSkillCooldownTurns() const;
@@ -236,6 +237,7 @@ public:
     // EN: reduceMaxHp declares or implements a focused behavior used by this module.
     // FR: reduceMaxHp déclare ou implémente un comportement précis utilisé par ce module.
     void reduceMaxHp(int value);
+    void adjustMaxHpProportional(int delta);
     void scaleCombatStats(int hpPercent, int damagePercent);
 
     virtual int attack(Random& random, bool& dodged, bool& critical, int damageBonus = 0);

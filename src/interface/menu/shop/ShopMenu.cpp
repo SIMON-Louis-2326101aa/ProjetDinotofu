@@ -141,7 +141,7 @@ namespace
     )
     {
         MenuScreen screen(title, screenId);
-        screen.setChoiceInput("Choisis 1 pour confirmer, ou 0 / 2 pour annuler.");
+        screen.setChoiceInput("Choisis 1 pour confirmer, ou 0 pour annuler.");
 
         for (const std::string& line : lines)
         {
@@ -150,7 +150,6 @@ namespace
 
         screen.addBackOption(cancelLabel, actionPrefix + ".back");
         screen.addOption(1, confirmLabel, "Valider l'action affichée.", true, actionPrefix + ".confirm");
-        screen.addOption(2, cancelLabel, "Revenir sans rien changer.", true, actionPrefix + ".cancel");
         return screen;
     }
 
@@ -179,7 +178,7 @@ namespace ShopMenuSupport
 
         const int choice = TerminalInterface::askMenuChoiceFromOptions(
             screen,
-            "Choix refusé : utilise 1 pour confirmer, ou 0 / 2 pour annuler."
+            "Choix refusé : utilise 1 pour confirmer, ou 0 pour annuler."
         );
         return choice == 1;
     }

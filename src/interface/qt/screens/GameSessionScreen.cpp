@@ -717,6 +717,18 @@ GameSessionScreen::GameSessionScreen(
 
     combatTacticalPanel = new CombatTacticalPanel(mainCard);
 
+    contextBannerFrame = new QFrame(mainCard);
+    contextBannerFrame->setStyleSheet(
+        "QFrame { background-color: #161d29; border: 1px solid #354761; border-radius: 8px; padding: 6px 10px; }"
+    );
+    auto* contextBannerLayout = new QHBoxLayout(contextBannerFrame);
+    contextBannerLayout->setContentsMargins(6, 4, 6, 4);
+    contextBannerLabel = new QLabel("", contextBannerFrame);
+    contextBannerLabel->setWordWrap(true);
+    contextBannerLabel->setTextFormat(Qt::RichText);
+    contextBannerLayout->addWidget(contextBannerLabel);
+    contextBannerFrame->setVisible(false);
+
     auto* middleSplit = new QHBoxLayout();
     middleSplit->setSpacing(12);
 
@@ -834,6 +846,7 @@ GameSessionScreen::GameSessionScreen(
     cardLayout->addWidget(screenTitleLabel);
     cardLayout->addWidget(screenSubtitleLabel);
     cardLayout->addWidget(combatTacticalPanel);
+    cardLayout->addWidget(contextBannerFrame);
     cardLayout->addLayout(middleSplit, 1);
     cardLayout->addWidget(optionsScroll);
     cardLayout->addWidget(paginationBar);
@@ -1210,6 +1223,7 @@ void GameSessionScreen::startEngineThread()
 
 void GameSessionScreen::applyHudSnapshot(const UiHudSnapshot& hud)
 {
+    lastHudSnapshot = hud;
     if (!hud.active)
     {
         hudIdentityLabel->setText(
@@ -1221,9 +1235,13 @@ void GameSessionScreen::applyHudSnapshot(const UiHudSnapshot& hud)
         return;
     }
 
+    const QString disguiseSuffix = hud.disguiseAlias.empty()
+        ? QString()
+        : QString("  [Masque : %1]").arg(QString::fromStdString(hud.disguiseAlias));
     hudIdentityLabel->setText(
-        QString("%1  —  Niv. %2 %3 (%4)")
+        QString("%1%2  —  Niv. %3 %4 (%5)")
             .arg(QString::fromStdString(hud.playerName))
+            .arg(disguiseSuffix)
             .arg(hud.level)
             .arg(QString::fromStdString(hud.className))
             .arg(QString::fromStdString(hud.raceName))
@@ -1262,12 +1280,78 @@ void GameSessionScreen::applyHudSnapshot(const UiHudSnapshot& hud)
         if (!metaParts.isEmpty()) metaParts += " &nbsp;|&nbsp; ";
         metaParts += colorizedToHtml(hud.dayPart, TerminalColorContext::General);
     }
+    if (!hud.lunarBanner.empty())
+    {
+        if (!metaParts.isEmpty()) metaParts += " &nbsp;|&nbsp; ";
+        const QString moonColor = QString::fromStdString(hud.lunarColorHex.empty() ? "#ffe36e" : hud.lunarColorHex);
+        metaParts += "<span style='color:" + moonColor + ";font-weight:700;'>☾ "
+            + QString::fromStdString(hud.lunarBanner).toHtmlEscaped() + "</span>";
+    }
     hudMetaLabel->setText(metaParts);
 
     if (hud.inCombat != combatThemeActive)
     {
         applyCombatVisualTheme(hud.inCombat);
     }
+    refreshContextualBannerForScreen(currentScreen.getScreenId());
+}
+
+void GameSessionScreen::refreshContextualBannerForScreen(const std::string& screenId)
+{
+    if (contextBannerFrame == nullptr || contextBannerLabel == nullptr) return;
+    if (!lastHudSnapshot.active || combatThemeActive)
+    {
+        contextBannerFrame->setVisible(false);
+        return;
+    }
+
+    const bool isWorldOrTravelScreen =
+        screenId.find("city_travel") != std::string::npos
+        || screenId.find("city_hub") != std::string::npos
+        || screenId.find("exploration") != std::string::npos;
+
+    const bool isCompanionScreen =
+        screenId.find("dinotofu") != std::string::npos
+        || screenId.find("companion") != std::string::npos;
+
+    if (isWorldOrTravelScreen && !lastHudSnapshot.unlockedCities.empty())
+    {
+        QString html = "<span style='color:#ffe36e;font-weight:700;'>CARTE DU MONDE (lieux débloqués uniquement) :</span> &nbsp;";
+        for (const UiWorldMapNode& node : lastHudSnapshot.unlockedCities)
+        {
+            if (node.current)
+            {
+                html += "<span style='background:#1f3b5c;color:#ffe36e;border:1px solid #ffe36e;padding:2px 6px;border-radius:4px;font-weight:700;'>★ "
+                    + QString::fromStdString(node.name).toHtmlEscaped() + " (Ici)</span> &nbsp;";
+            }
+            else if (node.visited)
+            {
+                html += "<span style='background:#1d2e42;color:#8ad8ff;padding:2px 6px;border-radius:4px;'>"
+                    + QString::fromStdString(node.name).toHtmlEscaped() + "</span> &nbsp;";
+            }
+            else
+            {
+                // Règle anti-spoil stricte : filtre gris/brumeux sur les villes débloquées mais jamais encore visitées.
+                html += "<span style='background:#2b313a;color:#8e97a4;padding:2px 6px;border-radius:4px;font-style:italic;'>[Brume] "
+                    + QString::fromStdString(node.name).toHtmlEscaped() + "</span> &nbsp;";
+            }
+        }
+        contextBannerLabel->setText(html);
+        contextBannerFrame->setVisible(true);
+        return;
+    }
+
+    if (isCompanionScreen)
+    {
+        contextBannerLabel->setText(
+            "<span style='color:#5ef286;font-weight:700;'>[COMPAGNON DINOTOFU]</span> "
+            "<span style='color:#e4ebf5;'>« Je garde un œil sur tes quêtes, tes stats et le cycle lunaire — choisis une piste ci-dessous ! »</span>"
+        );
+        contextBannerFrame->setVisible(true);
+        return;
+    }
+
+    contextBannerFrame->setVisible(false);
 }
 
 void GameSessionScreen::applyCombatVisualTheme(bool combat)
@@ -1357,6 +1441,7 @@ void GameSessionScreen::renderMenuScreenOnUi(
 
     const bool combatScreen = combatThemeActive || Console::isActiveCombatLocked() || isCombatScreenId(screen.getScreenId());
     applyCombatVisualTheme(combatScreen);
+    refreshContextualBannerForScreen(screen.getScreenId());
 
     const TerminalColorContext ctx = combatScreen
         ? TerminalColorContext::Combat

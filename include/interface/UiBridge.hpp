@@ -14,11 +14,20 @@
 #include <string>
 #include <vector>
 
+struct UiWorldMapNode
+{
+    std::string id;
+    std::string name;
+    bool visited = false;
+    bool current = false;
+};
+
 struct UiHudSnapshot
 {
     bool active = false;
     std::string accountName;
     std::string playerName;
+    std::string disguiseAlias;
     std::string className;
     std::string raceName;
     int level = 1;
@@ -29,9 +38,13 @@ struct UiHudSnapshot
     std::string walletLine;
     std::string cityName;
     std::string dayPart;
+    std::string lunarBanner;
+    std::string lunarColorHex;
     std::string difficultyName;
     std::string deathRuleName;
     bool inCombat = false;
+    // Règle anti-spoil stricte : contient UNIQUEMENT les villes débloquées (villes non débloquées absentes).
+    std::vector<UiWorldMapNode> unlockedCities;
 };
 
 struct UiBridgeCallbacks

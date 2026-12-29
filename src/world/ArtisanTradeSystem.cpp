@@ -190,7 +190,6 @@ ArtisanWorkResult ArtisanTradeSystem::fulfillCommission(
     }
 
     const bool specialist = isArtisanPlayer(player);
-    const std::string dayKey = "day_" + std::to_string(player.getWorldDaysElapsed());
     const int roll = static_cast<int>(stableHash(player.getName() + ":" + commission.id + ":" + std::to_string(methodChoice) + ":" + std::to_string(commissionsDoneToday(player))) % 20u) + 1;
     const int mod = statModFor(player, commission.primaryStat);
     const int artisanBonus = (specialist ? 2 : 0) + std::min(3, ActionMasterySystem::rankFor(player, ActionMasteryKind::ArtisanEye));
@@ -243,11 +242,20 @@ ArtisanWorkResult ArtisanTradeSystem::fulfillCommission(
         res.lines.push_back("Exécution propre et régulière : " + commission.clientName + " règle la commande comme convenu.");
     }
 
+    const int dayBefore = player.getWorldDaysElapsed();
     player.getInventory().earnCopper(pay);
     player.gainExperience(xp);
     player.advanceWorldDayUnits(timeUnits);
+    const int dayAfter = player.getWorldDaysElapsed();
+    // Enregistre la commande sur la journée effective de livraison (évite de réinitialiser le quota
+    // gratuitement si une commande du soir/nuit déborde sur le lendemain).
+    const std::string effectiveDayKey = "day_" + std::to_string(dayAfter);
     player.recordCanonicalEvent("metier_artisan", "commandes_honorees", commission.title, 1);
-    player.recordCanonicalEvent("metier_artisan_jour", dayKey, commission.id, 1);
+    player.recordCanonicalEvent("metier_artisan_jour", effectiveDayKey, commission.id, 1);
+    if (dayAfter > dayBefore)
+    {
+        res.lines.push_back("Fin de journée atteinte pendant l'ouvrage : le temps passe au lendemain (" + player.formatWorldDateTimeLine() + ").");
+    }
     ActionMasterySystem::recordPractice(player, ActionMasteryKind::ArtisanEye, res.masterwork ? 2 : 1);
 
     res.completed = true;

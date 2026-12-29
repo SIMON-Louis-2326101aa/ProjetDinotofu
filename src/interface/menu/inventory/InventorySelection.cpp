@@ -1719,7 +1719,10 @@ bool InventorySelection::openConsumables(Player& player, bool inCombat)
 
             int hpBefore = player.getHp();
             player.heal(consumable.getHealingAmountForMaxHp(player.getMaxHp()));
-            ThreatSystem::markSelfHealingAction(player);
+            if (inCombat)
+            {
+                ThreatSystem::markSelfHealingAction(player);
+            }
 
             if (!player.hasInfiniteConsumables())
             {

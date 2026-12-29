@@ -18,6 +18,7 @@
 #include "progression/ActionMasterySystem.hpp"
 #include "progression/OathSystem.hpp"
 #include "progression/DndSystem.hpp"
+#include "world/LunarCycleSystem.hpp"
 #include "progression/death/LegacyAndScarSystem.hpp"
 
 #include <algorithm>
@@ -72,7 +73,8 @@ bool CombatPotion::executeHealingPotion(
         const int scarHealModifier = LegacyAndScarSystem::healingModifierPercent(*player, scarNotes);
         const int wisdomHealBonus = DndSystem::healingWisdomBonusPercent(*player);
         const int firstAidBonus = ActionMasterySystem::fieldFirstAidHealBonusPercent(*player);
-        const int totalHealModifier = std::clamp(oathHealModifier + scarHealModifier + wisdomHealBonus + firstAidBonus, -25, 35);
+        const int lunarHealBonus = LunarCycleSystem::healingEffectMultiplierPercent(*player) - 100;
+        const int totalHealModifier = std::clamp(oathHealModifier + scarHealModifier + wisdomHealBonus + firstAidBonus + lunarHealBonus, -25, 65);
         const int effectiveHeal = announcedHeal > 0
             ? std::max(1, announcedHeal * (100 + totalHealModifier) / 100)
             : 0;

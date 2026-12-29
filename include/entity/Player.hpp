@@ -789,7 +789,18 @@ public:
     std::string formatWorldDayPartLine() const;
     std::string formatWorldDateTimeLine() const;
     std::string formatWorldTimeChange(int beforeDay, int beforeProgress) const;
+    struct SleepRestOutcome
+    {
+        bool wokeAtNoon = false;
+        bool wasLateNight = false;
+        int consecutiveLateNights = 0;
+    };
+
     void advanceWorldDays(int days);
+    void restUntilNextMorning();
+    void napUntilNight();
+    SleepRestOutcome restForNight(int forcedRollPercent = -1);
+    int getConsecutiveLateNightSleeps() const;
     void advanceWorldDayUnits(int units);
 
     int getShopPromotionPurchaseCount(const std::string& key) const;

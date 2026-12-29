@@ -26,7 +26,8 @@ private:
         Random& random,
         DifficultyMode difficulty,
         DeathRuleMode deathRule,
-        int startingTurnCount = 0
+        int startingTurnCount = 0,
+        const PendingCombatSnapshot* resumeSnapshot = nullptr
     );
 
 public:

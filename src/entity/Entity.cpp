@@ -590,6 +590,45 @@ bool Entity::hasActiveCombatStatus() const
     return burningTurns > 0 || poisonTurns > 0 || frostTurns > 0 || shockTurns > 0 || bleedingTurns > 0 || weakeningTurns > 0 || vulnerabilityTurns > 0 || nextHitVulnerabilityTurns > 0 || elementalWardTurns > 0 || regenerationTurns > 0 || powerBoostTurns > 0 || precisionBoostTurns > 0 || guardBoostTurns > 0 || flightTurns > 0 || entanglementTurns > 0 || illusionTurns > 0;
 }
 
+void Entity::clearAllCombatStatuses()
+{
+    defensePostureActive = false;
+    defenseReductionPercent = 0;
+    defenseCounterChance = 0;
+    defensePostureLabel.clear();
+
+    burningTurns = 0;
+    burningDamage = 0;
+    poisonTurns = 0;
+    poisonDamage = 0;
+    frostTurns = 0;
+    shockTurns = 0;
+    bleedingTurns = 0;
+    bleedingDamage = 0;
+    weakeningTurns = 0;
+    weakeningDamagePenaltyPercent = 0;
+    vulnerabilityTurns = 0;
+    vulnerabilityDamageTakenPercent = 0;
+    nextHitVulnerabilityTurns = 0;
+    nextHitVulnerabilityDamageTakenPercent = 0;
+    elementalWardTurns = 0;
+    elementalWardResistancePercent = 0;
+    regenerationTurns = 0;
+    regenerationPerTurn = 0;
+
+    powerBoostTurns = 0;
+    powerBoostPercent = 0;
+    precisionBoostTurns = 0;
+    precisionRollBonus = 0;
+    guardBoostTurns = 0;
+    guardReductionPercent = 0;
+
+    flightTurns = 0;
+    entanglementTurns = 0;
+    illusionTurns = 0;
+    classSkillCooldownTurns = 0;
+}
+
 void Entity::processStatusTickAtTurnStart()
 {
     if (hp <= 0) return;
@@ -830,6 +869,7 @@ void Entity::resetClassSkillCooldown()
 // FR: reviveWithHealthPercentage déclare ou implémente un comportement précis utilisé par ce module.
 void Entity::reviveWithHealthPercentage(int percentage)
 {
+    clearAllCombatStatuses();
     if (percentage <= 0)
     {
         percentage = 1;
@@ -934,6 +974,19 @@ void Entity::reduceMaxHp(int value)
     {
         hp = maxHp;
     }
+}
+
+void Entity::adjustMaxHpProportional(int delta)
+{
+    if (delta == 0) return;
+    const int oldMax = std::max(1, maxHp);
+    const int oldHp = hp;
+    maxHp = std::max(1, maxHp + delta);
+    if (oldHp > 0)
+    {
+        hp = std::clamp((oldHp * maxHp + oldMax / 2) / oldMax, 1, maxHp);
+    }
+    if (hp > maxHp) hp = maxHp;
 }
 
 // EN: attack declares or implements a focused behavior used by this module.

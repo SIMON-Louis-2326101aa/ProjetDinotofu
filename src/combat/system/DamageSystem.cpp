@@ -301,6 +301,15 @@ DamageReport DamageSystem::calculateReceivedDamage(Entity& defender, int rawDama
             classReductionPercentage += 3;
         }
 
+        if (defendingMonster->hasEliteLeaderAura())
+        {
+            classReductionPercentage += 10;
+            rapport.naturalAffinityLines.push_back(
+                "Aura de meneur : guidé par " + defendingMonster->getEliteLeaderAuraSource()
+                + ", " + defendingMonster->getName() + " encaisse mieux le choc (+10% résistance)."
+            );
+        }
+
         if (remainingDamage > 0)
         {
             const MonsterBehaviorProfile profile = MonsterBehaviorProfileCatalog::build(*defendingMonster);

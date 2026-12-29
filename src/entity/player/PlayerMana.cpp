@@ -1,6 +1,7 @@
 // EN: PlayerMana.cpp owns the persistent mana resource and its exhaustion state.
 // FR: PlayerMana.cpp gère la ressource de mana persistante et son état d'épuisement.
 #include "entity/Player.hpp"
+#include "world/LunarCycleSystem.hpp"
 #include "combat/MagicMaterialRules.hpp"
 #include "item/weapon/WeaponType.hpp"
 #include "progression/CrossTrainingSystem.hpp"
@@ -76,6 +77,14 @@ int Player::getManaExhaustionTurns() const
 bool Player::spendMana(int amount)
 {
     amount = std::max(0, amount);
+    if (amount > 0)
+    {
+        const int lunarCostPct = LunarCycleSystem::manaCostMultiplierPercent(*this);
+        if (lunarCostPct != 100)
+        {
+            amount = std::max(1, (amount * lunarCostPct + 50) / 100);
+        }
+    }
     if (amount > getMana())
     {
         return false;
@@ -87,6 +96,10 @@ bool Player::spendMana(int amount)
 
 void Player::restoreMana(int amount)
 {
+    if (amount > 0 && LunarCycleSystem::activeMoonFor(*this) == LunarMoonType::ArcaneBlue)
+    {
+        amount *= 2;
+    }
     if (amount <= 0)
     {
         return;

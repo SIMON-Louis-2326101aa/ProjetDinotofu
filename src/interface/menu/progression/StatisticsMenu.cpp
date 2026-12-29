@@ -19,6 +19,7 @@
 #include "progression/language/LanguageSystem.hpp"
 #include "progression/magic/MagicStudyRules.hpp"
 #include "progression/TitleCatalog.hpp"
+#include "world/ClandestineUnderworldSystem.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -848,6 +849,24 @@ void StatisticsMenu::displaySummary(const Player& player)
     lines.push_back(player.getMagicSupportStatusLine());
     lines.push_back("Argent : " + player.getInventory().getWalletLine());
     lines.push_back("État : " + std::string(player.isAlteredByCheats() ? "Altéré" : "Normal"));
+    if (ClandestineUnderworldSystem::isDisguiseActive(player))
+    {
+        lines.push_back("Double identité active : « " + ClandestineUnderworldSystem::activePublicIdentityName(player)
+            + " » (couverture " + std::to_string(ClandestineUnderworldSystem::disguiseCoverIntegrity(player)) + "%).");
+    }
+    const int illegalItemsCount = ClandestineUnderworldSystem::countIllegalMaterials(player);
+    if (illegalItemsCount > 0)
+    {
+        lines.push_back("Articles [ILLÉGAL] transportés : " + std::to_string(illegalItemsCount) + " (risque de fouille en ville).");
+    }
+    for (const PlayerJournalRecord& rec : player.getCanonicalJournalRecords())
+    {
+        if (rec.category == "statuts_speciaux" && rec.key == "serment_mort_definitive_tardif" && rec.count > 0)
+        {
+            lines.push_back("Statut spécial : " + (rec.label.empty() ? "Serment de Mort définitive tardif" : rec.label));
+            break;
+        }
+    }
     lines.push_back("Clone : " + std::string(player.isClone() ? "oui" : "non"));
 
     showStatisticsScreen("RÉSUMÉ DU PERSONNAGE", "statistics.summary.detail", lines);
@@ -1227,6 +1246,7 @@ void StatisticsMenu::displayTitleCatalog(Player& player)
                     const bool equipped = std::find(player.getActiveTitles().begin(), player.getActiveTitles().end(), title) != player.getActiveTitles().end();
                     const std::string eqSuffix = equipped ? (ansi ? " \033[1;96m[équipé]\033[22;97m" : " [équipé]") : "";
                     lines.push_back(formatTitleHeader("- ", title, eqSuffix));
+                    lines.push_back(formatMutedDetail("  " + TitleCatalog::rarityAndDifficultyBadge(title)));
                     lines.push_back(formatMutedDetail("  Obtention : " + TitleCatalog::unlockHintFor(title)));
                     lines.push_back(formatMutedDetail("  Effet : " + TitleCatalog::effectFor(title)));
                     lines.push_back("");
@@ -1273,6 +1293,7 @@ void StatisticsMenu::displayTitleCatalog(Player& player)
                     ? (ansi ? "- \033[1;92m[obtenu]\033[22;97m " : "- [obtenu] ")
                     : (ansi ? "- \033[38;5;250m[visible]\033[22;97m " : "- [visible] ");
                 lines.push_back(formatTitleHeader(statusPrefix, title.name, ""));
+                lines.push_back(formatMutedDetail("  " + TitleCatalog::rarityAndDifficultyBadge(title.name)));
                 lines.push_back(formatMutedDetail("  Comment l'obtenir : " + title.unlockHint));
                 lines.push_back("");
             }

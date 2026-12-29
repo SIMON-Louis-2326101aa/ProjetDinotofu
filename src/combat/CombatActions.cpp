@@ -1522,15 +1522,17 @@ bool CombatActions::executeClassSkill(
         }
     }
 
-    if (archetype == ClassArchetype::OpportunistRogue && level >= TechniqueProgressionRules::classTechniqueUnlockLevel("opportunist_hit"))
+    if (archetype == ClassArchetype::OpportunistRogue && level >= 1)
     {
+        const bool canOpportunist = level >= TechniqueProgressionRules::classTechniqueUnlockLevel("opportunist_hit");
         const bool canMasterSabotage = evolvedTier || level >= TechniqueProgressionRules::classTechniqueUnlockLevel("master_sabotage");
         int choice = askStructuredCombatChoice(
             "COMPÉTENCE ROUBLARDE",
             "combat.class_skill.thief",
-            {attacker.getName() + " cherche une ouverture sale, pratique ou simplement rentable."},
+            {attacker.getName() + " cherche une dissimulation propre ou une ouverture rentable."},
             {
-                {1, "Coup opportuniste", "Niv. " + std::to_string(TechniqueProgressionRules::classTechniqueUnlockLevel("opportunist_hit")) + ", recharge 3 tours. Vulnérabilité courte.", true, "opportunist_hit"},
+                {5, "Voile de dissimulation", "Niv. 1, recharge 3 tours. Efface la menace, pose 2 tours d'esquive/dissimulation + garde + précision (+2 d20).", true, "voile_dissimulation"},
+                {1, "Coup opportuniste", "Niv. " + std::to_string(TechniqueProgressionRules::classTechniqueUnlockLevel("opportunist_hit")) + ", recharge 3 tours. Vulnérabilité courte.", canOpportunist, "opportunist_hit"},
                 {2, "Poudre d'échappée", "Niv. " + std::to_string(TechniqueProgressionRules::classTechniqueUnlockLevel("escape_powder")) + ", recharge 4 tours. Défense + affaiblissement.", level >= TechniqueProgressionRules::classTechniqueUnlockLevel("escape_powder"), "escape_powder"},
                 {3, "Frappe aux poches", "Niv. " + std::to_string(TechniqueProgressionRules::classTechniqueUnlockLevel("pocket_strike")) + ", recharge 5 tours. Blessure + gêne durable.", level >= TechniqueProgressionRules::classTechniqueUnlockLevel("pocket_strike"), "pocket_strike"},
                 {4, "Sabotage magistral", "Niv. " + std::to_string(TechniqueProgressionRules::classTechniqueUnlockLevel("master_sabotage")) + " ou éveillé, recharge 5 tours. Vulnérabilité + affaiblissement + saignement.", canMasterSabotage, "master_sabotage"},
@@ -1538,6 +1540,25 @@ bool CombatActions::executeClassSkill(
             }
         );
         if (choice == 0) return false;
+
+        if (choice == 5)
+        {
+            attacker.clearProvocation();
+            attacker.clearHealingThreat();
+            attacker.applyIllusion(2);
+            attacker.startDefensePosture(16, 12, "Voile de dissimulation");
+            attacker.applyPrecisionBoost(2, 2);
+            showClassSkillResult(
+                "Voile de dissimulation",
+                "combat.class_skill.thief.voile_dissimulation.result",
+                {
+                    attacker.getName() + " efface sa présence, brouille sa silhouette et se fond dans l'angle mort.",
+                    "Effets : menace réinitialisée, illusions/esquive (2 tours), posture défensive et +2 précision d20."
+                }
+            );
+            startCooldown(3);
+            return true;
+        }
 
         if (choice == 4)
         {
@@ -1602,21 +1623,41 @@ bool CombatActions::executeClassSkill(
         return true;
     }
 
-    if (archetype == ClassArchetype::ShadowAssassin && level >= TechniqueProgressionRules::classTechniqueUnlockLevel("shadow_step"))
+    if (archetype == ClassArchetype::ShadowAssassin && level >= 2)
     {
+        const bool canShadowStep = level >= TechniqueProgressionRules::classTechniqueUnlockLevel("shadow_step");
         const bool canEclipse = evolvedTier || level >= TechniqueProgressionRules::classTechniqueUnlockLevel("eclipse_execution");
         int choice = askStructuredCombatChoice(
             "COMPÉTENCE ASSASSIN",
             "combat.class_skill.assassin",
-            {attacker.getName() + " cherche une ouverture d'assassin."},
+            {attacker.getName() + " cherche une dissimulation ou une ouverture d'assassin."},
             {
-                {1, "Pas dans l'angle mort", "Niv. " + std::to_string(TechniqueProgressionRules::classTechniqueUnlockLevel("shadow_step")) + ", recharge 3 tours. Saignement préparé.", true, "shadow_step"},
+                {4, "Voile de dissimulation", "Niv. 2, recharge 3 tours. Efface la menace, pose 2 tours d'esquive/dissimulation + garde + précision (+2 d20).", true, "voile_dissimulation"},
+                {1, "Pas dans l'angle mort", "Niv. " + std::to_string(TechniqueProgressionRules::classTechniqueUnlockLevel("shadow_step")) + ", recharge 3 tours. Saignement préparé.", canShadowStep, "shadow_step"},
                 {2, "Disparition basse", "Niv. " + std::to_string(TechniqueProgressionRules::classTechniqueUnlockLevel("low_disappearance")) + ", recharge 4 tours. Défense + blessure longue.", level >= TechniqueProgressionRules::classTechniqueUnlockLevel("low_disappearance"), "low_disappearance"},
                 {3, "Exécution d'éclipse", "Niv. " + std::to_string(TechniqueProgressionRules::classTechniqueUnlockLevel("eclipse_execution")) + " ou éveillé, recharge 5 tours. Exécution amplifiée sur cible blessée.", canEclipse, "eclipse_execution"},
                 {0, "Retour", "Ne consomme pas le tour.", true, "back"}
             }
         );
         if (choice == 0) return false;
+        if (choice == 4)
+        {
+            attacker.clearProvocation();
+            attacker.clearHealingThreat();
+            attacker.applyIllusion(2);
+            attacker.startDefensePosture(16, 14, "Voile de dissimulation");
+            attacker.applyPrecisionBoost(2, 2);
+            showClassSkillResult(
+                "Voile de dissimulation",
+                "combat.class_skill.assassin.voile_dissimulation.result",
+                {
+                    attacker.getName() + " glisse hors du champ de vision et efface son profil.",
+                    "Effets : menace réinitialisée, illusions/esquive (2 tours), posture défensive et +2 précision d20."
+                }
+            );
+            startCooldown(3);
+            return true;
+        }
         if (choice == 3)
         {
             const bool targetWounded = defender.getMaxHp() > 0 && defender.getHp() * 100 <= defender.getMaxHp() * 55;

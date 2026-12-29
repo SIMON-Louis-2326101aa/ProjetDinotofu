@@ -46,6 +46,9 @@ private:
     int preparedSignatureHpSnapshot;
     int preparedSignatureTier;
     std::string preparedSignatureLabel;
+    // Transient wave-only leadership aura granted by a living same-race Elite on the front line.
+    bool eliteLeaderAuraActive;
+    std::string eliteLeaderAuraSource;
 
 public:
     // EN: Monster declares or implements a focused behavior used by this module.
@@ -132,6 +135,10 @@ public:
     int getPreparedSignatureTier() const;
     const std::string& getPreparedSignatureLabel() const;
     void clearPreparedSignature();
+
+    bool hasEliteLeaderAura() const;
+    const std::string& getEliteLeaderAuraSource() const;
+    void setEliteLeaderAura(bool active, const std::string& sourceName = "");
 
     // EN: areStatsVisible declares or implements a focused behavior used by this module.
     // FR: areStatsVisible déclare ou implémente un comportement précis utilisé par ce module.

@@ -5,8 +5,10 @@
 #include "economy/EconomyBalance.hpp"
 #include "economy/GuildFinanceSystem.hpp"
 #include "economy/Money.hpp"
+#include "world/LunarCycleSystem.hpp"
 
 #include <algorithm>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -78,7 +80,13 @@ std::string Player::formatWorldDayPartLine() const
 
 std::string Player::formatWorldDateTimeLine() const
 {
-    return formatWorldDateLine() + " — " + formatWorldDayPartLine();
+    std::string line = formatWorldDateLine() + " — " + formatWorldDayPartLine();
+    const std::string moonBanner = LunarCycleSystem::shortBannerText(*this);
+    if (!moonBanner.empty())
+    {
+        line += " [" + moonBanner + "]";
+    }
+    return line;
 }
 
 std::string Player::formatWorldTimeChange(int beforeDay, int beforeProgress) const
@@ -336,6 +344,90 @@ void Player::advanceWorldDays(int days)
     {
         grantTitle("365 jours de mauvaises décisions avec Dinotofu");
     }
+}
+
+void Player::restUntilNextMorning()
+{
+    // Dormir une nuit complète (auberge, écurie, logement) réveille au Matin (1/5) du jour suivant
+    // et ne laisse jamais le joueur bloqué à Nuit (5/5) avec les boutiques fermées.
+    advanceWorldDays(1);
+    worldDayProgressUnits = 0;
+    clearAllCombatStatuses();
+}
+
+void Player::napUntilNight()
+{
+    // Sieste diurne volontaire : avance jusqu'à la Nuit (5/5) du même jour sans forcer un coma jusqu'au lendemain.
+    if (worldDayProgressUnits < 4)
+    {
+        worldDayProgressUnits = 4;
+    }
+    clearAllCombatStatuses();
+}
+
+int Player::getConsecutiveLateNightSleeps() const
+{
+    for (const PlayerJournalRecord& rec : canonicalJournalRecords)
+    {
+        if (rec.category == "sommeil_tardif" && rec.key == "consecutif")
+        {
+            return std::max(0, rec.count);
+        }
+    }
+    return 0;
+}
+
+Player::SleepRestOutcome Player::restForNight(int forcedRollPercent)
+{
+    SleepRestOutcome out;
+    const bool sleptDuringNight = (worldDayProgressUnits >= 4);
+    out.wasLateNight = sleptDuringNight;
+
+    // Mise à jour du compteur de couchers tardifs consécutifs (journal canonique, 0 bump de schéma).
+    const int currentStreak = getConsecutiveLateNightSleeps();
+    const int nextStreak = sleptDuringNight ? (currentStreak + 1) : 0;
+
+    bool foundStreak = false;
+    for (PlayerJournalRecord& rec : canonicalJournalRecords)
+    {
+        if (rec.category == "sommeil_tardif" && rec.key == "consecutif")
+        {
+            rec.count = nextStreak;
+            rec.lastDay = worldDaysElapsed;
+            rec.label = "Couchers tardifs consécutifs en pleine nuit";
+            foundStreak = true;
+            break;
+        }
+    }
+    if (!foundStreak && nextStreak > 0)
+    {
+        recordCanonicalEvent("sommeil_tardif", "consecutif", "Couchers tardifs consécutifs en pleine nuit", nextStreak);
+    }
+    out.consecutiveLateNights = nextStreak;
+
+    advanceWorldDays(1);
+    worldDayProgressUnits = 0;
+    clearAllCombatStatuses();
+
+    // Si on dort le Soir (4/5) ou avant : réveil 100 % garanti Matin (1/5).
+    // Si on dort en pleine Nuit (5/5) pour la 2e+ fois d'affilée : 1 chance sur 5 (20 %) de réveil à Midi (2/5) par fatigue !
+    if (sleptDuringNight && nextStreak >= 2)
+    {
+        int roll = forcedRollPercent;
+        if (roll < 1 || roll > 100)
+        {
+            const std::size_t h = std::hash<std::string>{}(
+                name + "|sleep|" + std::to_string(worldDaysElapsed) + "|" + std::to_string(nextStreak)
+            );
+            roll = static_cast<int>(h % 100u) + 1;
+        }
+        if (roll <= 20)
+        {
+            worldDayProgressUnits = 1; // Midi (2/5)
+            out.wokeAtNoon = true;
+        }
+    }
+    return out;
 }
 
 void Player::advanceWorldDayUnits(int units)

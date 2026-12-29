@@ -17,6 +17,8 @@
 #include "quest/LocalizedQuestChainSystem.hpp"
 #include "quest/ProceduralChallengeAndQuestSystem.hpp"
 #include "world/ArtisanTradeSystem.hpp"
+#include "world/ClandestineUnderworldSystem.hpp"
+#include "world/LunarCycleSystem.hpp"
 #include "item/material/MaterialCatalog.hpp"
 #include "item/inventory/CarryLoadSystem.hpp"
 #include "entity/MonsterCatalog.hpp"
@@ -811,6 +813,11 @@ int total = player.getCanonicalJournalCategoryTotal(category.id);
             MenuScreen screen("VILLE — " + city->getName(), "quest.city_hub.menu");
             screen.addLine("Services de la ville : choisis un bâtiment ou un comptoir.");
             screen.addLine("Chaque lieu garde ses propres services, contacts et conditions d'accès.");
+            const std::string cityMoonAtmo = LunarCycleSystem::cityAtmosphereLine(player);
+            if (!cityMoonAtmo.empty())
+            {
+                screen.addLine(cityMoonAtmo);
+            }
             screen.addBackOption("Retour", "quest.city_hub.menu.back");
             screen.addOption(90, "Résumé de la ville", "Identité locale, ressources, stocks, bâtiments et conditions.", true, "quest.city_hub.summary");
             screen.addOption(91, "Boutiques et comptoirs", "Accès unique : catégories rapides ou liste complète sans doublon.", true, "quest.city_hub.shops.shortcut");
@@ -839,6 +846,17 @@ int total = player.getCanonicalJournalCategoryTotal(category.id);
                     "Contrats & Épreuves procédurales (" + std::to_string(remProc) + "/" + std::to_string(ProceduralChallengeAndQuestSystem::MaxProceduralContractsPerDay) + " ajd.)",
                     "Quêtes journalières générées à la volée avec épreuves de réflexion et anti-répétition.",
                     true, "quest.city_hub.procedural_contracts");
+            }
+            {
+                const int illegalCnt = ClandestineUnderworldSystem::countIllegalMaterials(player);
+                const std::string disguiseTag = ClandestineUnderworldSystem::isDisguiseActive(player)
+                    ? (" [Alias : " + ClandestineUnderworldSystem::activePublicIdentityName(player) + "]")
+                    : "";
+                screen.addOption(96,
+                    "Quartier clandestin & réseau hors-la-loi" + disguiseTag,
+                    "Soins discrets à bas prix, rassemblements anti-pouvoir, contrebande [ILLÉGAL] et double identité (Masque)."
+                        + (illegalCnt > 0 ? (" | " + std::to_string(illegalCnt) + " objet(s) [ILLÉGAL] sur toi.") : ""),
+                    true, "quest.city_hub.clandestine_quarter");
             }
             for (std::size_t i = 0; i < buildings.size(); ++i)
             {
@@ -879,6 +897,12 @@ int total = player.getCanonicalJournalCategoryTotal(category.id);
             {
                 Random procRng;
                 ProceduralChallengeAndQuestSystem::openProceduralContractsMenu(player, city->getId(), procRng);
+                continue;
+            }
+            if (choice == 96)
+            {
+                Random clanRng;
+                ClandestineUnderworldSystem::openClandestineQuarterMenu(player, clanRng);
                 continue;
             }
             if (choice < 1 || choice > static_cast<int>(buildings.size())) continue;
@@ -1404,11 +1428,46 @@ int total = player.getCanonicalJournalCategoryTotal(category.id);
 
             if (choice == 1 && active)
             {
-                player.advanceWorldDays(1);
-                const int targetHp = std::max(1, player.getMaxHp() * 90 / 100);
+                int sleepMode = 2;
+                if (player.getWorldDayProgressUnits() < 3)
+                {
+                    MenuScreen napScreen("DURÉE DU REPOS — MAISON", "quest.home.sleep_duration");
+                    napScreen.addLine("Il fait encore jour (" + player.formatWorldDayPartLine() + ").");
+                    napScreen.addLine("Tu peux faire une sieste jusqu'à la Nuit (5/5) ou dormir jusqu'au lendemain Matin.");
+                    napScreen.addBackOption("Annuler", "quest.home.sleep.cancel");
+                    napScreen.addOption(1, "Sieste jusqu'à la Nuit (5/5)", "Garde le même jour (idéal pour attendre la nuit ou une Lune spéciale) ; soin partiel jusqu'à 60% PV.", true, "quest.home.sleep.nap");
+                    napScreen.addOption(2, "Dormir jusqu'au lendemain Matin (1/5)", "Nuit complète ; récupération jusqu'à 90% PV + mana complet.", true, "quest.home.sleep.full");
+                    sleepMode = TerminalInterface::askMenuChoiceFromOptions(napScreen, "Choix invalide.");
+                    Console::clear();
+                    if (sleepMode == 0) continue;
+                }
+                if (sleepMode == 1)
+                {
+                    player.napUntilNight();
+                    const int targetHp = std::max(1, player.getMaxHp() * 60 / 100);
+                    if (player.getHp() < targetHp) player.heal(targetHp - player.getHp());
+                    player.restoreMana(std::max(5, player.getMaxMana() / 2));
+                    MessageScreen::show("SIESTE À LA MAISON", "quest.home.nap.done", {
+                        "Tu fais une sieste réparatrice jusqu'à la tombée de la nuit.",
+                        "PV actuels : " + std::to_string(player.getHp()) + "/" + std::to_string(player.getMaxHp()) + " | Mana : " + std::to_string(player.getMana()) + "/" + std::to_string(player.getMaxMana()) + ".",
+                        player.formatWorldDateTimeLine()
+                    }, false);
+                    continue;
+                }
+                const Player::SleepRestOutcome rest = player.restForNight();
+                const int capPct = rest.wokeAtNoon ? 95 : 90;
+                const int targetHp = std::max(1, player.getMaxHp() * capPct / 100);
                 if (player.getHp() < targetHp) player.heal(targetHp - player.getHp());
                 player.restoreManaToFull();
                 player.recordCanonicalEvent("repos_maison", cityId, "Nuit gratuite dans la maison principale", 1);
+                if (rest.wokeAtNoon)
+                {
+                    MessageScreen::show("GRASSE MATINÉE (FATIGUE)", "quest.home.sleep.noon", {
+                        "Épuisé d'avoir enchaîné les couchers en pleine nuit (" + std::to_string(rest.consecutiveLateNights) + " nuits tardives d'affilée), tu dors profondément jusqu'à Midi (2/5) !",
+                        "PV actuels : " + std::to_string(player.getHp()) + "/" + std::to_string(player.getMaxHp()) + ".",
+                        player.formatWorldDateTimeLine()
+                    }, false);
+                }
                 MessageScreen::show("NUIT CHEZ TOI", "quest.city_hub.home.sleep.done", {"Tu dors dans ton propre logement.", "Coût : gratuit.", "PV : " + std::to_string(player.getHp()) + "/" + std::to_string(player.getMaxHp()) + ".", "Mana restauré.", player.formatWorldDateTimeLine()}, false);
                 continue;
             }
@@ -1615,6 +1674,11 @@ int total = player.getCanonicalJournalCategoryTotal(category.id);
 
             MenuScreen screen("AUBERGE — " + currentCityName(player), "quest.city_hub.inn");
             screen.addLine("Repos réel : l'auberge existe pour éviter que les routes deviennent un lit gratuit.");
+            const std::string innMoonRumor = LunarCycleSystem::innRumorLine(player);
+            if (!innMoonRumor.empty())
+            {
+                screen.addLine(innMoonRumor);
+            }
             screen.addLine("PV : " + std::to_string(player.getHp()) + "/" + std::to_string(player.getMaxHp()) + ".");
             screen.addLine("Argent : " + player.getInventory().getWalletLine() + ".");
             screen.addLine("Bons : repas chaud x" + std::to_string(mealVoucherCount) + " | lit commun x" + std::to_string(bedVoucherCount) + ".");
@@ -1707,8 +1771,33 @@ int total = player.getCanonicalJournalCategoryTotal(category.id);
                         continue;
                     }
                 }
-                player.advanceWorldDays(1);
-                const int targetHp = std::max(1, player.getMaxHp() * 90 / 100);
+                int roomSleepMode = 2;
+                if (player.getWorldDayProgressUnits() < 3)
+                {
+                    MenuScreen napScreen("DURÉE DU REPOS — CHAMBRE", "quest.city_hub.inn.room.duration");
+                    napScreen.addLine("Il fait encore jour (" + player.formatWorldDayPartLine() + ").");
+                    napScreen.addBackOption("Annuler", "quest.city_hub.inn.room.duration.cancel");
+                    napScreen.addOption(1, "Sieste jusqu'à la Nuit (5/5)", "Attend la tombée de la nuit le même jour (soin jusqu'à 60% PV).", true, "quest.city_hub.inn.room.nap");
+                    napScreen.addOption(2, "Dormir jusqu'au lendemain Matin (1/5)", "Nuit complète en chambre sûre (soin jusqu'à 90% PV).", true, "quest.city_hub.inn.room.full");
+                    roomSleepMode = TerminalInterface::askMenuChoiceFromOptions(napScreen, "Choix invalide.");
+                    Console::clear();
+                    if (roomSleepMode == 0) continue;
+                }
+                if (roomSleepMode == 1)
+                {
+                    player.napUntilNight();
+                    const int targetHp = std::max(1, player.getMaxHp() * 60 / 100);
+                    if (player.getHp() < targetHp) player.heal(targetHp - player.getHp());
+                    player.restoreMana(std::max(5, player.getMaxMana() / 2));
+                    MessageScreen::show("SIESTE EN CHAMBRE", "quest.city_hub.inn.room.nap.done", {
+                        "Tu profites de la chambre pour une sieste calme jusqu'à la Nuit (5/5).",
+                        "PV actuels : " + std::to_string(player.getHp()) + "/" + std::to_string(player.getMaxHp()) + ".",
+                        player.formatWorldDateTimeLine()
+                    }, false);
+                    return;
+                }
+                const Player::SleepRestOutcome rest = player.restForNight();
+                const int targetHp = std::max(1, player.getMaxHp() * (rest.wokeAtNoon ? 95 : 90) / 100);
                 if (player.getHp() < targetHp)
                 {
                     player.heal(targetHp - player.getHp());
@@ -1725,6 +1814,14 @@ int total = player.getCanonicalJournalCategoryTotal(category.id);
                     "PV actuels : " + std::to_string(player.getHp()) + "/" + std::to_string(player.getMaxHp()) + ".",
                     "Mana : " + std::to_string(player.getMana()) + "/" + std::to_string(player.getMaxMana()) + "."
                 };
+                if (rest.wokeAtNoon)
+                {
+                    roomLines.push_back("Fatigue accumulée (" + std::to_string(rest.consecutiveLateNights) + " couchers en pleine nuit d'affilée) : tu dors jusqu'à Midi (2/5) !");
+                }
+                else if (rest.wasLateNight)
+                {
+                    roomLines.push_back("Couché en pleine nuit : réveil au Matin (1/5), mais attention à ne pas trop enchaîner les nuits tardives.");
+                }
                 if (payment.overdraftDrawnCopper > 0)
                 {
                     roomLines.push_back("Paiement : " + Money::formatCopper(payment.walletPaidCopper) + " depuis la bourse + " + Money::formatCopper(payment.overdraftDrawnCopper) + " de crédit réseau.");
@@ -1771,27 +1868,51 @@ int total = player.getCanonicalJournalCategoryTotal(category.id);
                     continue;
                 }
 
-                player.advanceWorldDays(1);
-                const int targetHp = std::max(1, player.getMaxHp() * 25 / 100);
+                int stableSleepMode = 2;
+                if (player.getWorldDayProgressUnits() < 3)
+                {
+                    MenuScreen napScreen("DURÉE DU REPOS — ÉCURIE", "quest.city_hub.inn.stable.duration");
+                    napScreen.addLine("Il fait encore jour (" + player.formatWorldDayPartLine() + ").");
+                    napScreen.addBackOption("Annuler", "quest.city_hub.inn.stable.duration.cancel");
+                    napScreen.addOption(1, "Sieste jusqu'à la Nuit (5/5)", "Se reposer dans la paille jusqu'à la tombée de la nuit.", true, "quest.city_hub.inn.stable.nap");
+                    napScreen.addOption(2, "Dormir jusqu'au lendemain Matin (1/5)", "Passer la nuit au fond de l'écurie.", true, "quest.city_hub.inn.stable.full");
+                    stableSleepMode = TerminalInterface::askMenuChoiceFromOptions(napScreen, "Choix invalide.");
+                    Console::clear();
+                    if (stableSleepMode == 0) continue;
+                }
+                if (stableSleepMode == 1)
+                {
+                    player.napUntilNight();
+                    const int targetHp = std::max(1, player.getMaxHp() * 20 / 100);
+                    if (player.getHp() < targetHp) player.heal(targetHp - player.getHp());
+                    MessageScreen::show("SIESTE À L'ÉCURIE", "quest.city_hub.inn.stable.nap.done", {
+                        "Tu somnoles dans un coin de paille jusqu'à la Nuit (5/5).",
+                        "PV actuels : " + std::to_string(player.getHp()) + "/" + std::to_string(player.getMaxHp()) + ".",
+                        player.formatWorldDateTimeLine()
+                    }, false);
+                    return;
+                }
+                const Player::SleepRestOutcome rest = player.restForNight();
+                const int targetHp = std::max(1, player.getMaxHp() * (rest.wokeAtNoon ? 30 : 25) / 100);
                 if (player.getHp() < targetHp)
                 {
                     player.heal(targetHp - player.getHp());
                 }
                 player.recordCanonicalEvent("repos_auberge", player.getCurrentCityId(), "Nuit gratuite dans l'écurie à " + currentCityName(player));
                 recordRecentAction(player, "inn_stable_floor", "Nuit gratuite dans l'écurie à " + currentCityName(player));
-                MessageScreen::show(
-                    "PAILLE DE L'ÉCURIE",
-                    "quest.city_hub.inn.stable_floor.done",
-                    {
-                        "L'aubergiste te laisse un coin sec au fond de l'écurie. Ce n'est pas confortable, mais personne n'est obligé de rester bloqué dehors faute d'argent.",
-                        "Prix payé : gratuit.",
-                        "Récupération maximale : 25% des PV. Les lits payants restent nettement meilleurs.",
-                        "Utilisations gratuites récentes dans cette ville : " + std::to_string(access.recentFreeNights) + "/3 tolérées dans la fenêtre anti-abus.",
-                        "PV actuels : " + std::to_string(player.getHp()) + "/" + std::to_string(player.getMaxHp()) + ".",
-                        player.formatWorldDateTimeLine()
-                    },
-                    false
-                );
+                std::vector<std::string> stableLines = {
+                    "L'aubergiste te laisse un coin sec au fond de l'écurie. Ce n'est pas confortable, mais personne n'est obligé de rester bloqué dehors faute d'argent.",
+                    "Prix payé : gratuit.",
+                    "Récupération maximale : 25% des PV. Les lits payants restent nettement meilleurs.",
+                    "Utilisations gratuites récentes dans cette ville : " + std::to_string(access.recentFreeNights) + "/3 tolérées dans la fenêtre anti-abus.",
+                    "PV actuels : " + std::to_string(player.getHp()) + "/" + std::to_string(player.getMaxHp()) + "."
+                };
+                if (rest.wokeAtNoon)
+                {
+                    stableLines.push_back("Trop fatigué après " + std::to_string(rest.consecutiveLateNights) + " couchers en pleine nuit d'affilée : tu n'émerges qu'à Midi (2/5) !");
+                }
+                stableLines.push_back(player.formatWorldDateTimeLine());
+                MessageScreen::show("PAILLE DE L'ÉCURIE", "quest.city_hub.inn.stable_floor.done", stableLines, false);
                 return;
             }
         }

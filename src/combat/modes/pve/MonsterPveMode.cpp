@@ -21,6 +21,7 @@
 #include "combat/death/LethalSpiritResistanceSystem.hpp"
 #include "progression/death/LegacyAndScarSystem.hpp"
 #include "combat/modes/pve/PveWaveNarrativeSupport.hpp"
+#include "world/LunarCycleSystem.hpp"
 
 #include "combat/EnemyCombatQueue.hpp"
 #include "combat/dialogue/EncounterDialogueSystem.hpp"
@@ -1830,8 +1831,44 @@ void MonsterPveMode::run(
         return;
     }
 
+    player.clearAllCombatStatuses();
     player.recordCombatStarted();
     player.getQuestLog().expireOverdueQuests(player.getWorldDaysElapsed());
+
+    const LunarMoonType activeMoon = LunarCycleSystem::activeMoonFor(player);
+    if (activeMoon != LunarMoonType::None)
+    {
+        LunarCycleSystem::recordLunarNightParticipation(player);
+        MessageScreen::show(
+            "CYCLE LUNAIRE NOCTURNE",
+            "combat.pve.lunar_moon",
+            LunarCycleSystem::detailedEffectLines(activeMoon),
+            false
+        );
+    }
+
+    // Garde RAII pour la Lune Verte (+12% PV max & actuels proportionnels pendant le combat, dissipé proprement après).
+    struct GreenMoonHpGuard
+    {
+        Player& target;
+        int addedMaxHp = 0;
+        explicit GreenMoonHpGuard(Player& p, bool active) : target(p)
+        {
+            if (active)
+            {
+                addedMaxHp = std::max(10, (std::max(1, target.getMaxHp()) * 12 + 50) / 100);
+                target.adjustMaxHpProportional(addedMaxHp);
+            }
+        }
+        ~GreenMoonHpGuard()
+        {
+            if (addedMaxHp > 0)
+            {
+                target.adjustMaxHpProportional(-addedMaxHp);
+            }
+        }
+    };
+    GreenMoonHpGuard greenMoonHpGuard(player, activeMoon == LunarMoonType::SapGreen);
 
     EnemyCombatQueue wave;
 
@@ -2302,6 +2339,25 @@ void MonsterPveMode::run(
         combatTurnCount,
         random
     );
+
+    if (activeMoon != LunarMoonType::None)
+    {
+        bool jackpotDouble = false;
+        const int lunarRewardPct = LunarCycleSystem::rewardMultiplierPercent(player, random, jackpotDouble);
+        if (lunarRewardPct > 100)
+        {
+            reward = reward.getPercentage(lunarRewardPct);
+            MessageScreen::show(
+                "BONUS DE RÉCOMPENSE LUNAIRE",
+                "combat.pve.lunar_reward",
+                {
+                    LunarCycleSystem::moonName(activeMoon) + " (" + LunarCycleSystem::moonColorLabel(activeMoon) + ") : récompenses de victoire multipliées ("
+                        + std::to_string(lunarRewardPct) + "%" + (jackpotDouble ? " — JACKPOT x2 !" : "") + ")."
+                },
+                false
+            );
+        }
+    }
 
     reward = splitCombatRewardWithRecruitedAllies(player, reward, recruitedAllies, "victory");
     CombatRewardSystem::displayReward(reward);

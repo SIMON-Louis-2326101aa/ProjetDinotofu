@@ -63,6 +63,7 @@ private:
 
     void startEngineThread();
     void applyHudSnapshot(const UiHudSnapshot& hud);
+    void refreshContextualBannerForScreen(const std::string& screenId);
     void applyCombatVisualTheme(bool combat);
     void appendLogHtmlLine(const QString& htmlLine);
     void clearLogArea();
@@ -135,7 +136,10 @@ private:
     QFrame* mainCard = nullptr;
     QLabel* screenTitleLabel = nullptr;
     QLabel* screenSubtitleLabel = nullptr;
+    UiHudSnapshot lastHudSnapshot;
     CombatTacticalPanel* combatTacticalPanel = nullptr;
+    QFrame* contextBannerFrame = nullptr;
+    QLabel* contextBannerLabel = nullptr;
     QTextBrowser* logView = nullptr;
     QFrame* detailPanel = nullptr;
     QLabel* detailTitleLabel = nullptr;

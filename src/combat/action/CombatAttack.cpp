@@ -8,6 +8,7 @@
 #include "combat/DamageReport.hpp"
 #include "combat/system/DamageSystem.hpp"
 #include "combat/system/ElementalAffinitySystem.hpp"
+#include "world/LunarCycleSystem.hpp"
 #include "combat/system/CombatClassSystem.hpp"
 #include "combat/system/DefensePostureSystem.hpp"
 #include "combat/action/SpecialCombatEffects.hpp"
@@ -1754,6 +1755,32 @@ void CombatAttack::executeBoostedAttack(
         if (rawDamage != beforeMonsterSpecialityDamage && attackingMonster->isElite())
         {
             preparationBuffer << "Son statut d'élite rend cette spécialité encore plus inquiétante." << std::endl;
+        }
+
+        if (attackingMonster->hasEliteLeaderAura())
+        {
+            rawDamage = std::max(1, (rawDamage * 112 + 50) / 100);
+            preparationBuffer << "Aura de meneur : galvanisé par " << attackingMonster->getEliteLeaderAuraSource()
+                              << ", " << attackingMonster->getName() << " frappe plus fort (+12% dégâts)." << std::endl;
+        }
+
+        if (const Player* defPlayer = dynamic_cast<const Player*>(&defender))
+        {
+            const LunarMoonType activeMoon = LunarCycleSystem::activeMoonFor(*defPlayer);
+            if (activeMoon == LunarMoonType::PureWhite
+                && (attackingMonster->getRace() == Race::MortVivant || attackingMonster->getRace() == Race::Demon))
+            {
+                rawDamage = std::max(1, rawDamage * 85 / 100);
+                preparationBuffer << "Lune d'Éclat (Blanche pure) : la lumière affaiblit l'assaut (-15% dégâts)." << std::endl;
+            }
+            else if (activeMoon == LunarMoonType::ArcaneBlue
+                && (attackingMonster->getRace() == Race::Elementaire
+                    || attackingMonster->getRace() == Race::AnomalieArcanique
+                    || attackingMonster->getRace() == Race::Esprit))
+            {
+                rawDamage = std::max(1, (rawDamage * 120 + 50) / 100);
+                preparationBuffer << "Lune d'Arcane (Bleue) : la magie amplifie l'attaque (+20% dégâts)." << std::endl;
+            }
         }
     }
 
