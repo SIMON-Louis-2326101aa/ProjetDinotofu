@@ -4,6 +4,7 @@
 // FR: Les sélecteurs/estimations d'échange vivent dans GameExchangeUiSupport.cpp ; réglages, guide Dinotofu et Gardien vivent dans GameSettingsAndGuideMenu.cpp.
 
 #include "core/Game.hpp"
+#include "reward/GiftCodeSystem.hpp"
 #include "core/GameExchangeUiSupport.hpp"
 #include "diagnostic/RuntimeLog.hpp"
 #include "core/Console.hpp"
@@ -686,6 +687,19 @@ bool Game::runFromGuiSession(
                 // Synchronise le mana initial avec les attributs D&D fraîchement répartis (évite 21/22 au spawn).
                 mainPlayer.restoreManaToFull();
                 saveCurrentProgress("Attributs D&D initiaux");
+            }
+
+            if (!ephemeralSandboxSession)
+            {
+                const std::vector<std::string> autoGifts = GiftCodeSystem::applyTargetedAutoGifts(
+                    mainPlayer,
+                    accountName,
+                    true
+                );
+                if (!autoGifts.empty())
+                {
+                    saveCurrentProgress("Cadeau officiel MJ reçu");
+                }
             }
         }
 

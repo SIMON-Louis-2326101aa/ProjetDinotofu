@@ -97,5 +97,9 @@ __pycache__/
 # Dossier Perso (debug perso, images, fichiers temporaires)
 tmp/
 
+# Fichiers MJ / tests locaux (jamais commitables)
+assets/config/mj_gifts.local.txt
+assets/config/TournamentDate.local.txt
+
 # Local handoff / backup artifacts
 dinotofu_backup_essentiel_*.7z

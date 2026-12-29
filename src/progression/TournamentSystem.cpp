@@ -9,7 +9,9 @@
 #include "core/VersionInfo.hpp"
 #include "entity/Player.hpp"
 #include "progression/DeathRuleRules.hpp"
+#include "reward/GiftCodeSystem.hpp"
 #include "save/SaveManager.hpp"
+#include "security/Ed25519Verifier.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -94,17 +96,43 @@ namespace
         }
     }
 
-    std::string computeFnv1aSignature(const std::string& payload)
+    std::string computeScoreSheetIntegrityTag(const std::string& payload)
     {
-        std::uint64_t hash = 14695981039346656037ULL;
-        for (unsigned char c : payload)
+        const std::string key = "DINOTOFU_TRN_SHEET_V2|" + GiftCodeSystem::fireFlightPublicKeyHex();
+        return SecurityCrypto::hmacSha256Hex(key, payload).substr(0, 32);
+    }
+
+    bool verifyTournamentLineSignature(
+        const TournamentPeriod& period,
+        const std::string& sigField,
+        const std::string& publicKeyHexOverride
+    )
+    {
+        if (sigField.rfind("SIG:", 0) != 0)
         {
-            hash ^= static_cast<std::uint64_t>(c);
-            hash *= 1099511628211ULL;
+            return false;
         }
-        std::ostringstream oss;
-        oss << std::uppercase << std::hex << std::setfill('0') << std::setw(16) << hash;
-        return oss.str();
+        std::vector<std::uint8_t> sigBytes;
+        if (!SecurityCrypto::base64UrlDecode(trimCopy(sigField.substr(4)), sigBytes) || sigBytes.size() != 64)
+        {
+            return false;
+        }
+        const std::string canonical = "DTF_TRN_V1|" + period.id + "|" + period.name + "|"
+            + period.startDate + "|" + period.endDate;
+
+        if (!publicKeyHexOverride.empty())
+        {
+            return SecurityCrypto::verifyEd25519HexKey(publicKeyHexOverride, canonical, sigBytes);
+        }
+
+        for (const TrustedGiftPublicKey& key : GiftCodeSystem::fireFlightTrustedPublicKeys())
+        {
+            if (SecurityCrypto::verifyEd25519HexKey(key.publicKeyHex, canonical, sigBytes))
+            {
+                return true;
+            }
+        }
+        return false;
     }
 }
 
@@ -156,7 +184,10 @@ bool TournamentSystem::isValidIsoDate(const std::string& isoDate)
     }
 }
 
-std::vector<TournamentPeriod> TournamentSystem::loadConfiguredTournaments(const std::string& configPath)
+std::vector<TournamentPeriod> TournamentSystem::loadConfiguredTournaments(
+    const std::string& configPath,
+    const std::string& publicKeyHexOverride
+)
 {
     std::vector<TournamentPeriod> periods;
     const std::string resolvedPath = configPath.empty() ? defaultConfigPath() : configPath;
@@ -167,7 +198,6 @@ std::vector<TournamentPeriod> TournamentSystem::loadConfiguredTournaments(const 
     }
 
     std::string line;
-    int autoIndex = 0;
     while (std::getline(in, line))
     {
         const std::string cleaned = trimCopy(line);
@@ -180,54 +210,33 @@ std::vector<TournamentPeriod> TournamentSystem::loadConfiguredTournaments(const 
             continue;
         }
 
+        // Security: official tournament periods MUST carry a valid FireFlight Ed25519 signature (5th field SIG:<b64url>).
+        // Unsigned or manually edited lines are strictly ignored.
         const std::vector<std::string> parts = splitPipes(cleaned);
-        TournamentPeriod period;
-        if (parts.size() >= 4)
-        {
-            period.id = parts[0];
-            period.name = parts[1];
-            period.startDate = parts[2];
-            period.endDate = parts[3];
-        }
-        else if (parts.size() == 3)
-        {
-            // Tolère aussi : NOM | YYYY-MM-DD | YYYY-MM-DD
-            ++autoIndex;
-            period.id = "tournament_" + parts[1] + "_" + std::to_string(autoIndex);
-            period.name = parts[0];
-            period.startDate = parts[1];
-            period.endDate = parts[2];
-        }
-        else if (parts.size() == 2)
-        {
-            // Tolère aussi : YYYY-MM-DD | YYYY-MM-DD
-            ++autoIndex;
-            period.id = "tournament_" + parts[0] + "_" + parts[1];
-            period.name = "Tournoi " + parts[0];
-            period.startDate = parts[0];
-            period.endDate = parts[1];
-        }
-        else
+        if (parts.size() < 5)
         {
             continue;
         }
 
-        if (!isValidIsoDate(period.startDate) || !isValidIsoDate(period.endDate))
+        TournamentPeriod period;
+        period.id = parts[0];
+        period.name = parts[1];
+        period.startDate = parts[2];
+        period.endDate = parts[3];
+        const std::string sigField = parts[4];
+
+        if (period.id.empty() || period.name.empty()
+            || !isValidIsoDate(period.startDate) || !isValidIsoDate(period.endDate)
+            || period.startDate > period.endDate)
         {
             continue;
         }
-        if (period.startDate > period.endDate)
+
+        if (!verifyTournamentLineSignature(period, sigField, publicKeyHexOverride))
         {
-            std::swap(period.startDate, period.endDate);
+            continue;
         }
-        if (period.name.empty())
-        {
-            period.name = period.id.empty() ? ("Tournoi " + period.startDate) : period.id;
-        }
-        if (period.id.empty())
-        {
-            period.id = "tournament_" + period.startDate + "_" + period.endDate;
-        }
+
         periods.push_back(std::move(period));
     }
 
@@ -236,16 +245,18 @@ std::vector<TournamentPeriod> TournamentSystem::loadConfiguredTournaments(const 
 
 bool TournamentSystem::findActiveTournament(
     TournamentPeriod& outPeriod,
-    const std::string& configPath
+    const std::string& configPath,
+    const std::string& publicKeyHexOverride
 )
 {
-    return findActiveTournamentForDate(currentLocalDateIso(), outPeriod, configPath);
+    return findActiveTournamentForDate(currentLocalDateIso(), outPeriod, configPath, publicKeyHexOverride);
 }
 
 bool TournamentSystem::findActiveTournamentForDate(
     const std::string& isoDate,
     TournamentPeriod& outPeriod,
-    const std::string& configPath
+    const std::string& configPath,
+    const std::string& publicKeyHexOverride
 )
 {
     outPeriod = TournamentPeriod();
@@ -254,7 +265,7 @@ bool TournamentSystem::findActiveTournamentForDate(
         return false;
     }
 
-    const std::vector<TournamentPeriod> configured = loadConfiguredTournaments(configPath);
+    const std::vector<TournamentPeriod> configured = loadConfiguredTournaments(configPath, publicKeyHexOverride);
     for (const TournamentPeriod& period : configured)
     {
         if (isoDate >= period.startDate && isoDate <= period.endDate)
@@ -306,7 +317,8 @@ bool TournamentSystem::findUpcomingOrActiveTournament(
     TournamentPeriod& outPeriod,
     int& outDaysUntilStart,
     int windowDays,
-    const std::string& configPath
+    const std::string& configPath,
+    const std::string& publicKeyHexOverride
 )
 {
     return findUpcomingOrActiveTournamentForDate(
@@ -314,7 +326,8 @@ bool TournamentSystem::findUpcomingOrActiveTournament(
         outPeriod,
         outDaysUntilStart,
         windowDays,
-        configPath
+        configPath,
+        publicKeyHexOverride
     );
 }
 
@@ -323,7 +336,8 @@ bool TournamentSystem::findUpcomingOrActiveTournamentForDate(
     TournamentPeriod& outPeriod,
     int& outDaysUntilStart,
     int windowDays,
-    const std::string& configPath
+    const std::string& configPath,
+    const std::string& publicKeyHexOverride
 )
 {
     outPeriod = TournamentPeriod();
@@ -334,7 +348,7 @@ bool TournamentSystem::findUpcomingOrActiveTournamentForDate(
     }
 
     // 1. Priorité absolue à un tournoi actuellement en cours.
-    if (findActiveTournamentForDate(isoDate, outPeriod, configPath))
+    if (findActiveTournamentForDate(isoDate, outPeriod, configPath, publicKeyHexOverride))
     {
         outDaysUntilStart = 0;
         return true;
@@ -342,7 +356,7 @@ bool TournamentSystem::findUpcomingOrActiveTournamentForDate(
 
     // 2. Sinon, cherche le prochain tournoi prévu dans la fenêtre de 1..windowDays jours (ex. 1 à 2 semaines).
     const int clampedWindow = std::max(1, windowDays);
-    const std::vector<TournamentPeriod> configured = loadConfiguredTournaments(configPath);
+    const std::vector<TournamentPeriod> configured = loadConfiguredTournaments(configPath, publicKeyHexOverride);
     bool found = false;
     int bestDays = clampedWindow + 1;
     for (const TournamentPeriod& period : configured)
@@ -444,7 +458,7 @@ bool TournamentSystem::exportTournamentScoreSheet(
     }
 
     const std::string payload = body.str();
-    const std::string signature = computeFnv1aSignature(payload);
+    const std::string signature = computeScoreSheetIntegrityTag(payload);
 
     std::ofstream out(targetPath, std::ios::trunc);
     out.imbue(std::locale::classic());

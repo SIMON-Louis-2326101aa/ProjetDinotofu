@@ -789,6 +789,64 @@ namespace SaveJsonCodec
         return extractNamedStringObjectsFromArray(content, "guildExamPassedCharacters");
     }
 
+    std::vector<std::string> extractAccountGiftTokens(const std::string& content)
+    {
+        return extractNamedStringObjectsFromArray(content, "accountGiftTokens");
+    }
+
+    std::string withJsonAccountGiftTokensArrayField(
+        const std::string& content,
+        const std::vector<std::string>& values)
+    {
+        std::ostringstream replacement;
+        replacement << "\"accountGiftTokens\": [";
+        if (!values.empty()) replacement << "\n";
+        for (std::size_t i = 0; i < values.size(); ++i)
+        {
+            replacement << "    {\"name\": \"" << escapeJson(values[i]) << "\"}";
+            if (i + 1 < values.size()) replacement << ",";
+            replacement << "\n";
+        }
+        replacement << "  ]";
+
+        const std::string pattern = "\"accountGiftTokens\"";
+        const std::size_t keyPosition = content.find(pattern);
+        if (keyPosition != std::string::npos)
+        {
+            const std::size_t arrayStart = content.find('[', keyPosition);
+            if (arrayStart == std::string::npos) return content;
+
+            int depth = 0;
+            std::size_t arrayEnd = std::string::npos;
+            for (std::size_t i = arrayStart; i < content.size(); ++i)
+            {
+                if (content[i] == '[') ++depth;
+                else if (content[i] == ']')
+                {
+                    --depth;
+                    if (depth == 0)
+                    {
+                        arrayEnd = i;
+                        break;
+                    }
+                }
+            }
+            if (arrayEnd == std::string::npos) return content;
+
+            std::string updated = content;
+            updated.replace(keyPosition, (arrayEnd - keyPosition) + 1, replacement.str());
+            return updated;
+        }
+
+        const std::string insertionMarker = "  \"saveFolders\":";
+        const std::size_t insertionPosition = content.find(insertionMarker);
+        if (insertionPosition == std::string::npos) return content;
+
+        std::string updated = content;
+        updated.insert(insertionPosition, "  " + replacement.str() + ",\n");
+        return updated;
+    }
+
     std::string withJsonAccountGuildExamPassedArrayField(
         const std::string& content,
         const std::vector<std::string>& values)

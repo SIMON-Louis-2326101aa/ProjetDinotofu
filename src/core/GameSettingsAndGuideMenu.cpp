@@ -2,6 +2,7 @@
 // FR: Guide compagnon Dinotofu, écran d'informations d'activité, réglages rapides d'interface/session/sauvegarde et menu du Gardien.
 
 #include "core/Game.hpp"
+#include "reward/GiftCodeSystem.hpp"
 #include "progression/TournamentSystem.hpp"
 #include "core/GameExchangeUiSupport.hpp"
 
@@ -531,10 +532,11 @@ void Game::openQuickSessionOptionsMenu()
         screen.addOption(2, "Parler au gardien / saisie libre", "Écrire une phrase, un choix ou une commande.", true, "utility.session.guardian", makeUtilityItemData(mainPlayer, "guardian", "Gardien du monde", "Saisie libre hors combat."));
         screen.addOption(3, "Compagnon Dinotofu", "Conseils courts selon la situation actuelle.", true, "utility.session.companion", makeUtilityItemData(mainPlayer, "inspect", "Compagnon Dinotofu", "Assistant du logo, utile pour savoir quoi faire ensuite.", "Guide"));
         screen.addOption(4, "Journal technique / diagnostic", "Voir l'emplacement du journal local (utile uniquement en cas de souci technique).", true, "utility.session.beta_log", makeUtilityItemData(mainPlayer, "inspect", "Journal technique", "Chemin du fichier de logs local.", "Logs"));
+        screen.addOption(5, "Codes cadeaux & récompenses MJ", "Activer un code signé FireFlight (personnage ou compte entier) ou consulter ses récompenses.", true, "utility.session.gifts", makeUtilityItemData(mainPlayer, "reward", "Codes cadeaux MJ", "Codes signés Ed25519 et récompenses de compte opt-in.", "Cadeaux"));
 
         if (mainPlayer.isAlteredByCheats())
         {
-            screen.addOption(5, "Données altérées", "Voir les altérations connues de ce personnage.", true, "utility.session.altered_data", makeUtilityItemData(mainPlayer, "inspect", "Données altérées", "Informations déjà révélées pour ce personnage.", "Altéré"));
+            screen.addOption(6, "Données altérées", "Voir les altérations connues de ce personnage.", true, "utility.session.altered_data", makeUtilityItemData(mainPlayer, "inspect", "Données altérées", "Informations déjà révélées pour ce personnage.", "Altéré"));
         }
 
         const int choice = TerminalInterface::askMenuChoiceFromOptions(screen, "Choisis une option de partie.");
@@ -592,7 +594,13 @@ void Game::openQuickSessionOptionsMenu()
             }
             continue;
         }
-        if (choice == 5 && mainPlayer.isAlteredByCheats())
+        if (choice == 5)
+        {
+            GiftCodeSystem::openGiftMenu(mainPlayer, accountName);
+            saveCurrentProgress("Codes cadeaux & récompenses MJ");
+            continue;
+        }
+        if (choice == 6 && mainPlayer.isAlteredByCheats())
         {
             CheatManager::openAlteredDataMenu(mainPlayer, selectedDifficulty, selectedDeathRule);
             saveCurrentProgress("Données altérées");

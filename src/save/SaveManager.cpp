@@ -2,6 +2,7 @@
 // FR: SaveManager.cpp gère la persistance JSON des comptes/personnages, les sauvegardes d'échange et les listes de sauvegardes.
 
 #include "save/SaveManager.hpp"
+#include "save/SaveIntegritySystem.hpp"
 #include "save/SaveJsonCodec.hpp"
 #include "save/SaveSchemaVersion.hpp"
 #include "core/VersionInfo.hpp"
@@ -232,6 +233,7 @@ bool SaveManager::saveAccountSnapshot(
     const std::vector<AccountUnlockedTitleInfo> preservedUnlockedTitles = extractAccountTitleObjects(previousAccountContent);
     const std::vector<AccountTournamentTitleInfo> preservedTournamentTitles = extractAccountTournamentTitleObjects(previousAccountContent);
     const std::vector<std::string> preservedGuildExamChars = extractAccountGuildExamPassedCharacters(previousAccountContent);
+    const std::vector<std::string> preservedAccountGiftTokens = extractAccountGiftTokens(previousAccountContent);
     createBackupIfSaveExists(savePath);
 
     std::ofstream file(savePath);
@@ -305,6 +307,14 @@ bool SaveManager::saveAccountSnapshot(
     {
         file << "    {\"name\": \"" << escapeJson(preservedGuildExamChars[i]) << "\"}";
         if (i + 1 < preservedGuildExamChars.size()) file << ",";
+        file << "\n";
+    }
+    file << "  ],\n";
+    file << "  \"accountGiftTokens\": [\n";
+    for (std::size_t i = 0; i < preservedAccountGiftTokens.size(); ++i)
+    {
+        file << "    {\"name\": \"" << escapeJson(preservedAccountGiftTokens[i]) << "\"}";
+        if (i + 1 < preservedAccountGiftTokens.size()) file << ",";
         file << "\n";
     }
     file << "  ],\n";
@@ -629,6 +639,46 @@ int SaveManager::countAccountGuildExamPasses(
     return static_cast<int>(uniqueCharKeys.size());
 }
 
+std::vector<std::string> SaveManager::getAccountGiftTokens(const std::string& accountName)
+{
+    if (accountName.empty())
+    {
+        return {};
+    }
+    return extractAccountGiftTokens(readFileContent(getAccountSavePath(accountName)));
+}
+
+bool SaveManager::addAccountGiftToken(
+    const std::string& accountName,
+    const std::string& signedToken
+)
+{
+    if (accountName.empty() || signedToken.empty() || !ensureSaveDirectories())
+    {
+        return false;
+    }
+
+    const std::string accountPath = getAccountSavePath(accountName);
+    if (!std::filesystem::exists(accountPath) && !saveAccountSnapshot(accountName))
+    {
+        return false;
+    }
+
+    std::string content = readFileContent(accountPath);
+    std::vector<std::string> tokens = extractAccountGiftTokens(content);
+    for (const std::string& existing : tokens)
+    {
+        if (existing == signedToken)
+        {
+            return true;
+        }
+    }
+
+    tokens.push_back(signedToken);
+    content = withJsonAccountGiftTokensArrayField(content, tokens);
+    return writeFileContent(accountPath, content);
+}
+
 bool SaveManager::savePlayerSnapshot(
     const Player& player,
     const std::string& accountName,
@@ -689,6 +739,8 @@ bool SaveManager::savePlayerSnapshot(
     }
     file << "  \"difficulty\": \"" << escapeJson(difficultyToText(difficulty)) << "\",\n";
     file << "  \"deathRule\": \"" << escapeJson(DeathRuleRules::toSaveText(deathRule)) << "\",\n";
+    file << "  \"integritySealVersion\": " << SaveIntegritySystem::CurrentSealVersion << ",\n";
+    file << "  \"integritySeal\": \"" << escapeJson(SaveIntegritySystem::computeCanonicalSeal(player, accountName, difficulty, deathRule)) << "\",\n";
     file << "  \"character\": {\n";
     file << "    \"createdAt\": \"" << escapeJson(player.getCreatedAtText()) << "\",\n";
     file << "    \"lastSavedAt\": \"" << escapeJson(VersionInfo::currentDateTimeText()) << "\",\n";
@@ -3985,6 +4037,40 @@ bool SaveManager::loadPlayerSnapshot(
         loadedGuildChallengeBoardOffers,
         extractIntValue(content, "guildChallengeCreatedAtDay", -1)
     );
+
+    const int savedSealVersion = extractIntValue(content, "integritySealVersion", 0);
+    const std::string savedSeal = extractStringValue(content, "integritySeal", "");
+    const SaveIntegrityStatus sealStatus = SaveIntegritySystem::verifyLoadedSave(
+        player,
+        saveAccountName,
+        difficulty,
+        deathRule,
+        gameVersion,
+        savedSeal,
+        savedSealVersion
+    );
+    if (sealStatus == SaveIntegrityStatus::Tampered)
+    {
+        if (!player.isAlteredByCheats())
+        {
+            player.markAsAlteredByCheats();
+        }
+        player.recordCanonicalEvent(
+            "save_integrity_tamper",
+            "json_tamper",
+            "Quelqu'un a gratté l'encre de ce registre hors du jeu.",
+            1
+        );
+        if (player.isTournamentCharacter())
+        {
+            player.recordCanonicalEvent(
+                "tournament_disqualified_tamper",
+                player.getTournamentId(),
+                "Disqualification tournoi : intégrité de sauvegarde rompue.",
+                1
+            );
+        }
+    }
 
     return true;
 }

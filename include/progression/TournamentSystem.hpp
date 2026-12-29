@@ -36,28 +36,35 @@ public:
         const std::string& referenceIsoDate = ""
     );
 
-    static std::vector<TournamentPeriod> loadConfiguredTournaments(const std::string& configPath = "");
+    static std::vector<TournamentPeriod> loadConfiguredTournaments(
+        const std::string& configPath = "",
+        const std::string& publicKeyHexOverride = ""
+    );
     static bool findActiveTournament(
         TournamentPeriod& outPeriod,
-        const std::string& configPath = ""
+        const std::string& configPath = "",
+        const std::string& publicKeyHexOverride = ""
     );
     static bool findActiveTournamentForDate(
         const std::string& isoDate,
         TournamentPeriod& outPeriod,
-        const std::string& configPath = ""
+        const std::string& configPath = "",
+        const std::string& publicKeyHexOverride = ""
     );
     static bool findUpcomingOrActiveTournament(
         TournamentPeriod& outPeriod,
         int& outDaysUntilStart,
         int windowDays = GUILD_ANNOUNCE_WINDOW_DAYS,
-        const std::string& configPath = ""
+        const std::string& configPath = "",
+        const std::string& publicKeyHexOverride = ""
     );
     static bool findUpcomingOrActiveTournamentForDate(
         const std::string& isoDate,
         TournamentPeriod& outPeriod,
         int& outDaysUntilStart,
         int windowDays = GUILD_ANNOUNCE_WINDOW_DAYS,
-        const std::string& configPath = ""
+        const std::string& configPath = "",
+        const std::string& publicKeyHexOverride = ""
     );
 
     static bool exportTournamentScoreSheet(

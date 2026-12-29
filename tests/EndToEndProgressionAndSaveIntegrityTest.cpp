@@ -29,8 +29,11 @@
 #include "progression/TournamentSystem.hpp"
 #include "quest/LocalizedQuestChainSystem.hpp"
 #include "quest/ProceduralChallengeAndQuestSystem.hpp"
+#include "reward/GiftCodeSystem.hpp"
+#include "save/SaveIntegritySystem.hpp"
 #include "save/SaveJsonCodec.hpp"
 #include "save/SaveManager.hpp"
+#include "security/Ed25519Verifier.hpp"
 #include "world/ArtisanTradeSystem.hpp"
 #include "world/City.hpp"
 #include "world/CityTravelRules.hpp"
@@ -530,25 +533,40 @@ int main()
     }
 
     // -------------------------------------------------------------------------
-    // 7. TournamentSystem (TournamentDate.txt), separate account trophies & Guild exam bypass
+    // 7. TournamentSystem (Ed25519-signed TournamentDate.txt), separate account trophies & Guild exam bypass
     // -------------------------------------------------------------------------
     {
+        const std::string testTourneyPubKeyHex =
+            "a09aa5f47a6759802ff955f8dc2d2a14a5c99d23be97f864127ff9383455a4f0";
         const std::filesystem::path tourneyConfigPath = tempRoot / "TournamentDate.txt";
         {
             std::ofstream cfg(tourneyConfigPath);
-            cfg << "# Test tournament schedule\n";
-            cfg << "winter_2026 | Tournoi d'Hiver 2026 | 2026-12-20 | 2027-01-05\n";
+            cfg << "# Test tournament schedule (Ed25519 signed with disposable test key)\n";
+            // Validly signed entry (test key)
+            cfg << "winter_2026 | Tournoi d'Hiver 2026 | 2026-12-20 | 2027-01-05 | SIG:er-08IymATPwQwrwpTrrbhrlplXdQpmZdaEOvvwh0SyMFchAGSBMSSjQY0-QvUdq3yJ6x6ji-Jn0_7jbxdoKDA\n";
+            // Unsigned player-forged line -> MUST be rejected!
+            cfg << "fake_unsigned | Faux Tournoi Joueur | 2026-01-01 | 2026-12-31\n";
+            // Tampered date on signed line -> MUST be rejected!
+            cfg << "winter_2026 | Tournoi d'Hiver 2026 | 2026-12-20 | 2027-01-09 | SIG:er-08IymATPwQwrwpTrrbhrlplXdQpmZdaEOvvwh0SyMFchAGSBMSSjQY0-QvUdq3yJ6x6ji-Jn0_7jbxdoKDA\n";
             cfg << "invalid_line | Bad | 2026-99-99 | 2026-12-01\n";
         }
 
         TournamentPeriod active;
-        assert(TournamentSystem::findActiveTournamentForDate("2026-12-20", active, tourneyConfigPath.string()));
+        // Real production FireFlight key MUST reject disposable test-signed tournaments!
+        assert(!TournamentSystem::findActiveTournamentForDate("2026-12-27", active, tourneyConfigPath.string()));
+        // Unsigned forged tournament MUST be rejected even with test key!
+        assert(!TournamentSystem::findActiveTournamentForDate("2026-06-15", active, tourneyConfigPath.string(), testTourneyPubKeyHex));
+        // Tampered end date (2027-01-09) MUST be rejected!
+        assert(!TournamentSystem::findActiveTournamentForDate("2027-01-08", active, tourneyConfigPath.string(), testTourneyPubKeyHex));
+
+        // Legitimate test-signed period works strictly on its signed window
+        assert(TournamentSystem::findActiveTournamentForDate("2026-12-20", active, tourneyConfigPath.string(), testTourneyPubKeyHex));
         assert(active.id == "winter_2026");
         assert(active.name == "Tournoi d'Hiver 2026");
-        assert(TournamentSystem::findActiveTournamentForDate("2026-12-27", active, tourneyConfigPath.string()));
-        assert(TournamentSystem::findActiveTournamentForDate("2027-01-05", active, tourneyConfigPath.string()));
-        assert(!TournamentSystem::findActiveTournamentForDate("2026-12-19", active, tourneyConfigPath.string()));
-        assert(!TournamentSystem::findActiveTournamentForDate("2027-01-06", active, tourneyConfigPath.string()));
+        assert(TournamentSystem::findActiveTournamentForDate("2026-12-27", active, tourneyConfigPath.string(), testTourneyPubKeyHex));
+        assert(TournamentSystem::findActiveTournamentForDate("2027-01-05", active, tourneyConfigPath.string(), testTourneyPubKeyHex));
+        assert(!TournamentSystem::findActiveTournamentForDate("2026-12-19", active, tourneyConfigPath.string(), testTourneyPubKeyHex));
+        assert(!TournamentSystem::findActiveTournamentForDate("2027-01-06", active, tourneyConfigPath.string(), testTourneyPubKeyHex));
 
         // Guild 1-2 week (<= 14 days) tournament announcement window + date math + end-date detection
         assert(TournamentSystem::daysBetweenIsoDates("2026-12-06", "2026-12-20") == 14);
@@ -557,12 +575,12 @@ int main()
         assert(TournamentSystem::isTournamentEnded("2027-01-05", "2027-01-06"));
         TournamentPeriod upcoming;
         int daysUntil = -1;
-        assert(!TournamentSystem::findUpcomingOrActiveTournamentForDate("2026-12-05", upcoming, daysUntil, 14, tourneyConfigPath.string()));
-        assert(TournamentSystem::findUpcomingOrActiveTournamentForDate("2026-12-06", upcoming, daysUntil, 14, tourneyConfigPath.string()));
+        assert(!TournamentSystem::findUpcomingOrActiveTournamentForDate("2026-12-05", upcoming, daysUntil, 14, tourneyConfigPath.string(), testTourneyPubKeyHex));
+        assert(TournamentSystem::findUpcomingOrActiveTournamentForDate("2026-12-06", upcoming, daysUntil, 14, tourneyConfigPath.string(), testTourneyPubKeyHex));
         assert(daysUntil == 14 && upcoming.id == "winter_2026");
-        assert(TournamentSystem::findUpcomingOrActiveTournamentForDate("2026-12-13", upcoming, daysUntil, 14, tourneyConfigPath.string()));
+        assert(TournamentSystem::findUpcomingOrActiveTournamentForDate("2026-12-13", upcoming, daysUntil, 14, tourneyConfigPath.string(), testTourneyPubKeyHex));
         assert(daysUntil == 7 && upcoming.id == "winter_2026");
-        assert(TournamentSystem::findUpcomingOrActiveTournamentForDate("2026-12-27", upcoming, daysUntil, 14, tourneyConfigPath.string()));
+        assert(TournamentSystem::findUpcomingOrActiveTournamentForDate("2026-12-27", upcoming, daysUntil, 14, tourneyConfigPath.string(), testTourneyPubKeyHex));
         assert(daysUntil == 0 && upcoming.id == "winter_2026");
 
         // Mana level-up scaling: strictly proportional (100% stays 100%, 50% stays ~50%, never free full heal!)
@@ -585,7 +603,7 @@ int main()
         assert(halfManaHero.getMana() < halfManaHero.getMaxMana());
         assert(halfManaHero.getMana() >= halfBefore);
 
-        const std::string tourneyAccount = "TestTournamentAndBypass_Antigravity";
+        const std::string tourneyAccount = "TestTournamentAndBypass_Acct";
         SaveManager::deleteAccountAndLinkedCharacters(tourneyAccount);
 
         // Normal hero #1 (earns base account title + Adventurer)
@@ -749,7 +767,7 @@ int main()
         assert(respecHero.getMana() == respecHero.getMaxMana());
 
         // 5) Boss power analysis escalates level-1 player vs recommended-level-15 boss to ProbableExtermination
-        Player lvl1Hero("KaelenCheck", ClassCatalog::createClassByName("Chevalier"));
+        Player lvl1Hero("Lvl1Hero", ClassCatalog::createClassByName("Chevalier"));
         Boss fitoria = BossCatalog::createBoss(1);
         const BossPveSupport::BossPowerAnalysis fitoriaAnalysis =
             BossPveSupport::analyzeBossPower(lvl1Hero, fitoria, DifficultyMode::Hard);
@@ -822,6 +840,177 @@ int main()
         }
 
         UiLocalizationSystem::setLanguage(savedLang, savedUserChosen, false);
+    }
+
+    // -------------------------------------------------------------------------
+    // 11. Ed25519 Signed Gift Codes, Account Opt-In, Auto Bonnet d'ane & Save Integrity Seal
+    // -------------------------------------------------------------------------
+    {
+        // A) Disposable test-only Ed25519 keypair (NEVER valid in production!)
+        const std::string testOnlyPubKeyHex =
+            "79b5562e8fe654f94078b112e8a98ba7901f853ae695bed7e0e3910bad049664";
+        const std::string testOnlyPubKey2Hex =
+            "a09aa5f47a6759802ff955f8dc2d2a14a5c99d23be97f864127ff9383455a4f0";
+        const std::string validAutoBonnetCode =
+            "DINO-dj0xO2tpZD1rMjtpZD10ZXN0X2Jvbm5ldF91bml0O3Njb3BlPWF1dG87dGFyZ2V0PVRlc3RHaWZ0QWNjb3VudC9UZXN0R2lmdEhlcm87cmV3YXJkPWl0ZW06Ym9ubmV0X2RhbmU7dGl0bGU9Qm9ubmV0IHRlc3Q7bm90ZT1UZXN0IHVuaXRhaXJlIHVuaXF1ZW1lbnQ.B9oZPiMUR9wciTEcBzpyuJBaBZo4lrme4P28C1LjliEgBWpxHccG9K0xcVTnb00x1UHOIPrtXeXXNRQnxG47AQ";
+        const std::string validAccountGiftCode =
+            "DINO-dj0xO2lkPXRlc3RfYWNjb3VudF91bml0O3Njb3BlPWFjY291bnQ7dGFyZ2V0PSovKjtyZXdhcmQ9Y29wcGVyOjEwMDt0aXRsZT1Cb3Vyc2UgdGVzdDtub3RlPVRlc3Qgb3B0LWluIHVuaXF1ZW1lbnQ.BMagImlTiBInXikk8Qe2d6OsSK3m0S2ZjocPeiGWYU7Oma92Xcr1AVA7EB6ISvCPlHZDauSNhPEkDnWREMBeBQ";
+
+        // Test codes MUST be rejected by FireFlight's real production public key!
+        assert(!GiftCodeSystem::verifySignedCode(validAccountGiftCode).valid);
+        assert(!GiftCodeSystem::verifySignedCode(validAutoBonnetCode).valid);
+
+        const VerifiedGiftPayload bonnetParsed = GiftCodeSystem::verifySignedCode(validAutoBonnetCode, testOnlyPubKey2Hex);
+        assert(bonnetParsed.valid);
+        assert(bonnetParsed.id == "test_bonnet_unit");
+        assert(bonnetParsed.scope == GiftScope::AutoTargeted);
+        assert(bonnetParsed.targetAccount == "TestGiftAccount");
+        assert(bonnetParsed.targetCharacter == "TestGiftHero");
+        assert(bonnetParsed.rewardSpec == "item:bonnet_dane");
+
+        // Tampering 1 character in signature or payload must fail verification
+        std::string tamperedSig = validAccountGiftCode;
+        tamperedSig.back() = (tamperedSig.back() == 'A') ? 'B' : 'A';
+        assert(!GiftCodeSystem::verifySignedCode(tamperedSig, testOnlyPubKeyHex).valid);
+        std::string tamperedPayload = validAccountGiftCode;
+        tamperedPayload[10] = (tamperedPayload[10] == 'X') ? 'Y' : 'X';
+        assert(!GiftCodeSystem::verifySignedCode(tamperedPayload, testOnlyPubKeyHex).valid);
+
+        // B) Targeted auto-delivery of Bonnet d'ane: ONLY TestGiftAccount/TestGiftHero gets it, once, non-sellable
+        const std::filesystem::path synthGiftsFile = tempRoot / "mj_gifts_test.txt";
+        {
+            std::ofstream out(synthGiftsFile);
+            out << "# Test signed gift\n" << validAutoBonnetCode << "\n";
+        }
+        Player targetHero("TestGiftHero", ClassCatalog::createClassByName("Chevalier draconique"));
+        Player otherHero("AutreHeros", ClassCatalog::createClassByName("Chevalier"));
+        assert(GiftCodeSystem::applyTargetedAutoGifts(otherHero, "TestGiftAccount", false, synthGiftsFile.string(), testOnlyPubKey2Hex).empty());
+        assert(GiftCodeSystem::applyTargetedAutoGifts(targetHero, "AutreCompte", false, synthGiftsFile.string(), testOnlyPubKey2Hex).empty());
+        const auto delivered1 = GiftCodeSystem::applyTargetedAutoGifts(targetHero, "TestGiftAccount", false, synthGiftsFile.string(), testOnlyPubKey2Hex);
+        assert(delivered1.size() == 1);
+        assert(targetHero.getInventory().countMaterialById("mj_unique_bonnet_dane") == 1);
+        // Must not duplicate on reload
+        assert(GiftCodeSystem::applyTargetedAutoGifts(targetHero, "TestGiftAccount", false, synthGiftsFile.string(), testOnlyPubKey2Hex).empty());
+        // Must be non-sellable in shops
+        int bonnetIdx = -1;
+        for (int i = 0; i < static_cast<int>(targetHero.getInventory().getMaterials().size()); ++i)
+        {
+            if (targetHero.getInventory().getMaterial(i).getId() == "mj_unique_bonnet_dane") bonnetIdx = i;
+        }
+        assert(bonnetIdx >= 0);
+        assert(!ShopTransactionSystem::canShopBuyInventoryEntry(targetHero, ShopType::Material, bonnetIdx));
+
+        // C) Account-wide opt-in gift: register without activating on Char A, activate voluntarily on Char B, block on Tournament
+        const std::string giftAcct = "ed25519_gift_test_acct";
+        assert(SaveManager::saveAccountSnapshot(giftAcct));
+        Player charA("OptOutHero", ClassCatalog::createClassByName("Chevalier"));
+        const long long charABefore = charA.getInventory().getTotalCopper();
+        const GiftRedeemResult regOnly = GiftCodeSystem::redeemCode(charA, giftAcct, validAccountGiftCode, false, testOnlyPubKeyHex);
+        assert(regOnly.succeeded && regOnly.registeredOnAccount);
+        assert(charA.getInventory().getTotalCopper() == charABefore); // Opt-out respected!
+
+        Player charB("OptInHero", ClassCatalog::createClassByName("Archer"));
+        const long long charBBefore = charB.getInventory().getTotalCopper();
+        const std::vector<std::string> storedTokens = SaveManager::getAccountGiftTokens(giftAcct);
+        assert(!storedTokens.empty());
+        const GiftRedeemResult actB = GiftCodeSystem::activateAccountGiftForPlayer(charB, giftAcct, storedTokens.front(), testOnlyPubKeyHex);
+        assert(actB.succeeded);
+        assert(charB.getInventory().getTotalCopper() == charBBefore + 100);
+        // Anti-double-claim on same character
+        assert(!GiftCodeSystem::activateAccountGiftForPlayer(charB, giftAcct, storedTokens.front(), testOnlyPubKeyHex).succeeded);
+
+        // Tournament character must be blocked from redeeming gift codes
+        Player tourHero("TournoiHero", ClassCatalog::createClassByName("Chevalier"));
+        tourHero.setTournamentMetadata(true, "t_2026", "Tournoi Test", "2026-12-01", "2026-12-31");
+        assert(!GiftCodeSystem::redeemCode(tourHero, giftAcct, validAccountGiftCode, true, testOnlyPubKeyHex).succeeded);
+        assert(!GiftCodeSystem::activateAccountGiftForPlayer(tourHero, giftAcct, storedTokens.front(), testOnlyPubKeyHex).succeeded);
+
+        // C2) Key rotation (k1 + k2 keyring), multi-target whitelist & online max_global cap guard
+        const std::string combinedTestKeyring = testOnlyPubKeyHex + "," + testOnlyPubKey2Hex;
+        const std::string validMultiTargetK2Code =
+            "DINO-dj0xO2tpZD1rMjtpZD10ZXN0X211bHRpX3RhcmdldDtzY29wZT1jaGFyO3RhcmdldD1UZWFtQS8qLFRlYW1CL0JvYjtyZXdhcmQ9Y29wcGVyOjUwO3RpdGxlPU11bHRp.zoPFO4BXNm5ZQhzGrEkh4LmsiaEZ8zSEovbnBH4lBMdj85Wicl9os4uiyILz_8XG5ez7s5YIQsMRwcJkDZp9Ag";
+        const std::string validGlobalCap1000Code =
+            "DINO-dj0xO2tpZD1rMjtpZD10ZXN0X2NhcF8xMDAwO3Njb3BlPWNoYXI7dGFyZ2V0PSovKjttYXhfZ2xvYmFsPTEwMDA7cmV3YXJkPWNvcHBlcjo1MDt0aXRsZT1DYXAxMDAw.MZtZNDEWLXVX2T4t3xsyH8ZdV5eP7WZNxSiXN6KkwY8w7fVbOUCZqJPHEt_wPrLMDGU6EANSdQAQ_GjCc6mqCA";
+
+        // Both old k1 and new k2 validate cleanly with combined keyring; real prod key rejects both!
+        assert(!GiftCodeSystem::verifySignedCode(validMultiTargetK2Code).valid);
+        assert(!GiftCodeSystem::verifySignedCode(validGlobalCap1000Code).valid);
+        assert(GiftCodeSystem::verifySignedCode(validAccountGiftCode, combinedTestKeyring).valid);
+        const VerifiedGiftPayload multiParsed = GiftCodeSystem::verifySignedCode(validMultiTargetK2Code, combinedTestKeyring);
+        assert(multiParsed.valid && multiParsed.keyId == "k2" && multiParsed.targets.size() == 2);
+
+        Player alice("Alice", ClassCatalog::createClassByName("Chevalier"));
+        Player bob("Bob", ClassCatalog::createClassByName("Archer"));
+        Player charlie("Charlie", ClassCatalog::createClassByName("Mage"));
+        assert(GiftCodeSystem::redeemCode(alice, "TeamA", validMultiTargetK2Code, true, combinedTestKeyring).succeeded);
+        assert(GiftCodeSystem::redeemCode(bob, "TeamB", validMultiTargetK2Code, true, combinedTestKeyring).succeeded);
+        assert(!GiftCodeSystem::redeemCode(charlie, "TeamB", validMultiTargetK2Code, true, combinedTestKeyring).succeeded);
+        assert(!GiftCodeSystem::redeemCode(charlie, "TeamC", validMultiTargetK2Code, true, combinedTestKeyring).succeeded);
+
+        // Online global cap (max_global=1000) is parsed and blocked cleanly offline until server exists
+        const VerifiedGiftPayload capParsed = GiftCodeSystem::verifySignedCode(validGlobalCap1000Code, combinedTestKeyring);
+        assert(capParsed.valid && capParsed.maxGlobalUses == 1000);
+        assert(!GiftCodeSystem::redeemCode(charlie, "TeamA", validGlobalCap1000Code, true, combinedTestKeyring).succeeded);
+
+        // D) Save Integrity Seal: ZERO false positives (roundtrip, CRLF, legacy, version migration) + REAL tamper detection
+        const std::string sealAcct = "integrity_seal_test_acct";
+        Player cleanHero("SealHero", ClassCatalog::createClassByName("Paladin"));
+        cleanHero.setOwnershipMetadata(sealAcct, sealAcct);
+        cleanHero.getInventory().earnCopper(250);
+        assert(SaveManager::savePlayerSnapshot(cleanHero, sealAcct, DifficultyMode::Normal, DeathRuleMode::NonDefinitive));
+
+        const auto summaries = SaveManager::listPlayableCharacters(sealAcct);
+        assert(!summaries.empty());
+        const CharacterSaveSummary heroSummary = summaries.front();
+
+        // 1) Normal round-trip -> ZERO false positive
+        Player loaded1;
+        DifficultyMode d1 = DifficultyMode::Normal;
+        DeathRuleMode r1 = DeathRuleMode::NonDefinitive;
+        assert(SaveManager::loadPlayerSnapshot(heroSummary, loaded1, d1, r1));
+        assert(!loaded1.isAlteredByCheats());
+        assert(loaded1.getCanonicalJournalRecordCount("save_integrity_tamper", "json_tamper") == 0);
+
+        // 2) Windows CRLF line endings -> ZERO false positive
+        {
+            std::ifstream in(heroSummary.path, std::ios::binary);
+            std::string raw((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+            std::string crlf;
+            for (char ch : raw)
+            {
+                if (ch == '\n') crlf += "\r\n";
+                else crlf.push_back(ch);
+            }
+            std::ofstream out(heroSummary.path, std::ios::binary);
+            out << crlf;
+        }
+        Player loadedCrlf;
+        assert(SaveManager::loadPlayerSnapshot(heroSummary, loadedCrlf, d1, r1));
+        assert(!loadedCrlf.isAlteredByCheats());
+
+        // 3) Version migration (different gameVersion) -> ZERO false positive
+        assert(SaveIntegritySystem::verifyLoadedSave(
+            loaded1, sealAcct, DifficultyMode::Normal, DeathRuleMode::NonDefinitive,
+            "3.60.00", "deadbeef", 1) == SaveIntegrityStatus::VersionMigrated);
+        // 4) Legacy unsealed save -> ZERO false positive
+        assert(SaveIntegritySystem::verifyLoadedSave(
+            loaded1, sealAcct, DifficultyMode::Normal, DeathRuleMode::NonDefinitive,
+            VersionInfo::currentVersion(), "", 0) == SaveIntegrityStatus::LegacyUnsealed);
+
+        // 5) Real manual JSON tamper (editing currencyElectrumCoins / totalCopperCurrency) -> DETECTED!
+        {
+            std::ifstream in(heroSummary.path, std::ios::binary);
+            std::string raw((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+            const std::size_t pos = raw.find("\"currencyElectrumCoins\": 2");
+            assert(pos != std::string::npos);
+            raw.replace(pos, std::string("\"currencyElectrumCoins\": 2").size(), "\"currencyElectrumCoins\": 999");
+            std::ofstream out(heroSummary.path, std::ios::binary);
+            out << raw;
+        }
+        Player loadedTampered;
+        assert(SaveManager::loadPlayerSnapshot(heroSummary, loadedTampered, d1, r1));
+        assert(loadedTampered.isAlteredByCheats());
+        assert(loadedTampered.getCanonicalJournalRecordCount("save_integrity_tamper", "json_tamper") >= 1);
     }
 
     std::filesystem::remove_all(tempRoot, ec);

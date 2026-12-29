@@ -128,6 +128,13 @@ public:
         const std::string& excludeCharacterName = ""
     );
 
+    // Account-wide signed Ed25519 gift tokens (opt-in per character, re-verified on every activation).
+    static std::vector<std::string> getAccountGiftTokens(const std::string& accountName);
+    static bool addAccountGiftToken(
+        const std::string& accountName,
+        const std::string& signedToken
+    );
+
     static bool savePlayerSnapshot(
         const Player& player,
         const std::string& accountName,

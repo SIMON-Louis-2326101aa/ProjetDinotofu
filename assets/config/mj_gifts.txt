@@ -1,0 +1,3 @@
+# Envois officiels signes Ed25519 (remise automatique ciblee)
+# Ce fichier est gere uniquement par les mises a jour officielles de Dinotofu.
+# Toute ligne non signee ou modifiee manuellement est automatiquement ignoree par le jeu.
