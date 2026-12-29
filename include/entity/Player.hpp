@@ -698,6 +698,7 @@ public:
     const std::vector<std::string>& getUnlockedActiveSkills() const;
     const std::vector<std::string>& getEnabledPassiveSkills() const;
     const std::vector<std::string>& getEquippedActiveSkills() const;
+    static std::string getSkillDisplayName(const std::string& skillId);
     bool isPassiveSkillUnlocked(const std::string& skillId) const;
     bool isActiveSkillUnlocked(const std::string& skillId) const;
     bool isPassiveSkillEnabled(const std::string& skillId) const;

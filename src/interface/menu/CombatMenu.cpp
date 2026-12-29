@@ -71,7 +71,7 @@ namespace
     }
 }
 
-MenuScreen CombatMenu::buildTurnScreen(const Entity& entity, bool teamOrdersAvailable)
+MenuScreen CombatMenu::buildTurnScreen(const Entity& entity, bool teamOrdersAvailable, bool canFlee)
 {
     const Player* player = dynamic_cast<const Player*>(&entity);
     const bool concise = (player != nullptr)
@@ -230,10 +230,12 @@ MenuScreen CombatMenu::buildTurnScreen(const Entity& entity, bool teamOrdersAvai
     screen.addOption(
         8,
         "Fuir",
-        hintFor("Impossible contre un boss, variable contre les autres ennemis."),
-        true,
-        "combat.flee",
-        buildCombatTurnActionData(entity, "flee", "Fuir", "Tente de quitter le combat quand le contexte le permet.", "Risque : tour consommé")
+        canFlee
+            ? hintFor("Impossible contre un boss, variable contre les autres ennemis.")
+            : "Verrouillé : impossible de fuir face à un Boss.",
+        canFlee,
+        canFlee ? "combat.flee" : "combat.flee.locked",
+        buildCombatTurnActionData(entity, "flee", "Fuir", canFlee ? "Tente de quitter le combat quand le contexte le permet." : "L'arène du boss bloque toute fuite.", canFlee ? "Risque : tour consommé" : "Verrouillé face au Boss")
     );
     screen.addOption(
         9,

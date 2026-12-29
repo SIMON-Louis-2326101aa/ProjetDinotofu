@@ -1197,26 +1197,73 @@ namespace
 
         const int cost = computePlayerInfirmaryHealCostCopper(player);
         const int healed = targetHp - player.getHp();
+        const long long totalCopper = player.getInventory().getTotalCopper();
+        const bool canPayFull = totalCopper >= static_cast<long long>(cost);
+        const bool canPayPartial = !canPayFull && totalCopper > 0 && cost > 0 && healed > 0;
+        const int partialHeal = canPayPartial
+            ? std::clamp(static_cast<int>((static_cast<long long>(healed) * totalCopper) / cost), 1, healed)
+            : 0;
+
         MenuScreen screen("SE SOIGNER", "team.infirmary.player.heal");
         screen.addLine("L'infirmerie peut te remettre jusqu'à 90% de tes PV si tu paies les soins.");
         screen.addLine("PV : " + std::to_string(player.getHp()) + "/" + std::to_string(player.getMaxHp()) + " -> " + std::to_string(targetHp) + "/" + std::to_string(player.getMaxHp()) + ".");
-        screen.addLine("Coût : " + Money::formatCopper(cost) + " | Bourse : " + player.getInventory().getWalletLine() + ".");
+        screen.addLine("Coût complet : " + Money::formatCopper(cost) + " | Bourse : " + player.getInventory().getWalletLine() + ".");
         screen.addBackOption("Retour", "team.infirmary.player.back");
-        screen.addOption(1, "Payer les soins", "Récupère " + std::to_string(healed) + " PV, sans dépasser 90%.", true, "team.infirmary.player.pay");
+        screen.addOption(
+            1,
+            "Payer les soins complets (jusqu'à 90%)",
+            canPayFull
+                ? ("Récupère +" + std::to_string(healed) + " PV, sans dépasser 90%.")
+                : ("Fonds insuffisants : il manque " + Money::formatCopper(static_cast<int>(cost - totalCopper)) + "."),
+            canPayFull,
+            "team.infirmary.player.pay"
+        );
+        if (canPayPartial)
+        {
+            screen.addOption(
+                2,
+                "Soigne-moi pour ce que j'ai sur moi",
+                "Dépense ta bourse actuelle (" + Money::formatCopper(static_cast<int>(totalCopper))
+                    + ") pour récupérer +" + std::to_string(partialHeal) + " PV.",
+                true,
+                "team.infirmary.player.pay_partial"
+            );
+        }
         const int choice = TerminalInterface::askMenuChoiceFromOptions(screen, "Choisis une action.");
         Console::clear();
-        if (choice != 1)
+        if (choice == 1 && canPayFull)
         {
+            if (!player.getInventory().spendCopper(cost))
+            {
+                MessageScreen::show("SOINS IMPOSSIBLES", "team.infirmary.player.no_money", {"Il te manque de l'argent pour payer l'infirmerie.", "Coût : " + Money::formatCopper(cost) + ".", "Bourse actuelle : " + player.getInventory().getWalletLine() + "."}, false);
+                return;
+            }
+            player.heal(healed);
+            player.recordCanonicalEvent("soins_infirmerie_joueur", player.getCurrentCityId(), "Soin payant jusqu'à 90% PV", cost);
+            MessageScreen::show("SOINS TERMINÉS", "team.infirmary.player.done", {"L'infirmerie te soigne jusqu'au seuil de 90%.", "PV actuels : " + std::to_string(player.getHp()) + "/" + std::to_string(player.getMaxHp()) + ".", "Payé : " + Money::formatCopper(cost) + "."}, false);
             return;
         }
-        if (!player.getInventory().spendCopper(cost))
+        if (choice == 2 && canPayPartial)
         {
-            MessageScreen::show("SOINS IMPOSSIBLES", "team.infirmary.player.no_money", {"Il te manque de l'argent pour payer l'infirmerie.", "Coût : " + Money::formatCopper(cost) + ".", "Bourse actuelle : " + player.getInventory().getWalletLine() + "."}, false);
+            const int spent = static_cast<int>(totalCopper);
+            if (!player.getInventory().spendCopper(spent))
+            {
+                return;
+            }
+            player.heal(partialHeal);
+            player.recordCanonicalEvent("soins_infirmerie_joueur", player.getCurrentCityId(), "Soin partiel au prorata de la bourse", spent);
+            MessageScreen::show(
+                "SOINS PARTIELS TERMINÉS",
+                "team.infirmary.player.partial_done",
+                {
+                    "L'infirmerie te soigne au mieux avec ce que tu avais sur toi.",
+                    "PV récupérés : +" + std::to_string(partialHeal) + " (actuels : " + std::to_string(player.getHp()) + "/" + std::to_string(player.getMaxHp()) + ").",
+                    "Payé : " + Money::formatCopper(spent) + "."
+                },
+                false
+            );
             return;
         }
-        player.heal(healed);
-        player.recordCanonicalEvent("soins_infirmerie_joueur", player.getCurrentCityId(), "Soin payant jusqu'à 90% PV", cost);
-        MessageScreen::show("SOINS TERMINÉS", "team.infirmary.player.done", {"L'infirmerie te soigne jusqu'au seuil de 90%.", "PV actuels : " + std::to_string(player.getHp()) + "/" + std::to_string(player.getMaxHp()) + ".", "Payé : " + Money::formatCopper(cost) + "."}, false);
     }
 
     void healRecruitAtInfirmary(Player& player)

@@ -90,9 +90,21 @@ using QuestClientNavigationSupport::countQuestsForClient;
 using QuestClientNavigationSupport::clientQuestHintText;
 using QuestClientNavigationSupport::makeClientQuestNavigationItemData;
 using QuestWorldMenuSupport::guildRequestRankDUnlocked;
+using QuestWorldMenuSupport::openCityHubMenu;
 using QuestWorldMenuSupport::openCityTravelMenu;
 using QuestWorldMenuSupport::openCityVault;
 using QuestDeadlineSupport::expireOverdueQuestDeadlines;
+
+void QuestMenu::openCurrentCityHub(Player& player, DifficultyMode difficulty, DeathRuleMode deathRule)
+{
+    expireOverdueQuestDeadlines(player, "quest.city_hub");
+    openCityHubMenu(player, difficulty, deathRule);
+}
+
+std::string QuestMenu::currentCityDisplayName(const Player& player)
+{
+    return QuestWorldMenuSupport::currentCityName(player);
+}
 
 // EN: openLocations declares or implements a focused behavior used by this module.
 // FR: openLocations déclare ou implémente un comportement précis utilisé par ce module.
@@ -199,7 +211,19 @@ void QuestMenu::openLocations(Player& player, DifficultyMode difficulty, DeathRu
             const bool guildBuilding = building.id == "guild";
             const bool vaultBuilding = building.id == "vault";
             const bool travelBuilding = building.id == "gate";
-            const bool alreadyStatic = guildBuilding || vaultBuilding || travelBuilding;
+            bool alreadyStatic = guildBuilding || vaultBuilding || travelBuilding;
+            if (!alreadyStatic)
+            {
+                for (const LocationEntry& existing : entries)
+                {
+                    if ((!building.contact.empty() && existing.client == building.contact)
+                        || (!building.name.empty() && existing.label == building.name))
+                    {
+                        alreadyStatic = true;
+                        break;
+                    }
+                }
+            }
             if (alreadyStatic)
             {
                 continue;

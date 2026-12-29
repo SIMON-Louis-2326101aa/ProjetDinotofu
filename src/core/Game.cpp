@@ -1853,6 +1853,8 @@ void Game::launchSelectedMode()
 {
     Combat combat;
 
+    bool shouldShowPostCombatIntermission = false;
+
     if (selectedMode == GameMode::Story)
     {
         lastCombatRecap.available = false;
@@ -1894,7 +1896,7 @@ void Game::launchSelectedMode()
         const CombatRecapSnapshot beforeCombatSnapshot = captureCombatRecapSnapshot();
         const int daysBeforeCombat = mainPlayer.getWorldDaysElapsed();
 
-        if (selectedMode != GameMode::BossPve)
+        if (selectedMode != GameMode::BossPve && selectedMode != GameMode::MonsterPve && selectedMode != GameMode::AIPvp)
         {
             mainPlayer.recordCombatStarted();
             mainPlayer.getQuestLog().expireOverdueQuests(mainPlayer.getWorldDaysElapsed());
@@ -1921,6 +1923,10 @@ void Game::launchSelectedMode()
             {
                 if (isMultiplayerSession())
                 {
+                    mainPlayer.recordCombatStarted();
+                    mainPlayer.getQuestLog().expireOverdueQuests(mainPlayer.getWorldDaysElapsed());
+                    QuestDeadlineSupport::synchronizeQuestConsequences(mainPlayer);
+                    ShopTransactionSystem::clearBuybackAfterCombat();
                     std::vector<Player*> party = getActivePartyPointers();
                     combat.launchMonsterPveTeam(party, selectedDifficulty, selectedDeathRule);
                 }
@@ -1956,20 +1962,27 @@ void Game::launchSelectedMode()
 
         Console::useNormalTheme();
 
-        const bool combatActuallyOccurred = (selectedMode != GameMode::BossPve)
+        const bool combatActuallyOccurred =
+            (selectedMode != GameMode::BossPve && selectedMode != GameMode::MonsterPve && selectedMode != GameMode::AIPvp)
             || (mainPlayer.getWorldDaysElapsed() != daysBeforeCombat)
+            || (mainPlayer.getVictories() != beforeCombatSnapshot.victories)
+            || (mainPlayer.getEnemiesKilled() != beforeCombatSnapshot.enemiesKilled)
             || (mainPlayer.getBossesKilled() != beforeCombatSnapshot.bossesKilled)
             || (mainPlayer.getDefeats() != beforeCombatSnapshot.defeats)
-            || (mainPlayer.getEscapes() != beforeCombatSnapshot.escapes);
+            || (mainPlayer.getEscapes() != beforeCombatSnapshot.escapes)
+            || (mainPlayer.getHp() != beforeCombatSnapshot.hp)
+            || (mainPlayer.getExperience() != beforeCombatSnapshot.experience)
+            || (mainPlayer.getLevel() != beforeCombatSnapshot.level);
 
         if (combatActuallyOccurred)
         {
-            if (selectedMode == GameMode::BossPve)
+            if (selectedMode == GameMode::BossPve || selectedMode == GameMode::MonsterPve || selectedMode == GameMode::AIPvp)
             {
                 ShopTransactionSystem::clearBuybackAfterCombat();
             }
             updateLastCombatRecap(beforeCombatSnapshot);
             ShopRotationSystem::markShopsDirtyAfterCombat();
+            shouldShowPostCombatIntermission = true;
         }
 
         std::vector<std::string> timeReportLines = mainPlayer.consumeWorldTimeReportLines();
@@ -2041,12 +2054,15 @@ void Game::launchSelectedMode()
             return;
         }
 
-        savePartyProgress("Fin de combat");
-        QuestMenu::maybeOfferRandomInterception(mainPlayer, selectedDifficulty, selectedDeathRule);
-        savePartyProgress("Événement de quête éventuel");
+        if (combatActuallyOccurred)
+        {
+            savePartyProgress("Fin de combat");
+            QuestMenu::maybeOfferRandomInterception(mainPlayer, selectedDifficulty, selectedDeathRule);
+            savePartyProgress("Événement de quête éventuel");
+        }
     }
 
-    bool continuePlaying = openPostCombatMenu();
+    bool continuePlaying = shouldShowPostCombatIntermission ? openPostCombatMenu() : true;
 
     if (continuePlaying)
     {
@@ -2320,7 +2336,7 @@ void Game::openQuickCharacterMenu(bool inventoryAvailable)
                         + " | SAG " + std::to_string(attrs.getWisdom())
                         + " | CHA " + std::to_string(attrs.getCharisma()),
                     "Classe d'Armure (CA D&D 2014) : " + std::to_string(DndSystem::playerArmorClass(mainPlayer))
-                        + " | Toucher mêlée : +" + std::to_string(DndSystem::playerAttackBonus(mainPlayer, true))
+                        + " | Toucher mêlée : " + (DndSystem::playerAttackBonus(mainPlayer, true) >= 0 ? "+" : "") + std::to_string(DndSystem::playerAttackBonus(mainPlayer, true))
                         + " | Points à répartir : " + std::to_string(mainPlayer.getUnspentAttributePoints()),
                     "Date actuelle : " + mainPlayer.formatWorldDateLine(),
                     "Moment actuel : " + mainPlayer.formatWorldDayPartLine(),
@@ -2366,9 +2382,18 @@ void Game::openQuickWorldMenu()
         {
             screen.addLine(line);
         }
+        const std::string cityLabel = QuestMenu::currentCityDisplayName(mainPlayer);
         screen.addBackOption();
         screen.addOption(
             1,
+            "Visiter la ville actuelle (" + cityLabel + ")",
+            "Accès direct aux bâtiments, chaînes locales, rencontres sociales et services de " + cityLabel + ".",
+            true,
+            "utility.world.current_city",
+            makeActivityItemData("Monde / ville", "travel", "Ville actuelle (" + cityLabel + ")", "Bâtiments, chaînes de quêtes locales, rencontres et services directs.", "Accès direct", cityLabel, true)
+        );
+        screen.addOption(
+            2,
             "Quêtes / guilde" + questActivityTag(questHubLikely),
             "Quête principale, journal, panneau de guilde, demandes et objectifs à rendre." + questActivityTag(questHubLikely),
             true,
@@ -2376,7 +2401,7 @@ void Game::openQuickWorldMenu()
             makeActivityItemData("Monde / ville", "quest", "Quêtes / guilde", "Journal, panneau, demandes et validations.", questHubLikely ? "Quête probable" : "Disponible", "Progression", questHubLikely)
         );
         screen.addOption(
-            2,
+            3,
             "Lieux, PNJ et services" + questActivityTag(locationNpcQuestLikely),
             "Ville, extérieur, contacts, forge, guilde, auberge, infirmerie et services précis." + questActivityTag(locationNpcQuestLikely),
             true,
@@ -2384,7 +2409,7 @@ void Game::openQuickWorldMenu()
             makeActivityItemData("Monde / ville", "travel", "Lieux, PNJ et services", "Endroits précis et contacts associés.", locationNpcQuestLikely ? "Quête probable" : "Disponible", "Ville / services", locationNpcQuestLikely)
         );
         screen.addOption(
-            3,
+            4,
             "Boutiques et comptoirs",
             "Acheter, vendre, discuter, voir les quêtes du vendeur ou utiliser un service spécial.",
             true,
@@ -2392,7 +2417,7 @@ void Game::openQuickWorldMenu()
             makeActivityItemData("Monde / ville", "shop", "Boutiques et comptoirs", "Achat, vente, discussion, quêtes et services spéciaux du même vendeur.", "Disponible", "Économie")
         );
         screen.addOption(
-            4,
+            5,
             "PNJ notables / personnages spéciaux" + questActivityTag(locationNpcQuestLikely),
             "Parler aux personnages importants, contacts connus, habitants et figures spéciales." + questActivityTag(locationNpcQuestLikely),
             true,
@@ -2400,7 +2425,7 @@ void Game::openQuickWorldMenu()
             makeActivityItemData("Monde / ville", "talk", "PNJ notables / personnages spéciaux", "Contacts du monde classés par rôle.", locationNpcQuestLikely ? "Quête probable" : "Disponible", "Dialogues", locationNpcQuestLikely)
         );
         screen.addOption(
-            5,
+            6,
             "Stand d'entraînement",
             "Apprendre une technique, observer, travailler appuis ou résistance environnementale.",
             true,
@@ -2408,7 +2433,7 @@ void Game::openQuickWorldMenu()
             makeActivityItemData("Monde / ville", "train", "Stand d'entraînement", "Entraînement court hors combat.", "Disponible", "Progression")
         );
         screen.addOption(
-            6,
+            7,
             "Rumeurs et priorités locales",
             "Relire les signaux de ville : moment, état du corps, quêtes probables et lieu à visiter ensuite.",
             true,
@@ -2416,7 +2441,7 @@ void Game::openQuickWorldMenu()
             makeActivityItemData("Monde / ville", "inspect", "Rumeurs et priorités locales", "Lecture courte des signaux locaux sans quitter la ville.", "Lecture", "Ville / aide", questHubLikely || locationNpcQuestLikely)
         );
         screen.addOption(
-            7,
+            8,
             "Préparer la prochaine sortie",
             "Relire les priorités avant départ : soin, outils, observation, coffres, artisanat et renforts mercenaires.",
             true,
@@ -2433,29 +2458,35 @@ void Game::openQuickWorldMenu()
         }
         if (choice == 1)
         {
+            QuestMenu::openCurrentCityHub(mainPlayer, selectedDifficulty, selectedDeathRule);
+            saveCurrentProgress("Visite directe de la ville");
+            continue;
+        }
+        if (choice == 2)
+        {
             QuestMenu::openQuestHub(mainPlayer);
             saveCurrentProgress("Quêtes depuis Monde / ville");
             continue;
         }
-        if (choice == 2)
+        if (choice == 3)
         {
             QuestMenu::openLocations(mainPlayer, selectedDifficulty, selectedDeathRule);
             saveCurrentProgress("Lieux et services depuis Monde / ville");
             continue;
         }
-        if (choice == 3)
+        if (choice == 4)
         {
             ShopMenu::open(mainPlayer);
             saveCurrentProgress("Boutiques depuis Monde / ville");
             continue;
         }
-        if (choice == 4)
+        if (choice == 5)
         {
             QuestMenu::openNotableNpcMenu(mainPlayer);
             saveCurrentProgress("PNJ notables depuis Monde / ville");
             continue;
         }
-        if (choice == 5)
+        if (choice == 6)
         {
             if (TrainingGroundMenu::open(mainPlayer))
             {
@@ -2463,7 +2494,7 @@ void Game::openQuickWorldMenu()
             }
             continue;
         }
-        if (choice == 6)
+        if (choice == 7)
         {
             std::vector<std::string> lines;
             lines.push_back("Tu prends quelques secondes pour relire la ville au lieu de courir vers le prochain comptoir.");
@@ -2490,7 +2521,7 @@ void Game::openQuickWorldMenu()
             MessageScreen::show("RUMEURS ET PRIORITÉS", "activity.world.local_priorities", lines, false);
             continue;
         }
-        if (choice == 7)
+        if (choice == 8)
         {
             std::vector<std::string> lines = buildWorldPreparationLines(mainPlayer, questHubLikely, locationNpcQuestLikely);
             lines.push_back("Rappel : cette préparation ne consomme pas de sortie. Elle sert à mieux choisir entre guilde, boutique, forge, entraînement ou exploration.");

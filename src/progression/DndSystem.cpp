@@ -1156,6 +1156,10 @@ std::vector<std::string> DndSystem::buildBossReadinessWarningLines(const Player&
         lines.push_back("Prévention tactique (garde & stats) : la garde de " + boss.getName() + " dépasse légèrement ta portée frontale ordinaire.");
         lines.push_back("Un coup direct aura très peu de chances de passer sans ouverture critique, entrave, vulnérabilité ou soutien d'équipe.");
     }
+    else if (BossCatalog::getRecommendedLevel(boss.getBossId()) - player.getLevel() >= 8)
+    {
+        lines.push_back("Prévention tactique (garde & écart de niveau) : même si certains coups peuvent toucher, l'écart de niveau rend le combat extrêmement punitif.");
+    }
     else
     {
         lines.push_back("Lecture de garde : ta précision actuelle permet d'affronter " + boss.getName() + " sur un rythme jouable si tu restes attentif.");
@@ -1670,10 +1674,13 @@ std::vector<std::string> DndSystem::buildAttributeSummaryLines(const Player& pla
         lines.push_back(weaponWarn);
     }
     lines.push_back("INT : " + fmt(a.getIntelligence()) + " | SAG : " + fmt(a.getWisdom()) + " | CHA : " + fmt(a.getCharisma()));
+    const auto fmtSigned = [](int value) -> std::string {
+        return (value >= 0 ? "+" : "") + std::to_string(value);
+    };
     lines.push_back(
         "Classe d'Armure (CA D&D 2014) : " + std::to_string(playerArmorClass(player))
-        + " | Toucher mêlée : +" + std::to_string(playerAttackBonus(player, true))
-        + " | Toucher distance : +" + std::to_string(playerAttackBonus(player, false))
+        + " | Toucher mêlée : " + fmtSigned(playerAttackBonus(player, true))
+        + " | Toucher distance : " + fmtSigned(playerAttackBonus(player, false))
     );
     if (hasLevel50BonusClass(player))
     {

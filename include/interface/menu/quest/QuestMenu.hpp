@@ -64,6 +64,8 @@ public:
     // EN: openLocations declares or implements a focused behavior used by this module.
     // FR: openLocations déclare ou implémente un comportement précis utilisé par ce module.
     static void openLocations(Player& player, DifficultyMode difficulty, DeathRuleMode deathRule);
+    static void openCurrentCityHub(Player& player, DifficultyMode difficulty, DeathRuleMode deathRule);
+    static std::string currentCityDisplayName(const Player& player);
     // EN: openNotableNpcMenu declares or implements a focused behavior used by this module.
     // FR: openNotableNpcMenu déclare ou implémente un comportement précis utilisé par ce module.
     static void openNotableNpcMenu(Player& player);

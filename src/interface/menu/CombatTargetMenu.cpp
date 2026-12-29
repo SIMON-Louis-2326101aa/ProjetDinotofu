@@ -836,11 +836,21 @@ int CombatTargetMenu::chooseTarget(const EnemyCombatQueue& wave)
         screen.addFooterLine(summaryLine);
     }
 
+    const int forcedTargetIndex = findForcedTargetIndex(wave);
+    if (forcedTargetIndex >= 0)
+    {
+        const Monster& forcedTarget = wave.getActiveEnemy(forcedTargetIndex);
+        screen.addLine(forcedTarget.isProvoking()
+            ? ("Cible forcée : " + forcedTarget.getName() + " attire ton attention (provocation active).")
+            : ("Cible prioritaire : " + forcedTarget.getName() + " vient de soigner un allié."));
+    }
+
     screen.addBackOption("Retour au menu principal", "combat.target.back");
 
     for (int i = 0; i < wave.getActiveEnemyCount(); ++i)
     {
         const Monster& enemy = wave.getActiveEnemy(i);
+        const bool blockedByForcedTarget = (forcedTargetIndex >= 0 && i != forcedTargetIndex);
         std::string hint = std::to_string(enemy.getHp()) + "/" + std::to_string(enemy.getMaxHp()) + " PV";
 
         if (enemy.isInvocation())
@@ -858,7 +868,7 @@ int CombatTargetMenu::chooseTarget(const EnemyCombatQueue& wave)
 
         if (enemy.isProvoking())
         {
-            hint += " | provocation";
+            hint += " | provocation (cible obligatoire)";
         }
 
         if (enemy.hasHealingThreat())
@@ -866,11 +876,17 @@ int CombatTargetMenu::chooseTarget(const EnemyCombatQueue& wave)
             hint += " | soigneur marqué";
         }
 
+        if (blockedByForcedTarget)
+        {
+            const Monster& forcedTarget = wave.getActiveEnemy(forcedTargetIndex);
+            hint += " | bloqué par " + forcedTarget.getName();
+        }
+
         screen.addOption(
             i + 1,
             enemy.getName(),
             hint,
-            !enemy.isDead(),
+            !enemy.isDead() && !blockedByForcedTarget,
             "combat.target.select." + std::to_string(i),
             buildEnemyTargetItemData(enemy)
         );
@@ -1115,4 +1131,58 @@ bool CombatTargetMenu::openTargetMenu(
     }
 
     return false;
+}
+
+bool CombatTargetMenu::openQuickAttack(
+    Player& player,
+    EnemyCombatQueue& wave,
+    Random& random,
+    std::string* resolvedTargetName,
+    std::string* resolvedTargetId,
+    bool* targetForcedByCombatRules
+)
+{
+    if (!wave.hasEnemiesLeft() || wave.getActiveEnemyCount() <= 0)
+    {
+        return false;
+    }
+
+    const int forcedIndex = findForcedTargetIndex(wave);
+    int targetIndex = -1;
+
+    if (forcedIndex >= 0 && wave.isActiveIndexValid(forcedIndex))
+    {
+        targetIndex = forcedIndex;
+    }
+    else if (wave.getActiveEnemyCount() == 1 && !wave.getActiveEnemy(0).isDead())
+    {
+        targetIndex = 0;
+    }
+    else
+    {
+        targetIndex = chooseTarget(wave);
+        Console::clear();
+        if (targetIndex == -1 || !wave.isActiveIndexValid(targetIndex))
+        {
+            return false;
+        }
+    }
+
+    Monster& target = wave.getActiveEnemy(targetIndex);
+    if (target.isDead())
+    {
+        return false;
+    }
+
+    if (resolvedTargetName != nullptr) *resolvedTargetName = target.getName();
+    if (resolvedTargetId != nullptr) *resolvedTargetId = target.getCombatInstanceId();
+    if (targetForcedByCombatRules != nullptr)
+    {
+        *targetForcedByCombatRules = forcedIndex >= 0 && forcedIndex == targetIndex;
+    }
+
+    TurnManager::executeAttack(player, target, random);
+    ThreatSystem::consumeForcedTargetIfNeeded(target);
+    wave.removeDeadAndReplace();
+    return true;
 }

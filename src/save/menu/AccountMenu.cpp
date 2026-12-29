@@ -11,6 +11,7 @@
 #include "core/Console.hpp"
 #include "interface/TerminalInterface.hpp"
 #include "interface/menu/common/MessageScreen.hpp"
+#include "interface/menu/common/PagedMenu.hpp"
 #include "interface/model/MenuScreen.hpp"
 #include "save/SaveManager.hpp"
 #include "core/VersionInfo.hpp"
@@ -231,7 +232,42 @@ namespace
             }
         }
 
-        MessageScreen::show("TITRES DÉBLOQUÉS — COMPTE", "save.accounts.titles", lines);
+        constexpr std::size_t linesPerPage = 20;
+        const std::size_t totalPages = PagedMenu::pageCount(lines.size(), linesPerPage);
+        std::size_t pageIndex = 0;
+
+        while (true)
+        {
+            const std::size_t first = PagedMenu::firstIndex(pageIndex, linesPerPage);
+            const std::size_t last = PagedMenu::lastIndexExclusive(lines.size(), pageIndex, linesPerPage);
+
+            MenuScreen titlesScreen("TITRES DÉBLOQUÉS — COMPTE", "save.accounts.titles");
+            titlesScreen.setPagination(pageIndex, totalPages);
+            titlesScreen.addSubtitle(accountName + " | " + PagedMenu::pageInfoText(pageIndex, totalPages, lines.size()));
+            for (std::size_t i = first; i < last; ++i)
+            {
+                titlesScreen.addLine(lines[i]);
+            }
+            titlesScreen.addBackOption("Retour", "save.accounts.titles.back");
+            PagedMenu::addNavigationOptions(titlesScreen, pageIndex, totalPages);
+
+            const int navChoice = TerminalInterface::askMenuChoiceFromOptions(titlesScreen, "Choix invalide.");
+            Console::clear();
+            if (navChoice == 0)
+            {
+                break;
+            }
+            if (navChoice == 98 && pageIndex > 0)
+            {
+                --pageIndex;
+                continue;
+            }
+            if (navChoice == 99 && pageIndex + 1 < totalPages)
+            {
+                ++pageIndex;
+                continue;
+            }
+        }
     }
 }
 
@@ -382,7 +418,16 @@ std::string AccountMenu::open()
         accountActionScreen.addLine("Compte : " + selectedAccount.accountName);
         accountActionScreen.addLine("Dossier : " + selectedAccount.path);
         accountActionScreen.addLine("Personnages jouables liés : " + std::to_string(selectedAccount.playableCharacterCount) + ".");
-        accountActionScreen.addLine("Titres légitimes conservés : " + std::to_string(selectedAccount.unlockedTitleCount) + ".");
+        const std::vector<std::string> accountUnlocked = SaveManager::getAccountUnlockedTitles(selectedAccount.accountName);
+        const bool hasSpecialCheatTitle =
+            std::find(accountUnlocked.begin(), accountUnlocked.end(), "On ne dira rien...") != accountUnlocked.end();
+        const int legitimateTitleCount = hasSpecialCheatTitle
+            ? std::max(0, selectedAccount.unlockedTitleCount - 1)
+            : selectedAccount.unlockedTitleCount;
+        accountActionScreen.addLine(
+            "Titres légitimes conservés : " + std::to_string(legitimateTitleCount)
+            + (hasSpecialCheatTitle ? " (+ 1 titre spécial)." : ".")
+        );
         accountActionScreen.addLine("Temps total historique du compte : " + formatAccountPlayTime(selectedAccount.totalRealPlayTimeSeconds) + ".");
         accountActionScreen.addLine("Version de sauvegarde : V" + (selectedAccount.savedForVersion.empty() ? std::string("inconnue") : selectedAccount.savedForVersion));
         accountActionScreen.addLine("Dernière activité connue : " + (selectedAccount.lastActivityText.empty() ? std::string("Inconnue") : selectedAccount.lastActivityText));

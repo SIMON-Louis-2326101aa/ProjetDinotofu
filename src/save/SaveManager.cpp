@@ -116,7 +116,20 @@ namespace
         summary.totalCopperCurrency = extractLongLongValue(content, "totalCopperCurrency", 0);
         summary.worldDaysElapsed = std::max(0, extractIntValue(content, "worldDaysElapsed", 0));
         summary.worldDayProgressUnits = std::clamp(extractIntValue(content, "worldDayProgressUnits", 0), 0, 4);
-        summary.lastSavedAt = extractStringValue(content, "lastSavedAt", "");
+        const auto sanitizeLegacyDateText = [](std::string text) -> std::string {
+            for (const std::string& sep : {std::string(" "), std::string("\xC2\xA0"), std::string("\xE2\x80\xAF")})
+            {
+                const std::string needle = "/2" + sep + "0";
+                std::size_t pos = 0;
+                while ((pos = text.find(needle, pos)) != std::string::npos)
+                {
+                    text.replace(pos, needle.size(), "/20");
+                    pos += 3;
+                }
+            }
+            return text;
+        };
+        summary.lastSavedAt = sanitizeLegacyDateText(extractStringValue(content, "lastSavedAt", ""));
         summary.createdForVersion = extractStringValue(content, "createdForVersion", summary.gameVersion);
         summary.lastAdaptedVersion = extractStringValue(content, "lastAdaptedVersion", summary.createdForVersion);
         summary.storyModeStarted = extractBoolValue(content, "storyModeStarted", false);
@@ -127,7 +140,7 @@ namespace
         summary.tournamentName = extractStringValue(content, "tournamentName", "");
         summary.tournamentStartDate = extractStringValue(content, "tournamentStartDate", "");
         summary.tournamentEndDate = extractStringValue(content, "tournamentEndDate", "");
-        summary.lastActivityText = summary.lastSavedAt.empty() ? formatLastActivityText(path) : summary.lastSavedAt;
+        summary.lastActivityText = sanitizeLegacyDateText(summary.lastSavedAt.empty() ? formatLastActivityText(path) : summary.lastSavedAt);
 
         return summary;
     }
@@ -331,6 +344,16 @@ std::vector<AccountUnlockedTitleInfo> SaveManager::getAccountUnlockedTitleDetail
     {
         info.name = TitleCatalog::canonicalizeTitleName(info.name);
         if (info.name.empty()) continue;
+        for (const std::string& sep : {std::string(" "), std::string("\xC2\xA0"), std::string("\xE2\x80\xAF")})
+        {
+            const std::string needle = "/2" + sep + "0";
+            std::size_t pos = 0;
+            while ((pos = info.unlockedAt.find(needle, pos)) != std::string::npos)
+            {
+                info.unlockedAt.replace(pos, needle.size(), "/20");
+                pos += 3;
+            }
+        }
         const auto existing = std::find_if(canonicalized.begin(), canonicalized.end(), [&](const AccountUnlockedTitleInfo& item) {
             return item.name == info.name;
         });

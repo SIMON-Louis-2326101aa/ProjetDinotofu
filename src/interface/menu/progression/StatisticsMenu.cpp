@@ -201,6 +201,12 @@ namespace
             return found->second;
         }
 
+        const std::string resolved = Player::getSkillDisplayName(id);
+        if (!resolved.empty() && resolved != id)
+        {
+            return resolved;
+        }
+
         return id;
     }
 

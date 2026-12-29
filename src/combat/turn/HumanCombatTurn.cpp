@@ -313,7 +313,8 @@ bool HumanCombatTurn::play(
 
     maybeShowInterfaceCursePulse(attacker, defender, random, false);
 
-    const MenuScreen turnScreen = CombatMenu::buildTurnScreen(attacker);
+    const bool canFleeVsDefender = dynamic_cast<const Boss*>(&defender) == nullptr;
+    const MenuScreen turnScreen = CombatMenu::buildTurnScreen(attacker, false, canFleeVsDefender);
     int option = TerminalInterface::askMenuChoiceFromOptions(
         turnScreen,
         "Choix invalide. Entre un chiffre entre 0 et 8."
@@ -466,7 +467,7 @@ bool HumanCombatTurn::play(
             return false;
         }
 
-        return InventoryMenu::open(*player);
+        return InventoryMenu::open(*player, true);
     }
 
     if (option == 6)
@@ -642,7 +643,8 @@ bool HumanCombatTurn::playWithEnemySummons(
         SummonCombatSystem::hasTargetableSummons(enemySummons)
     );
 
-    const MenuScreen turnScreen = CombatMenu::buildTurnScreen(attacker);
+    const bool canFleeVsDefender = dynamic_cast<const Boss*>(&defender) == nullptr;
+    const MenuScreen turnScreen = CombatMenu::buildTurnScreen(attacker, false, canFleeVsDefender);
 
     if (SummonCombatSystem::hasTargetableSummons(enemySummons))
     {
@@ -743,7 +745,7 @@ bool HumanCombatTurn::playWithEnemySummons(
             return false;
         }
 
-        return InventoryMenu::open(*player);
+        return InventoryMenu::open(*player, true);
     }
 
     if (option == 6)

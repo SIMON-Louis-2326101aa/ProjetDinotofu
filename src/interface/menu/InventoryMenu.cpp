@@ -162,7 +162,7 @@ namespace
 
 // EN: open declares or implements a focused behavior used by this module.
 // FR: open déclare ou implémente un comportement précis utilisé par ce module.
-bool InventoryMenu::open(Player& player)
+bool InventoryMenu::open(Player& player, bool inCombat)
 {
     bool highLoadAdviceShown = false;
     while (true)
@@ -251,7 +251,7 @@ bool InventoryMenu::open(Player& player)
 
         if (menuChoice == 7)
         {
-            bool turnConsumed = InventorySelection::openConsumables(player);
+            bool turnConsumed = InventorySelection::openConsumables(player, inCombat);
             if (turnConsumed) return true;
             continue;
         }

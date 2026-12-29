@@ -597,7 +597,19 @@ const std::string& Player::getLastAdaptedVersion() const
 
 void Player::setVersionMetadata(const std::string& createdAt, const std::string& createdFor, const std::string& lastAdapted)
 {
-    createdAtText = createdAt.empty() ? "Inconnue" : createdAt;
+    std::string cleanedDate = createdAt.empty() ? "Inconnue" : createdAt;
+    // Sanitize legacy locale-grouped years like "27/12/2 026" or narrow no-break space "2\xE2\x80\xAF026".
+    for (const std::string& sep : {std::string(" "), std::string("\xC2\xA0"), std::string("\xE2\x80\xAF")})
+    {
+        const std::string needle = "/2" + sep + "0";
+        std::size_t pos = 0;
+        while ((pos = cleanedDate.find(needle, pos)) != std::string::npos)
+        {
+            cleanedDate.replace(pos, needle.size(), "/20");
+            pos += 3;
+        }
+    }
+    createdAtText = cleanedDate;
     createdForVersion = createdFor.empty() ? "inconnue" : createdFor;
     lastAdaptedVersion = lastAdapted.empty() ? createdForVersion : lastAdapted;
 }

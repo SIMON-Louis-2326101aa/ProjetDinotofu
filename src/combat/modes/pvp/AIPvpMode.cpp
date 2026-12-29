@@ -561,10 +561,21 @@ void AIPvpMode::run(Player& player1, Random& random)
         );
     }
 
+    opponentScreen.addBackOption("Retour", "pvp.ai.opponent.back");
+
     int opponentChoice = TerminalInterface::askMenuChoiceFromOptions(
         opponentScreen,
         "Veuillez choisir une option affichée."
     );
+    Console::clear();
+
+    if (opponentChoice == 0)
+    {
+        return;
+    }
+
+    player1.recordCombatStarted();
+    player1.getQuestLog().expireOverdueQuests(player1.getWorldDaysElapsed());
 
     Player ai;
 

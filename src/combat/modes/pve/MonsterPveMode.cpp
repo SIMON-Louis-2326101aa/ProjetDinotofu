@@ -1817,11 +1817,21 @@ void MonsterPveMode::run(
         true,
         "pve.encounter.adventurers"
     );
+    encounterScreen.addBackOption("Retour", "pve.encounter.back");
 
     int encounterChoice = TerminalInterface::askMenuChoiceFromOptions(
         encounterScreen,
-        "Veuillez entrer 1 ou 2."
+        "Veuillez entrer 0, 1 ou 2."
     );
+    Console::clear();
+
+    if (encounterChoice == 0)
+    {
+        return;
+    }
+
+    player.recordCombatStarted();
+    player.getQuestLog().expireOverdueQuests(player.getWorldDaysElapsed());
 
     EnemyCombatQueue wave;
 

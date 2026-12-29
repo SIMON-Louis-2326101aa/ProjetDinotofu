@@ -24,6 +24,15 @@ public:
         bool* targetForcedByCombatRules = nullptr
     );
 
+    static bool openQuickAttack(
+        Player& player,
+        EnemyCombatQueue& wave,
+        Random& random,
+        std::string* resolvedTargetName = nullptr,
+        std::string* resolvedTargetId = nullptr,
+        bool* targetForcedByCombatRules = nullptr
+    );
+
     static bool openForDamagePotion(
         Player& player,
         EnemyCombatQueue& wave,

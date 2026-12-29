@@ -213,7 +213,7 @@ bool CombatPotion::executeDamagePotion(
         "combat.potion.damage.charge",
         {
             attacker.getName() + " sent ses forces monter d'un coup.",
-            "Une rage brutale s'empare de lui..."
+            "Une rage brutale l'envahit..."
         },
         false
     );

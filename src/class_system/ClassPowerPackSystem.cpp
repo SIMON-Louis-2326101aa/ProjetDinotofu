@@ -163,7 +163,7 @@ ClassArchetype ClassPowerPackSystem::resolveArchetype(const std::string& classNa
 
     // 3. Heavy tanks & front-line bastions
     if (containsAny(n, {
-            "colosse", "gardien de porte", "gardien", "tank sac", "bastion sac",
+            "rempart lourd", "colosse", "gardien de porte", "gardien", "tank sac", "bastion sac",
             "chevalier bouclier", "protecteur", "porte-bannière", "porte-banniere",
             "sénéchal", "senechal", "classe lourde"
         }) && !containsAny(n, {"familiers", "totems"}))

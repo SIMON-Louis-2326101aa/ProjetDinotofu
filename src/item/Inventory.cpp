@@ -573,7 +573,14 @@ void Inventory::earnGold(int amount)
 
 void Inventory::earnCopper(long long amount)
 {
-    if (amount > 0) copperCoins_ += amount;
+    if (amount <= 0) return;
+
+    const CoinBreakdown payout = Money::breakdownFromCopper(amount);
+    copperCoins_ += payout.copper;
+    ironCoins_ += payout.iron;
+    electrumCoins_ += payout.electrum;
+    goldCoins_ += payout.gold;
+    platinumCoins_ += payout.platinum;
 }
 
 void Inventory::earnCoinStacks(const CoinBreakdown& stacks)

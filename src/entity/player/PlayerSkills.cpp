@@ -11,6 +11,7 @@
 #include "item/consumable/ConsumableCatalog.hpp"
 #include "item/material/MaterialCatalog.hpp"
 #include "progression/DifficultyRules.hpp"
+#include "progression/ActionMasterySystem.hpp"
 #include "progression/Level.hpp"
 #include "progression/TechniqueProgressionRules.hpp"
 #include "progression/TitleCatalog.hpp"
@@ -564,6 +565,31 @@ namespace
         if (skillId == "church_oath_rivals") return "Serment des Rivaux";
         if (skillId == "church_oath_unstable_fate") return "Serment du Destin instable";
         if (skillId == "church_oath_broken_trace") return "Trace de serment rompu";
+        if (skillId.rfind("action_mastery_", 0) == 0)
+        {
+            const std::string suffix = skillId.substr(std::string("action_mastery_").size());
+            for (const ActionMasteryKind kind : ActionMasterySystem::allKinds())
+            {
+                if (ActionMasterySystem::idFor(kind) == suffix)
+                {
+                    return ActionMasterySystem::displayNameFor(kind);
+                }
+            }
+        }
+        static const std::vector<const char*> sampleClasses = {
+            "Chevalier", "Duelliste", "Rempart lourd", "Barbare", "Assassin",
+            "Corsaire arcanique", "Archer", "Mage", "Invocateur", "Paladin",
+            "Barde", "Druide", "Alchimiste", "Forgeron"
+        };
+        for (const char* sampleClass : sampleClasses)
+        {
+            const ClassPowerPack pack = ClassPowerPackSystem::getPackForClass(sampleClass);
+            if (pack.identitySkillId == skillId && !pack.identitySkillName.empty()) return pack.identitySkillName;
+            for (const ClassPowerTechniqueInfo& tech : pack.techniques)
+            {
+                if (tech.id == skillId && !tech.name.empty()) return tech.name;
+            }
+        }
         return skillId;
     }
 
@@ -806,6 +832,11 @@ const std::vector<std::string>& Player::getEnabledPassiveSkills() const
 const std::vector<std::string>& Player::getEquippedActiveSkills() const
 {
     return equippedActiveSkills;
+}
+
+std::string Player::getSkillDisplayName(const std::string& skillId)
+{
+    return playerSkillDisplayName(skillId);
 }
 
 bool Player::isPassiveSkillUnlocked(const std::string& skillId) const
@@ -1294,11 +1325,11 @@ void Player::refreshLevelAndIdentitySkills(bool silent)
     std::string className = getType();
 
     const int classIdentityLevel = TechniqueProgressionRules::classIdentityUnlockLevel(className);
+    const ClassPowerPack pack = ClassPowerPackSystem::getPackForClass(className);
     if (level >= classIdentityLevel)
     {
         // EN: Unlock the class's base identity power from the central power pack (covers all 130+ playable classes).
         // FR: Débloque le pouvoir identitaire de base via le pack central de classe (couvre les 130+ classes jouables).
-        const ClassPowerPack pack = ClassPowerPackSystem::getPackForClass(className);
         if (!pack.identitySkillId.empty())
         {
             if (pack.identityIsActive)
@@ -1309,6 +1340,16 @@ void Player::refreshLevelAndIdentitySkills(bool silent)
             {
                 unlockPassiveSkill(pack.identitySkillId, pack.identitySkillName, silent);
             }
+        }
+    }
+    const bool isEvolvedClass = ClassPowerPackSystem::isEvolvedClassName(className);
+    for (const ClassPowerTechniqueInfo& tech : pack.techniques)
+    {
+        if (tech.id.empty()) continue;
+        if (tech.evolutionTier && !isEvolvedClass) continue;
+        if (level >= tech.unlockLevel)
+        {
+            unlockActiveSkill(tech.id, tech.name, silent);
         }
     }
 

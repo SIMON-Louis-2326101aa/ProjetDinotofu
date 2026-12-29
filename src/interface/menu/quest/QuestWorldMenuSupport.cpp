@@ -2,6 +2,7 @@
 // FR: Support monde/ville extrait de QuestMenu pour garder la navigation de quêtes modulaire.
 
 #include "interface/menu/quest/QuestWorldMenuSupport.hpp"
+#include "interface/menu/quest/QuestMenu.hpp"
 #include "interface/menu/quest/QuestDeadlineSupport.hpp"
 #include "interface/menu/quest/QuestContractorMenu.hpp"
 #include "adventure/flavor/ExplorationBiomeFlavor.hpp"
@@ -20,6 +21,7 @@
 #include "item/inventory/CarryLoadSystem.hpp"
 #include "entity/MonsterCatalog.hpp"
 #include "combat/modes/pve/MonsterPveMode.hpp"
+#include "combat/modes/pvp/AIPvpMode.hpp"
 #include "progression/DifficultyMode.hpp"
 #include "progression/DeathRuleMode.hpp"
 #include "economy/EconomyBalance.hpp"
@@ -890,7 +892,15 @@ int total = player.getCanonicalJournalCategoryTotal(category.id);
 
             if (building.id == "guild")
             {
-                QuestContractorMenu::openGuildTribunalMenu(player);
+                MenuScreen guildEntry("GUILDE — " + city->getName(), "quest.city_hub.guild_entry");
+                guildEntry.addLine("Choisis le comptoir de la guilde à consulter.");
+                guildEntry.addBackOption("Retour", "quest.city_hub.guild_entry.back");
+                guildEntry.addOption(1, "Comptoir de guilde & quêtes", "Panneau des contrats, journal, services, inscription Aventurier et gestion d'argent.", true, "quest.city_hub.guild_entry.quests");
+                guildEntry.addOption(2, "Conseil & tribunal de guilde", "Audiences, sanctions, recours et affaires disciplinaires de guilde.", true, "quest.city_hub.guild_entry.tribunal");
+                const int gChoice = TerminalInterface::askMenuChoiceFromOptions(guildEntry, "Choix invalide.");
+                Console::clear();
+                if (gChoice == 1) QuestMenu::openQuestHub(player);
+                else if (gChoice == 2) QuestContractorMenu::openGuildTribunalMenu(player);
             }
             else if (building.id == "vault")
             {
@@ -910,11 +920,23 @@ int total = player.getCanonicalJournalCategoryTotal(category.id);
             }
             else if (building.id == "arena")
             {
-                MessageScreen::show("ARÈNE DE VILLE", "quest.city_hub.arena", {
-                    "Cette arène accueille les combats uniques et les entraînements de la ville.",
-                    "Les règles de combat restent identiques à celles des autres affrontements.",
-                    "Le maître d'arène tient le registre des affrontements disponibles."
-                }, false);
+                MenuScreen arenaScreen("ARÈNE DE " + city->getName(), "quest.city_hub.arena");
+                arenaScreen.addLine("Cette arène accueille les duels 1v1 et les entraînements martiaux de la ville.");
+                arenaScreen.addLine("Le maître d'arène tient le registre des adversaires disponibles.");
+                arenaScreen.addBackOption("Retour", "quest.city_hub.arena.back");
+                arenaScreen.addOption(1, "Duel d'arène (PvP IA 1v1)", "Affronter Matt (PRO), un adversaire tiré au sort ou une classe choisie.", true, "quest.city_hub.arena.duel");
+                arenaScreen.addOption(2, "Stand d'entraînement", "Travailler sa garde, son observation ou sa résistance hors duel.", true, "quest.city_hub.arena.training");
+                const int aChoice = TerminalInterface::askMenuChoiceFromOptions(arenaScreen, "Choix invalide.");
+                Console::clear();
+                if (aChoice == 1)
+                {
+                    Random arenaRandom;
+                    AIPvpMode::run(player, arenaRandom);
+                }
+                else if (aChoice == 2)
+                {
+                    TrainingGroundMenu::open(player);
+                }
             }
             else if (building.id == "market" || building.id == "harbor" || building.id == "underbridge")
             {
@@ -1946,6 +1968,10 @@ int total = player.getCanonicalJournalCategoryTotal(category.id);
             if (timeUnits > rawTimeUnits) confirm.addLine("Surcharge : " + std::to_string(rawTimeUnits) + " → " + std::to_string(timeUnits) + " moment(s) (+" + std::to_string(departureLoad.explorationTimeModifierPercent) + " %)." );
             for (const std::string& line : previewLines)
             {
+                if (line.find("Taxe de voyage") != std::string::npos || line.find("Coût") != std::string::npos)
+                {
+                    continue;
+                }
                 confirm.addLine(line);
             }
             confirm.addBackOption("Annuler", "quest.city_travel.confirm.back");

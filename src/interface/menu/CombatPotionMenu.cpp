@@ -66,6 +66,27 @@ bool CombatPotionMenu::openQuickHealing(Player& player)
             return false;
         }
 
+        // Fast-path: if only one kind of healing potion is available, drink it in 1 click.
+        if (stacks.size() == 1)
+        {
+            const int singleIndex = stacks.front().firstIndex;
+            if (!player.getInventory().hasConsumable(singleIndex))
+            {
+                CombatPotionDisplay::showPotionMissing();
+                return false;
+            }
+            Consumable potion = player.getInventory().getConsumable(singleIndex);
+            if (!confirmLockedCombatConsumable(player, potion))
+            {
+                return false;
+            }
+            return CombatPotionUse::useHealingPotion(
+                player,
+                singleIndex,
+                potion
+            );
+        }
+
         if (pageIndex >= totalPages)
         {
             pageIndex = totalPages - 1;
@@ -113,34 +134,16 @@ bool CombatPotionMenu::openQuickHealing(Player& player)
         }
 
         Consumable potion = player.getInventory().getConsumable(consumableIndex);
+        if (!confirmLockedCombatConsumable(player, potion))
+        {
+            continue;
+        }
 
-        int action = TerminalInterface::askMenuChoiceFromOptions(
-            CombatPotionDisplay::buildSelectedHealingPotionScreen(potion, selectedStack.amount),
-            "Choix invalide. Entre 0, 1 ou 2."
+        return CombatPotionUse::useHealingPotion(
+            player,
+            consumableIndex,
+            potion
         );
-
-        Console::clear();
-
-        if (action == 0)
-        {
-            continue;
-        }
-
-        if (action == 1)
-        {
-            CombatPotionDisplay::showPotionDetails(potion);
-            continue;
-        }
-
-        if (action == 2)
-        {
-            if (!confirmLockedCombatConsumable(player, potion)) continue;
-            return CombatPotionUse::useHealingPotion(
-                player,
-                consumableIndex,
-                potion
-            );
-        }
     }
 }
 

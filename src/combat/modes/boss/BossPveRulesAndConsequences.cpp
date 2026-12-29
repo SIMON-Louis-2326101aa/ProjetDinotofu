@@ -699,11 +699,15 @@ namespace
             }
             else if (missingLevels >= 40)
             {
-                screen.addLine("Avertissement de niveau : tu es très loin du palier conseillé. Le combat reste possible, mais l'arène ressemble presque à un suicide volontaire.");
+                screen.addLine("Avertissement de niveau : tu es très loin du palier conseillé (" + std::to_string(missingLevels) + " niveaux de retard). L'arène ressemble presque à un suicide volontaire.");
             }
-            else if (missingLevels >= 15)
+            else if (missingLevels >= 10 || analysis.risk == BossPowerRisk::ProbableExtermination)
             {
-                screen.addLine("Avertissement de niveau : tu es nettement sous le palier conseillé. Prépare potions, équipement et plan de secours.");
+                screen.addLine("Avertissement de niveau : écart massif (" + std::to_string(missingLevels) + " niveaux sous le palier conseillé). Combat extrêmement dangereux, quasi suicidaire sans préparation lourde.");
+            }
+            else if (missingLevels >= 6 || analysis.risk == BossPowerRisk::MajorDanger)
+            {
+                screen.addLine("Avertissement de niveau : tu es nettement sous le palier conseillé (" + std::to_string(missingLevels) + " niveaux de retard). Prépare potions, équipement et plan de secours.");
             }
             else
             {
@@ -1836,6 +1840,7 @@ namespace
             );
         }
 
+        screen.addBackOption("Retour", coop ? "boss.coop.choice.back" : "boss.choice.back");
         return screen;
     }
 
@@ -1843,7 +1848,7 @@ namespace
     {
         return TerminalInterface::askMenuChoiceFromOptions(
             buildBossChoiceTypeScreen(playerName, coop),
-            "Veuillez entrer 1 ou 2."
+            "Veuillez entrer 0, 1 ou 2."
         );
     }
 

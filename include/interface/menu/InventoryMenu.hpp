@@ -13,7 +13,7 @@ class InventoryMenu
 public:
     // EN: open declares or implements a focused behavior used by this module.
     // FR: open déclare ou implémente un comportement précis utilisé par ce module.
-    static bool open(Player& player);
+    static bool open(Player& player, bool inCombat = false);
 };
 
 #endif

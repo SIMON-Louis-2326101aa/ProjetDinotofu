@@ -23,6 +23,7 @@
 #include "item/inventory/CarryLoadSystem.hpp"
 
 #include "core/Console.hpp"
+#include "interface/TerminalInterface.hpp"
 #include "interface/menu/common/MessageScreen.hpp"
 
 #include "entity/Monster.hpp"
@@ -2498,17 +2499,20 @@ void MonsterWaveCombatTurn::playMonsterTurns(
             continue;
         }
 
-        std::vector<std::string> turnStartLines;
-        turnStartLines.push_back("Tour de " + monster.getName() + ".");
-        const std::vector<std::string> turnFlavorLines = MonsterBehaviorProfileCatalog::buildTurnFlavorLines(monster, player);
-        turnStartLines.insert(turnStartLines.end(), turnFlavorLines.begin(), turnFlavorLines.end());
-        showWaveTurnNotice(
-            "TOUR DE VAGUE",
-            "wave.monster.turn.start",
-            turnStartLines
-        );
+        if (!TerminalInterface::isConciseCombatDisplay())
+        {
+            std::vector<std::string> turnStartLines;
+            turnStartLines.push_back("Tour de " + monster.getName() + ".");
+            const std::vector<std::string> turnFlavorLines = MonsterBehaviorProfileCatalog::buildTurnFlavorLines(monster, player);
+            turnStartLines.insert(turnStartLines.end(), turnFlavorLines.begin(), turnFlavorLines.end());
+            showWaveTurnNotice(
+                "TOUR DE VAGUE",
+                "wave.monster.turn.start",
+                turnStartLines
+            );
 
-        Console::pauseSeconds(1);
+            Console::pauseSeconds(1);
+        }
 
         CombatRoleActionSystem::tryActivateAutomaticRoleReaction(player, random);
 
@@ -2666,17 +2670,20 @@ void MonsterWaveCombatTurn::playMonsterTurns(
             continue;
         }
 
-        std::vector<std::string> turnStartLines;
-        turnStartLines.push_back("Tour de " + monster.getName() + ".");
-        const std::vector<std::string> turnFlavorLines = MonsterBehaviorProfileCatalog::buildTurnFlavorLines(monster, player);
-        turnStartLines.insert(turnStartLines.end(), turnFlavorLines.begin(), turnFlavorLines.end());
-        showWaveTurnNotice(
-            "TOUR DE VAGUE",
-            "wave.monster.turn.start",
-            turnStartLines
-        );
+        if (!TerminalInterface::isConciseCombatDisplay())
+        {
+            std::vector<std::string> turnStartLines;
+            turnStartLines.push_back("Tour de " + monster.getName() + ".");
+            const std::vector<std::string> turnFlavorLines = MonsterBehaviorProfileCatalog::buildTurnFlavorLines(monster, player);
+            turnStartLines.insert(turnStartLines.end(), turnFlavorLines.begin(), turnFlavorLines.end());
+            showWaveTurnNotice(
+                "TOUR DE VAGUE",
+                "wave.monster.turn.start",
+                turnStartLines
+            );
 
-        Console::pauseSeconds(1);
+            Console::pauseSeconds(1);
+        }
 
         CombatRoleActionSystem::tryActivateAutomaticRoleReaction(player, random);
 

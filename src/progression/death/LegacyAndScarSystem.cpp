@@ -230,23 +230,31 @@ int LegacyAndScarSystem::syncLocalTombRumorsForCityFromDirectory(
     const std::vector<DeathRecordData> all = DeathRecord::loadAllFromDirectory(directoryPath, accountName);
     for (const DeathRecordData& rec : all)
     {
-        if (!rec.permanentDeath || rec.level < 15) continue;
+        if (!rec.permanentDeath) continue;
         if (rec.cityId != cityId) continue;
         if (rec.characterName == player.getName()) continue;
+
+        const bool legendaryHero = (rec.level >= 15);
+        const bool levelOneMockery = (rec.level == 1);
+        if (!legendaryHero && !levelOneMockery) continue;
 
         const std::string rumorId = "tomb_memory:" + rec.cityId + ":" + rec.characterName;
         if (WorldRumorSystem::statusFor(player, rumorId).known) continue;
 
-        const std::string text = "À " + rec.cityName + ", des habitants parlent encore de " + rec.characterName
-            + " (niv. " + std::to_string(rec.level) + ", " + rec.className + "), tombé près d'ici face à "
-            + rec.killerName + ".";
+        const std::string text = legendaryHero
+            ? ("À " + rec.cityName + ", des habitants parlent encore de " + rec.characterName
+                + " (niv. " + std::to_string(rec.level) + ", " + rec.className + "), tombé près d'ici face à "
+                + rec.killerName + ".")
+            : ("À la taverne de " + rec.cityName + ", certains rient encore de " + rec.characterName
+                + " (niv. 1, " + rec.className + "), parti en grand héros en Mort définitive et fauché presque aussitôt par "
+                + rec.killerName + ". Paraît qu'il avait quand même pris le soin de corriger sa Dextérité, pour ensuite mourir avec beaucoup plus de précision.");
         WorldRumorSystem::recordRumor(
             player,
             rumorId,
             "tomb:" + rec.characterName,
             text,
             WorldRumorSourceType::Tavern,
-            72,
+            legendaryHero ? 72 : 55,
             1
         );
         ++added;

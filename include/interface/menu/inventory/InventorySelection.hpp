@@ -19,7 +19,7 @@ public:
     static bool openArmors(Player& player);
     // EN: openConsumables declares or implements a focused behavior used by this module.
     // FR: openConsumables déclare ou implémente un comportement précis utilisé par ce module.
-    static bool openConsumables(Player& player);
+    static bool openConsumables(Player& player, bool inCombat = false);
     // EN: openMaterials declares or implements a focused behavior used by this module.
     // FR: openMaterials déclare ou implémente un comportement précis utilisé par ce module.
     static bool openMaterials(Player& player);

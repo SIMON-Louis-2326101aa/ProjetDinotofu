@@ -1359,7 +1359,7 @@ namespace
                 continue;
             }
 
-            const int localQuestIndex = choice - 20;
+            const int localQuestIndex = choice - 10;
             if (localQuestIndex >= 0 && first + static_cast<std::size_t>(localQuestIndex) < last)
             {
                 openAcceptedQuestActions(
@@ -3214,7 +3214,7 @@ void QuestMenu::resolveGuildServiceQuest(Player& player)
             itemData.important = true;
 
             screen.addOption(
-                static_cast<int>(10 + (i - first)),
+                static_cast<int>(1 + (i - first)),
                 label,
                 "Traiter une étape de ce service local.",
                 true,
@@ -3245,7 +3245,7 @@ void QuestMenu::resolveGuildServiceQuest(Player& player)
             continue;
         }
 
-        const int localQuestIndex = choice - 20;
+        const int localQuestIndex = choice - 1;
         if (localQuestIndex < 0 || first + static_cast<std::size_t>(localQuestIndex) >= last)
         {
             MessageScreen::show(
@@ -3367,7 +3367,7 @@ void QuestMenu::resolveGuildServiceQuest(Player& player)
                 itemData.important = true;
 
                 screen.addOption(
-                    static_cast<int>(10 + (i - first)),
+                    static_cast<int>(1 + (i - first)),
                     questCardLabel(quest),
                     "",
                     true,
@@ -3395,7 +3395,7 @@ void QuestMenu::resolveGuildServiceQuest(Player& player)
                 continue;
             }
 
-            const int localQuestIndex = choice - 20;
+            const int localQuestIndex = choice - 1;
             if (localQuestIndex < 0 || first + static_cast<std::size_t>(localQuestIndex) >= last)
             {
                 MessageScreen::show(
@@ -4679,7 +4679,7 @@ void QuestMenu::completeQuestAtClient(Player& player, const std::string& clientN
             itemData.important = true;
 
             screen.addOption(
-                static_cast<int>(10 + (i - first)),
+                static_cast<int>(1 + (i - first)),
                 label,
                 "",
                 true,
@@ -4710,7 +4710,7 @@ void QuestMenu::completeQuestAtClient(Player& player, const std::string& clientN
             continue;
         }
 
-        const int localQuestIndex = choice - 20;
+        const int localQuestIndex = choice - 1;
         if (localQuestIndex < 0 || first + static_cast<std::size_t>(localQuestIndex) >= last)
         {
             MessageScreen::show(

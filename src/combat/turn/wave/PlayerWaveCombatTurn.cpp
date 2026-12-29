@@ -124,10 +124,11 @@ bool PlayerWaveCombatTurn::play(
     {
         MenuScreen attackScreen("ACTION OFFENSIVE", "wave.combat.attack_selector");
         attackScreen.addSubtitle("Tour de " + player.getName());
-        attackScreen.addLine("Choisis entre une attaque ciblée classique ou une compétence active avec cooldown.");
+        attackScreen.addLine("Attaque rapide frappe sans étape de confirmation superflue ; l'option 3 permet d'inspecter avant d'attaquer.");
         attackScreen.addBackOption("Retour", "wave.combat.attack.back");
-        attackScreen.addOption(1, "Attaque ciblée", "Choisir un ennemi actif puis attaquer normalement.", true, "wave.combat.attack.targeted");
+        attackScreen.addOption(1, "Attaque rapide", "Frappe directe (automatique si cible unique ou provocation active).", true, "wave.combat.attack.quick");
         attackScreen.addOption(2, "Compétence active", "Multi-coups, multi-cibles ou cible aléatoire selon la technique choisie.", true, "wave.combat.attack.class_skill");
+        attackScreen.addOption(3, "Cibler / inspecter un ennemi", "Choisir un ennemi puis consulter ses informations avant d'attaquer.", true, "wave.combat.attack.targeted");
 
         int attackChoice = TerminalInterface::askMenuChoiceFromOptions(
             attackScreen,
@@ -147,7 +148,7 @@ bool PlayerWaveCombatTurn::play(
             std::string resolvedTargetName;
             std::string resolvedTargetId;
             bool targetForcedByCombatRules = false;
-            used = CombatTargetMenu::openForAttack(
+            used = CombatTargetMenu::openQuickAttack(
                 player,
                 wave,
                 random,
@@ -176,6 +177,25 @@ bool PlayerWaveCombatTurn::play(
             {
                 player.recordChallengeCombatAction("skill");
                 reportAction("skill", resolvedTargetName, resolvedTargetId, false);
+            }
+        }
+        else if (attackChoice == 3)
+        {
+            std::string resolvedTargetName;
+            std::string resolvedTargetId;
+            bool targetForcedByCombatRules = false;
+            used = CombatTargetMenu::openForAttack(
+                player,
+                wave,
+                random,
+                &resolvedTargetName,
+                &resolvedTargetId,
+                &targetForcedByCombatRules
+            );
+            if (used)
+            {
+                player.recordChallengeCombatAction("basic_attack");
+                reportAction("basic_attack", resolvedTargetName, resolvedTargetId, targetForcedByCombatRules);
             }
         }
 
@@ -217,7 +237,7 @@ bool PlayerWaveCombatTurn::play(
 
     if (choice == 5)
     {
-        const bool used = InventoryMenu::open(player);
+        const bool used = InventoryMenu::open(player, true);
         if (used) reportAction("inventory_action");
         return used;
     }

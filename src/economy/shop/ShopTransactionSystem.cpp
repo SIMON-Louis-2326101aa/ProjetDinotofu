@@ -1250,7 +1250,27 @@ bool ShopTransactionSystem::canShopBuyInventoryEntry(
 
     if (isMaterialShop(shopType))
     {
-        return player.getInventory().hasMaterial(index);
+        if (!player.getInventory().hasMaterial(index))
+        {
+            return false;
+        }
+        const Material& material = player.getInventory().getMaterial(index);
+        if (material.getValue() <= 0)
+        {
+            return false;
+        }
+        const std::string& id = material.getId();
+        const std::string& category = material.getCategory();
+        if (id.rfind("guild_", 0) == 0
+            || id.rfind("incident_note", 0) == 0
+            || id.rfind("municipal_proof", 0) == 0
+            || category.find("Titre / guilde") != std::string::npos
+            || category.find("Renseignement de guilde") != std::string::npos
+            || category.find("Document personnel") != std::string::npos)
+        {
+            return false;
+        }
+        return true;
     }
 
     return false;

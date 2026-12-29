@@ -22,6 +22,7 @@
 #include "economy/Money.hpp"
 #include "class_system/ClassCatalog.hpp"
 #include "boss/BossCatalog.hpp"
+#include "class_system/ClassPowerPackSystem.hpp"
 #include "entity/Monster.hpp"
 #include "entity/Race.hpp"
 #include "interface/CombatDisplay.hpp"
@@ -450,6 +451,10 @@ void BossPveMode::run(
     Console::pauseSeconds(2);
 
     int bossChoiceType = askBossChoiceType(player1.getName(), false);
+    if (bossChoiceType == 0)
+    {
+        return;
+    }
 
     std::vector<int> visibleBossIds = player1.getUnlockedBossIds();
     std::vector<int> availableBossIds = player1.getAvailableBossIds();
@@ -594,10 +599,33 @@ void BossPveMode::runWithBossInstance(
     bool employerReserveAssignmentResolved = false;
     int employerBossTeamRound = 0;
 
+    const auto buildArenaResonanceClass = [](const Player& player) -> PlayerClass
+    {
+        const int hpBonus = std::max(15, (player.getMaxHp() * 12 + 50) / 100);
+        const int minBonus = std::max(1, (player.getMinDamage() * 12 + 50) / 100);
+        const int maxBonus = std::max(2, (player.getMaxDamage() * 12 + 50) / 100);
+        const int critBonus = std::max(3, (player.getCriticalDamage() * 12 + 50) / 100);
+        return PlayerClass(
+            player.getType(),
+            player.getMaxHp() + hpBonus,
+            player.getMinDamage() + minBonus,
+            player.getMaxDamage() + maxBonus,
+            player.getCriticalDamage() + critBonus,
+            player.getHealingPotionCount(),
+            player.getDamagePotionCount()
+        );
+    };
+
+    const int bossRecommendedLevel = BossCatalog::getRecommendedLevel(boss.getBossId());
+    const bool arenaResonanceEligible = (player1.getLevel() < bossRecommendedLevel + 5);
+
     TemporaryClassGuard temporaryClassGuard(player1);
-    PlayerClass evolvedClass = ClassCatalog::createEvolvedClassFromClass(player1.getType());
+    const PlayerClass arenaBuffedClass = buildArenaResonanceClass(player1);
     Player simulatedPlayer = player1;
-    simulatedPlayer.applyClass(evolvedClass);
+    if (arenaResonanceEligible)
+    {
+        simulatedPlayer.applyClass(arenaBuffedClass);
+    }
 
     Console::clear();
 
@@ -626,19 +654,34 @@ void BossPveMode::runWithBossInstance(
     player1.getQuestLog().expireOverdueQuests(player1.getWorldDaysElapsed());
     QuestDeadlineSupport::synchronizeQuestConsequences(player1);
 
-    player1.applyClass(evolvedClass);
-    temporaryClassGuard.markActive();
+    if (arenaResonanceEligible)
+    {
+        player1.applyClass(arenaBuffedClass);
+        temporaryClassGuard.markActive();
 
-    MessageScreen::show(
-        "ÉVOLUTION TEMPORAIRE",
-        "boss.pve.temporary_class",
-        {
-            player1.getName() + ", ta classe évolue temporairement en : " + player1.getType() + ".",
-            "Tes PV et tes objets ont été renforcés pour ce combat.",
-            "Après le combat, cette forme devra se dissiper et ta classe réelle reviendra."
-        },
-        false
-    );
+        MessageScreen::show(
+            "RÉSONANCE D'ARÈNE",
+            "boss.pve.arena_resonance",
+            {
+                player1.getName() + ", la salle du boss est saturée de puissance et de mana.",
+                "Tes capacités reçoivent un renfort temporaire (+12% PV et dégâts) le temps du combat, sans modifier ta classe (" + player1.getType() + ").",
+                "Après le combat, cette résonance se dissipera naturellement."
+            },
+            false
+        );
+    }
+    else
+    {
+        MessageScreen::show(
+            "ENTRÉE DANS L'ARÈNE",
+            "boss.pve.arena_no_resonance",
+            {
+                player1.getName() + " domine déjà la pression de la salle (+5 niveaux ou plus sur le palier conseillé du boss).",
+                "Aucun renfort temporaire de résonance ne s'applique : tu combats avec tes seules capacités réelles."
+            },
+            false
+        );
+    }
 
     player1.displayStats();
 
@@ -658,7 +701,7 @@ void BossPveMode::runWithBossInstance(
         "boss.pve.preparation",
         {
             "Préparation du boss...",
-            boss.getName() + " est entré dans l'arène.",
+            boss.getName() + " entre dans l'arène.",
             boss.getName() + " est de type : " + boss.getType() + ".",
             "Fais attention : ce combat pourrait vraiment te coûter cher."
         },
@@ -986,6 +1029,7 @@ void BossPveMode::runWithBossInstance(
                 else
                 {
                     const int playerHpBeforeTurn = player1.getHp();
+                    const int playerHealingPotionsBeforeTurn = player1.getInventory().countConsumables(ConsumableType::Healing);
                     const int playerManaBeforeTurn = player1.getMana();
                     const int bossHpBeforeTurn = boss.getHp();
                     turnFinished = TurnManager::playHumanTurn(
@@ -998,7 +1042,10 @@ void BossPveMode::runWithBossInstance(
                     if (turnFinished && !boss.isDead())
                     {
                         std::string adaptationLine;
-                        if (player1.getHp() > playerHpBeforeTurn)
+                        const bool usedHealingPotionThisTurn =
+                            player1.getInventory().countConsumables(ConsumableType::Healing) < playerHealingPotionsBeforeTurn
+                            && player1.getHp() > playerHpBeforeTurn;
+                        if (usedHealingPotionThisTurn)
                         {
                             adaptationLine = AdaptiveBossLearningSystem::observePlayerAction(
                                 bossObservedMemory, boss.getName(), ObservedPlayerHabit::HealingPotion);
@@ -1404,7 +1451,7 @@ void BossPveMode::runWithBossInstance(
         int postKoBossRemainingCarryUnits = postKoBossLootPlan.availableLootCarryUnits;
 
         std::vector<std::string> reviveLines = {
-            player1.getName() + " revient à lui avec " + std::to_string(player1.getHp()) + "/" + std::to_string(player1.getMaxHp()) + " PV.",
+            player1.getName() + " reprend connaissance avec " + std::to_string(player1.getHp()) + "/" + std::to_string(player1.getMaxHp()) + " PV.",
             "Même vaincu, tu n'es pas encore sorti du registre des vivants."
         };
         reviveLines.insert(reviveLines.end(), wakeLines.begin(), wakeLines.end());
@@ -1781,10 +1828,26 @@ namespace
                 continue;
             }
 
-            classGuards.push_back(std::make_unique<TemporaryClassGuard>(*player));
-            PlayerClass evolvedClass = ClassCatalog::createEvolvedClassFromClass(player->getType());
-            player->applyClass(evolvedClass);
-            classGuards.back()->markActive();
+            const int coopBossRecommendedLevel = BossCatalog::getRecommendedLevel(boss.getBossId());
+            if (player->getLevel() < coopBossRecommendedLevel + 5)
+            {
+                classGuards.push_back(std::make_unique<TemporaryClassGuard>(*player));
+                const int coopHpBonus = std::max(15, (player->getMaxHp() * 12 + 50) / 100);
+                const int coopMinBonus = std::max(1, (player->getMinDamage() * 12 + 50) / 100);
+                const int coopMaxBonus = std::max(2, (player->getMaxDamage() * 12 + 50) / 100);
+                const int coopCritBonus = std::max(3, (player->getCriticalDamage() * 12 + 50) / 100);
+                const PlayerClass arenaBuffedClass(
+                    player->getType(),
+                    player->getMaxHp() + coopHpBonus,
+                    player->getMinDamage() + coopMinBonus,
+                    player->getMaxDamage() + coopMaxBonus,
+                    player->getCriticalDamage() + coopCritBonus,
+                    player->getHealingPotionCount(),
+                    player->getDamagePotionCount()
+                );
+                player->applyClass(arenaBuffedClass);
+                classGuards.back()->markActive();
+            }
 
             if (resumedFromCheckpoint)
             {
@@ -1821,7 +1884,18 @@ namespace
             Console::clear();
 
             Player simulatedLeader = leader;
-            simulatedLeader.applyClass(ClassCatalog::createEvolvedClassFromClass(leader.getType()));
+            if (leader.getLevel() < BossCatalog::getRecommendedLevel(boss.getBossId()) + 5)
+            {
+                simulatedLeader.applyClass(PlayerClass(
+                    leader.getType(),
+                    leader.getMaxHp() + std::max(15, (leader.getMaxHp() * 12 + 50) / 100),
+                    leader.getMinDamage() + std::max(1, (leader.getMinDamage() * 12 + 50) / 100),
+                    leader.getMaxDamage() + std::max(2, (leader.getMaxDamage() * 12 + 50) / 100),
+                    leader.getCriticalDamage() + std::max(3, (leader.getCriticalDamage() * 12 + 50) / 100),
+                    leader.getHealingPotionCount(),
+                    leader.getDamagePotionCount()
+                ));
+            }
             scaleBossForCoop(boss, static_cast<int>(party.size()));
             BossPowerAnalysis powerAnalysis = analyzeBossPower(simulatedLeader, boss, difficulty);
             displayBossPowerAnalysis(simulatedLeader, boss, difficulty, deathRule, powerAnalysis);
@@ -1873,7 +1947,7 @@ namespace
                 "boss.coop.preparation",
                 {
                     "Préparation du boss coop...",
-                    boss.getName() + " est entré dans l'arène.",
+                    boss.getName() + " entre dans l'arène.",
                     boss.getName() + " est de type : " + boss.getType() + ".",
                     "Chaque joueur a temporairement évolué selon sa classe, puis reviendra à son état réel après le combat.",
                     "Les invocations actives peuvent maintenant aider en boss coop, mais restent en dernière priorité de placement."
@@ -1990,10 +2064,22 @@ namespace
                         const int roll = random.between(1, 100);
                         if (roll <= joinChance)
                         {
-                            classGuards.push_back(std::make_unique<TemporaryClassGuard>(*waitingAlly));
-                            PlayerClass evolvedClass = ClassCatalog::createEvolvedClassFromClass(waitingAlly->getType());
-                            waitingAlly->applyClass(evolvedClass);
-                            classGuards.back()->markActive();
+                            const bool allyResonanceEligible = (waitingAlly->getLevel() < BossCatalog::getRecommendedLevel(boss.getBossId()) + 5);
+                            if (allyResonanceEligible)
+                            {
+                                classGuards.push_back(std::make_unique<TemporaryClassGuard>(*waitingAlly));
+                                const PlayerClass allyArenaBuff(
+                                    waitingAlly->getType(),
+                                    waitingAlly->getMaxHp() + std::max(15, (waitingAlly->getMaxHp() * 12 + 50) / 100),
+                                    waitingAlly->getMinDamage() + std::max(1, (waitingAlly->getMinDamage() * 12 + 50) / 100),
+                                    waitingAlly->getMaxDamage() + std::max(2, (waitingAlly->getMaxDamage() * 12 + 50) / 100),
+                                    waitingAlly->getCriticalDamage() + std::max(3, (waitingAlly->getCriticalDamage() * 12 + 50) / 100),
+                                    waitingAlly->getHealingPotionCount(),
+                                    waitingAlly->getDamagePotionCount()
+                                );
+                                waitingAlly->applyClass(allyArenaBuff);
+                                classGuards.back()->markActive();
+                            }
                             waitingAlly->beginChallengeCombatTracking();
                             initialHp[i] = waitingAlly->getHp();
                             initialMaxHp[i] = waitingAlly->getMaxHp();
@@ -2007,7 +2093,9 @@ namespace
                                 "boss.coop.reinforcement.joined." + std::to_string(i + 1),
                                 {
                                     waitingAlly->getName() + " brise le seuil (essai #" + std::to_string(nextAttempt) + ") et rejoint l'affrontement contre " + boss.getName() + " !",
-                                    "Sa classe évolue temporairement pour ce combat et il entre dans l'initiative dès ce tour."
+                                    allyResonanceEligible
+                                        ? "La résonance de la salle renforce ses capacités (+12% PV et dégâts) dès son entrée dans l'initiative."
+                                        : "Son niveau dépasse déjà le seuil de résonance (+5 niveaux sur le boss) : il entre dans l'initiative avec ses seules capacités réelles."
                                 },
                                 false
                             );
@@ -2641,6 +2729,10 @@ void BossPveMode::runTeam(
     );
 
     int bossChoiceType = askBossChoiceType(leader.getName(), true);
+    if (bossChoiceType == 0)
+    {
+        return;
+    }
 
     std::vector<int> leaderVisibleBossIds = leader.getUnlockedBossIds();
     std::vector<int> leaderAvailableBossIds = leader.getAvailableBossIds();

@@ -136,14 +136,26 @@ void PagedMenu::addNavigationOptions(
 )
 {
     screen.setPagination(pageIndex, totalPages);
-    screen.addOption(
-        0,
-        "Retour",
-        backHint,
-        true,
-        backActionId,
-        makeNavigationItemData("back", "Retour", backHint)
-    );
+    bool hasBackOption = false;
+    for (const MenuOption& option : screen.getOptions())
+    {
+        if (option.getNumber() == 0)
+        {
+            hasBackOption = true;
+            break;
+        }
+    }
+    if (!hasBackOption)
+    {
+        screen.addOption(
+            0,
+            "Retour",
+            backHint,
+            true,
+            backActionId,
+            makeNavigationItemData("back", "Retour", backHint)
+        );
+    }
 
     if (totalPages > 1)
     {

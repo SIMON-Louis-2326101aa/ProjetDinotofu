@@ -141,13 +141,14 @@ namespace
     )
     {
         MenuScreen screen(title, screenId);
-        screen.setChoiceInput("Choisis 1 pour confirmer ou 2 pour annuler.");
+        screen.setChoiceInput("Choisis 1 pour confirmer, ou 0 / 2 pour annuler.");
 
         for (const std::string& line : lines)
         {
             screen.addLine(line);
         }
 
+        screen.addBackOption(cancelLabel, actionPrefix + ".back");
         screen.addOption(1, confirmLabel, "Valider l'action affichée.", true, actionPrefix + ".confirm");
         screen.addOption(2, cancelLabel, "Revenir sans rien changer.", true, actionPrefix + ".cancel");
         return screen;
@@ -178,7 +179,7 @@ namespace ShopMenuSupport
 
         const int choice = TerminalInterface::askMenuChoiceFromOptions(
             screen,
-            "Choix refusé : utilise 1 pour confirmer ou 2 pour annuler."
+            "Choix refusé : utilise 1 pour confirmer, ou 0 / 2 pour annuler."
         );
         return choice == 1;
     }
@@ -652,7 +653,7 @@ namespace
             {
                 screen.addLine(line);
             }
-            screen.addLine("S'il a une vraie demande, utilise l'option de quêtes juste en dessous.");
+            screen.addLine("Si ce contact a une vraie demande, utilise l'option de quêtes juste en dessous.");
         }
 
         screen.addOption(0, "Continuer", "", true, "shop.vendor_talk.continue");

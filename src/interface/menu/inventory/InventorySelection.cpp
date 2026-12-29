@@ -1532,7 +1532,7 @@ bool InventorySelection::openArmors(Player& player)
     }
 }
 
-bool InventorySelection::openConsumables(Player& player)
+bool InventorySelection::openConsumables(Player& player, bool inCombat)
 {
     bool hasClassicConsumables = player.getInventory().getConsumableCount() > 0;
     bool hasRepairKits = hasAnyRepairKit(player);
@@ -1727,7 +1727,11 @@ bool InventorySelection::openConsumables(Player& player)
             }
 
             showHealingConsumableResultScreen(player, consumable, hpBefore);
-            return true;
+            if (inCombat)
+            {
+                return true;
+            }
+            continue;
         }
 
         return false;

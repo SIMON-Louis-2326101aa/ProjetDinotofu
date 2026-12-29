@@ -57,7 +57,7 @@ void ThreatSystem::markSelfHealingAction(const Entity& healer)
     MessageScreen::show(
         "SOIN PERSONNEL",
         "combat.threat.heal.self",
-        {healer.getName() + " se soigne lui-même. La menace ennemie ne change pas vraiment."},
+        {healer.getName() + " se soigne sur place. La menace ennemie ne change pas vraiment."},
         false
     );
 }

@@ -161,13 +161,13 @@ namespace
             "atelier_faillite",
             "L'Atelier au Bord de la Faillite",
             "rocheveille",
-            "Le forgeron Bram menace de fermer boutique à cause de livraisons de minerai sabotées.",
-            "Bram, vieux forgeron de Rocheveille",
+            "Le forgeron Galdor menace de fermer boutique à cause de livraisons de minerai sabotées.",
+            "Galdor, vieux forgeron de Rocheveille",
             3,
             {
                 {
                     "Étape 1 : Les factures truquées",
-                    "Bram te montre des lingots pleins de scories livrés au prix du fer pur. Son fournisseur nie tout en bloc.",
+                    "Galdor te montre des lingots pleins de scories livrés au prix du fer pur. Son fournisseur nie tout en bloc.",
                     "Éplucher le registre et peser les lingots (INT)",
                     "Test d'Intelligence pour prouver la fraude sur pièce.",
                     "INT", 12,
@@ -179,24 +179,24 @@ namespace
                 },
                 {
                     "Étape 2 : Remettre le foyer en route",
-                    "Le fraudeur écarté, il faut convaincre un maître-charpentier local de maintenir sa commande chez Bram.",
+                    "Le fraudeur écarté, il faut convaincre un maître-charpentier local de maintenir sa commande chez Galdor.",
                     "Plaider la fiabilité de l'atelier (CHA)",
                     "Test de Charisme pour sceller un contrat durable.",
                     "CHA", 12,
                     "Le charpentier accepte de renouveler toute sa commande d'outils pour la saison.",
-                    "Il hésite encore, mais accepte une première commande d'essai qui sauve le mois de Bram.",
+                    "Il hésite encore, mais accepte une première commande d'essai qui sauve le mois de Galdor.",
                     "Mettre la main au soufflet pour finir la commande à temps",
                     "Approche concrète : aide physique à la forge.",
                     "En sueur jusqu'au soir, vous livrez des ferrures impeccables qui parlent mieux que n'importe quel discours."
                 }
             },
-            "Laisser tout le bénéfice à Bram pour relancer son atelier",
+            "Laisser tout le bénéfice à Galdor pour relancer son atelier",
             "Forte gratitude artisanale et réputation durable à Rocheveille.",
-            "Bram te remercie d'une voix rauque : son enclume résonne de nouveau dans tout le quartier minier.",
+            "Galdor te remercie d'une voix rauque : son enclume résonne de nouveau dans tout le quartier minier.",
             210, 140, 4,
             "Négocier une commission sur les commandes sauvées",
             "Gros revenu immédiat, relation plus strictement commerciale.",
-            "Bram signe l'accord sans rechigner mais sans sourire. Tu repartis la bourse lourde.",
+            "Galdor signe l'accord sans rechigner mais sans sourire. Tu repartis la bourse lourde.",
             370, 110, -1
         });
 
@@ -774,10 +774,12 @@ LocalizedQuestChainStepResult LocalizedQuestChainSystem::advanceStep(
     );
     if (repDelta > 0)
     {
+        player.recordCanonicalEvent("reputation_locale_positive", def->cityId + "_" + def->id, "Histoire locale : " + def->title, repDelta);
         player.recordCanonicalEvent("entraide_locale", def->cityId + "_" + def->id, "Histoire locale : " + def->title, repDelta);
     }
     else if (repDelta < 0)
     {
+        player.recordCanonicalEvent("reputation_locale_negative", def->cityId + "_" + def->id, "Choix opportuniste : " + def->title, -repDelta);
         player.recordCanonicalEvent("incidents_locaux", def->cityId + "_" + def->id, "Choix opportuniste : " + def->title, -repDelta);
     }
 
