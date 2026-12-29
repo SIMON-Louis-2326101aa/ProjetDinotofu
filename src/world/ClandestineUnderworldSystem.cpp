@@ -169,6 +169,7 @@ bool ClandestineUnderworldSystem::activateDoubleIdentity(
 
     setJournalRecordCount(player, "double_identite", "active", "Double identité active", 1);
     setJournalRecordCount(player, "double_identite", "alias", cleanAlias, 1);
+    player.grantTitle("L'autre visage");
     player.recordHistoricalEvent(
         "double_identite",
         "activation",
@@ -279,6 +280,7 @@ GuardInspectionResult ClandestineUnderworldSystem::resolveGuardInspection(
         if (roll == 20 || total >= dc)
         {
             res.evaded = true;
+            player.grantTitle("Rien à déclarer, monsieur l'agent");
             res.lines.push_back("Tu détournes l'attention du garde avec sang-froid : tes effets [ILLÉGAL] passent inaperçus.");
             return res;
         }
@@ -291,6 +293,10 @@ GuardInspectionResult ClandestineUnderworldSystem::resolveGuardInspection(
         }
         std::vector<std::string> seized;
         res.confiscatedItemsCount = confiscateAllIllegalMaterials(player, seized);
+        if (res.confiscatedItemsCount > 0)
+        {
+            player.grantTitle("Les mains dans le sac");
+        }
         const int heavyFine = std::min<int>(static_cast<int>(player.getInventory().getTotalCopper()), baseFine * 140 / 100);
         if (heavyFine > 0 && player.getInventory().spendCopper(heavyFine))
         {
@@ -326,6 +332,10 @@ GuardInspectionResult ClandestineUnderworldSystem::resolveGuardInspection(
     // Soumission calme (ou échec pot-de-vin)
     std::vector<std::string> seized;
     res.confiscatedItemsCount = confiscateAllIllegalMaterials(player, seized);
+    if (res.confiscatedItemsCount > 0)
+    {
+        player.grantTitle("Les mains dans le sac");
+    }
     const int fine = std::min<int>(static_cast<int>(player.getInventory().getTotalCopper()), baseFine);
     if (fine > 0 && player.getInventory().spendCopper(fine))
     {
@@ -443,6 +453,7 @@ void ClandestineUnderworldSystem::openClandestineQuarterMenu(Player& player, Ran
             if (targetHp > beforeHp) player.heal(targetHp - beforeHp);
             player.advanceWorldDayUnits(1);
             player.recordCanonicalEvent("reseau_clandestin", "soins_clandestins", "Soins clandestins à bas prix", 1);
+            player.grantTitle("Médecine d'arrière-cour");
             MessageScreen::show("SOIN CLANDESTIN", "world.clandestine.heal.done", {
                 "Une apothicaire radiée par la Guilde recoud tes blessures dans une arrière-cour, sans poser de questions.",
                 "Coût payé : " + Money::formatCopper(cheapHealCost) + ".",

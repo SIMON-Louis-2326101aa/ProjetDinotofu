@@ -36,20 +36,27 @@ std::string SaveIntegritySystem::computeCanonicalSeal(
     const Player& player,
     const std::string& accountName,
     DifficultyMode difficulty,
-    DeathRuleMode deathRule
+    DeathRuleMode deathRule,
+    long long realPlayTimeSecondsSnapshot
 )
 {
     const CoinBreakdown coins = player.getInventory().getCoinStacks();
+    const long long effectivePlayTime = (realPlayTimeSecondsSnapshot >= 0)
+        ? realPlayTimeSecondsSnapshot
+        : player.getRealPlayTimeSeconds();
     std::ostringstream canonical;
     canonical.imbue(std::locale::classic());
     canonical
-        << "v1"
+        << "v2"
         << "|acc=" << accountName
         << "|name=" << player.getName()
+        << "|created=" << player.getCreatedAtText()
+        << "|playtime=" << effectivePlayTime
         << "|lvl=" << player.getLevel()
         << "|xp=" << player.getExperience()
         << "|hpmax=" << player.getMaxHp()
         << "|dmg=" << player.getMinDamage() << ":" << player.getMaxDamage() << ":" << player.getCriticalDamage()
+        << "|bosses=" << player.getBossesKilled()
         << "|copper=" << player.getInventory().getTotalCopper()
         << "|coins=" << coins.platinum << "," << coins.gold << "," << coins.electrum << "," << coins.iron << "," << coins.copper
         << "|tour=" << (player.isTournamentCharacter() ? "1" : "0") << ":" << player.getTournamentId()
@@ -67,7 +74,8 @@ SaveIntegrityStatus SaveIntegritySystem::verifyLoadedSave(
     DeathRuleMode deathRule,
     const std::string& savedGameVersion,
     const std::string& savedSeal,
-    int savedSealVersion
+    int savedSealVersion,
+    long long loadedRealPlayTimeSeconds
 )
 {
     // Guard 1: Legacy saves created before integrity seals existed are never falsely flagged.
@@ -87,7 +95,13 @@ SaveIntegrityStatus SaveIntegritySystem::verifyLoadedSave(
         return SaveIntegrityStatus::VersionMigrated;
     }
 
-    const std::string expected = computeCanonicalSeal(player, accountName, difficulty, deathRule);
+    const std::string expected = computeCanonicalSeal(
+        player,
+        accountName,
+        difficulty,
+        deathRule,
+        loadedRealPlayTimeSeconds
+    );
     if (expected == savedSeal)
     {
         return SaveIntegrityStatus::Valid;

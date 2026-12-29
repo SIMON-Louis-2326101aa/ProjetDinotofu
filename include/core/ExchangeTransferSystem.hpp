@@ -7,6 +7,7 @@ class Player;
 
 namespace ExchangeTransferSystem
 {
+    bool areTournamentTransferCompatible(const Player& first, const Player& second);
     bool transferEconomyUnits(Player& giver, Player& receiver, int amount);
     bool transferWeapon(Player& giver, Player& receiver, int index);
     bool transferArmor(Player& giver, Player& receiver, int index);

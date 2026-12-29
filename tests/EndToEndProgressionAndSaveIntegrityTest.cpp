@@ -18,10 +18,12 @@
 #include "progression/death/LegacyAndScarSystem.hpp"
 #include "progression/statistics/DeathRecord.hpp"
 #include "core/Console.hpp"
+#include "core/ExchangeTransferSystem.hpp"
 #include "core/Random.hpp"
 #include "core/UiLocalizationSystem.hpp"
 #include "core/VersionInfo.hpp"
 #include "diagnostic/RuntimeLog.hpp"
+#include "economy/GuildFinanceSystem.hpp"
 #include "economy/shop/ShopCatalog.hpp"
 #include "economy/shop/ShopTransactionSystem.hpp"
 #include "entity/Player.hpp"
@@ -1246,6 +1248,163 @@ int main()
         assert(searchRes.confiscatedItemsCount == 2);
         assert(searchRes.finePaidCopper > 0);
         assert(ClandestineUnderworldSystem::countIllegalMaterials(rogueHero) == 0);
+        assert(rogueHero.hasTitle("L'autre visage"));
+        assert(rogueHero.hasTitle("Les mains dans le sac"));
+    }
+
+    // -------------------------------------------------------------------------
+    // 15. Tournament Finalization: Integrity Seal v2 (Playtime/CreatedAt/Bosses), Anti-Transfer Guard, Enriched Score Sheet & 14 New Trophies
+    // -------------------------------------------------------------------------
+    {
+        // A) Integrity Seal v2: zero false positives, v1 migration safe, detects playtime / createdAt / bossesKilled tamper
+        assert(SaveIntegritySystem::CurrentSealVersion == 2);
+        const std::string sealV2Acct = "integrity_v2_test_acct";
+        Player v2Hero("SealV2Hero", ClassCatalog::createClassByName("Chevalier"));
+        v2Hero.setOwnershipMetadata(sealV2Acct, sealV2Acct);
+        v2Hero.setVersionMetadata("2026-12-29 10:00:00", VersionInfo::currentVersion(), VersionInfo::currentVersion());
+        v2Hero.setLoadedRealPlayTimeSeconds(7265);
+        v2Hero.recordBossKill();
+        assert(SaveManager::savePlayerSnapshot(v2Hero, sealV2Acct, DifficultyMode::Normal, DeathRuleMode::NonDefinitive));
+
+        const auto v2Summaries = SaveManager::listPlayableCharacters(sealV2Acct);
+        assert(!v2Summaries.empty());
+        const CharacterSaveSummary v2Summary = v2Summaries.front();
+
+        // Clean load -> ZERO false positive
+        Player v2Loaded;
+        DifficultyMode d2 = DifficultyMode::Normal;
+        DeathRuleMode r2 = DeathRuleMode::NonDefinitive;
+        assert(SaveManager::loadPlayerSnapshot(v2Summary, v2Loaded, d2, r2));
+        assert(!v2Loaded.isAlteredByCheats());
+        assert(v2Loaded.getRealPlayTimeSeconds() >= 7265);
+
+        // Old v1 seal -> seamless VersionMigrated (ZERO false positive!)
+        assert(SaveIntegritySystem::verifyLoadedSave(
+            v2Loaded, sealV2Acct, DifficultyMode::Normal, DeathRuleMode::NonDefinitive,
+            VersionInfo::currentVersion(), "old_v1_seal_hex", 1, 7265) == SaveIntegrityStatus::VersionMigrated);
+
+        // Tamper realPlayTimeSeconds -> DETECTED!
+        std::string cleanJsonBackup;
+        {
+            std::ifstream in(v2Summary.path, std::ios::binary);
+            cleanJsonBackup.assign((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+        }
+        {
+            std::string tampered = cleanJsonBackup;
+            const std::size_t p = tampered.find("\"realPlayTimeSeconds\": 7265");
+            assert(p != std::string::npos);
+            tampered.replace(p, std::string("\"realPlayTimeSeconds\": 7265").size(), "\"realPlayTimeSeconds\": 120");
+            std::ofstream out(v2Summary.path, std::ios::binary);
+            out << tampered;
+        }
+        Player v2TamperedTime;
+        assert(SaveManager::loadPlayerSnapshot(v2Summary, v2TamperedTime, d2, r2));
+        assert(v2TamperedTime.isAlteredByCheats());
+
+        // Tamper createdAt -> DETECTED!
+        {
+            std::string tampered = cleanJsonBackup;
+            const std::size_t p = tampered.find("\"createdAt\": \"2026-12-29 10:00:00\"");
+            assert(p != std::string::npos);
+            tampered.replace(p, std::string("\"createdAt\": \"2026-12-29 10:00:00\"").size(), "\"createdAt\": \"2026-12-30 10:00:00\"");
+            std::ofstream out(v2Summary.path, std::ios::binary);
+            out << tampered;
+        }
+        Player v2TamperedCreated;
+        assert(SaveManager::loadPlayerSnapshot(v2Summary, v2TamperedCreated, d2, r2));
+        assert(v2TamperedCreated.isAlteredByCheats());
+
+        // Tamper bossesKilled -> DETECTED!
+        {
+            std::string tampered = cleanJsonBackup;
+            const std::size_t p = tampered.find("\"bossesKilled\": 1");
+            assert(p != std::string::npos);
+            tampered.replace(p, std::string("\"bossesKilled\": 1").size(), "\"bossesKilled\": 36");
+            std::ofstream out(v2Summary.path, std::ios::binary);
+            out << tampered;
+        }
+        Player v2TamperedBosses;
+        assert(SaveManager::loadPlayerSnapshot(v2Summary, v2TamperedBosses, d2, r2));
+        assert(v2TamperedBosses.isAlteredByCheats());
+
+        // B) Tournament Resource-Sharing Guard (ExchangeTransferSystem)
+        Player normalA("NormalA", ClassCatalog::createClassByName("Chevalier"));
+        Player normalB("NormalB", ClassCatalog::createClassByName("Archer"));
+        Player tourA1("TourA1", ClassCatalog::createClassByName("Chevalier"));
+        Player tourA2("TourA2", ClassCatalog::createClassByName("Mage"));
+        Player tourB1("TourB1", ClassCatalog::createClassByName("Archer"));
+        tourA1.setTournamentMetadata(true, "tournoi_s1", "Tournoi S1", "2026-12-01", "2027-02-28");
+        tourA2.setTournamentMetadata(true, "tournoi_s1", "Tournoi S1", "2026-12-01", "2027-02-28");
+        tourB1.setTournamentMetadata(true, "tournoi_s2", "Tournoi S2", "2027-03-01", "2027-05-31");
+
+        normalA.getInventory().earnCopper(500);
+        tourA1.getInventory().earnCopper(500);
+        tourA1.getInventory().addMaterial(MaterialCatalog::createById("healing_herb", 4));
+
+        assert(ExchangeTransferSystem::areTournamentTransferCompatible(normalA, normalB));
+        assert(!ExchangeTransferSystem::areTournamentTransferCompatible(normalA, tourA1));
+        assert(!ExchangeTransferSystem::areTournamentTransferCompatible(tourA1, normalB));
+        assert(!ExchangeTransferSystem::areTournamentTransferCompatible(tourA1, tourB1));
+        assert(ExchangeTransferSystem::areTournamentTransferCompatible(tourA1, tourA2));
+
+        assert(!ExchangeTransferSystem::transferEconomyUnits(normalA, tourA1, 50));
+        assert(!ExchangeTransferSystem::transferEconomyUnits(tourA1, normalB, 50));
+        assert(!ExchangeTransferSystem::transferEconomyUnits(tourA1, tourB1, 50));
+        assert(!ExchangeTransferSystem::transferMaterial(tourA1, normalB, 0, 1));
+        assert(ExchangeTransferSystem::transferEconomyUnits(tourA1, tourA2, 50));
+        assert(ExchangeTransferSystem::transferMaterial(tourA1, tourA2, 0, 2));
+        assert(tourA2.getInventory().countMaterialById("healing_herb") == 2);
+
+        // C) Enriched Tournament Score Sheet: IGT, Net Fortune minus Debt, Trophy %, 36-Boss count without secret boss name leak
+        tourA1.setVersionMetadata("2026-12-29 09:30:00", VersionInfo::currentVersion(), VersionInfo::currentVersion());
+        tourA1.setLoadedRealPlayTimeSeconds(5445); // 1h 30min 45s
+        tourA1.grantTitle("Inscrit au registre des rivalités");
+        tourA1.grantTitle("Veille préparée");
+        tourA1.recordBossVictoryInRegistry(1);
+        tourA1.recordBossVictoryInRegistry(27); // Secret ultimate boss ID #27
+        tourA1.recordBossKill();
+        tourA1.recordBossKill();
+        // Give guild debt to verify Net Fortune deducts debts!
+        tourA1.recordCanonicalEvent("finance_guilde", "decouvert_utilise_cuivre", "Découvert guilde", 120);
+        const long long expectedNetCopper = tourA1.getInventory().getTotalCopper()
+            - GuildFinanceSystem::assessDebtSituation(tourA1).totalDebtCopper;
+
+        std::string sheetPath;
+        assert(TournamentSystem::exportTournamentScoreSheet(
+            tourA1, "tourney_sheet_acct", DifficultyMode::Normal, DeathRuleMode::NonDefinitive, sheetPath));
+        assert(!sheetPath.empty() && std::filesystem::exists(sheetPath));
+        std::ifstream sheetIn(sheetPath);
+        const std::string sheetText((std::istreambuf_iterator<char>(sheetIn)), std::istreambuf_iterator<char>());
+        assert(sheetText.find("Créé le            : 2026-12-29 09:30:00") != std::string::npos);
+        assert(sheetText.find("Temps réel (IGT)   : 1h 30min 45s") != std::string::npos);
+        assert(sheetText.find("FORTUNE NETTE (DETTES DÉDUITES)") != std::string::npos);
+        assert(sheetText.find("(" + std::to_string(expectedNetCopper) + " cuivre)") != std::string::npos);
+        assert(sheetText.find("Trophées légitimes :") != std::string::npos);
+        assert(sheetText.find("Boss uniques       : 2 / 36") != std::string::npos);
+        assert(sheetText.find("Boss secret ultime : VAINCU") != std::string::npos);
+        assert(sheetText.find("DTF-TRN-") != std::string::npos);
+        // Secret boss #27's actual name MUST NEVER leak into the tournament score sheet!
+        const std::string secretBossName = BossCatalog::createBoss(27).getName();
+        assert(!secretBossName.empty());
+        assert(sheetText.find(secretBossName) == std::string::npos);
+
+        // D) Direct verification of new gameplay trophy triggers (Sleep, Elite Aura Break, Heirloom, Bluff)
+        Player sleepTrophyHero("SleepTrophy", ClassCatalog::createClassByName("Chevalier"));
+        sleepTrophyHero.napUntilNight();
+        assert(sleepTrophyHero.hasTitle("Veille préparée"));
+        sleepTrophyHero.restForNight(10); // 1st late night
+        sleepTrophyHero.napUntilNight();
+        sleepTrophyHero.restForNight(10); // 2nd late night -> wakes at noon!
+        assert(sleepTrophyHero.hasTitle("Réveil à midi, sans regret"));
+
+        EnemyCombatQueue leaderBreakWave;
+        leaderBreakWave.addWaitingEnemy(Monster("Loup Alpha", "Chef", Race::Bete, 6, 150, 15, 25, 35, 0, 0, false, true));
+        leaderBreakWave.addWaitingEnemy(Monster("Loup de meute", "Meute", Race::Bete, 5, 100, 10, 18, 24, 0, 0, false, false));
+        leaderBreakWave.initializeFrontLine(true);
+        assert(!leaderBreakWave.didBreakEliteLeaderAura());
+        leaderBreakWave.getActiveEnemy(0).takeDamage(9999);
+        leaderBreakWave.removeDeadAndReplace();
+        assert(leaderBreakWave.didBreakEliteLeaderAura());
     }
 
     std::filesystem::remove_all(tempRoot, ec);

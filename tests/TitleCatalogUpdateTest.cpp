@@ -18,7 +18,7 @@ int main()
 
     assert(TitleCatalog::catalogVersion() == "V3.70.02");
     const auto& titles = TitleCatalog::availableTitleDefinitions();
-    assert(titles.size() == 632);
+    assert(titles.size() == 646);
 
     const auto* lvl1PermadeathTitle = TitleCatalog::findTitleDefinition("Premier pas, dernier souffle");
     assert(lvl1PermadeathTitle != nullptr && !lvl1PermadeathTitle->requiredForUltimate);
@@ -30,8 +30,29 @@ int main()
     assert(TitleCatalog::findTitleDefinition("Sous la Lune d'Éclat") != nullptr);
     assert(TitleCatalog::findTitleDefinition("Chasseur de la Lune d'Ambre") != nullptr);
     assert(TitleCatalog::findTitleDefinition("Sous les cinq lunes") != nullptr);
+    const char* newFeatureTrophies[] = {
+        "Réveil à midi, sans regret",
+        "Veille préparée",
+        "Bain de sang rentable",
+        "Défi sous lumière pure",
+        "Visiteur d'outre-biome",
+        "Couper la tête de la meute",
+        "L'autre visage",
+        "Rien à déclarer, monsieur l'agent",
+        "Les mains dans le sac",
+        "Médecine d'arrière-cour",
+        "L'ombre du premier jour",
+        "Tradition familiale douteuse",
+        "Inscrit au registre des rivalités",
+        "Bilan scellé"
+    };
+    for (const char* tName : newFeatureTrophies)
+    {
+        const auto* def = TitleCatalog::findTitleDefinition(tName);
+        assert(def != nullptr && !def->requiredForUltimate);
+    }
 
-    // Ensure zero duplicate title names across all 632 entries
+    // Ensure zero duplicate title names across all 646 entries
     std::set<std::string> uniqueNames;
     for (const auto& def : titles)
     {

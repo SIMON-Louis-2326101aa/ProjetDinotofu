@@ -103,6 +103,7 @@ public:
     // EN: Updates +12% ATK / +10% DEF leadership aura on non-elite active enemies sharing a living active Elite's race.
     // FR: Met à jour l'aura de meneur (+12% ATQ / +10% DEF) sur les alliés non-élites de même race qu'un Élite vivant en ligne.
     void synchronizeEliteLeaderAuras(bool announceChanges = false);
+    bool didBreakEliteLeaderAura() const;
 
     // EN: displayActiveEnemies declares or implements a focused behavior used by this module.
     // FR: displayActiveEnemies déclare ou implémente un comportement précis utilisé par ce module.
@@ -122,6 +123,7 @@ private:
     bool frontLineInitialized;
     int nextCombatInstanceId;
     int reinforcementCallCount;
+    bool brokeEliteLeaderAura;
 
     // EN: canAddActiveEnemy declares or implements a focused behavior used by this module.
     // FR: canAddActiveEnemy déclare ou implémente un comportement précis utilisé par ce module.

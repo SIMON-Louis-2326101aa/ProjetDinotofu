@@ -114,6 +114,20 @@ namespace TitleCatalog
             title("Sous la Lune d'Éclat", "Exploration / cycle lunaire", "Participer à une nuit de Lune d'Éclat (Blanche pure) en combat ou en exploration.", true, "Trophée lunaire : prouve que tu as agi sous la clarté blanche qui interdit tout vol.", false),
             title("Chasseur de la Lune d'Ambre", "Exploration / cycle lunaire", "Participer à une nuit de Lune d'Ambre (Jaune) en combat ou en exploration.", true, "Trophée lunaire : prouve que tu as tenté ta fortune durant une nuit de lune d'ambre.", false),
             title("Sous les cinq lunes", "Exploration / cycle lunaire", "Avoir participé aux cinq nuits lunaires différentes (Sang, Arcane, Sève, Éclat et Ambre).", true, "Trophée lunaire complet : salue un aventurier ayant affronté chacune des cinq lunes nocturnes.", false),
+            title("Réveil à midi, sans regret", "Drôle / sommeil", "Se réveiller à Midi (2/5) par fatigue après au moins deux couchers tardifs consécutifs en pleine nuit.", false, "Trophée secret de sommeil : les aubergistes savent désormais qu'il vaut mieux frapper deux fois à ta porte.", false),
+            title("Veille préparée", "Exploration / cycle lunaire", "Faire une sieste diurne volontaire jusqu'à la Nuit (5/5) pour préparer une sortie nocturne.", true, "Trophée nocturne : tu sais attendre la tombée de la nuit sans perdre une journée entière.", false),
+            title("Bain de sang rentable", "Exploration / cycle lunaire", "Remporter un combat sous Lune de Sang (Rouge) et décrocher le jackpot de récompense x2.", true, "Trophée lunaire : la Lune de Sang mord fort, mais tu sais encaisser la prime maximale.", false),
+            title("Défi sous lumière pure", "Boss / cycle lunaire", "Vaincre un boss durant une nuit de Lune d'Éclat (Blanche pure), alors que ses stats sont renforcées.", true, "Exploit lunaire : même renforcé par la lumière blanche, le boss n'a pas tenu.", false),
+            title("Visiteur d'outre-biome", "Exploration / cycle lunaire", "Vaincre un esprit lunaire (« Esprit de ... ») attiré hors de son biome d'origine par la lune active.", true, "Trophée lunaire : tu as croisé et vaincu une manifestation nocturne venue d'un autre biome.", false),
+            title("Couper la tête de la meute", "Combat / élite", "Éliminer un monstre Élite qui renforçait activement au moins un allié de sa propre race via son aura de meneur.", true, "Trophée tactique : abattre le meneur brise immédiatement la cohésion de sa meute.", false),
+            title("L'autre visage", "Monde / clandestin", "Activer une double identité publique grâce à un masque ou aux réflexes d'une classe furtive.", true, "Trophée clandestin : en ville, peu de gens savent quel nom se cache vraiment derrière ton masque.", false),
+            title("Rien à déclarer, monsieur l'agent", "Monde / clandestin", "Réussir un bluff ou une dissimulation lors d'une fouille de gardes tout en transportant des articles [ILLÉGAL].", false, "Trophée secret clandestin : un sourire calme vaut parfois mieux qu'un pot-de-vin.", false),
+            title("Les mains dans le sac", "Drôle / clandestin", "Se faire confisquer au moins un article [ILLÉGAL] par la garde lors d'un contrôle.", false, "Trophée secret de contrebande : le sergent te connaît désormais par ton prénom.", false),
+            title("Médecine d'arrière-cour", "Monde / clandestin", "Se faire soigner à bas prix par le soigneur clandestin du quartier discret.", true, "Trophée clandestin : pas de registre, pas de questions, juste des bandages qui tiennent.", false),
+            title("L'ombre du premier jour", "Combat / furtivité", "Utiliser la technique Voile de dissimulation en combat (Voleur niv. 1 ou Assassin niv. 2).", true, "Trophée de furtivité : effacer ta trace en plein combat devient vite une seconde nature.", false),
+            title("Tradition familiale douteuse", "Drôle / héritage", "Honorer la tombe d'un personnage mort au niveau 1 en Mort définitive et hériter de son Bonnet d'âne.", false, "Trophée secret d'héritage : certains héritent d'une épée ancestrale, d'autres d'un chapeau qui fait parler toute la taverne.", false),
+            title("Inscrit au registre des rivalités", "Tournoi / système", "Créer un personnage officiellement inscrit dans une période de tournoi active.", true, "Trophée de tournoi : ton nom figure officiellement au registre d'une saison des rivalités.", false),
+            title("Bilan scellé", "Tournoi / système", "Exporter une fiche de score officielle de tournoi avec son empreinte de vérification.", true, "Trophée de tournoi : ton bilan de parcours a été scellé et archivé proprement.", false),
             title("Aventurier", "Guilde", "Réussir l'inscription officielle de la guilde.", true),
             title("Aventurier rang F", "Guilde", "Valider des contrats officiels après inscription.", true),
             title("Aventurier rang E", "Guilde", "Monter le dossier de guilde avec assez de contrats et de niveau.", true),
@@ -997,6 +1011,20 @@ namespace TitleCatalog
         if (canonical == "Premier pas, dernier souffle") return TitleRarity::Rare;
         if (canonical == "Serment du seuil tardif") return TitleRarity::Epic;
         if (canonical == "On ne dira rien...") return TitleRarity::Uncommon;
+        if (canonical == "Réveil à midi, sans regret") return TitleRarity::Rare;
+        if (canonical == "Veille préparée") return TitleRarity::Uncommon;
+        if (canonical == "Bain de sang rentable") return TitleRarity::Epic;
+        if (canonical == "Défi sous lumière pure") return TitleRarity::Epic;
+        if (canonical == "Visiteur d'outre-biome") return TitleRarity::Rare;
+        if (canonical == "Couper la tête de la meute") return TitleRarity::Uncommon;
+        if (canonical == "L'autre visage") return TitleRarity::Uncommon;
+        if (canonical == "Rien à déclarer, monsieur l'agent") return TitleRarity::Rare;
+        if (canonical == "Les mains dans le sac") return TitleRarity::Rare;
+        if (canonical == "Médecine d'arrière-cour") return TitleRarity::Uncommon;
+        if (canonical == "L'ombre du premier jour") return TitleRarity::Uncommon;
+        if (canonical == "Tradition familiale douteuse") return TitleRarity::Rare;
+        if (canonical == "Inscrit au registre des rivalités") return TitleRarity::Rare;
+        if (canonical == "Bilan scellé") return TitleRarity::Uncommon;
         if (canonical == "365 jours de mauvaises décisions avec Dinotofu") return TitleRarity::Legendary;
         if (canonical == "Aventurier rang A" || canonical == "Le temps passe vite quand on survit") return TitleRarity::Epic;
 
@@ -1047,6 +1075,20 @@ namespace TitleCatalog
         if (canonical == "Premier pas, dernier souffle") return TitleDifficulty::Easy;
         if (canonical == "Serment du seuil tardif") return TitleDifficulty::Hard;
         if (canonical == "On ne dira rien...") return TitleDifficulty::Easy;
+        if (canonical == "Réveil à midi, sans regret") return TitleDifficulty::Easy;
+        if (canonical == "Veille préparée") return TitleDifficulty::Easy;
+        if (canonical == "Bain de sang rentable") return TitleDifficulty::Hard;
+        if (canonical == "Défi sous lumière pure") return TitleDifficulty::Hard;
+        if (canonical == "Visiteur d'outre-biome") return TitleDifficulty::Normal;
+        if (canonical == "Couper la tête de la meute") return TitleDifficulty::Normal;
+        if (canonical == "L'autre visage") return TitleDifficulty::Easy;
+        if (canonical == "Rien à déclarer, monsieur l'agent") return TitleDifficulty::Normal;
+        if (canonical == "Les mains dans le sac") return TitleDifficulty::Easy;
+        if (canonical == "Médecine d'arrière-cour") return TitleDifficulty::Easy;
+        if (canonical == "L'ombre du premier jour") return TitleDifficulty::Easy;
+        if (canonical == "Tradition familiale douteuse") return TitleDifficulty::Normal;
+        if (canonical == "Inscrit au registre des rivalités") return TitleDifficulty::Easy;
+        if (canonical == "Bilan scellé") return TitleDifficulty::Easy;
 
         const TitleDefinition* def = findTitleDefinition(canonical);
         if (def == nullptr) return TitleDifficulty::Normal;

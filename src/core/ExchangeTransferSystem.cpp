@@ -86,8 +86,24 @@ namespace
     }
 }
 
+bool ExchangeTransferSystem::areTournamentTransferCompatible(const Player& first, const Player& second)
+{
+    if (!first.isTournamentCharacter() && !second.isTournamentCharacter())
+    {
+        return true;
+    }
+    return first.isTournamentCharacter()
+        && second.isTournamentCharacter()
+        && !first.getTournamentId().empty()
+        && first.getTournamentId() == second.getTournamentId();
+}
+
 bool ExchangeTransferSystem::transferEconomyUnits(Player& giver, Player& receiver, int amount)
 {
+    if (!areTournamentTransferCompatible(giver, receiver))
+    {
+        return false;
+    }
     if (amount <= 0 || !giver.getInventory().spendEconomyUnits(amount))
     {
         return false;
@@ -110,6 +126,10 @@ bool ExchangeTransferSystem::transferEconomyUnits(Player& giver, Player& receive
 
 bool ExchangeTransferSystem::transferWeapon(Player& giver, Player& receiver, int index)
 {
+    if (!areTournamentTransferCompatible(giver, receiver))
+    {
+        return false;
+    }
     if (!giver.getInventory().hasWeapon(index))
     {
         return false;
@@ -136,6 +156,10 @@ bool ExchangeTransferSystem::transferWeapon(Player& giver, Player& receiver, int
 
 bool ExchangeTransferSystem::transferArmor(Player& giver, Player& receiver, int index)
 {
+    if (!areTournamentTransferCompatible(giver, receiver))
+    {
+        return false;
+    }
     if (!giver.getInventory().hasArmor(index))
     {
         return false;
@@ -162,6 +186,10 @@ bool ExchangeTransferSystem::transferArmor(Player& giver, Player& receiver, int 
 
 bool ExchangeTransferSystem::transferConsumable(Player& giver, Player& receiver, int index)
 {
+    if (!areTournamentTransferCompatible(giver, receiver))
+    {
+        return false;
+    }
     if (!giver.getInventory().hasConsumable(index))
     {
         return false;
@@ -187,6 +215,10 @@ bool ExchangeTransferSystem::transferConsumable(Player& giver, Player& receiver,
 
 bool ExchangeTransferSystem::transferMaterial(Player& giver, Player& receiver, int index, int quantity)
 {
+    if (!areTournamentTransferCompatible(giver, receiver))
+    {
+        return false;
+    }
     if (!giver.getInventory().hasMaterial(index) || quantity <= 0)
     {
         return false;

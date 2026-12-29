@@ -21,13 +21,14 @@ enum class SaveIntegrityStatus
 class SaveIntegritySystem
 {
 public:
-    static constexpr int CurrentSealVersion = 1;
+    static constexpr int CurrentSealVersion = 2;
 
     static std::string computeCanonicalSeal(
         const Player& player,
         const std::string& accountName,
         DifficultyMode difficulty,
-        DeathRuleMode deathRule
+        DeathRuleMode deathRule,
+        long long realPlayTimeSecondsSnapshot = -1
     );
 
     static SaveIntegrityStatus verifyLoadedSave(
@@ -37,7 +38,8 @@ public:
         DeathRuleMode deathRule,
         const std::string& savedGameVersion,
         const std::string& savedSeal,
-        int savedSealVersion
+        int savedSealVersion,
+        long long loadedRealPlayTimeSeconds = -1
     );
 };
 

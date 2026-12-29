@@ -2347,6 +2347,10 @@ void MonsterPveMode::run(
         if (lunarRewardPct > 100)
         {
             reward = reward.getPercentage(lunarRewardPct);
+            if (activeMoon == LunarMoonType::BloodRed && jackpotDouble)
+            {
+                player.grantTitle("Bain de sang rentable");
+            }
             MessageScreen::show(
                 "BONUS DE RÉCOMPENSE LUNAIRE",
                 "combat.pve.lunar_reward",
@@ -2375,6 +2379,18 @@ void MonsterPveMode::run(
     if (wave.getDefeatedEnemyCount() >= 8)
     {
         player.grantTitle("Vague interminable ? Même pas peur");
+    }
+    if (wave.didBreakEliteLeaderAura())
+    {
+        player.grantTitle("Couper la tête de la meute");
+    }
+    for (int i = 0; i < wave.getDefeatedEnemyCount(); ++i)
+    {
+        if (wave.getDefeatedEnemy(i).getName().rfind("Esprit de ", 0) == 0)
+        {
+            player.grantTitle("Visiteur d'outre-biome");
+            break;
+        }
     }
     if (player.getMana() == 0 && player.getMaxMana() > 0)
     {
@@ -3012,6 +3028,18 @@ bool MonsterPveMode::runExplorationWave(
     if (wave.getDefeatedEnemyCount() >= 8)
     {
         player.grantTitle("Vague interminable ? Même pas peur");
+    }
+    if (wave.didBreakEliteLeaderAura())
+    {
+        player.grantTitle("Couper la tête de la meute");
+    }
+    for (int i = 0; i < wave.getDefeatedEnemyCount(); ++i)
+    {
+        if (wave.getDefeatedEnemy(i).getName().rfind("Esprit de ", 0) == 0)
+        {
+            player.grantTitle("Visiteur d'outre-biome");
+            break;
+        }
     }
     if (player.getMana() == 0 && player.getMaxMana() > 0)
     {

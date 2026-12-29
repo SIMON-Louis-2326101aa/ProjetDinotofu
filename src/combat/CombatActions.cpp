@@ -1548,6 +1548,10 @@ bool CombatActions::executeClassSkill(
             attacker.applyIllusion(2);
             attacker.startDefensePosture(16, 12, "Voile de dissimulation");
             attacker.applyPrecisionBoost(2, 2);
+            if (Player* playerAttacker = dynamic_cast<Player*>(&attacker))
+            {
+                playerAttacker->grantTitle("L'ombre du premier jour");
+            }
             showClassSkillResult(
                 "Voile de dissimulation",
                 "combat.class_skill.thief.voile_dissimulation.result",
@@ -1647,6 +1651,10 @@ bool CombatActions::executeClassSkill(
             attacker.applyIllusion(2);
             attacker.startDefensePosture(16, 14, "Voile de dissimulation");
             attacker.applyPrecisionBoost(2, 2);
+            if (Player* playerAttacker = dynamic_cast<Player*>(&attacker))
+            {
+                playerAttacker->grantTitle("L'ombre du premier jour");
+            }
             showClassSkillResult(
                 "Voile de dissimulation",
                 "combat.class_skill.assassin.voile_dissimulation.result",

@@ -18,8 +18,14 @@
 EnemyCombatQueue::EnemyCombatQueue()
     : frontLineInitialized(false),
       nextCombatInstanceId(1),
-      reinforcementCallCount(0)
+      reinforcementCallCount(0),
+      brokeEliteLeaderAura(false)
 {
+}
+
+bool EnemyCombatQueue::didBreakEliteLeaderAura() const
+{
+    return brokeEliteLeaderAura;
 }
 
 // EN: addWaitingEnemy declares or implements a focused behavior used by this module.
@@ -409,6 +415,18 @@ void EnemyCombatQueue::synchronizeEliteLeaderAuras(bool announceChanges)
 
         const bool hasNow = !foundLeader.empty();
         m.setEliteLeaderAura(hasNow, foundLeader);
+
+        if (!hasNow && hadAura)
+        {
+            for (const Monster& fallen : defeatedEnemies)
+            {
+                if (fallen.isElite() && fallen.getRace() == m.getRace())
+                {
+                    brokeEliteLeaderAura = true;
+                    break;
+                }
+            }
+        }
 
         if (announceChanges && hasNow && !hadAura)
         {

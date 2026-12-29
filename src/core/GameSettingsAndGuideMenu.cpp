@@ -499,6 +499,11 @@ void Game::displayDinotofuCompanion()
                 selectedDeathRule,
                 scorePath
             );
+            if (ok)
+            {
+                mainPlayer.grantTitle("Bilan scellé");
+                saveCurrentProgress("Export fiche de score tournoi");
+            }
             MessageScreen::show(
                 "FICHE DE SCORE TOURNOI",
                 "utility.dinotofu_companion.tournament_score.done",

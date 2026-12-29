@@ -739,12 +739,13 @@ bool SaveManager::savePlayerSnapshot(
     }
     file << "  \"difficulty\": \"" << escapeJson(difficultyToText(difficulty)) << "\",\n";
     file << "  \"deathRule\": \"" << escapeJson(DeathRuleRules::toSaveText(deathRule)) << "\",\n";
+    const long long playTimeToSave = player.getRealPlayTimeSeconds();
     file << "  \"integritySealVersion\": " << SaveIntegritySystem::CurrentSealVersion << ",\n";
-    file << "  \"integritySeal\": \"" << escapeJson(SaveIntegritySystem::computeCanonicalSeal(player, accountName, difficulty, deathRule)) << "\",\n";
+    file << "  \"integritySeal\": \"" << escapeJson(SaveIntegritySystem::computeCanonicalSeal(player, accountName, difficulty, deathRule, playTimeToSave)) << "\",\n";
     file << "  \"character\": {\n";
     file << "    \"createdAt\": \"" << escapeJson(player.getCreatedAtText()) << "\",\n";
     file << "    \"lastSavedAt\": \"" << escapeJson(VersionInfo::currentDateTimeText()) << "\",\n";
-    file << "    \"realPlayTimeSeconds\": " << player.getRealPlayTimeSeconds() << ",\n";
+    file << "    \"realPlayTimeSeconds\": " << playTimeToSave << ",\n";
     file << "    \"creatorAccount\": \"" << escapeJson(creatorAccount) << "\",\n";
     file << "    \"currentOwnerAccount\": \"" << escapeJson(accountName) << "\",\n";
     file << "    \"createdForVersion\": \"" << escapeJson(player.getCreatedForVersion()) << "\",\n";
@@ -4047,7 +4048,8 @@ bool SaveManager::loadPlayerSnapshot(
         deathRule,
         gameVersion,
         savedSeal,
-        savedSealVersion
+        savedSealVersion,
+        realPlayTimeSeconds
     );
     if (sealStatus == SaveIntegrityStatus::Tampered)
     {

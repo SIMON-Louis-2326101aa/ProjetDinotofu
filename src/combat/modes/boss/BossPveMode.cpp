@@ -19,6 +19,7 @@
 #include "combat/ai/AdaptiveBossLearningSystem.hpp"
 
 #include "core/Console.hpp"
+#include "core/VersionInfo.hpp"
 #include "economy/Money.hpp"
 #include "class_system/ClassCatalog.hpp"
 #include "boss/BossCatalog.hpp"
@@ -1632,6 +1633,32 @@ void BossPveMode::runWithBossInstance(
         grantBossVictoryTitles(player1, boss, false);
 
         bool newEntityDetected = player1.recordBossVictoryInRegistry(boss.getBossId());
+        if (LunarCycleSystem::activeMoonFor(player1) == LunarMoonType::PureWhite)
+        {
+            player1.grantTitle("Défi sous lumière pure");
+        }
+        {
+            const int maxBossId = BossCatalog::getMaximumBossId();
+            const std::vector<int>& defeatedIds = player1.getDefeatedBossIds();
+            int uniqueOfficialBosses = 0;
+            for (int id = 1; id <= maxBossId; ++id)
+            {
+                if (std::find(defeatedIds.begin(), defeatedIds.end(), id) != defeatedIds.end())
+                {
+                    ++uniqueOfficialBosses;
+                }
+            }
+            if (maxBossId > 0 && uniqueOfficialBosses >= maxBossId
+                && player1.getCanonicalJournalRecordCount("tournoi_objectif", "all_36_bosses_cleared") == 0)
+            {
+                player1.recordCanonicalEvent(
+                    "tournoi_objectif",
+                    "all_36_bosses_cleared",
+                    VersionInfo::currentDateTimeText(),
+                    1
+                );
+            }
+        }
 
         if (player1.hasActiveCurse("boss_threshold_omen"))
         {
@@ -2733,6 +2760,32 @@ namespace
                 );
             }
             bool newEntityDetected = player->recordBossVictoryInRegistry(boss.getBossId());
+            if (LunarCycleSystem::activeMoonFor(*player) == LunarMoonType::PureWhite)
+            {
+                player->grantTitle("Défi sous lumière pure");
+            }
+            {
+                const int maxBossId = BossCatalog::getMaximumBossId();
+                const std::vector<int>& defeatedIds = player->getDefeatedBossIds();
+                int uniqueOfficialBosses = 0;
+                for (int id = 1; id <= maxBossId; ++id)
+                {
+                    if (std::find(defeatedIds.begin(), defeatedIds.end(), id) != defeatedIds.end())
+                    {
+                        ++uniqueOfficialBosses;
+                    }
+                }
+                if (maxBossId > 0 && uniqueOfficialBosses >= maxBossId
+                    && player->getCanonicalJournalRecordCount("tournoi_objectif", "all_36_bosses_cleared") == 0)
+                {
+                    player->recordCanonicalEvent(
+                        "tournoi_objectif",
+                        "all_36_bosses_cleared",
+                        VersionInfo::currentDateTimeText(),
+                        1
+                    );
+                }
+            }
             if (player->hasActiveCurse("boss_threshold_omen"))
             {
                 player->getInventory().addMaterial(MaterialCatalog::createById("source_defeat_notice", 1));

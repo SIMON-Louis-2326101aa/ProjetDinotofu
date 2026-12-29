@@ -619,6 +619,7 @@ bool Game::runFromGuiSession(
                     activeTournament.startDate,
                     activeTournament.endDate
                 );
+                mainPlayer.grantTitle("Inscrit au registre des rivalités");
                 mainPlayer.setInterfaceHintFrequency("null");
                 TerminalInterface::syncDisplayPreferences("null", mainPlayer.usesConciseCombatDisplay());
                 saveCurrentProgress("Inscription tournoi : " + activeTournament.name);
@@ -2926,6 +2927,20 @@ void Game::openExchangeMenu()
                 "Un personnage avec mort définitive est considéré comme une vraie existence.",
                 "Un personnage sans mort définitive reste une simulation plus sûre.",
                 "Pour éviter les abus, il faut deux personnages avec la même règle de mort."
+            }
+        );
+        return;
+    }
+
+    if (!ExchangeTransferSystem::areTournamentTransferCompatible(mainPlayer, targetPlayer))
+    {
+        Console::clear();
+        MessageScreen::show(
+            "ÉCHANGE INTERDIT — RÈGLEMENT DE TOURNOI",
+            "exchange.forbidden.tournament_mismatch",
+            {
+                "Le partage de ressources est strictement interdit entre un personnage hors-tournoi et un personnage inscrit au tournoi.",
+                "Seuls deux personnages inscrits dans le même tournoi officiel (équipe coop inscrite) peuvent échanger entre eux."
             }
         );
         return;

@@ -361,6 +361,7 @@ void Player::napUntilNight()
     if (worldDayProgressUnits < 4)
     {
         worldDayProgressUnits = 4;
+        grantTitle("Veille préparée");
     }
     clearAllCombatStatuses();
 }
@@ -425,6 +426,7 @@ Player::SleepRestOutcome Player::restForNight(int forcedRollPercent)
         {
             worldDayProgressUnits = 1; // Midi (2/5)
             out.wokeAtNoon = true;
+            grantTitle("Réveil à midi, sans regret");
         }
     }
     return out;

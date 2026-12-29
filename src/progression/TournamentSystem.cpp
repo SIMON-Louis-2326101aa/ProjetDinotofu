@@ -5,21 +5,28 @@
 
 #include "progression/TournamentSystem.hpp"
 
+#include "boss/BossCatalog.hpp"
 #include "core/AppPaths.hpp"
 #include "core/VersionInfo.hpp"
+#include "economy/GuildFinanceSystem.hpp"
+#include "economy/Money.hpp"
 #include "entity/Player.hpp"
 #include "progression/DeathRuleRules.hpp"
+#include "progression/TitleCatalog.hpp"
 #include "reward/GiftCodeSystem.hpp"
 #include "save/SaveManager.hpp"
 #include "security/Ed25519Verifier.hpp"
+#include "world/City.hpp"
 
 #include <algorithm>
 #include <cctype>
+#include <cmath>
 #include <cstdint>
 #include <ctime>
 #include <filesystem>
 #include <fstream>
 #include <iomanip>
+#include <set>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -100,6 +107,162 @@ namespace
     {
         const std::string key = "DINOTOFU_TRN_SHEET_V2|" + GiftCodeSystem::fireFlightPublicKeyHex();
         return SecurityCrypto::hmacSha256Hex(key, payload).substr(0, 32);
+    }
+
+    std::string formatPlayTimeDuration(long long totalSeconds)
+    {
+        if (totalSeconds < 0) totalSeconds = 0;
+        const long long hours = totalSeconds / 3600;
+        const long long minutes = (totalSeconds % 3600) / 60;
+        const long long seconds = totalSeconds % 60;
+        std::ostringstream oss;
+        oss << hours << "h "
+            << std::setfill('0') << std::setw(2) << minutes << "min "
+            << std::setfill('0') << std::setw(2) << seconds << "s";
+        return oss.str();
+    }
+
+    std::string formatSignedCopper(long long copper)
+    {
+        if (copper < 0)
+        {
+            return "-" + Money::formatCopper(-copper);
+        }
+        return Money::formatCopper(copper);
+    }
+
+    long long computeTotalCityVaultCopper(const Player& player)
+    {
+        long long total = 0;
+        const std::string currentCity = player.getCurrentCityId();
+        bool countedCurrentCity = false;
+
+        if (player.hasCityVault())
+        {
+            total += player.getCityVault().getTotalCopper();
+            countedCurrentCity = true;
+        }
+
+        std::set<std::string> seenCities;
+        if (countedCurrentCity && !currentCity.empty())
+        {
+            seenCities.insert(currentCity);
+        }
+
+        for (const PlayerCityVault& record : player.getCityVaultRecords())
+        {
+            if (!record.purchased || record.cityId.empty())
+            {
+                continue;
+            }
+            if (!seenCities.insert(record.cityId).second)
+            {
+                continue;
+            }
+            total += record.inventory.getTotalCopper();
+        }
+        return total;
+    }
+
+    int countVisitedOrRegisteredCities(const Player& player)
+    {
+        int count = 0;
+        for (const City& city : City::getCatalog())
+        {
+            const std::string& cid = city.getId();
+            if (cid == player.getCurrentCityId()
+                || city.isStartingCity()
+                || player.isRegisteredAtCityGuild(cid)
+                || player.getCanonicalJournalRecordCount("villes_visitees", cid) > 0
+                || player.getCanonicalJournalRecordCount("repos_auberge", cid) > 0)
+            {
+                ++count;
+            }
+        }
+        return count;
+    }
+
+    bool isEligibleTournamentTrophy(const TitleCatalog::TitleDefinition& def)
+    {
+        if (def.name == "On ne dira rien...") return false;
+        if (def.name == "La fin ???") return false;
+        if (def.name == TitleCatalog::accountUltimateOfUltimatesTitleName()) return false;
+        return true;
+    }
+
+    bool verifyTournamentLineSignature(
+        const TournamentPeriod& period,
+        const std::string& sigField,
+        const std::string& publicKeyHexOverride
+    );
+
+    void appendSignedPeriodsFromFile(
+        const std::string& filePath,
+        const std::string& publicKeyHexOverride,
+        std::vector<TournamentPeriod>& periods
+    )
+    {
+        std::ifstream in(filePath);
+        if (!in.is_open())
+        {
+            return;
+        }
+
+        std::string line;
+        while (std::getline(in, line))
+        {
+            const std::string cleaned = trimCopy(line);
+            if (cleaned.empty() || cleaned[0] == '#' || cleaned[0] == ';')
+            {
+                continue;
+            }
+            if (cleaned.size() >= 2 && cleaned[0] == '/' && cleaned[1] == '/')
+            {
+                continue;
+            }
+
+            // Security: official tournament periods MUST carry a valid Ed25519 signature (5th field SIG:<b64url>).
+            // Unsigned or manually edited lines are strictly ignored.
+            const std::vector<std::string> parts = splitPipes(cleaned);
+            if (parts.size() < 5)
+            {
+                continue;
+            }
+
+            TournamentPeriod period;
+            period.id = parts[0];
+            period.name = parts[1];
+            period.startDate = parts[2];
+            period.endDate = parts[3];
+            const std::string sigField = parts[4];
+
+            if (period.id.empty() || period.name.empty()
+                || !TournamentSystem::isValidIsoDate(period.startDate)
+                || !TournamentSystem::isValidIsoDate(period.endDate)
+                || period.startDate > period.endDate)
+            {
+                continue;
+            }
+
+            if (!verifyTournamentLineSignature(period, sigField, publicKeyHexOverride))
+            {
+                continue;
+            }
+
+            bool duplicate = false;
+            for (const TournamentPeriod& existing : periods)
+            {
+                if (existing.id == period.id)
+                {
+                    duplicate = true;
+                    break;
+                }
+            }
+            if (!duplicate)
+            {
+                periods.push_back(std::move(period));
+            }
+        }
     }
 
     bool verifyTournamentLineSignature(
@@ -190,56 +353,15 @@ std::vector<TournamentPeriod> TournamentSystem::loadConfiguredTournaments(
 )
 {
     std::vector<TournamentPeriod> periods;
-    const std::string resolvedPath = configPath.empty() ? defaultConfigPath() : configPath;
-    std::ifstream in(resolvedPath);
-    if (!in.is_open())
+    if (!configPath.empty())
     {
+        appendSignedPeriodsFromFile(configPath, publicKeyHexOverride, periods);
         return periods;
     }
 
-    std::string line;
-    while (std::getline(in, line))
-    {
-        const std::string cleaned = trimCopy(line);
-        if (cleaned.empty() || cleaned[0] == '#' || cleaned[0] == ';')
-        {
-            continue;
-        }
-        if (cleaned.size() >= 2 && cleaned[0] == '/' && cleaned[1] == '/')
-        {
-            continue;
-        }
-
-        // Security: official tournament periods MUST carry a valid FireFlight Ed25519 signature (5th field SIG:<b64url>).
-        // Unsigned or manually edited lines are strictly ignored.
-        const std::vector<std::string> parts = splitPipes(cleaned);
-        if (parts.size() < 5)
-        {
-            continue;
-        }
-
-        TournamentPeriod period;
-        period.id = parts[0];
-        period.name = parts[1];
-        period.startDate = parts[2];
-        period.endDate = parts[3];
-        const std::string sigField = parts[4];
-
-        if (period.id.empty() || period.name.empty()
-            || !isValidIsoDate(period.startDate) || !isValidIsoDate(period.endDate)
-            || period.startDate > period.endDate)
-        {
-            continue;
-        }
-
-        if (!verifyTournamentLineSignature(period, sigField, publicKeyHexOverride))
-        {
-            continue;
-        }
-
-        periods.push_back(std::move(period));
-    }
-
+    appendSignedPeriodsFromFile(defaultConfigPath(), publicKeyHexOverride, periods);
+    // Optional local signed tournament config (gitignored, used for local test campaigns).
+    appendSignedPeriodsFromFile(AppPaths::assetsPath("config/TournamentDate.local.txt"), publicKeyHexOverride, periods);
     return periods;
 }
 
@@ -418,7 +540,67 @@ bool TournamentSystem::exportTournamentScoreSheet(
         }
     }
 
+    const long long walletCopper = player.getInventory().getTotalCopper();
+    const long long vaultsCopper = computeTotalCityVaultCopper(player);
+    const long long guildDepositCopper = GuildFinanceSystem::depositedBalanceCopper(player);
+    const long long guildDebtCopper = GuildFinanceSystem::assessDebtSituation(player).totalDebtCopper;
+    const long long netFortuneCopper = walletCopper + vaultsCopper + guildDepositCopper - guildDebtCopper;
+
+    std::set<std::string> eligibleCatalogNames;
+    for (const TitleCatalog::TitleDefinition& def : TitleCatalog::availableTitleDefinitions())
+    {
+        if (isEligibleTournamentTrophy(def))
+        {
+            eligibleCatalogNames.insert(def.name);
+        }
+    }
+    std::set<std::string> ownedEligibleTrophies;
+    for (const std::string& rawTitle : player.getTitles())
+    {
+        const std::string canonical = TitleCatalog::canonicalizeTitleName(rawTitle);
+        if (eligibleCatalogNames.count(canonical) > 0)
+        {
+            ownedEligibleTrophies.insert(canonical);
+        }
+    }
+    const double explorationPercent = eligibleCatalogNames.empty()
+        ? 0.0
+        : (100.0 * static_cast<double>(ownedEligibleTrophies.size()) / static_cast<double>(eligibleCatalogNames.size()));
+
+    const int maxBossId = BossCatalog::getMaximumBossId();
+    const std::vector<int>& defeatedBossIds = player.getDefeatedBossIds();
+    int uniqueOfficialBosses = 0;
+    for (int bossId = 1; bossId <= maxBossId; ++bossId)
+    {
+        if (std::find(defeatedBossIds.begin(), defeatedBossIds.end(), bossId) != defeatedBossIds.end())
+        {
+            ++uniqueOfficialBosses;
+        }
+    }
+    // Secret ultimate boss is ID #27 — never print its name on tournament sheets.
+    const bool secretUltimateBossDefeated =
+        std::find(defeatedBossIds.begin(), defeatedBossIds.end(), 27) != defeatedBossIds.end();
+    std::string allBossesClearedAt;
+    for (const PlayerJournalRecord& rec : player.getCanonicalJournalRecords())
+    {
+        if (rec.category == "tournoi_objectif" && rec.key == "all_36_bosses_cleared" && !rec.label.empty())
+        {
+            allBossesClearedAt = rec.label;
+            break;
+        }
+    }
+    if (allBossesClearedAt.empty() && maxBossId > 0 && uniqueOfficialBosses >= maxBossId)
+    {
+        allBossesClearedAt = "Validé (horodatage à l'export : " + exportedAt + ")";
+    }
+
+    const int visitedCities = countVisitedOrRegisteredCities(player);
+    const int totalCities = static_cast<int>(City::getCatalog().size());
+    const int questsCompleted = player.getCanonicalJournalCategoryTotal("quetes_terminees");
+    const int lunarNightsExperienced = player.getCanonicalJournalCategoryTotal("lunes_participees");
+
     std::ostringstream body;
+    body.imbue(std::locale::classic());
     body << "=====================================================\n";
     body << "DINOTOFU — FICHE DE SCORE OFFICIELLE DE TOURNOI\n";
     body << "=====================================================\n";
@@ -430,10 +612,32 @@ bool TournamentSystem::exportTournamentScoreSheet(
     body << "-----------------------------------------------------\n";
     body << "Compte             : " << (accountName.empty() ? "local" : accountName) << "\n";
     body << "Personnage         : " << player.getName() << "\n";
+    body << "Créé le            : " << player.getCreatedAtText() << "\n";
+    body << "Temps réel (IGT)   : " << formatPlayTimeDuration(player.getRealPlayTimeSeconds())
+         << " (" << player.getRealPlayTimeSeconds() << " s)\n";
     body << "Race / Classe      : " << player.getRaceText() << " / " << player.getType() << "\n";
     body << "Difficulté         : " << difficultyNameForReport(difficulty)
          << " | Règle de mort : " << DeathRuleRules::displayName(deathRule) << "\n";
     body << "Altération / Cheat : " << (player.isAlteredByCheats() ? "OUI (DISQUALIFIÉ)" : "NON (CERTIFIÉ PROPRE)") << "\n";
+    body << "-----------------------------------------------------\n";
+    body << "OBJECTIF PRINCIPAL (BOSS) :\n";
+    body << "Boss uniques       : " << uniqueOfficialBosses << " / " << maxBossId << "\n";
+    body << "Boss secret ultime : " << (secretUltimateBossDefeated ? "VAINCU" : "Non vaincu") << "\n";
+    body << "Complétion totale  : " << (allBossesClearedAt.empty() ? "En cours" : allBossesClearedAt) << "\n";
+    body << "-----------------------------------------------------\n";
+    body << "FORTUNE NETTE (DETTES DÉDUITES) :\n";
+    body << "Fortune nette      : " << formatSignedCopper(netFortuneCopper) << " (" << netFortuneCopper << " cuivre)\n";
+    body << "  - Bourse         : " << Money::formatCopper(walletCopper) << "\n";
+    body << "  - Coffres villes : " << Money::formatCopper(vaultsCopper) << "\n";
+    body << "  - Compte guilde  : " << Money::formatCopper(guildDepositCopper) << "\n";
+    body << "  - Dettes guilde  : -" << Money::formatCopper(guildDebtCopper) << "\n";
+    body << "-----------------------------------------------------\n";
+    body << "EXPLORATION & COMPLÉTION :\n";
+    body << "Trophées légitimes : " << ownedEligibleTrophies.size() << " / " << eligibleCatalogNames.size()
+         << " (" << std::fixed << std::setprecision(1) << explorationPercent << " %)\n";
+    body << "Repères secondaires: Villes " << visitedCities << "/" << totalCities
+         << " | Quêtes terminées : " << questsCompleted
+         << " | Nuits lunaires : " << lunarNightsExperienced << "\n";
     body << "-----------------------------------------------------\n";
     body << "Niveau atteint     : " << player.getLevel() << "\n";
     body << "Victoires          : " << player.getVictories() << "\n";
@@ -441,7 +645,7 @@ bool TournamentSystem::exportTournamentScoreSheet(
     body << "Morts              : " << player.getDeaths() << "\n";
     body << "Fuites             : " << player.getEscapes() << "\n";
     body << "Ennemis vaincus    : " << player.getEnemiesKilled() << "\n";
-    body << "Boss vaincus       : " << player.getBossesKilled() << "\n";
+    body << "Boss vaincus (tot.): " << player.getBossesKilled() << "\n";
     body << "Jours vécus (jeu)  : " << player.getWorldDaysElapsed() << "\n";
     body << "-----------------------------------------------------\n";
     body << "Titres certifiés pendant la période du tournoi (" << matchingTitles.size() << ") :\n";

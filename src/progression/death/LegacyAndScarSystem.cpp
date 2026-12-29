@@ -583,6 +583,7 @@ bool LegacyAndScarSystem::honorTombAndClaimLegacy(
     outLines.push_back("Hommage transmis : " + Money::formatEconomyUnits(legacyGold) + " et Note de bénédiction x1 (lettre scellée).");
     if (levelOneDunceCapLegacy)
     {
+        heir.grantTitle("Tradition familiale douteuse");
         outLines.push_back("Héritage particulier de niveau 1 : posé sur la stèle, tu récupères le Bonnet d'âne d'héritage de " + tomb.characterName + " (objet souvenir non vendable).");
     }
     if (oathResonance)
