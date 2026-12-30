@@ -7,6 +7,7 @@
 
 #include "economy/shop/ShopTransactionSystem.hpp"
 #include "economy/shop/DynamicGearAndBlueprintSystem.hpp"
+#include "item/ItemQualityAndTraitSystem.hpp"
 #include "progression/language/LanguageSystem.hpp"
 #include "progression/TechniqueProgressionRules.hpp"
 #include "progression/magic/MagicStudyRules.hpp"
@@ -599,6 +600,9 @@ bool ShopTransactionSystem::canBeBoughtNow(const ShopItem& item)
         || id == "drowned_archivist_vest"
         || id == "grey_drake_harness"
         || id == "patchwork_carnival_cape"
+        || id == "cold_survival_parka"
+        || id == "heat_survival_suit"
+        || id == "insulated_explorer_coat"
         || id == "goblin_ear"
         || id == "wolf_fang"
         || id == "predator_fang"
@@ -947,17 +951,43 @@ bool ShopTransactionSystem::buyItem(
             Weapon dynWpn;
             Armor dynArm;
             Consumable dynPot;
+            std::string boughtLabel;
             if (DynamicGearAndBlueprintSystem::tryCreateDynamicWeapon(item.getId(), dynWpn))
             {
+                boughtLabel = dynWpn.getName();
                 player.getInventory().addWeapon(dynWpn);
             }
             else if (DynamicGearAndBlueprintSystem::tryCreateDynamicArmor(item.getId(), dynArm))
             {
+                boughtLabel = dynArm.getName();
                 player.getInventory().addArmor(dynArm);
             }
             else if (DynamicGearAndBlueprintSystem::tryCreateDynamicConsumable(item.getId(), dynPot))
             {
+                boughtLabel = dynPot.getName();
                 player.getInventory().addConsumable(dynPot);
+            }
+
+            std::string baseDynId = item.getId();
+            RolledItemVariant boughtVar;
+            if (ItemQualityAndTraitSystem::decodeVariantFromId(item.getId(), baseDynId, boughtVar))
+            {
+                if (boughtVar.traitId > 0 || boughtVar.secondTraitId > 0)
+                {
+                    player.recordCanonicalEvent("objet_trait_natif", baseDynId, boughtLabel, 1);
+                }
+                if (ItemQualityAndTraitSystem::isHighLegendQuality(boughtVar.quality))
+                {
+                    player.recordCanonicalEvent("objet_qualite_legende", baseDynId, boughtLabel, 1);
+                }
+                if (ItemQualityAndTraitSystem::isFlawedQuality(boughtVar.quality))
+                {
+                    player.recordCanonicalEvent("objet_qualite_defectueuse", baseDynId, boughtLabel, 1);
+                }
+            }
+            if (baseDynId.rfind("dyn_reg_", 0) == 0)
+            {
+                player.recordCanonicalEvent("pieces_regionales_obtenues", baseDynId, boughtLabel, 1);
             }
         }
     }
@@ -1226,15 +1256,19 @@ bool ShopTransactionSystem::buyItem(
     applyMagicLearningEffect(player, item);
 
     player.recordCanonicalEvent("achats_boutique", item.getId(), item.getName(), 1);
-    if (item.getName().find("[PROMO") != std::string::npos)
+    if (item.getName().find("[PROMO") != std::string::npos
+        || item.getName().find("promo -") != std::string::npos)
     {
         player.recordCanonicalEvent("achats_boutique_promo", item.getId(), item.getName(), 1);
     }
-    if (item.getName().find("[Jour J !]") != std::string::npos)
+    if (item.getName().find("[Jour J !]") != std::string::npos
+        || item.getName().find("dernier jour") != std::string::npos
+        || item.getName().find("arrivage du jour") != std::string::npos)
     {
         player.recordCanonicalEvent("achats_boutique_jour_j", item.getId(), item.getName(), 1);
     }
-    if (item.getName().find("[CONVOITÉ") != std::string::npos)
+    if (item.getName().find("[CONVOITÉ") != std::string::npos
+        || item.getName().find("convoité +") != std::string::npos)
     {
         player.recordCanonicalEvent("achats_boutique_convoite", item.getId(), item.getName(), 1);
     }
@@ -1416,6 +1450,12 @@ int ShopTransactionSystem::getSellPriceForEntry(
     if (chaSellMod != 0)
     {
         finalPrice = std::max(1, (finalPrice * (100 + chaSellMod) + 50) / 100);
+    }
+
+    const int lunarSellMod = ItemQualityAndTraitSystem::lunarResaleModifierPercent(player, shopType);
+    if (lunarSellMod != 0)
+    {
+        finalPrice = std::max(1, (finalPrice * (100 + lunarSellMod) + 50) / 100);
     }
 
     // Garde-fou anti-arbitrage P0.5 : même en cumulant spécialiste, demande locale, race et Charisme,

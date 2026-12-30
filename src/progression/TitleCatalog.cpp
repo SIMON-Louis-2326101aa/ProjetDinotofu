@@ -132,10 +132,25 @@ namespace TitleCatalog
             title("Premier devant l'étal", "Économie / boutiques", "Acheter un arrivage limité [Jour J !] en boutique.", true, "Arrivé tôt au comptoir : les pièces d'un seul jour ne t'échappent pas.", false),
             title("Ça vaut son prix", "Économie / boutiques", "Acheter un article marqué [CONVOITÉ] malgré la hausse locale de tarif.", true, "Quand on veut une pièce précise, on ne discute pas la file d'attente.", false),
             title("Carnet d'atelier", "Artisanat / plans", "Connaître au moins 5 plans d'artisanat différents (plans de départ compris).", true, "Ton carnet commence à ressembler à celui d'un vrai compagnon artisan.", false),
-            title("Bibliothèque d'artisan", "Artisanat / plans", "Connaître l'intégralité des 18 plans d'artisanat du catalogue.", true, "Plus aucun schéma d'arme, d'armure ou d'élixir avancé n'a de secret pour ton établi.", true),
+            title("Bibliothèque d'artisan", "Artisanat / plans", "Connaître l'intégralité des 24 plans d'artisanat du catalogue.", true, "Plus aucun schéma d'arme, d'armure ou d'élixir avancé n'a de secret pour ton établi.", true),
             title("Trouvé dans la poussière", "Exploration / artisanat", "Découvrir un plan d'artisanat sur le terrain (exploration ou butin de boss).", true, "Les meilleurs schémas ne dorment pas toujours sur une étagère de librairie.", false),
             title("Sceau du maître-œuvre", "Artisanat / forge", "Forger une arme ou assembler une armure de qualité [Maître-œuvre] depuis un plan.", true, "Ta signature d'atelier donne à l'acier une trempe supérieure aux modèles standards.", false),
             title("Alchimie proportionnelle", "Artisanat / alchimie", "Fabriquer une potion proportionnelle (% PV ou % dégâts) à l'atelier.", true, "Fini les fioles dépassées au bout de dix niveaux : tes mélanges suivent enfin ton échelle.", false),
+            title("Éveil de vocation", "Classes / évolution", "Valider les 5 jalons d'éveil au Terrain d'entraînement et faire évoluer volontairement sa classe au palier supérieur.", true, "Ton métier n'est plus un simple apprentissage : tu portes désormais un vrai titre de maîtrise.", true),
+            title("Pièce singulière", "Équipement / qualité", "Obtenir ou forger un objet doté d'au moins un trait natif singulier.", true, "Certaines pièces naissent avec un caractère propre dès la forge ou l'alambic.", false),
+            title("Travail de légende", "Équipement / qualité", "Obtenir ou forger un équipement ou élixir de qualité Exceptionnelle, Légendaire ou Mythique.", true, "Les maîtres artisans se retournent pour examiner ton ouvrage.", false),
+            title("Système D", "Équipement / drôle", "Acheter ou utiliser un objet défectueux (Mal forgé ou Diluée) sans complexe.", false, "Tant que ça tape ou que ça soigne un peu, ça fait l'affaire.", false),
+            title("Une impression de déjà vu", "Monde / échos", "Croiser dans le monde l'écho vivant d'un autre personnage de ton propre compte.", true, "Deux destins issus du même joueur qui se saluent enfin à la taverne.", false),
+            title("Miroir sur le sable", "Combat / échos", "Disputer un duel amical contre l'IA miroir d'un autre personnage de ton propre compte.", true, "Rien de mieux que de se mesurer à ses propres choix de build.", false),
+            title("Équipe 100 % maison", "Guilde / échos", "Retenir au moins deux autres personnages de ton propre compte dans ton équipe miroir.", true, "Pourquoi faire confiance à des inconnus quand tu peux recruter tes propres héros ?", false),
+            title("Un peu narcissique quand même", "Foyer / drôle", "Entamer une romance, une Bague de Lien ou un foyer avec un autre personnage issu de ton propre compte.", false, "On n'est jamais mieux compris que par un autre de ses propres personnages.", false),
+            title("Pris(e) la main dans le multivers", "Foyer / drôle", "Confronter un écho amoureux après avoir découvert que son vrai homologue s'est marié ailleurs.", false, "Se faire tromper par sa propre sauvegarde, c'est quand même une première.", false),
+            title("Dernier adieu d'un écho", "Monde / échos", "Recueillir les derniers souvenirs d'un écho arrivé à l'heure fatidique de son destin.", false, "Certains visages finissent par s'effacer, mais leurs lettres restent.", false),
+            title("Mets-le moi de côté", "Économie / boutiques", "Gagner la confiance d'un marchand et réserver un article en versant un acompte.", true, "Les boutiquiers connaissent ton nom et te gardent les belles pièces sous le comptoir.", false),
+            title("C'est pas toi qui décides", "Monde / échos", "Ordonner à un écho bloqué de forcer son Éveil de classe et essuyer son refus RP.", false, "Même un écho de ton propre compte a son caractère.", false),
+            title("J'avais oublié mon ticket", "Économie / drôle", "Récupérer les 25 % d'avance d'une réservation expirée après les 4 jours de grâce (au comptoir ou via la Guilde).", false, "Au moins le marchand a gardé la monnaie honnêtement sous le comptoir.", false),
+            title("Savoir-faire local", "Équipement / villes", "Acheter ou forger une pièce régionale propre à l'une des 10 villes du continent.", true, "Chaque cité forge son acier à sa manière, et tu sais en reconnaître la signature.", false),
+            title("Aux couleurs de la région", "Guilde / villes", "Honorer une demande régionale ou locale propre à une ville du continent.", true, "Les comptoirs provinciaux se passent déjà ton nom pour les contrats locaux.", false),
             title("Aventurier", "Guilde", "Réussir l'inscription officielle de la guilde.", true),
             title("Aventurier rang F", "Guilde", "Valider des contrats officiels après inscription.", true),
             title("Aventurier rang E", "Guilde", "Monter le dossier de guilde avec assez de contrats et de niveau.", true),
@@ -1055,6 +1070,21 @@ namespace TitleCatalog
         if (canonical == "Trouvé dans la poussière") return TitleRarity::Uncommon;
         if (canonical == "Sceau du maître-œuvre") return TitleRarity::Rare;
         if (canonical == "Alchimie proportionnelle") return TitleRarity::Common;
+        if (canonical == "Éveil de vocation") return TitleRarity::Rare;
+        if (canonical == "Pièce singulière") return TitleRarity::Uncommon;
+        if (canonical == "Travail de légende") return TitleRarity::Epic;
+        if (canonical == "Système D") return TitleRarity::Common;
+        if (canonical == "Une impression de déjà vu") return TitleRarity::Uncommon;
+        if (canonical == "Miroir sur le sable") return TitleRarity::Rare;
+        if (canonical == "Équipe 100 % maison") return TitleRarity::Rare;
+        if (canonical == "Un peu narcissique quand même") return TitleRarity::Rare;
+        if (canonical == "Pris(e) la main dans le multivers") return TitleRarity::Rare;
+        if (canonical == "Dernier adieu d'un écho") return TitleRarity::Rare;
+        if (canonical == "Mets-le moi de côté") return TitleRarity::Uncommon;
+        if (canonical == "C'est pas toi qui décides") return TitleRarity::Uncommon;
+        if (canonical == "J'avais oublié mon ticket") return TitleRarity::Common;
+        if (canonical == "Savoir-faire local") return TitleRarity::Uncommon;
+        if (canonical == "Aux couleurs de la région") return TitleRarity::Uncommon;
         if (canonical == "365 jours de mauvaises décisions avec Dinotofu") return TitleRarity::Legendary;
         if (canonical == "Aventurier rang A" || canonical == "Le temps passe vite quand on survit") return TitleRarity::Epic;
 
@@ -1127,6 +1157,21 @@ namespace TitleCatalog
         if (canonical == "Trouvé dans la poussière") return TitleDifficulty::Normal;
         if (canonical == "Sceau du maître-œuvre") return TitleDifficulty::Hard;
         if (canonical == "Alchimie proportionnelle") return TitleDifficulty::Normal;
+        if (canonical == "Éveil de vocation") return TitleDifficulty::Hard;
+        if (canonical == "Pièce singulière") return TitleDifficulty::Normal;
+        if (canonical == "Travail de légende") return TitleDifficulty::Hard;
+        if (canonical == "Système D") return TitleDifficulty::Easy;
+        if (canonical == "Une impression de déjà vu") return TitleDifficulty::Easy;
+        if (canonical == "Miroir sur le sable") return TitleDifficulty::Normal;
+        if (canonical == "Équipe 100 % maison") return TitleDifficulty::Normal;
+        if (canonical == "Un peu narcissique quand même") return TitleDifficulty::Easy;
+        if (canonical == "Pris(e) la main dans le multivers") return TitleDifficulty::Easy;
+        if (canonical == "Dernier adieu d'un écho") return TitleDifficulty::Normal;
+        if (canonical == "Mets-le moi de côté") return TitleDifficulty::Easy;
+        if (canonical == "C'est pas toi qui décides") return TitleDifficulty::Easy;
+        if (canonical == "J'avais oublié mon ticket") return TitleDifficulty::Easy;
+        if (canonical == "Savoir-faire local") return TitleDifficulty::Normal;
+        if (canonical == "Aux couleurs de la région") return TitleDifficulty::Normal;
 
         const TitleDefinition* def = findTitleDefinition(canonical);
         if (def == nullptr) return TitleDifficulty::Normal;

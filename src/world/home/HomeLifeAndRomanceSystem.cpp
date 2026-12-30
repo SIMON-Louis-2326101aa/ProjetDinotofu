@@ -4,6 +4,7 @@
 // Français : Ce fichier fait partie de Dinotofu. Les identifiants du code sont en anglais ; les textes affichés au joueur peuvent rester en français.
 
 #include "world/home/HomeLifeAndRomanceSystem.hpp"
+#include "world/AccountCharacterEchoSystem.hpp"
 
 #include "combat/group/AdventurerRecruitPoolSystem.hpp"
 #include "core/CanonicalJournalUtils.hpp"
@@ -479,6 +480,8 @@ std::vector<RomanceableNpcProfile> HomeLifeAndRomanceSystem::allAccessibleNpcsIn
     std::vector<RomanceableNpcProfile> result = npcsInCity(cityId);
     const std::vector<RomanceableNpcProfile> proc = discoveredProceduralNpcsInCity(player, cityId);
     result.insert(result.end(), proc.begin(), proc.end());
+    const std::vector<RomanceableNpcProfile> echoes = AccountCharacterEchoSystem::socialEchoNpcsFor(player);
+    result.insert(result.end(), echoes.begin(), echoes.end());
     return result;
 }
 
@@ -691,7 +694,8 @@ bool HomeLifeAndRomanceSystem::spendTimeWithNpc(
 )
 {
     RomanceableNpcProfile npc;
-    if (!resolveProfile(npcId, npc))
+    if (!resolveProfile(npcId, npc)
+        && !AccountCharacterEchoSystem::buildRomanceProfileForEcho(player, npcId, npc))
     {
         reason = "PNJ introuvable.";
         return false;
@@ -711,6 +715,13 @@ bool HomeLifeAndRomanceSystem::spendTimeWithNpc(
     outLines.push_back("Tu partages un vrai moment avec " + npc.name + " (" + characterRaceToText(npc.race) + ", " + npc.profession + ").");
     outLines.push_back(npc.personalityLine);
     outLines.push_back("Proximité actuelle : " + std::to_string(aff) + "/" + std::to_string(RequiredAffinityForProposal) + ".");
+
+    if (AccountCharacterEchoSystem::isAccountEchoNpcId(npcId) && aff >= 2
+        && AdventurerRecruitPoolSystem::canEnableRomanceSearch(player)
+        && AdventurerRecruitPoolSystem::romanceSearchMode(player) == RomanceSearchMode::Open)
+    {
+        player.recordCanonicalEvent("echo_compte_romance", npcId, "Romance avec un écho du compte (" + npc.name + ")", 1);
+    }
 
     // Non-omniscient discovery: both romantic orientation and racial stance emerge naturally around affinity 2+.
     if (aff >= 2 && !hasDiscoveredRomanticCompatibility(player, npcId))
@@ -830,10 +841,15 @@ bool HomeLifeAndRomanceSystem::startRingQuest(
         return false;
     }
     RomanceableNpcProfile npc;
-    if (!resolveProfile(npcId, npc))
+    if (!resolveProfile(npcId, npc)
+        && !AccountCharacterEchoSystem::buildRomanceProfileForEcho(player, npcId, npc))
     {
         reason = "PNJ introuvable.";
         return false;
+    }
+    if (AccountCharacterEchoSystem::isAccountEchoNpcId(npcId))
+    {
+        player.recordCanonicalEvent("echo_compte_romance", npcId, "Bague de Lien avec un écho du compte (" + npc.name + ")", 1);
     }
     if (player.getLevel() < MinLevelForMarriage)
     {
@@ -996,7 +1012,12 @@ bool HomeLifeAndRomanceSystem::completeMarriageProposal(
         return false;
     }
     player.recordCanonicalEvent("foyer_revenus_clock", "last_check", "Horloge des revenus du foyer initialisée", 1);
-    player.recordCanonicalEvent("quete_bague_lien", "spouse_id", "npc_id=" + st.targetNpcId + " | npc_name=" + st.targetNpcName, 1);
+    player.recordCanonicalEvent(
+        "quete_bague_lien",
+        "spouse_id",
+        "npc_id=" + st.targetNpcId + " | npc_name=" + st.targetNpcName + " | level=" + std::to_string(player.getLevel()),
+        1
+    );
     player.grantTitle("Un anneau pour les unir");
     if (st.blessed)
     {
@@ -1007,8 +1028,13 @@ bool HomeLifeAndRomanceSystem::completeMarriageProposal(
         player.grantTitle("Jamais deux sans... deux");
     }
     RomanceableNpcProfile spouseProf;
-    if (resolveProfile(st.targetNpcId, spouseProf))
+    if (resolveProfile(st.targetNpcId, spouseProf)
+        || AccountCharacterEchoSystem::buildRomanceProfileForEcho(player, st.targetNpcId, spouseProf))
     {
+        if (AccountCharacterEchoSystem::isAccountEchoNpcId(st.targetNpcId))
+        {
+            player.recordCanonicalEvent("echo_compte_romance", st.targetNpcId, "Mariage avec un écho du compte (" + st.targetNpcName + ")", 1);
+        }
         if (spouseProf.procedural)
         {
             player.grantTitle("L'amour au coin de la rue");
@@ -1232,7 +1258,9 @@ HomeDomesticIncomeReport HomeLifeAndRomanceSystem::refreshHouseholdIncome(Player
             else if (const PlayerJournalRecord* spRec = findRecord(player, "quete_bague_lien", "spouse_id"))
             {
                 RomanceableNpcProfile resolved;
-                if (resolveProfile(stringField(spRec->label, "npc_id", ""), resolved))
+                const std::string spId = stringField(spRec->label, "npc_id", "");
+                if (resolveProfile(spId, resolved)
+                    || AccountCharacterEchoSystem::buildRomanceProfileForEcho(player, spId, resolved))
                 {
                     perCycle = static_cast<long long>(resolved.dailyTradeIncomeCopper) * 3LL;
                 }

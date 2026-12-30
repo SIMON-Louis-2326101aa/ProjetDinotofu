@@ -48,6 +48,7 @@
 #include "world/clan/ClanHeadquartersSystem.hpp"
 #include "combat/group/AdventurerRecruitPoolSystem.hpp"
 #include "world/home/HomeLifeAndRomanceSystem.hpp"
+#include "world/AccountCharacterEchoSystem.hpp"
 #include "world/home/PlayerHomeSystem.hpp"
 #include "story/HestiaArcSystem.hpp"
 #include "entity/Player.hpp"
@@ -950,6 +951,10 @@ int total = player.getCanonicalJournalCategoryTotal(category.id);
                 arenaScreen.addBackOption("Retour", "quest.city_hub.arena.back");
                 arenaScreen.addOption(1, "Duel d'arène (PvP IA 1v1)", "Affronter Matt (PRO), un adversaire tiré au sort ou une classe choisie.", true, "quest.city_hub.arena.duel");
                 arenaScreen.addOption(2, "Stand d'entraînement", "Travailler sa garde, son observation ou sa résistance hors duel.", true, "quest.city_hub.arena.training");
+                if (AccountCharacterEchoSystem::areEchoesEnabled(player) && !AccountCharacterEchoSystem::eligibleEchoesFor(player).empty())
+                {
+                    arenaScreen.addOption(3, "Visages familiers (duel amical contre un écho du compte)", "Défier l'IA miroir d'un autre personnage vivant de ton compte (lecture seule).", true, "quest.city_hub.arena.account_echo");
+                }
                 const int aChoice = TerminalInterface::askMenuChoiceFromOptions(arenaScreen, "Choix invalide.");
                 Console::clear();
                 if (aChoice == 1)
@@ -960,6 +965,11 @@ int total = player.getCanonicalJournalCategoryTotal(category.id);
                 else if (aChoice == 2)
                 {
                     TrainingGroundMenu::open(player);
+                }
+                else if (aChoice == 3)
+                {
+                    Random echoRandom;
+                    AccountCharacterEchoSystem::openAccountEchoMenu(player, echoRandom);
                 }
             }
             else if (building.id == "market" || building.id == "harbor" || building.id == "underbridge")
@@ -1679,6 +1689,11 @@ int total = player.getCanonicalJournalCategoryTotal(category.id);
             {
                 screen.addLine(innMoonRumor);
             }
+            const std::string echoHeadline = AccountCharacterEchoSystem::dailyEncounterHeadline(player);
+            if (!echoHeadline.empty())
+            {
+                screen.addLine(echoHeadline);
+            }
             screen.addLine("PV : " + std::to_string(player.getHp()) + "/" + std::to_string(player.getMaxHp()) + ".");
             screen.addLine("Argent : " + player.getInventory().getWalletLine() + ".");
             screen.addLine("Bons : repas chaud x" + std::to_string(mealVoucherCount) + " | lit commun x" + std::to_string(bedVoucherCount) + ".");
@@ -1704,6 +1719,17 @@ int total = player.getCanonicalJournalCategoryTotal(category.id);
             screen.addOption(4, "Fond de l'écurie — gratuit", stableFloorHint, !stableFloor.banned, "quest.city_hub.inn.stable_floor");
             screen.addOption(5, "Programme morphologique", "Changer Fine / Standard / Robuste uniquement par un programme volontaire, long et suivi.", true, "quest.city_hub.inn.morphology");
             screen.addOption(6, player.getHomeState().owned ? "Maison principale" : "Chercher un logement principal", player.getHomeState().owned ? "Accéder à ton logement s'il se trouve dans cette ville." : "Acheter une seule maison principale : formule avec loyer ou achat définitif.", true, "quest.city_hub.inn.home");
+            if (AccountCharacterEchoSystem::areEchoesEnabled(player))
+            {
+                const int echoCount = static_cast<int>(AccountCharacterEchoSystem::eligibleEchoesFor(player).size());
+                screen.addOption(
+                    7,
+                    "Visages familiers — autres personnages du compte" + (echoCount > 0 ? (" (" + std::to_string(echoCount) + ")") : ""),
+                    "Discuter en RP, duel amical IA, recrutement d'équipe miroir ou relations (sans jamais toucher à leurs vraies sauvegardes).",
+                    true,
+                    "quest.city_hub.inn.account_echoes"
+                );
+            }
 
             const int choice = TerminalInterface::askMenuChoiceFromOptions(screen, "Choix invalide.");
             Console::clear();
@@ -1716,6 +1742,19 @@ int total = player.getCanonicalJournalCategoryTotal(category.id);
             }
             if (choice == 2)
             {
+                int roomSleepMode = 2;
+                if (player.getWorldDayProgressUnits() < 3)
+                {
+                    MenuScreen napScreen("DURÉE DU REPOS — CHAMBRE", "quest.city_hub.inn.room.duration");
+                    napScreen.addLine("Il fait encore jour (" + player.formatWorldDayPartLine() + ").");
+                    napScreen.addBackOption("Annuler", "quest.city_hub.inn.room.duration.cancel");
+                    napScreen.addOption(1, "Sieste jusqu'à la Nuit (5/5)", "Attend la tombée de la nuit le même jour (soin jusqu'à 60% PV).", true, "quest.city_hub.inn.room.nap");
+                    napScreen.addOption(2, "Dormir jusqu'au lendemain Matin (1/5)", "Nuit complète en chambre sûre (soin jusqu'à 90% PV).", true, "quest.city_hub.inn.room.full");
+                    roomSleepMode = TerminalInterface::askMenuChoiceFromOptions(napScreen, "Choix invalide.");
+                    Console::clear();
+                    if (roomSleepMode == 0) continue;
+                }
+
                 GuildFinancePaymentResult payment = GuildFinanceSystem::payAffiliatedService(
                     player,
                     roomCost,
@@ -1770,18 +1809,6 @@ int total = player.getCanonicalJournalCategoryTotal(category.id);
                         );
                         continue;
                     }
-                }
-                int roomSleepMode = 2;
-                if (player.getWorldDayProgressUnits() < 3)
-                {
-                    MenuScreen napScreen("DURÉE DU REPOS — CHAMBRE", "quest.city_hub.inn.room.duration");
-                    napScreen.addLine("Il fait encore jour (" + player.formatWorldDayPartLine() + ").");
-                    napScreen.addBackOption("Annuler", "quest.city_hub.inn.room.duration.cancel");
-                    napScreen.addOption(1, "Sieste jusqu'à la Nuit (5/5)", "Attend la tombée de la nuit le même jour (soin jusqu'à 60% PV).", true, "quest.city_hub.inn.room.nap");
-                    napScreen.addOption(2, "Dormir jusqu'au lendemain Matin (1/5)", "Nuit complète en chambre sûre (soin jusqu'à 90% PV).", true, "quest.city_hub.inn.room.full");
-                    roomSleepMode = TerminalInterface::askMenuChoiceFromOptions(napScreen, "Choix invalide.");
-                    Console::clear();
-                    if (roomSleepMode == 0) continue;
                 }
                 if (roomSleepMode == 1)
                 {
@@ -1844,6 +1871,12 @@ int total = player.getCanonicalJournalCategoryTotal(category.id);
             if (choice == 6)
             {
                 openPlayerHomeMenu(player);
+                continue;
+            }
+            if (choice == 7)
+            {
+                Random echoRandom;
+                AccountCharacterEchoSystem::openAccountEchoMenu(player, echoRandom);
                 continue;
             }
             if (choice == 4)

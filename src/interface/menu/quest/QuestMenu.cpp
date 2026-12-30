@@ -4,6 +4,7 @@
 // FR: Les rangs de guilde, récompenses équilibrées et suivis Prunigil/marchands légendaires vivent dans QuestGuildStandingAndRewardsSupport.cpp.
 
 #include "interface/menu/quest/QuestMenu.hpp"
+#include "economy/shop/ShopReservationSystem.hpp"
 #include "progression/TitleCatalog.hpp"
 #include "progression/TournamentSystem.hpp"
 #include "world/LunarCycleSystem.hpp"
@@ -465,8 +466,25 @@ namespace
         quest.failureReason.clear();
         quest.availableFromDay = currentDay;
 
-        const int deadlineDays = suggestedActiveQuestDeadlineDays(quest);
-        quest.expiresAtDay = deadlineDays > 0 ? currentDay + deadlineDays : -1;
+        const int baseDeadlineDays = suggestedActiveQuestDeadlineDays(quest);
+        if (baseDeadlineDays > 0)
+        {
+            // Organic random jitter (-1 .. +2 days) so accepted quests have natural, non-robotic durations.
+            std::uint32_t h = 2166136261u;
+            const std::string seed = quest.id + "|" + quest.title + "|" + std::to_string(currentDay);
+            for (unsigned char c : seed)
+            {
+                h ^= static_cast<std::uint32_t>(c);
+                h *= 16777619u;
+            }
+            const int jitter = static_cast<int>(h % 4u) - 1; // -1, 0, +1, +2
+            const int finalDays = std::clamp(baseDeadlineDays + jitter, 3, 38);
+            quest.expiresAtDay = currentDay + finalDays;
+        }
+        else
+        {
+            quest.expiresAtDay = -1;
+        }
     }
 
     std::string activeQuestDeadlineStatusText(const Quest& quest, int currentDay)
@@ -1910,6 +1928,13 @@ static void openQuestSecondPhaseMenu(Player& player)
 void QuestMenu::openQuestHub(Player& player)
 {
     expireOverdueQuestDeadlines(player, "quest.hub");
+    {
+        std::vector<std::string> guildRefundLines;
+        if (ShopReservationSystem::deliverPendingGuildRefunds(player, guildRefundLines) > 0)
+        {
+            MessageScreen::show("RELIQUAT DE RÉSERVATION — GUILDE", "quest.hub.reservation_refund", guildRefundLines, false);
+        }
+    }
     while (true)
     {
         syncMainStoryQuests(player);
@@ -3585,12 +3610,14 @@ void QuestMenu::acceptGuildQuest(Player& player)
         int remainingBeforeRefresh = questLog.getGuildBoardCombatsBeforeRefresh(player.getWorldDaysElapsed());
         if (remainingBeforeRefresh <= 0)
         {
-            screen.addLine("Une fiche expirera au prochain jour écoulé.");
+            screen.addLine("Le comptoir estime qu'au moins une fiche risque de partir très bientôt.");
         }
         else
         {
-            screen.addLine("Prochaine expiration de fiche dans " + std::to_string(remainingBeforeRefresh)
-                + " jour" + (remainingBeforeRefresh > 1 ? "s" : "") + ".");
+            const int lo = std::max(1, remainingBeforeRefresh - 1);
+            const int hi = remainingBeforeRefresh + 1;
+            screen.addLine("Estimation du comptoir : les fiches les plus anciennes devraient tourner d'ici "
+                + std::to_string(lo) + " à " + std::to_string(hi) + " jours (sauf reprise imprévue).");
         }
 
         if (questLog.getGuildBoardPendingReplacements() > 0)
@@ -3620,9 +3647,11 @@ void QuestMenu::acceptGuildQuest(Player& player)
             itemData.section = "Panneau de guilde";
             itemData.actionType = "quest";
             itemData.name = board[i].title;
-            itemData.detail = samePlayableLocation
+            const std::string offerEst = QuestLog::estimateOfferRemainingRangeText(board[i], player.getWorldDaysElapsed());
+            itemData.detail = (samePlayableLocation
                 ? "Quête du même lieu qu'une autre quête active : ce n'est pas un contrat déjà en cours."
-                : "Contrat proposé par la guilde.";
+                : "Contrat proposé par la guilde.")
+                + std::string(" ") + offerEst;
             const QuestLocationAccessReport boardLocationAccess = QuestLocationAccessSystem::evaluate(player, board[i]);
             itemData.status = alreadyTaken
                 ? "Déjà prise"

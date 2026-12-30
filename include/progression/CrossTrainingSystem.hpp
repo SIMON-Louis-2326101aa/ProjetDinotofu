@@ -29,12 +29,26 @@ struct MeleeCrossTrainingStatus
     std::vector<std::string> summaryLines;
 };
 
+struct ClassEvolutionAwakeningStatus
+{
+    bool alreadyEvolved = false;
+    bool readyToEvolve = false;
+    std::string currentClassName;
+    std::string targetClassName;
+    int conditionsMet = 0;
+    int totalConditions = 5;
+    std::vector<std::string> checklistLines;
+};
+
 class CrossTrainingSystem
 {
 public:
     static constexpr int MELEE_TRAINING_SESSIONS_REQUIRED = 5;
     static constexpr int MELEE_TRAINING_SESSION_GOLD_COST = 30;
     static constexpr int MANA_AWAKENING_BONUS_MAX_MANA = 25;
+    static constexpr int CLASS_EVOLUTION_MIN_LEVEL = 25;
+    static constexpr int CLASS_EVOLUTION_MIN_ATTR = 18;
+    static constexpr int CLASS_EVOLUTION_MIN_VICTORIES_ALT = 25;
 
     static bool isNaturallyMagicalClass(const Player& player);
     static bool isPureMageClass(const Player& player);
@@ -51,6 +65,10 @@ public:
     static bool hasCompletedMeleeCrossTraining(const Player& player);
     static MeleeCrossTrainingStatus evaluateMeleeCrossTraining(const Player& player);
     static bool performMeleeCrossTrainingSession(Player& player, std::vector<std::string>& outLines);
+
+    // Voluntary multi-condition Class Evolution Awakening at the Training Ground
+    static ClassEvolutionAwakeningStatus evaluateClassEvolution(const Player& player);
+    static bool performClassEvolutionRitual(Player& player, std::vector<std::string>& outLines);
 };
 
 #endif

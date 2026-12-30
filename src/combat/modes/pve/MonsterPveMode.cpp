@@ -2229,7 +2229,6 @@ void MonsterPveMode::run(
             }
             LegacyAndScarSystem::recordLastFatalContext(player, "Chute en combat PvE", highestEnemyName, "Combat sur le terrain");
             player.recordDeath(true);
-            DeathPenaltySystem::displayLethalDeathCorruption();
             return;
         }
 
@@ -2892,7 +2891,6 @@ bool MonsterPveMode::runExplorationWave(
             }
             LegacyAndScarSystem::recordLastFatalContext(player, "Chute en exploration", highestEnemyName, "Vague d'exploration");
             player.recordDeath(true);
-            DeathPenaltySystem::displayLethalDeathCorruption();
             return false;
         }
 

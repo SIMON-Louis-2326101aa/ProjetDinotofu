@@ -82,11 +82,36 @@ bool CombatPotion::executeHealingPotion(
         const std::string firstAidMsg = ActionMasterySystem::recordPractice(*player, ActionMasteryKind::FieldFirstAid, 1);
         ThreatSystem::markSelfHealingAction(*player);
 
+        // Native potion quality traits & >100% vitality overflow effects
+        const std::string potDesc = potion.getDescription();
+        std::vector<std::string> nativePotionNotes;
+        if (potDesc.find("Infusion apaisante") != std::string::npos
+            || potDesc.find("Excédent vital") != std::string::npos)
+        {
+            const int regenPerTurn = std::max(5, player->getMaxHp() / 16);
+            player->applyRegeneration(2, regenPerTurn);
+            nativePotionNotes.push_back("Effet natif : Régénération active pendant 2 tours (+" + std::to_string(regenPerTurn) + " PV/tour).");
+        }
+        if (potDesc.find("Distillation de garde") != std::string::npos)
+        {
+            player->applyGuardBoost(2, 12);
+            nativePotionNotes.push_back("Effet natif : Voile protecteur actif pendant 2 tours (-12 % dégâts subis).");
+        }
+        if (potion.getName().find("Diluée") != std::string::npos
+            || potDesc.find("Défaut :") != std::string::npos)
+        {
+            player->recordCanonicalEvent("objet_qualite_defectueuse", potion.getName(), potion.getName(), 1);
+        }
+
         const int remainingHealing = player->getInventory().countConsumables(ConsumableType::Healing);
         std::vector<std::string> healLines = {
             player->getName() + " utilise : " + potion.getName() + ".",
             "Soin annoncé : " + potion.getPowerDisplayText() + "."
         };
+        for (const std::string& note : nativePotionNotes)
+        {
+            healLines.push_back(note);
+        }
         if (firstAidBonus > 0 && !firstAidMsg.empty())
         {
             healLines.push_back("Maîtrise Premiers secours : +" + std::to_string(firstAidBonus) + "% d'efficacité.");

@@ -26,10 +26,13 @@ namespace
             c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
         }
 
+        if (quality == "primordial" || quality == "primordiale") return "primordial";
+        if (quality == "parfait" || quality == "parfaite" || quality == "perfect") return "parfait";
         if (quality == "pure" || quality == "pur") return "pure";
         if (quality == "impure" || quality == "impur") return "impure";
         if (quality == "exceptional" || quality == "exceptionnel" || quality == "exceptionnelle") return "exceptional";
         if (quality == "high" || quality == "haute") return "high";
+        if (quality == "sain" || quality == "saine" || quality == "fine" || quality == "refined") return "sain";
         if (quality == "low" || quality == "faible") return "low";
         return "normal";
     }
@@ -199,8 +202,11 @@ std::string Material::getQualityLabel() const
         return materialUsesPurityVocabulary(id, getName(), category) ? "Impur" : "Qualité faible";
     }
 
+    if (quality == "primordial") return "Primordial";
+    if (quality == "parfait") return "Parfait";
     if (quality == "exceptional") return "Exceptionnel";
     if (quality == "high") return "Haute qualité";
+    if (quality == "sain") return "Qualité fine";
     if (quality == "low") return "Faible qualité";
     return "Qualité normale";
 }
@@ -209,8 +215,11 @@ std::string Material::getQualityLabel() const
 // FR: getQualityPricePercent déclare ou implémente un comportement précis utilisé par ce module.
 int Material::getQualityPricePercent() const
 {
+    if (quality == "primordial") return 400;
+    if (quality == "parfait") return 310;
     if (quality == "exceptional") return 260;
     if (quality == "pure" || quality == "high") return 175;
+    if (quality == "sain") return 125;
     if (quality == "impure" || quality == "low") return 55;
     return 100;
 }
@@ -219,8 +228,11 @@ int Material::getQualityPricePercent() const
 // FR: getQualityCraftWeight déclare ou implémente un comportement précis utilisé par ce module.
 int Material::getQualityCraftWeight() const
 {
+    if (quality == "primordial") return 6;
+    if (quality == "parfait") return 5;
     if (quality == "exceptional") return 4;
     if (quality == "pure" || quality == "high") return 3;
+    if (quality == "sain") return 2;
     if (quality == "impure" || quality == "low") return 1;
     return 2;
 }
@@ -239,7 +251,7 @@ void Material::setQuality(const std::string& quality)
     std::string normalized = normalizeQuality(quality);
 
     if (isIntrinsicallyDamagedMaterial(id, getName(), category)
-        && (normalized == "exceptional" || normalized == "pure" || normalized == "high"))
+        && (normalized == "primordial" || normalized == "parfait" || normalized == "exceptional" || normalized == "pure" || normalized == "high"))
     {
         // FR: Un composant déjà abîmé/rouillé/fissuré ne peut pas être vendu ou looté comme haute qualité.
         // EN: Already damaged/rusted/cracked components cannot logically become high or exceptional quality.

@@ -9,6 +9,7 @@
 #include "character/RaceCatalog.hpp"
 #include "cheat/CheatManager.hpp"
 #include "combat/group/AdventurerRecruitPoolSystem.hpp"
+#include "world/AccountCharacterEchoSystem.hpp"
 #include "core/Console.hpp"
 #include "core/UiLocalizationSystem.hpp"
 #include "core/Random.hpp"
@@ -765,7 +766,12 @@ void Game::openInterfaceSettingsMenu()
             "Choisir Solo (OFF), Ouvert, Recrutement uniquement ou Recherche d'équipe.",
             true,
             "settings.submenu.team_mode");
-        screen.addOption(11, "Images IG : désactivées en terminal", "Verrouillé en mode terminal (supplément visuel réservé à l'IG).", false, "settings.images.terminal_locked");
+        screen.addOption(11,
+            "Échos du compte (autres persos) : " + AccountCharacterEchoSystem::echoesSettingLabel(mainPlayer),
+            "Autoriser ou non les rencontres RP, duels amicaux IA, recrutement miroir et relations avec tes autres personnages vivants (lecture seule).",
+            true,
+            "settings.submenu.account_echoes");
+        screen.addOption(12, "Images IG : désactivées en terminal", "Verrouillé en mode terminal (supplément visuel réservé à l'IG).", false, "settings.images.terminal_locked");
 
         const int choice = TerminalInterface::askMenuChoiceFromOptions(screen, "Choisis un réglage.");
         Console::clear();
@@ -1040,6 +1046,23 @@ void Game::openInterfaceSettingsMenu()
         }
 
         if (choice == 11)
+        {
+            const bool cur = AccountCharacterEchoSystem::areEchoesEnabled(mainPlayer);
+            AccountCharacterEchoSystem::setEchoesEnabled(mainPlayer, !cur);
+            saveCurrentProgress("Échos du compte");
+            MessageScreen::show(
+                "ÉCHOS DU COMPTE",
+                "utility.settings.account_echoes.updated",
+                {
+                    "Rencontres avec tes autres personnages du compte : " + AccountCharacterEchoSystem::echoesSettingLabel(mainPlayer) + ".",
+                    "Rappel : les autres sauvegardes ne sont jamais modifiées ; tout reste isolé en miroir dans cette partie."
+                },
+                false
+            );
+            continue;
+        }
+
+        if (choice == 12)
         {
             mainPlayer.forceTerminalImagePolicy();
             MessageScreen::show(

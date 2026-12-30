@@ -1,24 +1,17 @@
-// EN: DynamicGearAndBlueprintSystem.cpp implements level-scaled equipment/potions, shop stock cycles (Constant/3-day/Daily),
-//     promo/high-demand pricing, and learnable/discoverable crafting blueprints (potions, weapons, armors).
-// FR: DynamicGearAndBlueprintSystem.cpp implémente l'équipement et les potions évolutifs, les cycles boutique (Constant/3j/Jour J),
-//     les prix Promo/Convoité, et les plans d'artisanat achetables/découvrables (potions, armes, armures).
+// EN: Dynamic level-scaled shop gear (10 D&D-aligned tiers), regional city specialties with elemental resistances/weaknesses, stock cycles (Constant/7d/3d/Daily), and 24 crafting blueprints.
+// FR: Équipements dynamiques adaptés au niveau (10 paliers façon D&D), spécialités régionales des 10 villes avec effets/résistances/faiblesses, rotations (Constant/7j/3j/Jour J) et 24 plans d'artisanat.
 
 #include "economy/shop/DynamicGearAndBlueprintSystem.hpp"
 
 #include "core/Console.hpp"
-#include "core/Random.hpp"
 #include "economy/Money.hpp"
-#include "economy/shop/ShopItem.hpp"
-#include "economy/shop/ShopItemCategory.hpp"
-#include "entity/Player.hpp"
 #include "interface/TerminalInterface.hpp"
 #include "interface/menu/common/MessageScreen.hpp"
 #include "interface/model/MenuScreen.hpp"
-#include "item/armor/ArmorType.hpp"
-#include "item/consumable/ConsumableType.hpp"
-#include "item/weapon/WeaponType.hpp"
+#include "item/ItemQualityAndTraitSystem.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <sstream>
 #include <string>
@@ -26,10 +19,10 @@
 
 namespace
 {
-    std::uint32_t stableHash(const std::string& s)
+    std::uint32_t stableHash(const std::string& value)
     {
         std::uint32_t h = 2166136261u;
-        for (unsigned char c : s)
+        for (unsigned char c : value)
         {
             h ^= c;
             h *= 16777619u;
@@ -37,31 +30,117 @@ namespace
         return h;
     }
 
+    struct TierGearCurve
+    {
+        int tier;
+        int minLevel;
+        int wpnMin;
+        int wpnMax;
+        int wpnCrit;
+        int wpnDur;
+        int wpnPrice;
+        int armHp;
+        int armRed;
+        int armDur;
+        int armPrice;
+        const char* metalTag;
+        const char* armorTag;
+    };
+
+    const std::array<TierGearCurve, 10>& tierCurves()
+    {
+        static const std::array<TierGearCurve, 10> curves = {{
+            //  T   lvl   wMin wMax crit dur  wPrice   aHp   aRed aDur  aPrice
+            {   1,    1,    9,  16,   5, 110,   240,    55,    5, 115,   230, "de sentinelle",        "de sentinelle"        },
+            {   2,   25,   18,  32,   8, 145,   540,   125,   11, 150,   520, "de fer froid",         "de fer froid"         },
+            {   3,   50,   32,  56,  11, 185,  1050,   245,   20, 190,  1000, "d'acier runique",      "d'acier runique"      },
+            {   4,   75,   50,  86,  14, 230,  1850,   400,   31, 235,  1750, "de cobalt gravé",      "de guerre scellé"     },
+            {   5,  100,   72, 122,  17, 275,  2950,   590,   43, 280,  2800, "de mithril trempé",    "des remparts d'or"    },
+            {   6,  125,   98, 164,  20, 325,  4450,   820,   57, 330,  4200, "d'orichalque scellé",  "des gardiens"         },
+            {   7,  150,  128, 212,  24, 375,  6400,  1090,   73, 380,  6100, "d'astrium forgé",      "des rois anciens"     },
+            {   8,  175,  160, 262,  28, 425,  8900,  1380,   91, 430,  8500, "du zénith souverain",  "d'obsidienne astrale" },
+            {   9,  200,  194, 314,  32, 475, 11800,  1680,  110, 480, 11400, "de l'éclipse pure",    "du firmament d'or"    },
+            {  10,  225,  230, 368,  36, 530, 15200,  1980,  132, 535, 14800, "du firmament brisé",   "absolu d'Atlas"       }
+        }};
+        return curves;
+    }
+
+    struct WeaponFamilySpec
+    {
+        const char* suffix;
+        const char* baseName;
+        WeaponType type;
+        int minPct;
+        int maxPct;
+        int critDelta;
+        int durPct;
+        int pricePct;
+        const char* flavour;
+    };
+
+    const std::array<WeaponFamilySpec, 7>& weaponFamilies()
+    {
+        static const std::array<WeaponFamilySpec, 7> fams = {{
+            {"sword",  "Épée",    WeaponType::Sword,  100, 100,  0, 100, 100, "Lame équilibrée au tranchant régulier."},
+            {"dagger", "Dague",   WeaponType::Dagger,  82,  92, +6,  88,  92, "Arme vive conçue pour les ouvertures et coups critiques."},
+            {"spear",  "Lance",   WeaponType::Spear,   96, 103, +2, 105, 102, "Allonge stable pour tenir les monstres à distance."},
+            {"bow",    "Arc",     WeaponType::Bow,     92, 104, +5,  94, 100, "Arc tendu pour percer les cibles mobiles."},
+            {"staff",  "Bâton",   WeaponType::Staff,   88, 102, +3,  96,  98, "Catalyseur gravé pour canaliser les arts arcaniques."},
+            {"axe",    "Hache",   WeaponType::Axe,    106, 116, +1, 108, 108, "Lame lourde capable de fendre les carapaces."},
+            {"hammer", "Marteau", WeaponType::Hammer, 110, 114, -1, 116, 110, "Masse de choc implacable contre les armures épaisses."}
+        }};
+        return fams;
+    }
+
+    struct ArmorWeightSpec
+    {
+        const char* suffix;
+        const char* baseName;
+        ArmorType type;
+        int hpPct;
+        int redPct;
+        int durPct;
+        int pricePct;
+        const char* flavour;
+    };
+
+    const std::array<ArmorWeightSpec, 3>& armorWeights()
+    {
+        static const std::array<ArmorWeightSpec, 3> weights = {{
+            {"light",  "Manteau",  ArmorType::Leather,    64,  68,  88,  88, "Protection légère et souple qui préserve la mobilité."},
+            {"medium", "Cotte",    ArmorType::Chainmail,  86,  86, 100, 100, "Armure moyenne équilibrée entre protection et endurance."},
+            {"heavy",  "Harnois",  ArmorType::Plate,     112, 110, 114, 112, "Armure lourde renforcée taillée pour encaisser les boss."}
+        }};
+        return weights;
+    }
+
     struct DynamicWeaponTemplate
     {
-        const char* id;
-        const char* name;
-        const char* description;
-        int tier;
-        WeaponType type;
-        int minDamage;
-        int maxDamage;
-        int criticalBonus;
-        int durability;
-        int basePrice; // economy units (1 unit = 1 PF = 10 PC)
+        std::string id;
+        std::string name;
+        std::string description;
+        int tier = 1;
+        WeaponType type = WeaponType::Sword;
+        int minDamage = 8;
+        int maxDamage = 15;
+        int criticalBonus = 4;
+        int durability = 100;
+        int basePrice = 200;
+        std::vector<std::string> traits;
     };
 
     struct DynamicArmorTemplate
     {
-        const char* id;
-        const char* name;
-        const char* description;
-        int tier;
-        ArmorType type;
-        int maxHpBonus;
-        int damageReduction;
-        int durability;
-        int basePrice;
+        std::string id;
+        std::string name;
+        std::string description;
+        int tier = 1;
+        ArmorType type = ArmorType::Chainmail;
+        int maxHpBonus = 50;
+        int damageReduction = 5;
+        int durability = 110;
+        int basePrice = 200;
+        std::vector<std::string> traits;
     };
 
     struct DynamicPotionTemplate
@@ -69,6 +148,7 @@ namespace
         const char* id;
         const char* name;
         const char* description;
+        int tier; // 1..10
         int minLevel;
         ConsumableType type;
         int power;
@@ -79,111 +159,82 @@ namespace
 
     const std::vector<DynamicWeaponTemplate>& weaponTemplates()
     {
-        static const std::vector<DynamicWeaponTemplate> catalog = {
-            // Tier 1 (niv. 15-34)
-            {"dyn_wpn_t1_sword", "Épée d'acier de sentinelle", "Lame équilibrée de palier I, forgée pour encaisser les premiers boss.", 1, WeaponType::Sword, 13, 24, 11, 165, 360},
-            {"dyn_wpn_t1_dagger", "Dague de vif-argent", "Dague vive et nerveuse, idéale pour les critiques rapides.", 1, WeaponType::Dagger, 11, 21, 16, 150, 330},
-            {"dyn_wpn_t1_spear", "Lance de patrouille d'argent", "Allonge sûre et pointe renforcée pour tenir la distance.", 1, WeaponType::Spear, 14, 25, 10, 170, 370},
-            {"dyn_wpn_t1_bow", "Arc recourbé de cime", "Bois tendu offrant un tir régulier sur les cibles rapides.", 1, WeaponType::Bow, 12, 23, 13, 155, 355},
-            {"dyn_wpn_t1_staff", "Bâton de quartz clair", "Catalyseur de palier I stabilisant les incantations offensives.", 1, WeaponType::Staff, 11, 22, 13, 160, 350},
-            {"dyn_wpn_t1_axe", "Hache de garde-frontière", "Tranchant lourd capable d'entamer les carapaces solides.", 1, WeaponType::Axe, 16, 29, 9, 175, 390},
-            {"dyn_wpn_t1_hammer", "Marteau de forge lourde", "Masse de chantier reconvertie : frappe sourde sur armures.", 1, WeaponType::Hammer, 15, 28, 8, 185, 385},
-
-            // Tier 2 (niv. 35-64)
-            {"dyn_wpn_t2_sword", "Lame runique de vétéran", "Acier gravé de palier II : coupe nette et tenue prolongée.", 2, WeaponType::Sword, 26, 46, 20, 205, 820},
-            {"dyn_wpn_t2_dagger", "Dague des ombres courtes", "Lame sombre de palier II aux critiques tranchants.", 2, WeaponType::Dagger, 22, 41, 28, 185, 760},
-            {"dyn_wpn_t2_spear", "Hallebarde de bastion", "Arme d'hast de citadelle, redoutable contre les charges.", 2, WeaponType::Spear, 28, 49, 18, 215, 850},
-            {"dyn_wpn_t2_bow", "Arc long de vent vif", "Arc de chasseur chevronné : cadence stable et impact sec.", 2, WeaponType::Bow, 24, 44, 23, 195, 810},
-            {"dyn_wpn_t2_staff", "Sceptre de saphir pur", "Catalyseur de palier II amplifiant les sorts élémentaires.", 2, WeaponType::Staff, 23, 43, 24, 200, 800},
-            {"dyn_wpn_t2_axe", "Hache double des falaises", "Hache à double tranchant forgée pour briser les gardes.", 2, WeaponType::Axe, 31, 55, 16, 220, 890},
-            {"dyn_wpn_t2_hammer", "Marteau brise-carapace", "Tête lestée de fer froid conçue contre les colosses.", 2, WeaponType::Hammer, 30, 53, 15, 235, 880},
-
-            // Tier 3 (niv. 65-109)
-            {"dyn_wpn_t3_sword", "Espadon de cobalt gravé", "Grande lame de palier III taillée pour affronter les avatars divins.", 3, WeaponType::Sword, 50, 88, 36, 250, 1850},
-            {"dyn_wpn_t3_dagger", "Dague d'éclat nocturne", "Lame furtive de palier III : précision chirurgicale et critiques mortels.", 3, WeaponType::Dagger, 44, 78, 52, 225, 1720},
-            {"dyn_wpn_t3_spear", "Lance draconique tempérée", "Pointe trempée à l'huile d'écaille pour percer les défenses épaisses.", 3, WeaponType::Spear, 54, 94, 32, 260, 1920},
-            {"dyn_wpn_t3_bow", "Arc de bois chantant", "Arc de palier III vibrant à l'unisson avec la tension du tireur.", 3, WeaponType::Bow, 48, 84, 42, 235, 1820},
-            {"dyn_wpn_t3_staff", "Bâton d'arcane souverain", "Catalyseur de haute académie : puissance brute et stabilité.", 3, WeaponType::Staff, 46, 82, 44, 240, 1800},
-            {"dyn_wpn_t3_axe", "Hache de fureur ancienne", "Lame massive de palier III punissant chaque ouverture.", 3, WeaponType::Axe, 60, 105, 30, 270, 2020},
-            {"dyn_wpn_t3_hammer", "Marteau des piliers", "Masse colossale de palier III ébranlant même les gardiens.", 3, WeaponType::Hammer, 58, 102, 28, 285, 1980},
-
-            // Tier 4 (niv. 110-164)
-            {"dyn_wpn_t4_sword", "Lame d'orichalque scellé", "Épée de palier IV capable de tenir tête aux souverains anciens.", 4, WeaponType::Sword, 90, 154, 62, 300, 3900},
-            {"dyn_wpn_t4_dagger", "Dague de faille silencieuse", "Lame de palier IV glissant dans le moindre interstice de garde.", 4, WeaponType::Dagger, 80, 138, 88, 275, 3650},
-            {"dyn_wpn_t4_spear", "Lance des remparts d'or", "Arme d'hast de palier IV forgée pour les champs de bataille légendaires.", 4, WeaponType::Spear, 96, 164, 56, 310, 4050},
-            {"dyn_wpn_t4_bow", "Arc de lune haute", "Arc de palier IV dont les traits fendent la brume et l'armure.", 4, WeaponType::Bow, 86, 148, 72, 285, 3820},
-            {"dyn_wpn_t4_staff", "Sceptre d'éther condensé", "Catalyseur de palier IV concentrant un flux d'énergie pur.", 4, WeaponType::Staff, 84, 145, 76, 290, 3780},
-            {"dyn_wpn_t4_axe", "Hache du titan déchu", "Tranchant titanesque de palier IV aux coups dévastateurs.", 4, WeaponType::Axe, 108, 182, 52, 320, 4250},
-            {"dyn_wpn_t4_hammer", "Marteau de jugement lourd", "Masse runique de palier IV écrasant toute garde obstinée.", 4, WeaponType::Hammer, 104, 176, 48, 340, 4180},
-
-            // Tier 5 (niv. 165-214)
-            {"dyn_wpn_t5_sword", "Épée d'obsidienne astrale", "Lame de palier V forgée pour les rois, reines et horreurs terminales.", 5, WeaponType::Sword, 145, 245, 96, 355, 7400},
-            {"dyn_wpn_t5_dagger", "Dague d'éclipse vive", "Dague de palier V aux frappes éclair et critiques redoutables.", 5, WeaponType::Dagger, 130, 220, 136, 325, 6950},
-            {"dyn_wpn_t5_spear", "Lance du seuil éternel", "Pointe de palier V taillée pour percer les entités du destin.", 5, WeaponType::Spear, 154, 260, 88, 365, 7650},
-            {"dyn_wpn_t5_bow", "Arc des constellations", "Arc de palier V tendu de fibres astrales, précis à toute distance.", 5, WeaponType::Bow, 138, 236, 112, 335, 7250},
-            {"dyn_wpn_t5_staff", "Bâton de convergence pure", "Catalyseur de palier V canalisant les éléments sans trembler.", 5, WeaponType::Staff, 136, 232, 118, 345, 7200},
-            {"dyn_wpn_t5_axe", "Hache des rois oubliés", "Hache colossale de palier V pour briser les souverains.", 5, WeaponType::Axe, 172, 290, 82, 375, 8000},
-            {"dyn_wpn_t5_hammer", "Marteau de forge primordiale", "Masse de palier V lourde comme un rempart.", 5, WeaponType::Hammer, 166, 280, 76, 395, 7850},
-
-            // Tier 6 (niv. 215-255)
-            {"dyn_wpn_t6_sword", "Lame du firmament brisé", "Chef-d'œuvre de palier VI conçu pour les sources terminales et le test ultime.", 6, WeaponType::Sword, 215, 355, 140, 420, 12800},
-            {"dyn_wpn_t6_dagger", "Dague du néant calme", "Lame ultime de palier VI aux critiques foudroyants.", 6, WeaponType::Dagger, 192, 320, 195, 390, 12100},
-            {"dyn_wpn_t6_spear", "Lance d'origine scellée", "Arme d'hast ultime de palier VI perçant même les failles.", 6, WeaponType::Spear, 228, 376, 128, 435, 13200},
-            {"dyn_wpn_t6_bow", "Arc du crépuscule absolu", "Arc ultime de palier VI aux tirs implacables.", 6, WeaponType::Bow, 204, 342, 162, 400, 12500},
-            {"dyn_wpn_t6_staff", "Sceptre des quatre échos", "Catalyseur ultime de palier VI résonnant avec tout le continent.", 6, WeaponType::Staff, 200, 336, 170, 410, 12400},
-            {"dyn_wpn_t6_axe", "Hache de rupture ultime", "Tranchant ultime de palier VI taillé pour abattre l'impossible.", 6, WeaponType::Axe, 252, 418, 120, 450, 13800},
-            {"dyn_wpn_t6_hammer", "Marteau d'Atlas restauré", "Masse ultime de palier VI inspirée du protecteur déchu.", 6, WeaponType::Hammer, 244, 404, 112, 470, 13500}
-        };
+        static const std::vector<DynamicWeaponTemplate> catalog = []() {
+            std::vector<DynamicWeaponTemplate> out;
+            out.reserve(70);
+            for (const TierGearCurve& c : tierCurves())
+            {
+                const std::string roman = DynamicGearAndBlueprintSystem::tierRomanLabel(c.tier);
+                for (const WeaponFamilySpec& f : weaponFamilies())
+                {
+                    DynamicWeaponTemplate t;
+                    t.id = "dyn_wpn_t" + std::to_string(c.tier) + "_" + f.suffix;
+                    t.name = std::string(f.baseName) + " " + c.metalTag;
+                    t.description = std::string(f.flavour) + " Équipement de palier " + roman + " (niv. " + std::to_string(c.minLevel) + "+).";
+                    t.tier = c.tier;
+                    t.type = f.type;
+                    t.minDamage = std::max(4, c.wpnMin * f.minPct / 100);
+                    t.maxDamage = std::max(t.minDamage + 3, c.wpnMax * f.maxPct / 100);
+                    t.criticalBonus = std::max(1, c.wpnCrit + f.critDelta);
+                    t.durability = std::max(70, c.wpnDur * f.durPct / 100);
+                    t.basePrice = std::max(50, c.wpnPrice * f.pricePct / 100);
+                    out.push_back(std::move(t));
+                }
+            }
+            return out;
+        }();
         return catalog;
     }
 
     const std::vector<DynamicArmorTemplate>& armorTemplates()
     {
-        static const std::vector<DynamicArmorTemplate> catalog = {
-            // Tier 1 (niv. 15-34)
-            {"dyn_arm_t1_light", "Manteau tissé de veille", "Tenue souple de palier I : mobilité préservée et bonne résistance.", 1, ArmorType::Leather, 75, 6, 165, 340},
-            {"dyn_arm_t1_medium", "Cotte d'écailles de sentinelle", "Armure moyenne de palier I équilibrant défense et agilité.", 1, ArmorType::Chainmail, 110, 10, 185, 390},
-            {"dyn_arm_t1_heavy", "Cuirasse de bastion local", "Armure lourde de palier I pour encaisser les coups de boss.", 1, ArmorType::Plate, 150, 14, 210, 440},
-
-            // Tier 2 (niv. 35-64)
-            {"dyn_arm_t2_light", "Robe d'éther renforcé", "Tenue arcanique souple de palier II protégeant sans alourdir.", 2, ArmorType::Magical, 145, 13, 200, 780},
-            {"dyn_arm_t2_medium", "Harnais de mailles runiques", "Armure moyenne de palier II aux anneaux gravés.", 2, ArmorType::Chainmail, 210, 19, 225, 880},
-            {"dyn_arm_t2_heavy", "Plaques de fer froid", "Armure lourde de palier II encaissant les charges brutales.", 2, ArmorType::Plate, 285, 25, 255, 980},
-
-            // Tier 3 (niv. 65-109)
-            {"dyn_arm_t3_light", "Voile de soie draconique", "Armure légère de palier III tissée de fils résistants.", 3, ArmorType::Leather, 280, 24, 245, 1750},
-            {"dyn_arm_t3_medium", "Brigandine de cobalt", "Armure moyenne de palier III forgée pour les chasses d'avatars.", 3, ArmorType::Chainmail, 395, 34, 275, 1980},
-            {"dyn_arm_t3_heavy", "Harnois de guerre scellé", "Armure lourde de palier III conçue pour survivre aux ultimes.", 3, ArmorType::Plate, 520, 44, 310, 2200},
-
-            // Tier 4 (niv. 110-164)
-            {"dyn_arm_t4_light", "Tunique d'orichalque souple", "Tenue légère de palier IV protégeant sans sacrifier l'esquive.", 4, ArmorType::Magical, 470, 38, 295, 3700},
-            {"dyn_arm_t4_medium", "Cuirasse des remparts d'or", "Armure moyenne de palier IV d'une robustesse exceptionnelle.", 4, ArmorType::Chainmail, 660, 52, 330, 4150},
-            {"dyn_arm_t4_heavy", "Armure complète des gardiens", "Armure lourde de palier IV digne des plus grands remparts.", 4, ArmorType::Plate, 860, 66, 370, 4600},
-
-            // Tier 5 (niv. 165-214)
-            {"dyn_arm_t5_light", "Manteau d'éclipse astrale", "Tenue légère de palier V aux coutures imprégnées d'éther.", 5, ArmorType::Leather, 740, 56, 345, 7000},
-            {"dyn_arm_t5_medium", "Écailles des rois anciens", "Armure moyenne de palier V trempée pour les batailles souveraines.", 5, ArmorType::Chainmail, 1020, 74, 385, 7800},
-            {"dyn_arm_t5_heavy", "Bastion d'obsidienne", "Armure lourde de palier V encaissant les coups titanesques.", 5, ArmorType::Plate, 1320, 92, 430, 8600},
-
-            // Tier 6 (niv. 215-255)
-            {"dyn_arm_t6_light", "Habit du firmament silencieux", "Tenue ultime légère de palier VI, souple et quasi imperméable.", 6, ArmorType::Magical, 1080, 78, 405, 12200},
-            {"dyn_arm_t6_medium", "Harnois d'origine équilibré", "Armure ultime moyenne de palier VI pour affronter le sommet.", 6, ArmorType::Chainmail, 1480, 102, 450, 13400},
-            {"dyn_arm_t6_heavy", "Rempart absolu d'Atlas", "Armure ultime lourde de palier VI : protection maximale connue.", 6, ArmorType::Plate, 1920, 128, 500, 14800}
-        };
+        static const std::vector<DynamicArmorTemplate> catalog = []() {
+            std::vector<DynamicArmorTemplate> out;
+            out.reserve(30);
+            for (const TierGearCurve& c : tierCurves())
+            {
+                const std::string roman = DynamicGearAndBlueprintSystem::tierRomanLabel(c.tier);
+                for (const ArmorWeightSpec& w : armorWeights())
+                {
+                    DynamicArmorTemplate t;
+                    t.id = "dyn_arm_t" + std::to_string(c.tier) + "_" + w.suffix;
+                    t.name = std::string(w.baseName) + " " + c.armorTag;
+                    t.description = std::string(w.flavour) + " Protection de palier " + roman + " (niv. " + std::to_string(c.minLevel) + "+).";
+                    t.tier = c.tier;
+                    t.type = w.type;
+                    t.maxHpBonus = std::max(25, c.armHp * w.hpPct / 100);
+                    t.damageReduction = std::max(2, c.armRed * w.redPct / 100);
+                    t.durability = std::max(80, c.armDur * w.durPct / 100);
+                    t.basePrice = std::max(50, c.armPrice * w.pricePct / 100);
+                    out.push_back(std::move(t));
+                }
+            }
+            return out;
+        }();
         return catalog;
     }
 
     const std::vector<DynamicPotionTemplate>& potionTemplates()
     {
         static const std::vector<DynamicPotionTemplate> catalog = {
-            {"dyn_pot_heal_35", "Décoction de terrain (35 % PV)", "Potion proportionnelle fiable : restaure 35 % de tes PV max, utile à tout niveau.", 8, ConsumableType::Healing, 35, true, 55, 8},
-            {"dyn_pot_heal_45", "Fiole de vitalité supérieure (45 % PV)", "Restaure 45 % de tes PV maximum : indispensable dès les premiers boss avancés.", 18, ConsumableType::Healing, 45, true, 105, 8},
-            {"dyn_pot_heal_65", "Élixir de vigueur majeure (65 % PV)", "Concentré alchimique de haut palier : restaure 65 % de tes PV max.", 45, ConsumableType::Healing, 65, true, 240, 6},
-            {"dyn_pot_heal_85", "Nectar de résurgence (85 % PV)", "Remède rare de vétéran : restaure 85 % de tes PV max en un geste.", 95, ConsumableType::Healing, 85, true, 480, 5},
-            {"dyn_pot_heal_100", "Phiole d'aube absolue (100 % PV)", "Élixir suprême de palier final : restaure intégralement les PV (100 %).", 160, ConsumableType::Healing, 100, true, 880, 3},
-            {"dyn_pot_dmg_t2", "Fiole incendiaire runique (135 %)", "Fiole offensive proportionnelle : inflige 135 % de tes dégâts max.", 25, ConsumableType::Damage, 135, true, 115, 6},
-            {"dyn_pot_dmg_t4", "Bombe arcanique concentrée (185 %)", "Charge alchimique avancée : inflige 185 % de tes dégâts max.", 85, ConsumableType::Damage, 185, true, 290, 5},
-            {"dyn_pot_dmg_t6", "Flasque cataclysmique (240 %)", "Mélange dévastateur de fin de jeu : inflige 240 % de tes dégâts max.", 165, ConsumableType::Damage, 240, true, 560, 4}
+            // 10-tier percentage healing potions (Palier I -> Palier X)
+            {"dyn_pot_heal_25",  "Infusion de route (25 % PV)",            "Palier I : restaure 25 % de tes PV max, utile dès les premiers voyages.",      1,   1, ConsumableType::Healing,  25, true,  35, 8},
+            {"dyn_pot_heal_35",  "Décoction de terrain (35 % PV)",         "Palier I-II : restaure 35 % de tes PV max, fiable sur tous les terrains.",     1,  10, ConsumableType::Healing,  35, true,  55, 8},
+            {"dyn_pot_heal_45",  "Fiole de vitalité supérieure (45 % PV)", "Palier II : restaure 45 % de tes PV maximum pour encaisser les premiers boss.",2,  25, ConsumableType::Healing,  45, true, 105, 8},
+            {"dyn_pot_heal_55",  "Baume concentré de guilde (55 % PV)",    "Palier III : restaure 55 % de tes PV max en un tour.",                         3,  50, ConsumableType::Healing,  55, true, 165, 7},
+            {"dyn_pot_heal_65",  "Élixir de vigueur majeure (65 % PV)",    "Palier IV : concentré alchimique restaurant 65 % de tes PV max.",              4,  75, ConsumableType::Healing,  65, true, 240, 6},
+            {"dyn_pot_heal_75",  "Quintessence vitale (75 % PV)",          "Palier V : distillat de maître restaurant 75 % de tes PV max.",                5, 100, ConsumableType::Healing,  75, true, 340, 6},
+            {"dyn_pot_heal_85",  "Nectar de résurgence (85 % PV)",         "Palier VI : remède de vétéran restaurant 85 % de tes PV max.",                 6, 125, ConsumableType::Healing,  85, true, 480, 5},
+            {"dyn_pot_heal_90",  "Sérum d'éther vivant (90 % PV)",         "Palier VII : formule rare restaurant 90 % de tes PV max.",                     7, 150, ConsumableType::Healing,  90, true, 620, 4},
+            {"dyn_pot_heal_95",  "Ambrosie des citadelles (95 % PV)",      "Palier VIII-IX : élixir souverain restaurant 95 % de tes PV max.",             8, 185, ConsumableType::Healing,  95, true, 760, 4},
+            {"dyn_pot_heal_100", "Phiole d'aube absolue (100 % PV)",       "Palier X : élixir suprême restaurant intégralement tes PV (100 %).",          10, 215, ConsumableType::Healing, 100, true, 920, 3},
+
+            // 5 offensive percentage potions across the 10 tiers
+            {"dyn_pot_dmg_t2",   "Fiole incendiaire runique (125 %)",      "Palier II : inflige 125 % de tes dégâts max.",                                 2,  25, ConsumableType::Damage,  125, true, 115, 6},
+            {"dyn_pot_dmg_t4",   "Bombe arcanique concentrée (155 %)",     "Palier IV : charge alchimique infligeant 155 % de tes dégâts max.",             4,  75, ConsumableType::Damage,  155, true, 240, 5},
+            {"dyn_pot_dmg_t6",   "Flasque fulgurante (185 %)",             "Palier VI : mélange instable infligeant 185 % de tes dégâts max.",             6, 125, ConsumableType::Damage,  185, true, 390, 5},
+            {"dyn_pot_dmg_t8",   "Orbe de rupture solaire (215 %)",        "Palier VIII : charge de siège infligeant 215 % de tes dégâts max.",            8, 175, ConsumableType::Damage,  215, true, 540, 4},
+            {"dyn_pot_dmg_t10",  "Flasque cataclysmique (245 %)",          "Palier X : mélange ultime infligeant 245 % de tes dégâts max.",               10, 225, ConsumableType::Damage,  245, true, 720, 3}
         };
         return catalog;
     }
@@ -202,15 +253,112 @@ namespace
         {
             const int pct = (roll % 2u == 0u) ? 80 : 85;
             const int disc = 100 - pct;
-            return {pct, " [PROMO -" + std::to_string(disc) + "%]", "Promotion locale active aujourd'hui."};
+            return {pct, "promo -" + std::to_string(disc) + "%", "Promotion locale active aujourd'hui."};
         }
         if (roll >= 80u)
         {
             const int pct = (roll % 2u == 0u) ? 120 : 115;
             const int up = pct - 100;
-            return {pct, " [CONVOITÉ +" + std::to_string(up) + "%]", "Article très convoité en ville : tarif légèrement relevé."};
+            return {pct, "convoité +" + std::to_string(up) + "%", "Article très convoité en ville : tarif légèrement relevé."};
         }
         return {100, "", ""};
+    }
+
+    std::string formatOfferTagText(bool isDailyArrival, const std::string& extraPrefix = "")
+    {
+        // Keep shop shelves natural & RP: no artificial "encore Xj" countdowns so stock feels bought unpredictably by other travelers!
+        const std::string core = isDailyArrival ? "arrivage du jour" : "";
+        if (extraPrefix.empty()) return core;
+        if (core.empty()) return extraPrefix;
+        return extraPrefix + ", " + core;
+    }
+
+    // Randomized organic rotation bucket (duration varies between minDays..maxDays per city/slot so stock feels alive & unpredictable!)
+    int organicRotationSeed(const std::string& cityId, const std::string& slotKey, int day, int minDays, int maxDays, int* outRemainingDays = nullptr)
+    {
+        const int span = std::max(1, maxDays - minDays + 1);
+        int cursor = 0;
+        int bucketIndex = 0;
+        while (cursor <= day)
+        {
+            const int dur = minDays + static_cast<int>(stableHash(cityId + "|dur|" + slotKey + "|" + std::to_string(bucketIndex)) % static_cast<std::uint32_t>(span));
+            if (day < cursor + dur)
+            {
+                if (outRemainingDays != nullptr) *outRemainingDays = std::max(1, (cursor + dur) - day);
+                return bucketIndex;
+            }
+            cursor += dur;
+            ++bucketIndex;
+        }
+        if (outRemainingDays != nullptr) *outRemainingDays = 1;
+        return bucketIndex;
+    }
+
+    std::string merchantAvailabilityEstimateLine(
+        bool isConstant,
+        bool isDailyArrival,
+        int remainingDays,
+        const std::string& seedKey
+    )
+    {
+        if (isConstant)
+        {
+            return "Estimation du marchand : « C'est du stock suivi à l'atelier, j'en refais régulièrement. »";
+        }
+        const std::uint32_t roll = stableHash("merch_est|" + seedKey) % 100u;
+
+        // Leaves today or tomorrow: often warns it'll go very soon (~75%), sometimes casually gives a rough optimistic range (~25%)
+        if (isDailyArrival || remainingDays <= 2)
+        {
+            if (roll < 40u)
+            {
+                return "Estimation du marchand : « À mon avis, il y a de fortes chances que ça parte dans les plus brefs délais — deux voyageurs l'ont déjà lorgné ce matin. »";
+            }
+            if (roll < 75u)
+            {
+                return "Estimation du marchand : « Je ne parierais pas qu'il soit encore là demain soir, honnêtement. »";
+            }
+            return "Estimation du marchand : « Oh, à vue de nez ça pourrait tenir 1 à 3 jours… enfin, si personne ne passe rafler l'étal avant. »";
+        }
+
+        // Several days left: sometimes spots the exact duration (~28%), otherwise gives a natural RP range (~72%)
+        if (roll < 28u)
+        {
+            return "Estimation du marchand : « À vue de nez, je dirais environ " + std::to_string(remainingDays) + " jours avant que le lot ne tourne. »";
+        }
+        const int lo = std::max(1, remainingDays - 1);
+        const int hi = remainingDays + 1;
+        if (roll < 64u)
+        {
+            return "Estimation du marchand : « Ça devrait encore rester " + std::to_string(lo) + " à " + std::to_string(hi) + " jours, sauf si un client passe avant. »";
+        }
+        return "Estimation du marchand : « Compte grosso modo entre " + std::to_string(lo) + " et " + std::to_string(hi) + " jours, selon l'affluence sur la place. »";
+    }
+
+    std::string formatShopOfferDisplayName(
+        const std::string& baseName,
+        const std::string& qualityBadge,
+        const std::string& durationNote,
+        const std::string& moodBadge
+    )
+    {
+        std::string out = baseName;
+        if (!qualityBadge.empty())
+        {
+            out += " — " + qualityBadge;
+        }
+        std::string paren;
+        if (!durationNote.empty()) paren = durationNote;
+        if (!moodBadge.empty())
+        {
+            if (!paren.empty()) paren += ", ";
+            paren += moodBadge;
+        }
+        if (!paren.empty())
+        {
+            out += " (" + paren + ")";
+        }
+        return out;
     }
 
     void addUniqueDynamicItem(ShopInventory& shop, const ShopItem& item)
@@ -239,22 +387,179 @@ namespace
         }
         return cls.find("Forgeron") != std::string::npos || cls.find("Artificier") != std::string::npos;
     }
+
+    bool parseRegionalItemId(const std::string& itemId, bool& outIsWeapon, std::string& outCityId, int& outTier)
+    {
+        std::string rest;
+        if (itemId.rfind("dyn_reg_wpn_", 0) == 0)
+        {
+            outIsWeapon = true;
+            rest = itemId.substr(12);
+        }
+        else if (itemId.rfind("dyn_reg_arm_", 0) == 0)
+        {
+            outIsWeapon = false;
+            rest = itemId.substr(12);
+        }
+        else
+        {
+            return false;
+        }
+
+        const std::size_t pos = rest.rfind("_t");
+        if (pos == std::string::npos || pos == 0 || pos + 2 >= rest.size()) return false;
+        outCityId = rest.substr(0, pos);
+        try
+        {
+            outTier = std::stoi(rest.substr(pos + 2));
+        }
+        catch (...)
+        {
+            return false;
+        }
+        return outTier >= 1 && outTier <= DynamicGearAndBlueprintSystem::MAX_GEAR_TIER;
+    }
 }
 
 int DynamicGearAndBlueprintSystem::tierForPlayerLevel(int level)
 {
-    if (level >= 215) return 6;
-    if (level >= 165) return 5;
-    if (level >= 110) return 4;
-    if (level >= 65) return 3;
-    if (level >= 35) return 2;
+    if (level >= 225) return 10;
+    if (level >= 200) return 9;
+    if (level >= 175) return 8;
+    if (level >= 150) return 7;
+    if (level >= 125) return 6;
+    if (level >= 100) return 5;
+    if (level >= 75) return 4;
+    if (level >= 50) return 3;
+    if (level >= 25) return 2;
     return 1;
+}
+
+std::string DynamicGearAndBlueprintSystem::tierRomanLabel(int tier)
+{
+    static const std::array<const char*, 10> romans = {"I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"};
+    const int idx = std::clamp(tier, 1, 10) - 1;
+    return romans[static_cast<std::size_t>(idx)];
+}
+
+RegionalGearSignature DynamicGearAndBlueprintSystem::regionalSignatureForCity(const std::string& cityId)
+{
+    if (cityId == "karak_nain")
+    {
+        return {
+            "karak_nain", "Karak-Sous-Pierre",
+            "Marteau runique de Karak", WeaponType::Hammer,
+            "Harnois de forge naine", ArmorType::Plate,
+            "Gravure ignifuge de forge", "Trempe lourde de montagne",
+            "Résistance Feu +24% / Résistance Saignement +22%", "Faiblesse Foudre +20%",
+            "Forgé dans les fourneaux profonds de Karak-Sous-Pierre : robuste au feu mais conducteur face à la foudre."
+        };
+    }
+    if (cityId == "fleche_lymerie")
+    {
+        return {
+            "fleche_lymerie", "Flèche de Lymerie",
+            "Arc sylvain de Lymerie", WeaponType::Bow,
+            "Manteau d'écorce vive", ArmorType::Leather,
+            "Tension de canopée (+Critique)", "Tissage anti-venin sylvestre",
+            "Résistance Poison +24% / Résistance Foudre +24%", "Faiblesse Feu +20%",
+            "Ouvrage elfique d'une finesse rare : précis et résistant aux toxines, mais sensible aux flammes."
+        };
+    }
+    if (cityId == "lys_de_givre")
+    {
+        return {
+            "lys_de_givre", "Lys-de-Givre",
+            "Lame boréale de Lys-de-Givre", WeaponType::Sword,
+            "Cotte isolante du Nord", ArmorType::Chainmail,
+            "Tranchant givrant boréal", "Doublure thermique boréale",
+            "Résistance Givre +24%", "Faiblesse Feu +20%",
+            "Trempée dans les vents glacés du Nord : repousse le givre mais cède plus vite sous la braise."
+        };
+    }
+    if (cityId == "oasis_protecteur")
+    {
+        return {
+            "oasis_protecteur", "Oasis du Protecteur",
+            "Lance solaire d'Oasis", WeaponType::Spear,
+            "Armure légère des dunes d'or", ArmorType::Chainmail,
+            "Pointe chauffée au soleil", "Voile anti-chaleur des caravanes",
+            "Résistance Feu +24%", "Faiblesse Givre +20%",
+            "Conçue pour les longs trajets sous un soleil de plomb : brave le feu mais supporte mal le gel."
+        };
+    }
+    if (cityId == "port_lanterne")
+    {
+        return {
+            "port_lanterne", "Port-Lanterne",
+            "Sabre d'orage de Port-Lanterne", WeaponType::Sword,
+            "Manteau ciré des quais", ArmorType::Leather,
+            "Fil conducteur d'embruns", "Cuir huilé anti-foudre",
+            "Résistance Foudre +24%", "Faiblesse Feu +20%",
+            "Équipement des capitaines de Port-Lanterne : isole bien de la foudre, mais la cire craint le feu."
+        };
+    }
+    if (cityId == "rocheveille")
+    {
+        return {
+            "rocheveille", "Rocheveille",
+            "Hache minière de Rocheveille", WeaponType::Axe,
+            "Cuirasse de fer-froid de Rocheveille", ArmorType::Plate,
+            "Tranchant brise-roche", "Plaques de galerie anti-lame",
+            "Résistance Saignement +22% / Résistance Foudre +24%", "Faiblesse Givre +20%",
+            "Métal dense extrait des puits de Rocheveille : protège des coupures, mais durcit trop au froid."
+        };
+    }
+    if (cityId == "bastion_pyrite")
+    {
+        return {
+            "bastion_pyrite", "Avant-poste de Pyrite",
+            "Hache volcanique de Pyrite", WeaponType::Axe,
+            "Harnois de basalte sulfureux", ArmorType::Plate,
+            "Arête brûlante de pyrite", "Plaques ignifuges volcaniques",
+            "Résistance Feu +24% / Résistance Poison +24%", "Faiblesse Givre +20%",
+            "Équipement d'assaut forgé dans la cendre de Pyrite : insensible aux vapeurs et flammes, fragile au gel."
+        };
+    }
+    if (cityId == "umbra_noctis")
+    {
+        return {
+            "umbra_noctis", "Umbra Noctis",
+            "Dague d'éclipse d'Umbra", WeaponType::Dagger,
+            "Voile d'ombre d'Umbra Noctis", ArmorType::Leather,
+            "Lame enduite de venin d'ombre", "Tissu nocturne silencieux",
+            "Résistance Poison +24% / Résistance Givre +24%", "Faiblesse Feu +20%",
+            "Confectionnée dans les ruelles obscures d'Umbra Noctis : redoutable en embuscade, vulnérable à la flamme vive."
+        };
+    }
+    if (cityId == "palentopia")
+    {
+        return {
+            "palentopia", "Dôme de Palentopia",
+            "Bâton de cristal de Palentopia", WeaponType::Staff,
+            "Robe prismatique de Palentopia", ArmorType::Magical,
+            "Prisme d'arcane stabilisé", "Tissage isolant anti-foudre",
+            "Résistance Foudre +24% / Résistance Feu +24%", "Faiblesse Saignement +18%",
+            "Chef-d'œuvre académique du Dôme : excellent contre les éléments, mais fin face aux lames tranchantes."
+        };
+    }
+    // Default : valebrume
+    return {
+        "valebrume", "Valebrume",
+        "Épée de garde de Valebrume", WeaponType::Sword,
+        "Cotte de brume de Valebrume", ArmorType::Chainmail,
+        "Équilibre de patrouille", "Doublure de résine des bois",
+        "Résistance Poison +24%", "Faiblesse Foudre +20%",
+        "Équipement polyvalent des patrouilleurs de Valebrume : protège bien des marais et toxines locales."
+    };
 }
 
 bool DynamicGearAndBlueprintSystem::isDynamicItemId(const std::string& itemId)
 {
     return itemId.rfind("dyn_wpn_", 0) == 0
         || itemId.rfind("dyn_arm_", 0) == 0
+        || itemId.rfind("dyn_reg_wpn_", 0) == 0
+        || itemId.rfind("dyn_reg_arm_", 0) == 0
         || itemId.rfind("dyn_pot_", 0) == 0
         || itemId.rfind("dyn_bp_", 0) == 0;
 }
@@ -272,9 +577,40 @@ std::string DynamicGearAndBlueprintSystem::blueprintIdFromShopItemId(const std::
 
 bool DynamicGearAndBlueprintSystem::tryCreateDynamicWeapon(const std::string& itemId, Weapon& outWeapon)
 {
+    std::string baseId = itemId;
+    RolledItemVariant variant;
+    const bool hasVariant = ItemQualityAndTraitSystem::decodeVariantFromId(itemId, baseId, variant);
+
+    // 1. Regional specialty weapons (dyn_reg_wpn_<city>_t<1..10>)
+    bool isWpn = false;
+    std::string cityId;
+    int tier = 1;
+    if (parseRegionalItemId(baseId, isWpn, cityId, tier) && isWpn)
+    {
+        const RegionalGearSignature sig = regionalSignatureForCity(cityId);
+        const TierGearCurve& c = tierCurves()[static_cast<std::size_t>(tier - 1)];
+        const std::string roman = tierRomanLabel(tier);
+        outWeapon = Weapon(
+            sig.weaponPrefix,
+            sig.loreNote + " [Palier " + roman + " | Régional | " + sig.resistanceTag + " | " + sig.weaknessTag + "]",
+            std::max(15, c.wpnPrice * 58 / 100),
+            sig.weaponType,
+            std::max(5, c.wpnMin * 106 / 100),
+            std::max(9, c.wpnMax * 108 / 100),
+            c.wpnCrit + 3,
+            c.wpnDur * 108 / 100
+        );
+        outWeapon.addEnchantment(sig.weaponTrait);
+        outWeapon.addEnchantment(sig.resistanceTag);
+        outWeapon.addEnchantment(sig.weaknessTag);
+        if (hasVariant) outWeapon = ItemQualityAndTraitSystem::applyVariantToWeapon(outWeapon, variant);
+        return true;
+    }
+
+    // 2. Standard 10-tier weapons (7 families x 10 tiers)
     for (const DynamicWeaponTemplate& t : weaponTemplates())
     {
-        if (itemId == t.id)
+        if (baseId == t.id)
         {
             outWeapon = Weapon(
                 t.name,
@@ -286,6 +622,8 @@ bool DynamicGearAndBlueprintSystem::tryCreateDynamicWeapon(const std::string& it
                 t.criticalBonus,
                 t.durability
             );
+            for (const std::string& tr : t.traits) outWeapon.addEnchantment(tr);
+            if (hasVariant) outWeapon = ItemQualityAndTraitSystem::applyVariantToWeapon(outWeapon, variant);
             return true;
         }
     }
@@ -294,9 +632,39 @@ bool DynamicGearAndBlueprintSystem::tryCreateDynamicWeapon(const std::string& it
 
 bool DynamicGearAndBlueprintSystem::tryCreateDynamicArmor(const std::string& itemId, Armor& outArmor)
 {
+    std::string baseId = itemId;
+    RolledItemVariant variant;
+    const bool hasVariant = ItemQualityAndTraitSystem::decodeVariantFromId(itemId, baseId, variant);
+
+    // 1. Regional specialty armors (dyn_reg_arm_<city>_t<1..10>)
+    bool isWpn = false;
+    std::string cityId;
+    int tier = 1;
+    if (parseRegionalItemId(baseId, isWpn, cityId, tier) && !isWpn)
+    {
+        const RegionalGearSignature sig = regionalSignatureForCity(cityId);
+        const TierGearCurve& c = tierCurves()[static_cast<std::size_t>(tier - 1)];
+        const std::string roman = tierRomanLabel(tier);
+        outArmor = Armor(
+            sig.armorPrefix,
+            sig.loreNote + " [Palier " + roman + " | Régional | " + sig.resistanceTag + " | " + sig.weaknessTag + "]",
+            std::max(15, c.armPrice * 58 / 100),
+            sig.armorType,
+            std::max(30, c.armHp * 106 / 100),
+            std::max(3, c.armRed * 106 / 100),
+            c.armDur * 108 / 100
+        );
+        outArmor.addEnchantment(sig.armorTrait);
+        outArmor.addEnchantment(sig.resistanceTag);
+        outArmor.addEnchantment(sig.weaknessTag);
+        if (hasVariant) outArmor = ItemQualityAndTraitSystem::applyVariantToArmor(outArmor, variant);
+        return true;
+    }
+
+    // 2. Standard 10-tier armors (3 weights x 10 tiers)
     for (const DynamicArmorTemplate& t : armorTemplates())
     {
-        if (itemId == t.id)
+        if (baseId == t.id)
         {
             outArmor = Armor(
                 t.name,
@@ -307,6 +675,8 @@ bool DynamicGearAndBlueprintSystem::tryCreateDynamicArmor(const std::string& ite
                 t.damageReduction,
                 t.durability
             );
+            for (const std::string& tr : t.traits) outArmor.addEnchantment(tr);
+            if (hasVariant) outArmor = ItemQualityAndTraitSystem::applyVariantToArmor(outArmor, variant);
             return true;
         }
     }
@@ -315,9 +685,13 @@ bool DynamicGearAndBlueprintSystem::tryCreateDynamicArmor(const std::string& ite
 
 bool DynamicGearAndBlueprintSystem::tryCreateDynamicConsumable(const std::string& itemId, Consumable& outConsumable)
 {
+    std::string baseId = itemId;
+    RolledItemVariant variant;
+    const bool hasVariant = ItemQualityAndTraitSystem::decodeVariantFromId(itemId, baseId, variant);
+
     for (const DynamicPotionTemplate& t : potionTemplates())
     {
-        if (itemId == t.id)
+        if (baseId == t.id)
         {
             outConsumable = Consumable(
                 t.name,
@@ -327,6 +701,7 @@ bool DynamicGearAndBlueprintSystem::tryCreateDynamicConsumable(const std::string
                 t.power,
                 t.percentageBased
             );
+            if (hasVariant) outConsumable = ItemQualityAndTraitSystem::applyVariantToConsumable(outConsumable, variant);
             return true;
         }
     }
@@ -336,98 +711,130 @@ bool DynamicGearAndBlueprintSystem::tryCreateDynamicConsumable(const std::string
 const std::vector<CraftingBlueprintSpec>& DynamicGearAndBlueprintSystem::allBlueprints()
 {
     static const std::vector<CraftingBlueprintSpec> blueprints = {
-        // 3 starter blueprints (always known so crafting works from early game)
+        // 3 starter blueprints (always known from level 1)
         {
-            "bp_pot_heal_35", "Plan : Décoction de terrain (35 % PV)", "Potion", "dyn_pot_heal_35", 1, 90, true,
+            "bp_pot_heal_35", "Plan : Décoction de terrain (35 % PV)", "Potion", "dyn_pot_heal_35", 1, 75, true,
             "Formule de base pour brasser une potion de soin proportionnelle (35 % PV).",
             {{"bitter_healing_leaf", "Feuille amère de soin", 2}, {"slime_residue", "Résidu de slime", 1}}
         },
         {
-            "bp_wpn_t1_sword", "Plan : Épée d'acier de sentinelle", "Arme", "dyn_wpn_t1_sword", 1, 160, true,
+            "bp_wpn_t1_sword", "Plan : Épée de sentinelle [Palier I]", "Arme", "dyn_wpn_t1_sword", 1, 110, true,
             "Schéma de forge fiable pour façonner une épée de palier I.",
             {{"rusted_metal_fragment", "Fragment de métal rouillé", 4}, {"wolf_fang", "Croc de loup", 2}}
         },
         {
-            "bp_arm_t1_medium", "Plan : Cotte d'écailles de sentinelle", "Armure", "dyn_arm_t1_medium", 1, 170, true,
+            "bp_arm_t1_medium", "Plan : Cotte de sentinelle [Palier I]", "Armure", "dyn_arm_t1_medium", 1, 120, true,
             "Patron d'armurier permettant d'assembler une cotte solide de palier I.",
             {{"worn_leather_piece", "Morceau de cuir abîmé", 4}, {"rusted_metal_fragment", "Fragment de métal rouillé", 3}}
         },
 
-        // 15 buyable / discoverable blueprints across all tiers (potions, weapons, armors)
+        // 15 general buyable / discoverable blueprints spanning Tiers I -> X
         {
-            "bp_pot_heal_45", "Plan : Fiole de vitalité supérieure (45 % PV)", "Potion", "dyn_pot_heal_45", 1, 190, false,
-            "Recette d'apothicaire confirmé pour distiller une fiole 45 % PV.",
+            "bp_pot_heal_45", "Plan : Fiole de vitalité supérieure (45 % PV)", "Potion", "dyn_pot_heal_45", 2, 115, false,
+            "Recette d'apothicaire confirmé pour distiller une fiole 45 % PV (Palier II).",
             {{"bitter_healing_leaf", "Feuille amère de soin", 3}, {"mountain_blue_flower", "Fleur bleue de montagne", 1}}
         },
         {
-            "bp_pot_heal_65", "Plan : Élixir de vigueur majeure (65 % PV)", "Potion", "dyn_pot_heal_65", 2, 420, false,
-            "Protocole alchimique de palier intermédiaire : soin de 65 % PV max.",
+            "bp_pot_heal_65", "Plan : Élixir de vigueur majeure (65 % PV)", "Potion", "dyn_pot_heal_65", 4, 420, false,
+            "Protocole alchimique de palier IV : soin de 65 % PV max.",
             {{"mountain_blue_flower", "Fleur bleue de montagne", 2}, {"arcane_dust", "Poussière arcanique", 2}}
         },
         {
-            "bp_pot_heal_85", "Plan : Nectar de résurgence (85 % PV)", "Potion", "dyn_pot_heal_85", 4, 980, false,
-            "Formule rare d'alchimiste maître : restaure 85 % des PV max.",
+            "bp_pot_heal_85", "Plan : Nectar de résurgence (85 % PV)", "Potion", "dyn_pot_heal_85", 6, 920, false,
+            "Formule rare de palier VI : restaure 85 % des PV max.",
             {{"mountain_blue_flower", "Fleur bleue de montagne", 3}, {"amber_tempering_oil", "Huile de trempe ambrée", 2}, {"arcane_dust", "Poussière arcanique", 2}}
         },
         {
-            "bp_pot_dmg_t4", "Plan : Bombe arcanique concentrée (185 %)", "Potion", "dyn_pot_dmg_t4", 3, 620, false,
-            "Schéma d'artificier pour concocter une charge offensive proportionnelle (185 %).",
+            "bp_pot_heal_100", "Plan : Phiole d'aube absolue (100 % PV)", "Potion", "dyn_pot_heal_100", 10, 2200, false,
+            "Chef-d'œuvre d'alchimie de palier X : restaure 100 % des PV max.",
+            {{"mountain_blue_flower", "Fleur bleue de montagne", 4}, {"amber_tempering_oil", "Huile de trempe ambrée", 3}, {"arcane_dust", "Poussière arcanique", 4}}
+        },
+        {
+            "bp_pot_dmg_t4", "Plan : Bombe arcanique concentrée (155 %)", "Potion", "dyn_pot_dmg_t4", 4, 580, false,
+            "Schéma d'artificier de palier IV pour une charge offensive 155 %.",
             {{"arcane_dust", "Poussière arcanique", 3}, {"tiny_gear_spring", "Petit ressort d'engrenage", 2}}
         },
         {
-            "bp_wpn_t2_dagger", "Plan : Dague des ombres courtes", "Arme", "dyn_wpn_t2_dagger", 2, 380, false,
+            "bp_wpn_t2_dagger", "Plan : Dague de fer froid [Palier II]", "Arme", "dyn_wpn_t2_dagger", 2, 185, false,
             "Schéma discret de palier II optimisant les frappes critiques.",
             {{"runic_iron_shard", "Éclat de fer runique", 3}, {"shadow_thread", "Fil d'ombre", 1}}
         },
         {
-            "bp_wpn_t2_bow", "Plan : Arc long de vent vif", "Arme", "dyn_wpn_t2_bow", 2, 390, false,
-            "Plan de facteur d'arcs de palier II pour tirs rapides.",
-            {{"beast_hide", "Peau de bête robuste", 2}, {"runic_iron_shard", "Éclat de fer runique", 2}}
+            "bp_wpn_t3_bow", "Plan : Arc d'acier runique [Palier III]", "Arme", "dyn_wpn_t3_bow", 3, 320, false,
+            "Plan de facteur d'arcs de palier III pour tirs perçants.",
+            {{"beast_hide", "Peau de bête robuste", 3}, {"runic_iron_shard", "Éclat de fer runique", 3}}
         },
         {
-            "bp_wpn_t3_sword", "Plan : Espadon de cobalt gravé", "Arme", "dyn_wpn_t3_sword", 3, 860, false,
-            "Plan de maîtrise pour forger une lame de palier III contre les avatars.",
+            "bp_wpn_t4_sword", "Plan : Épée de cobalt gravé [Palier IV]", "Arme", "dyn_wpn_t4_sword", 4, 860, false,
+            "Plan de maîtrise pour forger une lame de palier IV.",
             {{"runic_iron_shard", "Éclat de fer runique", 5}, {"amber_tempering_oil", "Huile de trempe ambrée", 2}}
         },
         {
-            "bp_wpn_t3_staff", "Plan : Bâton d'arcane souverain", "Arme", "dyn_wpn_t3_staff", 3, 840, false,
-            "Gravures d'académie permettant d'assembler un catalyseur de palier III.",
-            {{"arcane_dust", "Poussière arcanique", 5}, {"runic_iron_shard", "Éclat de fer runique", 3}}
+            "bp_wpn_t5_staff", "Plan : Bâton de mithril trempé [Palier V]", "Arme", "dyn_wpn_t5_staff", 5, 1180, false,
+            "Gravures d'académie pour assembler un catalyseur de palier V.",
+            {{"arcane_dust", "Poussière arcanique", 5}, {"runic_iron_shard", "Éclat de fer runique", 4}}
         },
         {
-            "bp_wpn_t4_hammer", "Plan : Marteau de jugement lourd", "Arme", "dyn_wpn_t4_hammer", 4, 1650, false,
-            "Plan d'atelier royal pour forger une masse lourde de palier IV.",
-            {{"cold_iron_nail", "Clou de fer froid", 6}, {"runic_iron_shard", "Éclat de fer runique", 4}, {"amber_tempering_oil", "Huile de trempe ambrée", 2}}
+            "bp_wpn_t6_sword", "Plan : Épée d'orichalque scellé [Palier VI]", "Arme", "dyn_wpn_t6_sword", 6, 1750, false,
+            "Schéma de vétéran pour forger une lame de palier VI.",
+            {{"runic_iron_shard", "Éclat de fer runique", 6}, {"amber_tempering_oil", "Huile de trempe ambrée", 3}, {"cold_iron_nail", "Clou de fer froid", 4}}
         },
         {
-            "bp_wpn_t5_sword", "Plan : Épée d'obsidienne astrale", "Arme", "dyn_wpn_t5_sword", 5, 2900, false,
-            "Schéma légendaire de palier V forgé pour les souverains et horreurs.",
-            {{"runic_iron_shard", "Éclat de fer runique", 8}, {"amber_tempering_oil", "Huile de trempe ambrée", 4}, {"arcane_dust", "Poussière arcanique", 4}}
+            "bp_wpn_t8_axe", "Plan : Hache du zénith souverain [Palier VIII]", "Arme", "dyn_wpn_t8_axe", 8, 3200, false,
+            "Plan de haute forge de palier VIII pour briser les carapaces de boss.",
+            {{"runic_iron_shard", "Éclat de fer runique", 7}, {"amber_tempering_oil", "Huile de trempe ambrée", 4}, {"cold_iron_nail", "Clou de fer froid", 6}}
         },
         {
-            "bp_wpn_t6_sword", "Plan : Lame du firmament brisé", "Arme", "dyn_wpn_t6_sword", 6, 4800, false,
-            "Plan mythique de palier VI conçu pour les sources terminales et le test final.",
-            {{"runic_iron_shard", "Éclat de fer runique", 10}, {"amber_tempering_oil", "Huile de trempe ambrée", 6}, {"cold_iron_nail", "Clou de fer froid", 6}}
+            "bp_wpn_t10_sword", "Plan : Épée du firmament brisé [Palier X]", "Arme", "dyn_wpn_t10_sword", 10, 5600, false,
+            "Plan mythique de palier X permettant de forger une arme finale.",
+            {{"runic_iron_shard", "Éclat de fer runique", 8}, {"amber_tempering_oil", "Huile de trempe ambrée", 5}, {"arcane_dust", "Poussière arcanique", 6}}
         },
         {
-            "bp_arm_t2_heavy", "Plan : Plaques de fer froid", "Armure", "dyn_arm_t2_heavy", 2, 430, false,
-            "Patron d'armurier de palier II pour une cuirasse lourde renforcée.",
-            {{"cold_iron_nail", "Clou de fer froid", 4}, {"polished_scale_plate", "Plaque d'écailles polies", 2}}
-        },
-        {
-            "bp_arm_t3_medium", "Plan : Brigandine de cobalt", "Armure", "dyn_arm_t3_medium", 3, 920, false,
-            "Schéma d'armure moyenne de palier III résistant aux chocs prolongés.",
+            "bp_arm_t3_heavy", "Plan : Harnois d'acier runique [Palier III]", "Armure", "dyn_arm_t3_heavy", 3, 360, false,
+            "Patron d'armurier de palier III pour une cuirasse lourde.",
             {{"polished_scale_plate", "Plaque d'écailles polies", 4}, {"runic_iron_shard", "Éclat de fer runique", 4}}
         },
         {
-            "bp_arm_t4_heavy", "Plan : Armure complète des gardiens", "Armure", "dyn_arm_t4_heavy", 4, 1850, false,
-            "Plan de citadelle pour forger un harnois complet de palier IV.",
+            "bp_arm_t6_heavy", "Plan : Harnois des gardiens [Palier VI]", "Armure", "dyn_arm_t6_heavy", 6, 1950, false,
+            "Plan de citadelle pour forger un harnois complet de palier VI.",
             {{"polished_scale_plate", "Plaque d'écailles polies", 6}, {"cold_iron_nail", "Clou de fer froid", 6}, {"amber_tempering_oil", "Huile de trempe ambrée", 2}}
         },
         {
-            "bp_arm_t6_heavy", "Plan : Rempart absolu d'Atlas", "Armure", "dyn_arm_t6_heavy", 6, 5200, false,
-            "Plan suprême de palier VI inspiré du protecteur universel.",
+            "bp_arm_t10_heavy", "Plan : Harnois absolu d'Atlas [Palier X]", "Armure", "dyn_arm_t10_heavy", 10, 5400, false,
+            "Plan suprême de palier X inspiré du protecteur universel.",
             {{"polished_scale_plate", "Plaque d'écailles polies", 8}, {"cold_iron_nail", "Clou de fer froid", 8}, {"amber_tempering_oil", "Huile de trempe ambrée", 5}}
+        },
+
+        // 6 regional specialty blueprints (signature gear with resistances & weaknesses)
+        {
+            "bp_reg_karak_t3", "Plan régional : Marteau runique de Karak [III]", "Arme", "dyn_reg_wpn_karak_nain_t3", 3, 460, false,
+            "Schéma de Karak-Sous-Pierre (Résistance Feu/Saignement, Faiblesse Foudre).",
+            {{"runic_iron_shard", "Éclat de fer runique", 4}, {"cold_iron_nail", "Clou de fer froid", 3}}
+        },
+        {
+            "bp_reg_lymerie_t4", "Plan régional : Arc sylvain de Lymerie [IV]", "Arme", "dyn_reg_wpn_fleche_lymerie_t4", 4, 1150, false,
+            "Schéma de Flèche de Lymerie (Résistance Poison/Foudre, Faiblesse Feu).",
+            {{"beast_hide", "Peau de bête robuste", 3}, {"runic_iron_shard", "Éclat de fer runique", 3}, {"bitter_healing_leaf", "Feuille amère de soin", 2}}
+        },
+        {
+            "bp_reg_lys_t5", "Plan régional : Cotte isolante de Lys-de-Givre [V]", "Armure", "dyn_reg_arm_lys_de_givre_t5", 5, 1650, false,
+            "Schéma boréal de Lys-de-Givre (Résistance Givre, Faiblesse Feu).",
+            {{"polished_scale_plate", "Plaque d'écailles polies", 4}, {"beast_hide", "Peau de bête robuste", 3}, {"amber_tempering_oil", "Huile de trempe ambrée", 2}}
+        },
+        {
+            "bp_reg_oasis_t6", "Plan régional : Lance solaire d'Oasis [VI]", "Arme", "dyn_reg_wpn_oasis_protecteur_t6", 6, 2200, false,
+            "Schéma désertique d'Oasis du Protecteur (Résistance Feu, Faiblesse Givre).",
+            {{"runic_iron_shard", "Éclat de fer runique", 5}, {"amber_tempering_oil", "Huile de trempe ambrée", 3}}
+        },
+        {
+            "bp_reg_port_t7", "Plan régional : Manteau ciré de Port-Lanterne [VII]", "Armure", "dyn_reg_arm_port_lanterne_t7", 7, 2900, false,
+            "Schéma naval de Port-Lanterne (Résistance Foudre, Faiblesse Feu).",
+            {{"beast_hide", "Peau de bête robuste", 5}, {"amber_tempering_oil", "Huile de trempe ambrée", 3}, {"polished_scale_plate", "Plaque d'écailles polies", 3}}
+        },
+        {
+            "bp_reg_palentopia_t9", "Plan régional : Robe prismatique de Palentopia [IX]", "Armure", "dyn_reg_arm_palentopia_t9", 9, 4400, false,
+            "Schéma académique du Dôme de Palentopia (Résistance Foudre/Feu, Faiblesse Saignement).",
+            {{"arcane_dust", "Poussière arcanique", 6}, {"amber_tempering_oil", "Huile de trempe ambrée", 4}, {"polished_scale_plate", "Plaque d'écailles polies", 4}}
         }
     };
     return blueprints;
@@ -487,7 +894,7 @@ bool DynamicGearAndBlueprintSystem::learnBlueprint(
         false
     );
     outLines.push_back("Nouveau plan d'artisanat appris : " + bp->name + " !");
-    outLines.push_back("Disponible immédiatement dans ton Atelier d'artisanat -> Plans & Artisanat avancé.");
+    outLines.push_back("Disponible immédiatement dans Atelier d'artisanat -> [90] Plans & Artisanat avancé.");
     return true;
 }
 
@@ -497,9 +904,8 @@ bool DynamicGearAndBlueprintSystem::tryDiscoverBlueprintInExploration(
     std::vector<std::string>& outLines
 )
 {
-    // 14% natural chance to find an unlearned blueprint matching player's tier (+1 max)
     if (random.between(1, 100) > 14) return false;
-    const int maxTier = std::min(6, tierForPlayerLevel(player.getLevel()) + 1);
+    const int maxTier = std::min(MAX_GEAR_TIER, tierForPlayerLevel(player.getLevel()) + 1);
     std::vector<const CraftingBlueprintSpec*> candidates;
     for (const CraftingBlueprintSpec& bp : allBlueprints())
     {
@@ -525,9 +931,8 @@ bool DynamicGearAndBlueprintSystem::tryDiscoverBlueprintFromBoss(
     std::vector<std::string>& outLines
 )
 {
-    // 45% chance on boss victory to uncover a high-tier unlearned blueprint
     if (random.between(1, 100) > 45) return false;
-    const int maxTier = std::min(6, tierForPlayerLevel(player.getLevel()) + 1);
+    const int maxTier = std::min(MAX_GEAR_TIER, tierForPlayerLevel(player.getLevel()) + 1);
     std::vector<const CraftingBlueprintSpec*> candidates;
     for (const CraftingBlueprintSpec& bp : allBlueprints())
     {
@@ -538,7 +943,6 @@ bool DynamicGearAndBlueprintSystem::tryDiscoverBlueprintFromBoss(
     }
     if (candidates.empty())
     {
-        // Fallback: any unlearned blueprint
         for (const CraftingBlueprintSpec& bp : allBlueprints())
         {
             if (!isBlueprintKnown(player, bp.id)) candidates.push_back(&bp);
@@ -559,60 +963,136 @@ void DynamicGearAndBlueprintSystem::augmentShopForPlayer(const Player& player, S
     const ShopType type = shop.getType();
     const int level = std::max(1, player.getLevel());
     const int tier = tierForPlayerLevel(level);
+    const std::string roman = tierRomanLabel(tier);
     const int day = std::max(0, player.getWorldDaysElapsed());
-    const int cycle3Day = day / 3;
-    const int cycle7Day = day / 7;
     const std::string cityId = player.getCurrentCityId().empty() ? "valebrume" : player.getCurrentCityId();
+    int shortRemainingDays = 2;
+    int longRemainingDays = 4;
+    const int cycleShort = organicRotationSeed(cityId, "short", day, 2, 5, &shortRemainingDays); // Unpredictable 2..5 day turnover
+    const int cycleLong = organicRotationSeed(cityId, "long", day, 4, 7, &longRemainingDays);    // Unpredictable 4..7 day turnover
+    const RegionalGearSignature regional = regionalSignatureForCity(cityId);
 
-    auto makeWeaponShopItem = [&](const DynamicWeaponTemplate& t, const std::string& cycleTag, int stock, int daySeed) -> ShopItem {
-        const PriceMood mood = priceMoodForOffer(cityId, daySeed, t.id);
-        const int buy = adjustedPrice(t.basePrice, mood.multiplierPercent);
-        const int sell = std::max(5, t.basePrice / 3);
-        std::string desc = std::string(t.description)
-            + " [Palier " + std::to_string(t.tier) + " | " + std::to_string(t.minDamage) + "-" + std::to_string(t.maxDamage)
-            + " dmg, crit +" + std::to_string(t.criticalBonus) + "]";
+    auto makeWeaponShopItem = [&](const DynamicWeaponTemplate& t, bool isDailyArrival, bool isConstantSlot, int estRemDays, const std::string& extraTag, int stock, int daySeed) -> ShopItem {
+        const bool isRareSlot = isDailyArrival;
+        RolledItemVariant var = ItemQualityAndTraitSystem::rollShopVariant(
+            player, type, ItemQualityCategory::Weapon, t.id, daySeed, isRareSlot
+        );
+        if (isConstantSlot && var.quality == ItemQualityTier::Flawed)
+        {
+            var.quality = ItemQualityTier::Standard;
+            if (const NativeItemTraitSpec* tr = ItemQualityAndTraitSystem::findTrait(var.traitId))
+            {
+                if (tr->isDefect) var.traitId = 0;
+            }
+        }
+        const std::string encodedId = ItemQualityAndTraitSystem::encodeVariantIntoId(t.id, var);
+        Weapon preview;
+        tryCreateDynamicWeapon(encodedId, preview);
+        const PriceMood mood = priceMoodForOffer(cityId, daySeed, encodedId);
+        const int variantPricePct = ItemQualityAndTraitSystem::totalPriceMultiplierPercent(var);
+        const int buy = adjustedPrice(adjustedPrice(t.basePrice, variantPricePct), mood.multiplierPercent);
+        const int sell = std::max(5, preview.getValue() * 2 / 3);
+        const std::string qBadge = ItemQualityAndTraitSystem::variantBadgeText(ItemQualityCategory::Weapon, var);
+        std::string desc = preview.getDescription()
+            + " [" + std::to_string(preview.getMinDamageBonus()) + "-" + std::to_string(preview.getMaxDamageBonus())
+            + " dmg, crit +" + std::to_string(preview.getCriticalBonus()) + "] "
+            + merchantAvailabilityEstimateLine(isConstantSlot, isDailyArrival, estRemDays, cityId + "|" + t.id + "|" + std::to_string(day));
+        if (!var.worldContextNote.empty()) desc += " " + var.worldContextNote;
         if (!mood.note.empty()) desc += " " + mood.note;
-        return ShopItem(t.id, std::string(t.name) + " " + cycleTag + mood.badge, desc, ShopItemCategory::Weapon, buy, sell, stock);
+        const std::string tagText = formatOfferTagText(isDailyArrival, extraTag);
+        const std::string displayName = formatShopOfferDisplayName(t.name, qBadge, tagText, mood.badge);
+        return ShopItem(encodedId, displayName, desc, ShopItemCategory::Weapon, buy, sell, stock);
     };
 
-    auto makeArmorShopItem = [&](const DynamicArmorTemplate& t, const std::string& cycleTag, int stock, int daySeed) -> ShopItem {
-        const PriceMood mood = priceMoodForOffer(cityId, daySeed, t.id);
-        const int buy = adjustedPrice(t.basePrice, mood.multiplierPercent);
-        const int sell = std::max(5, t.basePrice / 3);
-        std::string desc = std::string(t.description)
-            + " [Palier " + std::to_string(t.tier) + " | +" + std::to_string(t.maxHpBonus)
-            + " PV, -" + std::to_string(t.damageReduction) + " dmg]";
+    auto makeArmorShopItem = [&](const DynamicArmorTemplate& t, bool isDailyArrival, bool isConstantSlot, int estRemDays, const std::string& extraTag, int stock, int daySeed) -> ShopItem {
+        const bool isRareSlot = isDailyArrival;
+        RolledItemVariant var = ItemQualityAndTraitSystem::rollShopVariant(
+            player, type, ItemQualityCategory::Armor, t.id, daySeed, isRareSlot
+        );
+        if (isConstantSlot && var.quality == ItemQualityTier::Flawed)
+        {
+            var.quality = ItemQualityTier::Standard;
+            if (const NativeItemTraitSpec* tr = ItemQualityAndTraitSystem::findTrait(var.traitId))
+            {
+                if (tr->isDefect) var.traitId = 0;
+            }
+        }
+        const std::string encodedId = ItemQualityAndTraitSystem::encodeVariantIntoId(t.id, var);
+        Armor preview;
+        tryCreateDynamicArmor(encodedId, preview);
+        const PriceMood mood = priceMoodForOffer(cityId, daySeed, encodedId);
+        const int variantPricePct = ItemQualityAndTraitSystem::totalPriceMultiplierPercent(var);
+        const int buy = adjustedPrice(adjustedPrice(t.basePrice, variantPricePct), mood.multiplierPercent);
+        const int sell = std::max(5, preview.getValue() * 2 / 3);
+        const std::string qBadge = ItemQualityAndTraitSystem::variantBadgeText(ItemQualityCategory::Armor, var);
+        std::string desc = preview.getDescription()
+            + " [+" + std::to_string(preview.getMaxHpBonus())
+            + " PV, -" + std::to_string(preview.getDamageReduction()) + " dmg] "
+            + merchantAvailabilityEstimateLine(isConstantSlot, isDailyArrival, estRemDays, cityId + "|" + t.id + "|" + std::to_string(day));
+        if (!var.worldContextNote.empty()) desc += " " + var.worldContextNote;
         if (!mood.note.empty()) desc += " " + mood.note;
-        return ShopItem(t.id, std::string(t.name) + " " + cycleTag + mood.badge, desc, ShopItemCategory::Armor, buy, sell, stock);
+        const std::string tagText = formatOfferTagText(isDailyArrival, extraTag);
+        const std::string displayName = formatShopOfferDisplayName(t.name, qBadge, tagText, mood.badge);
+        return ShopItem(encodedId, displayName, desc, ShopItemCategory::Armor, buy, sell, stock);
     };
 
-    auto makePotionShopItem = [&](const DynamicPotionTemplate& t, const std::string& cycleTag, int stock, int daySeed) -> ShopItem {
-        const PriceMood mood = priceMoodForOffer(cityId, daySeed, t.id);
-        const int buy = adjustedPrice(t.basePrice, mood.multiplierPercent);
-        const int sell = std::max(3, t.basePrice / 3);
-        std::string desc = std::string(t.description);
+    auto makePotionShopItem = [&](const DynamicPotionTemplate& t, bool isDailyArrival, bool isConstantSlot, int estRemDays, const std::string& extraTag, int stock, int daySeed) -> ShopItem {
+        const bool isRareSlot = isDailyArrival || (t.power >= 90);
+        RolledItemVariant var = ItemQualityAndTraitSystem::rollShopVariant(
+            player, type, ItemQualityCategory::Consumable, t.id, daySeed, isRareSlot
+        );
+        if (isConstantSlot && var.quality == ItemQualityTier::Flawed)
+        {
+            var.quality = ItemQualityTier::Standard;
+            if (const NativeItemTraitSpec* tr = ItemQualityAndTraitSystem::findTrait(var.traitId))
+            {
+                if (tr->isDefect) var.traitId = 0;
+            }
+        }
+        const std::string encodedId = ItemQualityAndTraitSystem::encodeVariantIntoId(t.id, var);
+        Consumable preview;
+        tryCreateDynamicConsumable(encodedId, preview);
+        const PriceMood mood = priceMoodForOffer(cityId, daySeed, encodedId);
+        const int variantPricePct = ItemQualityAndTraitSystem::totalPriceMultiplierPercent(var);
+        const int buy = adjustedPrice(adjustedPrice(t.basePrice, variantPricePct), mood.multiplierPercent);
+        const int sell = std::max(3, preview.getValue() * 2 / 3);
+        const std::string qBadge = ItemQualityAndTraitSystem::variantBadgeText(ItemQualityCategory::Consumable, var);
+        std::string desc = preview.getDescription() + " [Effet réel : " + preview.getPowerDisplayText() + "] "
+            + merchantAvailabilityEstimateLine(isConstantSlot, isDailyArrival, estRemDays, cityId + "|" + t.id + "|" + std::to_string(day));
+        if (!var.worldContextNote.empty()) desc += " " + var.worldContextNote;
         if (!mood.note.empty()) desc += " " + mood.note;
-        return ShopItem(t.id, std::string(t.name) + " " + cycleTag + mood.badge, desc, ShopItemCategory::Consumable, buy, sell, stock);
+        const std::string tagText = formatOfferTagText(isDailyArrival, extraTag);
+        const std::string displayName = formatShopOfferDisplayName(std::string(t.name), qBadge, tagText, mood.badge);
+        return ShopItem(encodedId, displayName, desc, ShopItemCategory::Consumable, buy, sell, stock);
     };
 
-    auto makeBlueprintShopItem = [&](const CraftingBlueprintSpec& bp, const std::string& cycleTag, int daySeed) -> ShopItem {
+    auto makeBlueprintShopItem = [&](const CraftingBlueprintSpec& bp, bool isDailyArrival, int estRemDays, int daySeed) -> ShopItem {
         const PriceMood mood = priceMoodForOffer(cityId, daySeed, bp.id);
-        const int buy = adjustedPrice(bp.shopBuyPrice, mood.multiplierPercent);
-        std::string desc = bp.description + " [Catégorie : " + bp.category + " | Palier " + std::to_string(bp.recommendedTier) + "]";
+        int dynamicBase = bp.shopBuyPrice;
+        // Older-tier blueprints become slightly easier to acquire as the character outgrows them.
+        if (bp.recommendedTier < tier)
+        {
+            dynamicBase = std::max(45, dynamicBase * 85 / 100);
+        }
+        const int buy = adjustedPrice(dynamicBase, mood.multiplierPercent);
+        std::string desc = bp.description + " [Catégorie : " + bp.category + " | Palier " + tierRomanLabel(bp.recommendedTier) + "] "
+            + merchantAvailabilityEstimateLine(false, isDailyArrival, estRemDays, cityId + "|" + bp.id + "|" + std::to_string(day));
         if (isBlueprintKnown(player, bp.id)) desc += " (Déjà connu)";
         if (!mood.note.empty()) desc += " " + mood.note;
-        return ShopItem("dyn_bp_" + bp.id, bp.name + " " + cycleTag + mood.badge, desc, ShopItemCategory::Information, buy, 0, 1, false);
+        const std::string tagText = formatOfferTagText(isDailyArrival);
+        const std::string displayName = formatShopOfferDisplayName(bp.name, "", tagText, mood.badge);
+        return ShopItem("dyn_bp_" + bp.id, displayName, desc, ShopItemCategory::Information, buy, 0, 1, false);
     };
 
-    // 1. Weapons (Weapon shop & Blacksmith) — only activate dynamic tier offers from level 12+
-    if ((type == ShopType::Weapon || type == ShopType::Blacksmith) && level >= 12)
+    // 1. Weapons (Weapon shop & Blacksmith) — 10-tier offers + city regional specialty
+    if ((type == ShopType::Weapon || type == ShopType::Blacksmith) && level >= 5)
     {
         std::vector<const DynamicWeaponTemplate*> tierPool;
         std::vector<const DynamicWeaponTemplate*> nextTierPool;
         for (const DynamicWeaponTemplate& t : weaponTemplates())
         {
             if (t.tier == tier) tierPool.push_back(&t);
-            else if (t.tier == std::min(6, tier + 1) && tier < 6) nextTierPool.push_back(&t);
+            else if (t.tier == std::min(MAX_GEAR_TIER, tier + 1) && tier < MAX_GEAR_TIER) nextTierPool.push_back(&t);
         }
 
         if (!tierPool.empty())
@@ -624,59 +1104,106 @@ void DynamicGearAndBlueprintSystem::augmentShopForPlayer(const Player& player, S
                     bool exists = false;
                     for (const ShopItem& existing : shop.getItems())
                     {
-                        if (existing.getId() == candidate->id)
-                        {
-                            exists = true;
-                            break;
-                        }
+                        if (existing.getId() == candidate->id) { exists = true; break; }
                     }
                     if (!exists) return candidate;
                 }
                 return nullptr;
             };
 
-            // Constant reliable weapon of player's tier
             const std::size_t constIdx = stableHash(cityId + "|wpn_const|" + std::to_string(tier)) % tierPool.size();
             if (const DynamicWeaponTemplate* c = pickDistinctFrom(tierPool, constIdx))
             {
-                addUniqueDynamicItem(shop, makeWeaponShopItem(*c, "[Constant]", 2, cycle3Day));
+                addUniqueDynamicItem(shop, makeWeaponShopItem(*c, false, true, 0, "", 2, cycleShort));
             }
 
-            // 1 weekly limited weapon (max 7-day cycle)
-            const std::size_t weekIdx = stableHash(cityId + "|wpn_7d|" + std::to_string(cycle7Day)) % tierPool.size();
+            const std::size_t weekIdx = stableHash(cityId + "|wpn_7d|" + std::to_string(cycleLong)) % tierPool.size();
             if (const DynamicWeaponTemplate* w7 = pickDistinctFrom(tierPool, weekIdx))
             {
-                addUniqueDynamicItem(shop, makeWeaponShopItem(*w7, "[Semaine 7j]", 1, cycle7Day));
+                addUniqueDynamicItem(shop, makeWeaponShopItem(*w7, false, false, longRemainingDays, "", 1, cycleLong));
             }
 
-            // 1 distinct rotating 3-day weapon of player's tier
-            const std::size_t idx3d = stableHash(cityId + "|wpn_3d|" + std::to_string(cycle3Day)) % tierPool.size();
+            const std::size_t idx3d = stableHash(cityId + "|wpn_3d|" + std::to_string(cycleShort)) % tierPool.size();
             if (const DynamicWeaponTemplate* w3 = pickDistinctFrom(tierPool, idx3d))
             {
-                addUniqueDynamicItem(shop, makeWeaponShopItem(*w3, "[Offre 3j]", 1, cycle3Day));
+                addUniqueDynamicItem(shop, makeWeaponShopItem(*w3, false, false, shortRemainingDays, "", 1, cycleShort));
             }
 
-            // Daily arrival (Jour J !): distinct rare variant or +1 tier preview on Blacksmith/Weapon shop
             const auto& dailyPool = (!nextTierPool.empty() && (stableHash(cityId + "|wpn_daily_hi|" + std::to_string(day)) % 3u == 0u))
                 ? nextTierPool
                 : tierPool;
             const std::size_t dailyIdx = stableHash(cityId + "|wpn_day|" + std::to_string(day)) % dailyPool.size();
             if (const DynamicWeaponTemplate* wd = pickDistinctFrom(dailyPool, dailyIdx))
             {
-                addUniqueDynamicItem(shop, makeWeaponShopItem(*wd, "[Jour J !]", 1, day));
+                addUniqueDynamicItem(shop, makeWeaponShopItem(*wd, true, false, 1, "", 1, day));
             }
+
+            // Occasional rare low-tier weapon still findable at high level (old stock)
+            if (tier >= 3 && (stableHash(cityId + "|wpn_old|" + std::to_string(day)) % 4u == 0u))
+            {
+                std::vector<const DynamicWeaponTemplate*> lowerPool;
+                for (const DynamicWeaponTemplate& t : weaponTemplates())
+                {
+                    if (t.tier < tier) lowerPool.push_back(&t);
+                }
+                if (!lowerPool.empty())
+                {
+                    const std::size_t oldIdx = stableHash(cityId + "|wpn_old_pick|" + std::to_string(day)) % lowerPool.size();
+                    if (const DynamicWeaponTemplate* oldW = pickDistinctFrom(lowerPool, oldIdx))
+                    {
+                        addUniqueDynamicItem(shop, makeWeaponShopItem(*oldW, true, false, 1, "stock ancien", 1, day));
+                    }
+                }
+            }
+
+            // Regional specialty weapon of the current city (scaled to player's tier 1..10 + organic rotation)
+            const std::string regBaseId = "dyn_reg_wpn_" + regional.cityId + "_t" + std::to_string(tier);
+            RolledItemVariant regVar = ItemQualityAndTraitSystem::rollShopVariant(
+                player, type, ItemQualityCategory::Weapon, regBaseId, cycleLong, true
+            );
+            if (static_cast<int>(regVar.quality) < static_cast<int>(ItemQualityTier::Standard))
+            {
+                regVar.quality = ItemQualityTier::Standard;
+                if (const NativeItemTraitSpec* tr = ItemQualityAndTraitSystem::findTrait(regVar.traitId))
+                {
+                    if (tr->isDefect) regVar.traitId = 0;
+                }
+            }
+            const std::string regId = ItemQualityAndTraitSystem::encodeVariantIntoId(regBaseId, regVar);
+            const TierGearCurve& rc = tierCurves()[static_cast<std::size_t>(tier - 1)];
+            const PriceMood regMood = priceMoodForOffer(cityId, cycleLong, regId);
+            const int regVarPct = ItemQualityAndTraitSystem::totalPriceMultiplierPercent(regVar);
+            const int regBuy = adjustedPrice(adjustedPrice(rc.wpnPrice * 116 / 100, regVarPct), regMood.multiplierPercent);
+            const std::string regQBadge = ItemQualityAndTraitSystem::variantBadgeText(ItemQualityCategory::Weapon, regVar);
+            std::string regDesc = regional.loreNote
+                + " [Palier " + roman + " | Régional | " + regional.resistanceTag + " | " + regional.weaknessTag + "] "
+                + merchantAvailabilityEstimateLine(false, false, longRemainingDays, cityId + "|" + regBaseId + "|" + std::to_string(day));
+            if (!regVar.worldContextNote.empty()) regDesc += " " + regVar.worldContextNote;
+            if (!regMood.note.empty()) regDesc += " " + regMood.note;
+            addUniqueDynamicItem(
+                shop,
+                ShopItem(
+                    regId,
+                    formatShopOfferDisplayName(regional.weaponPrefix, regQBadge, formatOfferTagText(false, "régional"), regMood.badge),
+                    regDesc,
+                    ShopItemCategory::Weapon,
+                    regBuy,
+                    std::max(10, adjustedPrice(rc.wpnPrice * 38 / 100, regVarPct)),
+                    1
+                )
+            );
         }
     }
 
-    // 2. Armors (Armor shop & Blacksmith) — adapted from level 12+
-    if ((type == ShopType::Armor || type == ShopType::Blacksmith) && level >= 12)
+    // 2. Armors (Armor shop & Blacksmith) — 10-tier offers + city regional specialty
+    if ((type == ShopType::Armor || type == ShopType::Blacksmith) && level >= 5)
     {
         std::vector<const DynamicArmorTemplate*> tierPool;
         std::vector<const DynamicArmorTemplate*> nextTierPool;
         for (const DynamicArmorTemplate& t : armorTemplates())
         {
             if (t.tier == tier) tierPool.push_back(&t);
-            else if (t.tier == std::min(6, tier + 1) && tier < 6) nextTierPool.push_back(&t);
+            else if (t.tier == std::min(MAX_GEAR_TIER, tier + 1) && tier < MAX_GEAR_TIER) nextTierPool.push_back(&t);
         }
 
         if (!tierPool.empty())
@@ -688,75 +1215,135 @@ void DynamicGearAndBlueprintSystem::augmentShopForPlayer(const Player& player, S
                     bool exists = false;
                     for (const ShopItem& existing : shop.getItems())
                     {
-                        if (existing.getId() == candidate->id)
-                        {
-                            exists = true;
-                            break;
-                        }
+                        if (existing.getId() == candidate->id) { exists = true; break; }
                     }
                     if (!exists) return candidate;
                 }
                 return nullptr;
             };
 
-            // Constant medium/balanced armor of player's tier
             const std::size_t constIdx = std::min<std::size_t>(1, tierPool.size() - 1);
             if (const DynamicArmorTemplate* c = pickDistinctArmorFrom(tierPool, constIdx))
             {
-                addUniqueDynamicItem(shop, makeArmorShopItem(*c, "[Constant]", 2, cycle3Day));
+                addUniqueDynamicItem(shop, makeArmorShopItem(*c, false, true, 0, "", 2, cycleShort));
             }
 
-            // Distinct weekly limited armor (max 7-day cycle)
-            const std::size_t idx7d = stableHash(cityId + "|arm_7d|" + std::to_string(cycle7Day)) % tierPool.size();
+            const std::size_t idx7d = stableHash(cityId + "|arm_7d|" + std::to_string(cycleLong)) % tierPool.size();
             if (const DynamicArmorTemplate* a7 = pickDistinctArmorFrom(tierPool, idx7d))
             {
-                addUniqueDynamicItem(shop, makeArmorShopItem(*a7, "[Semaine 7j]", 1, cycle7Day));
+                addUniqueDynamicItem(shop, makeArmorShopItem(*a7, false, false, longRemainingDays, "", 1, cycleLong));
             }
 
-            // Distinct daily arrival (Jour J !) — or 3-day preview of next tier
             const auto& dailyPool = (!nextTierPool.empty() && (stableHash(cityId + "|arm_daily_hi|" + std::to_string(day)) % 3u == 0u))
                 ? nextTierPool
                 : tierPool;
             const std::size_t dailyIdx = stableHash(cityId + "|arm_day|" + std::to_string(day)) % dailyPool.size();
             if (const DynamicArmorTemplate* ad = pickDistinctArmorFrom(dailyPool, dailyIdx))
             {
-                addUniqueDynamicItem(shop, makeArmorShopItem(*ad, "[Jour J !]", 1, day));
+                addUniqueDynamicItem(shop, makeArmorShopItem(*ad, true, false, 1, "", 1, day));
             }
+
+            // Occasional rare low-tier armor still findable at high level (old stock)
+            if (tier >= 3 && (stableHash(cityId + "|arm_old|" + std::to_string(day)) % 4u == 0u))
+            {
+                std::vector<const DynamicArmorTemplate*> lowerPool;
+                for (const DynamicArmorTemplate& t : armorTemplates())
+                {
+                    if (t.tier < tier) lowerPool.push_back(&t);
+                }
+                if (!lowerPool.empty())
+                {
+                    const std::size_t oldIdx = stableHash(cityId + "|arm_old_pick|" + std::to_string(day)) % lowerPool.size();
+                    if (const DynamicArmorTemplate* oldA = pickDistinctArmorFrom(lowerPool, oldIdx))
+                    {
+                        addUniqueDynamicItem(shop, makeArmorShopItem(*oldA, true, false, 1, "stock ancien", 1, day));
+                    }
+                }
+            }
+
+            // Regional specialty armor of the current city (scaled to player's tier 1..10 + organic rotation)
+            const std::string regBaseId = "dyn_reg_arm_" + regional.cityId + "_t" + std::to_string(tier);
+            RolledItemVariant regVar = ItemQualityAndTraitSystem::rollShopVariant(
+                player, type, ItemQualityCategory::Armor, regBaseId, cycleLong, true
+            );
+            if (static_cast<int>(regVar.quality) < static_cast<int>(ItemQualityTier::Standard))
+            {
+                regVar.quality = ItemQualityTier::Standard;
+                if (const NativeItemTraitSpec* tr = ItemQualityAndTraitSystem::findTrait(regVar.traitId))
+                {
+                    if (tr->isDefect) regVar.traitId = 0;
+                }
+            }
+            const std::string regId = ItemQualityAndTraitSystem::encodeVariantIntoId(regBaseId, regVar);
+            const TierGearCurve& rc = tierCurves()[static_cast<std::size_t>(tier - 1)];
+            const PriceMood regMood = priceMoodForOffer(cityId, cycleLong, regId);
+            const int regVarPct = ItemQualityAndTraitSystem::totalPriceMultiplierPercent(regVar);
+            const int regBuy = adjustedPrice(adjustedPrice(rc.armPrice * 116 / 100, regVarPct), regMood.multiplierPercent);
+            const std::string regQBadge = ItemQualityAndTraitSystem::variantBadgeText(ItemQualityCategory::Armor, regVar);
+            std::string regDesc = regional.loreNote
+                + " [Palier " + roman + " | Régional | " + regional.resistanceTag + " | " + regional.weaknessTag + "] "
+                + merchantAvailabilityEstimateLine(false, false, longRemainingDays, cityId + "|" + regBaseId + "|" + std::to_string(day));
+            if (!regVar.worldContextNote.empty()) regDesc += " " + regVar.worldContextNote;
+            if (!regMood.note.empty()) regDesc += " " + regMood.note;
+            addUniqueDynamicItem(
+                shop,
+                ShopItem(
+                    regId,
+                    formatShopOfferDisplayName(regional.armorPrefix, regQBadge, formatOfferTagText(false, "régional"), regMood.badge),
+                    regDesc,
+                    ShopItemCategory::Armor,
+                    regBuy,
+                    std::max(10, adjustedPrice(rc.armPrice * 38 / 100, regVarPct)),
+                    1
+                )
+            );
         }
     }
 
-    // 3. Percentage-based Consumables & Potions (Consumable shop & Alchemist)
+    // 3. Percentage-based Consumables & Potions across all 10 tiers (Consumable shop & Alchemist)
     if (type == ShopType::Consumable || type == ShopType::Alchemist)
     {
+        std::vector<const DynamicPotionTemplate*> rareLowerPotions;
         for (const DynamicPotionTemplate& t : potionTemplates())
         {
             if (level < t.minLevel) continue;
-            if (t.type == ConsumableType::Healing && t.power <= 65)
+            // Lower-tier potions remain findable at high level, but rarer (occasional shelf rotation) instead of cluttering daily stock.
+            if (t.type == ConsumableType::Healing && t.tier < std::max(1, tier - 2))
             {
-                // Reliable % healing potions stay CONSTANT once unlocked
-                addUniqueDynamicItem(shop, makePotionShopItem(t, "[Constant]", t.baseStock, cycle3Day));
+                rareLowerPotions.push_back(&t);
+                continue;
             }
-            else if (t.type == ConsumableType::Healing && t.power == 85)
+            if (t.type == ConsumableType::Damage && t.tier < std::max(1, tier - 3))
             {
-                const std::string tag = (level >= 130) ? "[Constant]" : "[Offre 3j]";
-                addUniqueDynamicItem(shop, makePotionShopItem(t, tag, t.baseStock, cycle3Day));
+                rareLowerPotions.push_back(&t);
+                continue;
             }
-            else if (t.power == 100)
+            if (t.type == ConsumableType::Healing)
             {
-                // Full 100% elixir: Jour J arrival (guaranteed at level 210+ every other day, or high level daily)
-                if (level >= 200 || (stableHash(cityId + "|pot100|" + std::to_string(day)) % 2u == 0u))
+                if (t.power <= 85)
                 {
-                    addUniqueDynamicItem(shop, makePotionShopItem(t, "[Jour J !]", t.baseStock, day));
+                    const bool isConst = (t.tier <= tier);
+                    addUniqueDynamicItem(shop, makePotionShopItem(t, false, isConst, isConst ? 0 : shortRemainingDays, "", t.baseStock, cycleShort));
+                }
+                else if (t.power < 100)
+                {
+                    addUniqueDynamicItem(shop, makePotionShopItem(t, false, false, longRemainingDays, "", t.baseStock, cycleLong));
+                }
+                else
+                {
+                    addUniqueDynamicItem(shop, makePotionShopItem(t, true, false, 1, "", t.baseStock, day));
                 }
             }
-            else
+            else if (t.tier <= tier + 1)
             {
-                // High-tier % damage bombs rotate every 3 days
-                if ((stableHash(cityId + "|potdmg|" + std::to_string(cycle3Day) + "|" + t.id) % 2u) == 0u || level >= t.minLevel + 30)
-                {
-                    addUniqueDynamicItem(shop, makePotionShopItem(t, "[Offre 3j]", t.baseStock, cycle3Day));
-                }
+                addUniqueDynamicItem(shop, makePotionShopItem(t, false, false, shortRemainingDays, "", t.baseStock, cycleShort));
             }
+        }
+
+        if (!rareLowerPotions.empty() && (stableHash(cityId + "|pot_old|" + std::to_string(day)) % 3u == 0u))
+        {
+            const std::size_t idx = stableHash(cityId + "|pot_old_pick|" + std::to_string(day)) % rareLowerPotions.size();
+            addUniqueDynamicItem(shop, makePotionShopItem(*rareLowerPotions[idx], true, false, 1, "fonds d'étagère", 2, day));
         }
     }
 
@@ -764,7 +1351,7 @@ void DynamicGearAndBlueprintSystem::augmentShopForPlayer(const Player& player, S
     if (type == ShopType::Library || type == ShopType::Blacksmith || type == ShopType::Alchemist || type == ShopType::BlackMarket)
     {
         std::vector<const CraftingBlueprintSpec*> pool;
-        const int maxBpTier = std::min(6, tier + 1);
+        const int maxBpTier = std::min(MAX_GEAR_TIER, tier + 2);
         for (const CraftingBlueprintSpec& bp : allBlueprints())
         {
             if (bp.starterKnown || bp.recommendedTier > maxBpTier) continue;
@@ -775,23 +1362,20 @@ void DynamicGearAndBlueprintSystem::augmentShopForPlayer(const Player& player, S
 
         if (!pool.empty())
         {
-            // 1 weekly limited blueprint (max 7-day cycle)
-            const std::size_t idx7d = stableHash(cityId + "|bp7d|" + std::to_string(static_cast<int>(type)) + "|" + std::to_string(cycle7Day)) % pool.size();
-            addUniqueDynamicItem(shop, makeBlueprintShopItem(*pool[idx7d], "[Semaine 7j]", cycle7Day));
+            const std::size_t idx7d = stableHash(cityId + "|bp7d|" + std::to_string(static_cast<int>(type)) + "|" + std::to_string(cycleLong)) % pool.size();
+            addUniqueDynamicItem(shop, makeBlueprintShopItem(*pool[idx7d], false, longRemainingDays, cycleLong));
 
-            // 1 blueprint rotating every 3 days
             if (pool.size() > 1)
             {
-                std::size_t idx3d = stableHash(cityId + "|bp3d|" + std::to_string(static_cast<int>(type)) + "|" + std::to_string(cycle3Day)) % pool.size();
+                std::size_t idx3d = stableHash(cityId + "|bp3d|" + std::to_string(static_cast<int>(type)) + "|" + std::to_string(cycleShort)) % pool.size();
                 if (idx3d == idx7d) idx3d = (idx3d + 1) % pool.size();
-                addUniqueDynamicItem(shop, makeBlueprintShopItem(*pool[idx3d], "[Offre 3j]", cycle3Day));
+                addUniqueDynamicItem(shop, makeBlueprintShopItem(*pool[idx3d], false, shortRemainingDays, cycleShort));
 
-                // 1 daily blueprint (Jour J !)
                 if (pool.size() > 2)
                 {
                     std::size_t idxDay = stableHash(cityId + "|bpday|" + std::to_string(static_cast<int>(type)) + "|" + std::to_string(day)) % pool.size();
                     while (idxDay == idx7d || idxDay == idx3d) idxDay = (idxDay + 1) % pool.size();
-                    addUniqueDynamicItem(shop, makeBlueprintShopItem(*pool[idxDay], "[Jour J !]", day));
+                    addUniqueDynamicItem(shop, makeBlueprintShopItem(*pool[idxDay], true, 1, day));
                 }
             }
         }
@@ -829,6 +1413,9 @@ bool DynamicGearAndBlueprintSystem::craftBlueprint(
         outLines.push_back("Tu n'as pas encore appris ce plan.");
         return false;
     }
+    // Measure average quality weight of available ingredients BEFORE consuming them so pure/exceptional materials lift the crafted result!
+    int totalQualityPts = 0;
+    int totalIngredientCount = 0;
     for (const BlueprintIngredientSpec& ing : bp->ingredients)
     {
         const int owned = player.getInventory().countMaterialById(ing.materialId);
@@ -837,7 +1424,14 @@ bool DynamicGearAndBlueprintSystem::craftBlueprint(
             outLines.push_back("Composant manquant : " + ing.displayName + " (" + std::to_string(owned) + "/" + std::to_string(ing.quantity) + ").");
             return false;
         }
+        const int pts = player.getInventory().countMaterialQualityPointsById(ing.materialId);
+        if (owned > 0)
+        {
+            totalQualityPts += (pts * ing.quantity * 10) / owned;
+            totalIngredientCount += ing.quantity;
+        }
     }
+    const int avgMaterialWeightX10 = (totalIngredientCount > 0) ? std::max(10, totalQualityPts / totalIngredientCount) : 20;
 
     for (const BlueprintIngredientSpec& ing : bp->ingredients)
     {
@@ -849,66 +1443,69 @@ bool DynamicGearAndBlueprintSystem::craftBlueprint(
     }
 
     const bool specialist = isArtisanSpecialist(player, bp->category);
-    const bool masterwork = specialist || (player.getCanonicalJournalCategoryTotal("plans_artisanat_fabriques") >= 5);
+    const int priorCrafts = player.getCanonicalJournalCategoryTotal("plans_artisanat_fabriques");
+    const ItemQualityCategory craftCat = (bp->category == "Potion")
+        ? ItemQualityCategory::Consumable
+        : ((bp->category == "Arme") ? ItemQualityCategory::Weapon : ItemQualityCategory::Armor);
+    const RolledItemVariant craftVariant = ItemQualityAndTraitSystem::rollCraftVariant(
+        player, craftCat, bp->id, avgMaterialWeightX10, specialist, priorCrafts
+    );
+    const bool isMasterworkOrAbove = static_cast<int>(craftVariant.quality) >= static_cast<int>(ItemQualityTier::Masterwork);
+
+    auto recordCraftVariantTrophies = [&](const std::string& itemName) {
+        if (isMasterworkOrAbove)
+        {
+            player.recordCanonicalEvent("crafts_maitre_oeuvre", bp->id, itemName, 1);
+        }
+        if (craftVariant.traitId > 0 || craftVariant.secondTraitId > 0)
+        {
+            player.recordCanonicalEvent("objet_trait_natif", bp->id, itemName, 1);
+        }
+        if (ItemQualityAndTraitSystem::isHighLegendQuality(craftVariant.quality))
+        {
+            player.recordCanonicalEvent("objet_qualite_legende", bp->id, itemName, 1);
+        }
+        if (ItemQualityAndTraitSystem::isFlawedQuality(craftVariant.quality))
+        {
+            player.recordCanonicalEvent("objet_qualite_defectueuse", bp->id, itemName, 1);
+        }
+        if (bp->outputDynamicItemId.rfind("dyn_reg_", 0) == 0)
+        {
+            player.recordCanonicalEvent("pieces_regionales_obtenues", bp->outputDynamicItemId, itemName, 1);
+        }
+    };
 
     if (bp->category == "Potion")
     {
         Consumable pot;
         if (!tryCreateDynamicConsumable(bp->outputDynamicItemId, pot)) return false;
+        pot = ItemQualityAndTraitSystem::applyVariantToConsumable(pot, craftVariant);
         const int createdCount = specialist ? 2 : 1;
         for (int i = 0; i < createdCount; ++i)
         {
             player.getInventory().addConsumable(pot);
         }
         player.recordCanonicalEvent("crafts_potions_pct", bp->id, pot.getName(), createdCount);
-        outLines.push_back("Fabrication réussie : " + pot.getName() + " x" + std::to_string(createdCount) + ".");
+        recordCraftVariantTrophies(pot.getName());
+        outLines.push_back("Fabrication réussie : " + pot.getName() + " x" + std::to_string(createdCount) + " (" + pot.getPowerDisplayText() + ").");
         if (specialist) outLines.push_back("Bonus de métier (Alchimiste/Herboriste) : une seconde fiole est obtenue avec les mêmes composants !");
     }
     else if (bp->category == "Arme")
     {
         Weapon w;
         if (!tryCreateDynamicWeapon(bp->outputDynamicItemId, w)) return false;
-        if (masterwork)
-        {
-            w = Weapon(
-                w.getName() + " [Maître-œuvre]",
-                w.getDescription() + " Forgée avec soin par l'aventurier (+15% puissance).",
-                w.getValue() * 115 / 100,
-                w.getType(),
-                std::max(w.getMinDamageBonus() + 1, w.getMinDamageBonus() * 115 / 100),
-                std::max(w.getMaxDamageBonus() + 2, w.getMaxDamageBonus() * 115 / 100),
-                std::max(w.getCriticalBonus() + 2, w.getCriticalBonus() * 115 / 100),
-                w.getMaxDurability() * 115 / 100
-            );
-        }
+        w = ItemQualityAndTraitSystem::applyVariantToWeapon(w, craftVariant);
         player.getInventory().addWeapon(w);
-        if (masterwork)
-        {
-            player.recordCanonicalEvent("crafts_maitre_oeuvre", bp->id, w.getName(), 1);
-        }
+        recordCraftVariantTrophies(w.getName());
         outLines.push_back("Arme forgée : " + w.getName() + " (" + std::to_string(w.getMinDamageBonus()) + "-" + std::to_string(w.getMaxDamageBonus()) + " dmg).");
     }
     else if (bp->category == "Armure")
     {
         Armor a;
         if (!tryCreateDynamicArmor(bp->outputDynamicItemId, a)) return false;
-        if (masterwork)
-        {
-            a = Armor(
-                a.getName() + " [Maître-œuvre]",
-                a.getDescription() + " Assemblée avec précision (+15% protection).",
-                a.getValue() * 115 / 100,
-                a.getType(),
-                std::max(a.getMaxHpBonus() + 10, a.getMaxHpBonus() * 115 / 100),
-                std::max(a.getDamageReduction() + 2, a.getDamageReduction() * 115 / 100),
-                a.getMaxDurability() * 115 / 100
-            );
-        }
+        a = ItemQualityAndTraitSystem::applyVariantToArmor(a, craftVariant);
         player.getInventory().addArmor(a);
-        if (masterwork)
-        {
-            player.recordCanonicalEvent("crafts_maitre_oeuvre", bp->id, a.getName(), 1);
-        }
+        recordCraftVariantTrophies(a.getName());
         outLines.push_back("Armure assemblée : " + a.getName() + " (+" + std::to_string(a.getMaxHpBonus()) + " PV, -" + std::to_string(a.getDamageReduction()) + " dmg).");
     }
 
@@ -929,7 +1526,7 @@ void DynamicGearAndBlueprintSystem::openBlueprintWorkshopMenu(Player& player)
 
         MenuScreen screen("PLANS & ARTISANAT AVANCÉ", "inventory.craft.blueprints");
         screen.addSubtitle("Plans appris : " + std::to_string(known.size()) + " / " + std::to_string(totalBlueprintCount()));
-        screen.addLine("Astuce : achète de nouveaux plans en Librairie / Forgeron / Alchimiste (rotations 3j & Jour J) ou découvre-les en exploration et sur les boss !");
+        screen.addLine("Astuce : achète de nouveaux plans en Bibliothèque / Forgeron / Alchimiste / Marché noir (cycles 7j, 3j & Jour J) ou découvre-les en exploration et sur les boss !");
         screen.addBackOption("Retour à l'atelier", "inventory.craft.blueprints.back");
 
         for (std::size_t i = 0; i < known.size(); ++i)
@@ -937,7 +1534,7 @@ void DynamicGearAndBlueprintSystem::openBlueprintWorkshopMenu(Player& player)
             const CraftingBlueprintSpec& bp = *known[i];
             const bool craftable = canCraftBlueprint(player, bp.id);
             std::ostringstream hint;
-            hint << "[" << bp.category << " | Palier " << bp.recommendedTier << "] ";
+            hint << "[" << bp.category << " | Palier " << tierRomanLabel(bp.recommendedTier) << "] ";
             for (std::size_t j = 0; j < bp.ingredients.size(); ++j)
             {
                 const auto& ing = bp.ingredients[j];

@@ -633,6 +633,17 @@ PlayerClass ClassCatalog::createClassFromNormalizedName(const std::string& norma
         }
     }
 
+    // Reconstruct any evolved class cleanly when reloading a save instead of falling back to Chevalier.
+    for (const ClassTemplate& currentClass : classes)
+    {
+        const ClassPowerPack pack = ClassPowerPackSystem::getPackForClass(currentClass.name);
+        if (!pack.evolvedClassName.empty()
+            && normalizeClassName(pack.evolvedClassName) == normalizedName)
+        {
+            return createEvolvedClassFromClass(currentClass.name);
+        }
+    }
+
     return createBaseClass(1);
 }
 

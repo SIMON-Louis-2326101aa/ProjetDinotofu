@@ -6,6 +6,7 @@
 // Français : Implémente les premiers modificateurs de prix, notamment selon la race et les classes d'artisanat.
 
 #include "economy/shop/ShopPriceRules.hpp"
+#include "character/RaceCatalog.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -24,21 +25,36 @@ int ShopPriceRules::applyBuyModifier(
 
     int modifiedPrice = basePrice;
 
-    if (isDemonLikeRace(raceName))
+    bool matchedRaceCatalog = false;
+    const std::string normalizedRaceInput = normalizeText(raceName);
+    for (CharacterRace r : RaceCatalog::getPlayableRaces())
     {
-        modifiedPrice = modifiedPrice * 115 / 100;
+        if (normalizeText(characterRaceToText(r)) == normalizedRaceInput)
+        {
+            const int pct = RaceCatalog::getMerchantPurchasePricePercentage(r);
+            modifiedPrice = modifiedPrice * pct / 100;
+            matchedRaceCatalog = true;
+            break;
+        }
     }
-    else if (isSociallyDistrustedRace(raceName))
+    if (!matchedRaceCatalog)
     {
-        modifiedPrice = modifiedPrice * 108 / 100;
-    }
-    else if (isTrustedTradeRace(raceName))
-    {
-        modifiedPrice = modifiedPrice * 96 / 100;
-    }
-    else if (isCleverBargainRace(raceName))
-    {
-        modifiedPrice = modifiedPrice * 98 / 100;
+        if (isDemonLikeRace(raceName))
+        {
+            modifiedPrice = modifiedPrice * 115 / 100;
+        }
+        else if (isSociallyDistrustedRace(raceName))
+        {
+            modifiedPrice = modifiedPrice * 108 / 100;
+        }
+        else if (isTrustedTradeRace(raceName))
+        {
+            modifiedPrice = modifiedPrice * 96 / 100;
+        }
+        else if (isCleverBargainRace(raceName))
+        {
+            modifiedPrice = modifiedPrice * 98 / 100;
+        }
     }
 
     std::string loweredClass = normalizeText(className);
@@ -72,21 +88,36 @@ int ShopPriceRules::applySellModifier(
 
     int modifiedPrice = basePrice;
 
-    if (isDemonLikeRace(raceName))
+    bool matchedRaceCatalog = false;
+    const std::string normalizedRaceInput = normalizeText(raceName);
+    for (CharacterRace r : RaceCatalog::getPlayableRaces())
     {
-        modifiedPrice = modifiedPrice * 85 / 100;
+        if (normalizeText(characterRaceToText(r)) == normalizedRaceInput)
+        {
+            const int pct = RaceCatalog::getMerchantSalePricePercentage(r);
+            modifiedPrice = modifiedPrice * pct / 100;
+            matchedRaceCatalog = true;
+            break;
+        }
     }
-    else if (isSociallyDistrustedRace(raceName))
+    if (!matchedRaceCatalog)
     {
-        modifiedPrice = modifiedPrice * 92 / 100;
-    }
-    else if (isTrustedTradeRace(raceName))
-    {
-        modifiedPrice = modifiedPrice * 103 / 100;
-    }
-    else if (isCleverBargainRace(raceName))
-    {
-        modifiedPrice = modifiedPrice * 105 / 100;
+        if (isDemonLikeRace(raceName))
+        {
+            modifiedPrice = modifiedPrice * 85 / 100;
+        }
+        else if (isSociallyDistrustedRace(raceName))
+        {
+            modifiedPrice = modifiedPrice * 92 / 100;
+        }
+        else if (isTrustedTradeRace(raceName))
+        {
+            modifiedPrice = modifiedPrice * 103 / 100;
+        }
+        else if (isCleverBargainRace(raceName))
+        {
+            modifiedPrice = modifiedPrice * 105 / 100;
+        }
     }
 
     std::string loweredClass = normalizeText(className);

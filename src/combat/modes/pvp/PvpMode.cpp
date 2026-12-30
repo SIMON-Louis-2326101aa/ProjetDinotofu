@@ -1299,6 +1299,8 @@ void PvpMode::run(Player& player1, Random& random, const std::string& account1, 
 
     Console::pauseSeconds(2);
 
+    player1.clearAllCombatStatuses();
+    player2.clearAllCombatStatuses();
     player2.recordCombatStarted();
     int turn = random.chooseFirstTurn();
 

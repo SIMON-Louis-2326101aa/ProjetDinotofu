@@ -316,7 +316,7 @@ std::vector<CityBuildingPreview> CityTravelRules::getBuildingsForCity(const Play
         buildings.push_back({"sanctuary", "Sanctuaire du Lys boréal", "Soin", "Soigneuse du nord", "Soins rares et savoirs liés aux résistances élémentaires.", "sanctuaire glacé, vitraux bleus", player.getLevel() >= 15});
         buildings.push_back({"frost_gate", "Porte du nord", "Exploration", "Garde boréal", "Accès aux glaciers et routes froides après preuve de valeur.", "grande porte gelée", player.isBossDefeated(1)});
     }
-    else
+    else if (city.getId() == "valebrume")
     {
         buildings.push_back({"mira_office", "Intendance de Mira", "Histoire", "Mira", "Priorités de Valebrume, besoins de survie et objectifs du moment.", "bureau simple, cartes et listes de matériaux", true});
         buildings.push_back({"bram_forge", "Forge de Bram", "Forge", "Bram", "Réparations, outils de départ et récupération de matériaux utiles.", "petite forge usée mais active", true});

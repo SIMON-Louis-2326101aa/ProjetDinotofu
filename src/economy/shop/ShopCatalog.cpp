@@ -443,17 +443,13 @@ ShopInventory ShopCatalog::createPreviewShop(ShopType type)
             shop.addItem(ShopItem("basic_damage_potion", "Potion de rage", "Renforce une attaque offensive.", ShopItemCategory::Consumable, 30, 10, 2 + rotation % 2));
             if (rotation % 3 == 1)
             {
-                shop.addItem(ShopItem("percent_damage_potion", "Potion d'élan proportionnel", "Boost offensif en pourcentage : meilleure sur une personne déjà bien équipée.", ShopItemCategory::Consumable, 125, 38, 1));
+                shop.addItem(ShopItem("percent_damage_potion", "Potion d'élan proportionnel", "Boost offensif en pourcentage : meilleure sur une personne déjà bien équipée.", ShopItemCategory::Consumable, 78, 26, 1));
             }
             if (rotation % 4 == 2)
             {
                 shop.addItem(ShopItem("proportional_guard_potion", "Potion de garde proportionnelle", "Buff en pourcentage : stabilise selon les PV max et renforce la garde.", ShopItemCategory::Consumable, 135, 42, 1));
             }
-            shop.addItem(ShopItem("antidote_potion", "Antidote simple", "Petit stock permanent : les slimes violets et marais ne préviennent pas.", ShopItemCategory::Consumable, 42, 12, 1 + rotation % 2));
-            if (rotation % 2 == 1)
-            {
-                shop.addItem(ShopItem("antidote_potion", "Antidote simple", "Potion utile contre les poisons faibles des marais et slimes violets.", ShopItemCategory::Consumable, 40, 12, 2));
-            }
+            shop.addItem(ShopItem("antidote_potion", "Antidote simple", "Petit stock permanent : les slimes violets et marais ne préviennent pas.", ShopItemCategory::Consumable, 42, 12, 1 + (rotation % 2) * 2));
             if (rotation % 3 == 2)
             {
                 shop.addItem(ShopItem("burn_salve_potion", "Baume anti-brûlure", "Soin de terrain contre les petites brûlures et attaques de feu.", ShopItemCategory::Consumable, 42, 12, 2));
@@ -528,11 +524,11 @@ ShopInventory ShopCatalog::createPreviewShop(ShopType type)
             }
             if (rotation % 4 == 0 || rotation % 4 == 3)
             {
-                shop.addItem(ShopItem("vitality_healing_potion", "Potion de vitalité proportionnelle", "Potion de soin en pourcentage : récupère 35% des PV max, très utile sur les profils robustes.", ShopItemCategory::Consumable, 165, 42, 1));
+                shop.addItem(ShopItem("vitality_healing_potion", "Potion de vitalité proportionnelle", "Potion de soin en pourcentage : récupère 35% des PV max, très utile sur les profils robustes.", ShopItemCategory::Consumable, 62, 20, 1));
             }
             if (rotation % 7 == 5)
             {
-                shop.addItem(ShopItem("royal_vitality_healing_potion", "Potion de vitalité royale", "Potion rare en pourcentage : récupère 60% des PV max. Chère, mais monstrueuse sur un tank.", ShopItemCategory::Consumable, 360, 95, 1));
+                shop.addItem(ShopItem("royal_vitality_healing_potion", "Potion de vitalité royale", "Potion rare en pourcentage : récupère 60% des PV max. Utile et bien calibrée pour les tanks.", ShopItemCategory::Consumable, 205, 68, 1));
             }
             if (rotation % 5 == 2)
             {
@@ -723,10 +719,6 @@ ShopInventory ShopCatalog::createPreviewShop(ShopType type)
             shop.addItem(ShopItem("basic_damage_potion", "Potion de rage", "Boost offensif simple, vendu par alchimiste prudent.", ShopItemCategory::Consumable, 34, 10, 2));
             shop.addItem(ShopItem("antidote_potion", "Antidote simple", "Réponse classique aux poisons faibles.", ShopItemCategory::Consumable, 42, 12, 3));
             shop.addItem(ShopItem("burn_salve_potion", "Baume anti-brûlure", "Le minimum vital quand un slime rouge ou une flèche de cendre passe par là.", ShopItemCategory::Consumable, 44, 12, 2));
-            if (rotation % 2 == 0)
-            {
-                shop.addItem(ShopItem("burn_salve_potion", "Baume anti-brûlure", "Utile après une mauvaise rencontre avec du feu ou un slime rouge.", ShopItemCategory::Consumable, 44, 12, 2));
-            }
             if (rotation % 3 == 2)
             {
                 shop.addItem(ShopItem("frost_resistance_potion", "Potion tiède anti-givre", "Protection expérimentale contre le froid.", ShopItemCategory::Consumable, 82, 22, 1));

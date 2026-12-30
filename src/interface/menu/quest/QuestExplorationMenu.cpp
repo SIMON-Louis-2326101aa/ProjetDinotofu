@@ -1814,6 +1814,7 @@ namespace
         int rollShift = 0;
         int questProgress = 0;
         bool carefulBoost = false;
+        bool cancelled = false;
         std::vector<std::string> lines;
     };
 
@@ -1859,16 +1860,22 @@ namespace
                 "Avant la vraie fouille, choisis une approche. Ce choix peut rendre la sortie plus longue, plus sûre, ou plus rentable."
             },
             {
+                {0, "Annuler la sortie et rentrer en ville"},
                 {1, "Tracer une route sûre et noter les repères"},
                 {2, "Fouiller les abords avant l'objectif principal"},
                 {3, "Suivre une piste secondaire risquée"}
             },
-            1,
+            0,
             3
         );
         Console::clear();
 
         ExplorationRouteResult result;
+        if (choice == 0)
+        {
+            result.cancelled = true;
+            return result;
+        }
 
         if (choice == 1)
         {
@@ -4571,6 +4578,13 @@ void QuestMenu::openExplorationMenu(Player& player, DifficultyMode difficulty, D
         showExplorationNotice("EXPLORATION — " + biome.name, "exploration.run.entry", entryLines, false);
 
         ExplorationRouteResult routeResult = runExplorationRouteChoice(player, biome, intensity, random);
+        if (routeResult.cancelled)
+        {
+            showExplorationNotice("SORTIE ANNULÉE", "exploration.run.cancelled", {
+                "Tu fais demi-tour avant de t'enfoncer dans " + biome.name + "."
+            }, false);
+            return;
+        }
         roll = std::clamp(roll + routeResult.rollShift, 1, 100);
         if (routeResult.carefulBoost)
         {

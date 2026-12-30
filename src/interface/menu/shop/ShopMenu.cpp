@@ -26,6 +26,7 @@
 #include "economy/shop/ShopItemCategory.hpp"
 #include "economy/shop/ShopPriceRules.hpp"
 #include "economy/shop/ShopRotationSystem.hpp"
+#include "economy/shop/ShopReservationSystem.hpp"
 #include "economy/shop/ShopTransactionSystem.hpp"
 #include "economy/Money.hpp"
 #include "interface/menu/quest/QuestMenu.hpp"
@@ -584,6 +585,22 @@ namespace
                 "Après le niveau conversation, travailler la fluidité avec un bibliothécaire plutôt que l'acheter instantanément.",
                 shopOpen,
                 "shop.single.language_practice"
+            );
+        }
+
+        const std::vector<ShopReservationEntry> localRes = ShopReservationSystem::activeReservations(
+            player,
+            player.getCurrentCityId().empty() ? "valebrume" : player.getCurrentCityId(),
+            shop.getType()
+        );
+        if (!localRes.empty())
+        {
+            screen.addOption(
+                7,
+                "Retirer un article réservé (" + std::to_string(localRes.size()) + ")",
+                "Régler le solde restant et récupérer un article mis de côté en arrière-boutique.",
+                shopOpen,
+                "shop.single.claim_reservation"
             );
         }
 
@@ -1271,6 +1288,30 @@ namespace
                     barterData
                 );
             }
+
+            if (ShopTransactionSystem::canBeBoughtNow(item) && !item.isSoldOut() && !isTemporaryRecommendedShop(shop))
+            {
+                std::string trustReason;
+                const bool trusted = ShopReservationSystem::canPlayerReserve(player, trustReason);
+                const int resTotal = ShopReservationSystem::computeReservedTotalPrice(finalBuyPrice);
+                const int resDeposit = ShopReservationSystem::computeDepositAmount(resTotal);
+                const bool canAffordDeposit = player.getInventory().getTotalCopper() >= Money::copperFromEconomyUnits(resDeposit);
+                const bool underCap = ShopReservationSystem::totalActiveReservationCount(player) < ShopReservationSystem::MaxActiveReservations;
+                const bool canReserveNow = trusted && canAffordDeposit && underCap && accessBlockReason.empty();
+                std::string resHint;
+                if (!trusted) resHint = trustReason;
+                else if (!underCap) resHint = "Limite de " + std::to_string(ShopReservationSystem::MaxActiveReservations) + " réservations actives atteinte.";
+                else if (!canAffordDeposit) resHint = "Acompte insuffisant (" + Money::formatEconomyUnits(resDeposit) + " requis sur " + Money::formatEconomyUnits(resTotal) + " avec +10 % de garde).";
+                else resHint = "Verser " + Money::formatEconomyUnits(resDeposit) + " d'acompte (total réservé " + Money::formatEconomyUnits(resTotal) + ", +10 % de garde, conservé 7 jours).";
+
+                screen.addOption(
+                    4,
+                    "Réserver / Mettre de côté (acompte " + Money::formatEconomyUnits(resDeposit) + ")",
+                    resHint,
+                    canReserveNow,
+                    "shop.item.reserve"
+                );
+            }
         }
 
         return screen;
@@ -1721,6 +1762,16 @@ namespace
 
     void openSingleShop(Player& player, ShopInventory& shop)
     {
+        // In-person handoff of 25% deposit refund if a reservation in this shop passed its +4 grace days
+        {
+            std::vector<std::string> refundLines;
+            const std::string cityId = player.getCurrentCityId().empty() ? "valebrume" : player.getCurrentCityId();
+            if (ShopReservationSystem::deliverPendingShopRefunds(player, cityId, shop.getType(), refundLines) > 0)
+            {
+                showShopResult("RELIQUAT DE RÉSERVATION RENDU", "shop.reservations.refund_vendor", refundLines);
+            }
+        }
+
         bool stayInShop = true;
         bool bobMauriceTrialOfferedThisVisit = false;
 
@@ -1871,6 +1922,51 @@ namespace
                     }
                 );
                 continue;
+            }
+
+            if (shopChoice == 7)
+            {
+                const std::string cityId = player.getCurrentCityId().empty() ? "valebrume" : player.getCurrentCityId();
+                const std::vector<ShopReservationEntry> localRes = ShopReservationSystem::activeReservations(player, cityId, shop.getType());
+                MenuScreen resScreen("ARTICLES RÉSERVÉS", "shop.reservations.list");
+                resScreen.addLine("Articles mis de côté pour toi dans cette boutique (garde 7 jours).");
+                resScreen.addLine("Argent actuel : " + player.getInventory().getWalletLine());
+                resScreen.addBackOption("Retour", "shop.reservations.back");
+                for (std::size_t i = 0; i < localRes.size(); ++i)
+                {
+                    const ShopReservationEntry& r = localRes[i];
+                    resScreen.addOption(
+                        static_cast<int>(i + 1),
+                        r.itemName + (r.inGracePeriod ? " [en retard — tolérance 4j]" : "") + " — Solde : " + Money::formatEconomyUnits(r.remainingBalance),
+                        "Acompte déjà versé : " + Money::formatEconomyUnits(r.depositPaid)
+                            + " | Date prévue : jour " + std::to_string(r.expiresAtDay + 1)
+                            + " (revendu après le jour " + std::to_string(r.forfeitAtDay + 1) + ").",
+                        true,
+                        "shop.reservations.claim." + std::to_string(i + 1)
+                    );
+                }
+                const int rPick = TerminalInterface::askMenuChoiceFromOptions(resScreen, "Choix invalide.");
+                Console::clear();
+                if (rPick >= 1 && rPick <= static_cast<int>(localRes.size()))
+                {
+                    std::vector<std::string> claimLines;
+                    std::string claimReason;
+                    const bool ok = ShopReservationSystem::claimReservation(player, localRes[static_cast<std::size_t>(rPick - 1)].reservationKey, claimLines, claimReason);
+                    if (!ok) claimLines.push_back(claimReason);
+                    showShopResult(ok ? "RETRAIT EFFECTUÉ" : "RETRAIT IMPOSSIBLE", ok ? "shop.reservations.claimed" : "shop.reservations.failed", claimLines);
+                }
+                continue;
+            }
+
+            // Retire de la vitrine d'achat les références non activées en vente directe (plus lisible).
+            {
+                auto& rawItems = shop.getMutableItems();
+                rawItems.erase(
+                    std::remove_if(rawItems.begin(), rawItems.end(), [&](const ShopItem& candidate) {
+                        return !ShopTransactionSystem::canBeBoughtNow(candidate) && !hasBlackMarketBarterOffer(shop, candidate);
+                    }),
+                    rawItems.end()
+                );
             }
 
             bool buyMenuOpen = true;
@@ -2224,6 +2320,40 @@ namespace
                         }
 
                         itemMenuOpen = false;
+                    }
+                    else if (actionChoice == 4)
+                    {
+                        const int finalPrice = applyShopBuyPriceForPlayer(shop, item, player);
+                        const int resTotal = ShopReservationSystem::computeReservedTotalPrice(finalPrice);
+                        const int resDeposit = ShopReservationSystem::computeDepositAmount(resTotal);
+                        const int resBalance = std::max(0, resTotal - resDeposit);
+                        const bool confirmRes = askShopConfirmation(
+                            "CONFIRMER LA RÉSERVATION",
+                            "shop.reserve.confirm",
+                            {
+                                "Article : " + item.getName(),
+                                "Prix réservé (+10 % de garde) : " + Money::formatEconomyUnits(resTotal),
+                                "Acompte immédiat (30 %) : " + Money::formatEconomyUnits(resDeposit),
+                                "Solde à régler au retrait : " + Money::formatEconomyUnits(resBalance),
+                                "Durée de garde : 7 jours (+4 jours de tolérance avant revente à un autre client ; seuls 25 % de l'acompte sont rendus en main propre ensuite, ou via la Guilde 7 jours plus tard)."
+                            },
+                            "Verser l'acompte et réserver",
+                            "Annuler",
+                            "shop.reserve"
+                        );
+                        if (confirmRes)
+                        {
+                            std::vector<std::string> resLines;
+                            std::string resReason;
+                            const bool ok = ShopReservationSystem::reserveItem(player, shop.getType(), item, finalPrice, resLines, resReason);
+                            if (ok && item.getStock() > 0)
+                            {
+                                item.consumeOneStock();
+                            }
+                            if (!ok) resLines.push_back(resReason);
+                            showShopResult(ok ? "ARTICLE RÉSERVÉ" : "RÉSERVATION REFUSÉE", ok ? "shop.reserve.done" : "shop.reserve.failed", resLines);
+                            if (ok) itemMenuOpen = false;
+                        }
                     }
                     else
                     {

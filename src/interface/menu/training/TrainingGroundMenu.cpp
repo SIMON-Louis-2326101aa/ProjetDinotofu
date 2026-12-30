@@ -242,6 +242,20 @@ bool TrainingGroundMenu::open(Player& player)
             "training.ground.melee_cross",
             makeTrainingData(player, "Entraînement mêlée (mage pur)", "Accès croisé corps-à-corps progressif.", meleeStatus.canTrainToday ? Money::formatEconomyUnits(CrossTrainingSystem::MELEE_TRAINING_SESSION_GOLD_COST) : "Suivi", meleeStatus.canTrainToday)
         );
+        const ClassEvolutionAwakeningStatus evoStatus = CrossTrainingSystem::evaluateClassEvolution(player);
+        screen.addOption(
+            9,
+            "Éveil de classe (" + evoStatus.targetClassName + ")"
+                + std::string(evoStatus.alreadyEvolved
+                    ? " [accompli]"
+                    : (" [" + std::to_string(evoStatus.conditionsMet) + "/" + std::to_string(evoStatus.totalConditions) + " jalons]")),
+            evoStatus.alreadyEvolved
+                ? "Ta classe est déjà éveillée au palier supérieur."
+                : "Choix volontaire : valide les 5 conditions de vocation (niveau, épreuve du feu, attribut D&D, pratique du rôle, composants) pour faire évoluer ta classe.",
+            !evoStatus.alreadyEvolved,
+            "training.ground.class_evolution",
+            makeTrainingData(player, "Éveil de classe", "Évolution permanente de vocation méritée par les actes.", evoStatus.readyToEvolve ? "Prêt !" : "Jalons requis", evoStatus.readyToEvolve)
+        );
 
         const int choice = TerminalInterface::askMenuChoiceFromOptions(screen, "Choisis une séance affichée.");
 
@@ -287,6 +301,29 @@ bool TrainingGroundMenu::open(Player& player)
                 changed = true;
             }
             showTrainingResult("ENTRAÎNEMENT MÊLÉE (MAGE PUR)", "training.ground.melee_cross.done", lines);
+            continue;
+        }
+
+        if (choice == 9)
+        {
+            std::vector<std::string> lines;
+            if (!evoStatus.readyToEvolve)
+            {
+                CrossTrainingSystem::performClassEvolutionRitual(player, lines);
+                showTrainingResult("ÉVEIL DE CLASSE", "training.ground.class_evolution.status", lines);
+                continue;
+            }
+            if (!InventoryProtection::confirmLockedMaterialUse(player, "runic_iron_shard", "Éclat de fer runique", "accomplir l'éveil de classe", "training.ground.class_evolution.lock_iron")
+                || !InventoryProtection::confirmLockedMaterialUse(player, "arcane_dust", "Poussière arcanique", "accomplir l'éveil de classe", "training.ground.class_evolution.lock_dust"))
+            {
+                showTrainingResult("ÉVEIL ANNULÉ", "training.ground.class_evolution.locked", {"Les composants verrouillés restent dans ton sac."});
+                continue;
+            }
+            if (CrossTrainingSystem::performClassEvolutionRitual(player, lines))
+            {
+                changed = true;
+            }
+            showTrainingResult("ÉVEIL DE CLASSE", "training.ground.class_evolution.done", lines);
             continue;
         }
 

@@ -800,10 +800,10 @@ void TitleProgressSystem::onCanonicalEvent(
         player.grantTitle("Ça vaut son prix");
     if (category == "plans_artisanat_appris")
     {
-        // 3 plans de depart sont connus de base -> +2 appris = 5 connus, +15 appris = les 18 du catalogue.
+        // 3 plans de depart sont connus de base -> +2 appris = 5 connus, +21 appris = les 24 du catalogue.
         const int learnedCount = distinctKeys(player, category);
         if (learnedCount >= 2) player.grantTitle("Carnet d'atelier");
-        if (learnedCount >= 15) player.grantTitle("Bibliothèque d'artisan");
+        if (learnedCount >= 21) player.grantTitle("Bibliothèque d'artisan");
     }
     if (category == "plans_decouverts_terrain" && total(player, category) >= 1)
         player.grantTitle("Trouvé dans la poussière");
@@ -811,4 +811,34 @@ void TitleProgressSystem::onCanonicalEvent(
         player.grantTitle("Sceau du maître-œuvre");
     if (category == "crafts_potions_pct" && total(player, category) >= 1)
         player.grantTitle("Alchimie proportionnelle");
+    if (category == "evolution_classe" && total(player, category) >= 1)
+        player.grantTitle("Éveil de vocation");
+    if (category == "objet_trait_natif" && total(player, category) >= 1)
+        player.grantTitle("Pièce singulière");
+    if (category == "objet_qualite_legende" && total(player, category) >= 1)
+        player.grantTitle("Travail de légende");
+    if (category == "objet_qualite_defectueuse" && total(player, category) >= 1)
+        player.grantTitle("Système D");
+    if (category == "echos_compte_rencontres" && total(player, category) >= 1)
+        player.grantTitle("Une impression de déjà vu");
+    if (category == "echos_compte_duels" && total(player, category) >= 1)
+        player.grantTitle("Miroir sur le sable");
+    if (category == "echos_compte_recrutes" && distinctKeys(player, category) >= 2)
+        player.grantTitle("Équipe 100 % maison");
+    if (category == "echo_compte_romance" && total(player, category) >= 1)
+        player.grantTitle("Un peu narcissique quand même");
+    if (category == "echo_compte_tromperie" && total(player, category) >= 1)
+        player.grantTitle("Pris(e) la main dans le multivers");
+    if (category == "echos_compte_adieu" && total(player, category) >= 1)
+        player.grantTitle("Dernier adieu d'un écho");
+    if (category == "reservations_boutique_prises" && total(player, category) >= 1)
+        player.grantTitle("Mets-le moi de côté");
+    if (category == "echo_compte_refus_eveil" && total(player, category) >= 1)
+        player.grantTitle("C'est pas toi qui décides");
+    if (category == "reservations_boutique_expirees" && total(player, category) >= 1)
+        player.grantTitle("J'avais oublié mon ticket");
+    if (category == "pieces_regionales_obtenues" && total(player, category) >= 1)
+        player.grantTitle("Savoir-faire local");
+    if (category == "contrats_regionaux_reussis" && total(player, category) >= 1)
+        player.grantTitle("Aux couleurs de la région");
 }

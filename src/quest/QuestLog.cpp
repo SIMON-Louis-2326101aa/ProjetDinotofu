@@ -845,7 +845,7 @@ namespace
     int rollQuestOfferLifetimeDays()
     {
         static std::mt19937 generator(std::random_device{}());
-        std::uniform_int_distribution<int> distribution(3, 4);
+        std::uniform_int_distribution<int> distribution(2, 7);
         return distribution(generator);
     }
 
@@ -995,7 +995,7 @@ int QuestLog::getGuildBoardCombatsBeforeRefresh(int currentDay) const
         return 0;
     }
 
-    int remaining = 3;
+    int remaining = 7;
     bool foundTimedOffer = false;
 
     for (const Quest& offer : guildBoardOffers)
@@ -1011,8 +1011,47 @@ int QuestLog::getGuildBoardCombatsBeforeRefresh(int currentDay) const
 
     if (!foundTimedOffer) return 0;
     if (remaining < 0) return 0;
-    if (remaining > 3) return 3;
+    if (remaining > 7) return 7;
     return remaining;
+}
+
+std::string QuestLog::estimateOfferRemainingRangeText(const Quest& offer, int currentDay)
+{
+    if (offer.expiresAtDay < 0)
+    {
+        return "Avis du comptoir : « Fiche permanente, tu peux revenir la voir plus tard. »";
+    }
+    const int rem = offer.expiresAtDay - std::max(0, currentDay);
+    std::uint32_t h = 2166136261u;
+    const std::string seed = offer.id + "|" + offer.title + "|" + std::to_string(std::max(0, currentDay));
+    for (unsigned char c : seed)
+    {
+        h ^= static_cast<std::uint32_t>(c);
+        h *= 16777619u;
+    }
+    const std::uint32_t roll = h % 100u;
+
+    if (rem <= 2)
+    {
+        if (roll < 42u)
+        {
+            return "Avis du comptoir : « Il y a de fortes chances que cette fiche parte dans les plus brefs délais, un groupe vient justement d'en parler. »";
+        }
+        if (roll < 76u)
+        {
+            return "Avis du comptoir : « Si elle t'intéresse, ne tarde pas trop : elle risque fort de disparaître d'ici demain. »";
+        }
+        return "Avis du comptoir : « Elle devrait encore traîner 1 à 3 jours… sauf si quelqu'un passe la décrocher avant. »";
+    }
+
+    if (roll < 28u)
+    {
+        return "Avis du comptoir : « Je dirais environ " + std::to_string(rem) + " jours avant que le commanditaire ne retire l'offre. »";
+    }
+    const int lo = std::max(1, rem - 1);
+    const int hi = rem + 1;
+    return "Avis du comptoir : « Elle devrait encore tenir " + std::to_string(lo) + " à " + std::to_string(hi)
+        + " jours, sauf si un autre aventurier la prend avant. »";
 }
 
 int QuestLog::getGuildBoardPendingReplacements() const

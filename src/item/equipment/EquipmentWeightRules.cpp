@@ -32,16 +32,17 @@ namespace
 
 EquipmentWeightClass EquipmentWeightRules::getWeaponWeightClass(const Weapon& weapon)
 {
-    const std::string probe = lowerWeightText(weapon.getName() + " " + weapon.getDescription());
-
-    if (containsAny(probe, {"lourde", "lourd", "massive", "massif", "grande hache", "marteau", "maul", "colosse", "hallebarde", "épée lourde", "epee lourde", "arbalète", "arbalete"}))
-    {
-        return EquipmentWeightClass::Heavy;
-    }
+    // Scan ONLY the weapon name so flavour words in descriptions never override light/heavy weight class.
+    const std::string probe = lowerWeightText(weapon.getName());
 
     if (containsAny(probe, {"légère", "legere", "léger", "leger", "courte", "court", "dague", "couteau", "rapière", "rapiere", "aiguille", "poignard", "lancer"}))
     {
         return EquipmentWeightClass::Light;
+    }
+
+    if (containsAny(probe, {"lourde", "lourd", "massive", "massif", "grande hache", "marteau", "maul", "colosse", "hallebarde", "épée lourde", "epee lourde", "arbalète", "arbalete"}))
+    {
+        return EquipmentWeightClass::Heavy;
     }
 
     switch (weapon.getType())
@@ -64,16 +65,17 @@ EquipmentWeightClass EquipmentWeightRules::getWeaponWeightClass(const Weapon& we
 
 EquipmentWeightClass EquipmentWeightRules::getArmorWeightClass(const Armor& armor)
 {
-    const std::string probe = lowerWeightText(armor.getName() + " " + armor.getDescription());
+    // Scan ONLY the armor name and check light cloth/coat keywords BEFORE material words ("fer", "acier").
+    const std::string probe = lowerWeightText(armor.getName());
 
-    if (containsAny(probe, {"plaques", "plate", "lourde", "lourd", "blindée", "blindee", "harnais", "cotte", "acier", "fer", "carapace"}))
-    {
-        return EquipmentWeightClass::Heavy;
-    }
-
-    if (containsAny(probe, {"tissu", "robe", "manteau", "tenue", "légère", "legere", "souple", "cuir fin", "cousu d'ombre"}))
+    if (containsAny(probe, {"tissu", "robe", "manteau", "tenue", "voile", "cape", "légère", "legere", "souple", "cuir fin", "cousu d'ombre"}))
     {
         return EquipmentWeightClass::Light;
+    }
+
+    if (containsAny(probe, {"plaques", "plate", "cuirasse", "lourde", "lourd", "blindée", "blindee", "harnais", "cotte", "acier", "fer", "carapace"}))
+    {
+        return EquipmentWeightClass::Heavy;
     }
 
     switch (armor.getType())

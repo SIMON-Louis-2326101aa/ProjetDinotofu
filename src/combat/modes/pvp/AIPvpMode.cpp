@@ -574,6 +574,7 @@ void AIPvpMode::run(Player& player1, Random& random)
         return;
     }
 
+    player1.clearAllCombatStatuses();
     player1.recordCombatStarted();
     player1.getQuestLog().expireOverdueQuests(player1.getWorldDaysElapsed());
 
@@ -848,4 +849,13 @@ void AIPvpMode::runWithOpponent(
         playerWasRevived,
         playerInitialHp
     );
+}
+
+void AIPvpMode::runFriendlyDuelAgainst(
+    Player& player1,
+    Player& aiOpponent,
+    Random& random
+)
+{
+    runWithOpponent(player1, aiOpponent, random, 0);
 }

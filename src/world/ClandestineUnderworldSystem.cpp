@@ -2,6 +2,7 @@
 // FR: ClandestineUnderworldSystem.cpp implémente les services clandestins anti-pouvoir, le masque de double identité, les objets illégaux et les fouilles de gardes (persistance journal canonique, 0 bump de schéma).
 
 #include "world/ClandestineUnderworldSystem.hpp"
+#include "world/reapers/ReaperWorldSystem.hpp"
 
 #include "core/Console.hpp"
 #include "core/Random.hpp"
@@ -336,6 +337,12 @@ GuardInspectionResult ClandestineUnderworldSystem::resolveGuardInspection(
     {
         player.grantTitle("Les mains dans le sac");
     }
+    if (isDisguiseActive(player) && !hasDisguiseMask(player))
+    {
+        deactivateDoubleIdentity(player);
+        res.disguiseBlown = true;
+        res.lines.push_back("Ton Masque de Voile d'Identité a été confisqué : ta double identité est immédiatement levée !");
+    }
     const int fine = std::min<int>(static_cast<int>(player.getInventory().getTotalCopper()), baseFine);
     if (fine > 0 && player.getInventory().spendCopper(fine))
     {
@@ -433,9 +440,25 @@ void ClandestineUnderworldSystem::openClandestineQuarterMenu(Player& player, Ran
             true,
             "world.clandestine.disguise"
         );
+        const bool reaperRelayKnown = ReaperWorldSystem::hasCredibleKnowledge(player);
+        if (reaperRelayKnown)
+        {
+            screen.addOption(
+                5,
+                "Relais silencieux (Echo Unit — " + ReaperWorldSystem::currentRankLabel(player) + ")",
+                "Dossiers classifiés optionnels réservés aux aventuriers ayant déjà croisé une trace crédible.",
+                true,
+                "world.clandestine.reaper_relay"
+            );
+        }
 
         const int choice = TerminalInterface::askMenuChoiceFromOptions(screen, "Choix invalide.");
         Console::clear();
+        if (choice == 5 && reaperRelayKnown)
+        {
+            ReaperWorldSystem::openEchoRelayMenu(player, random);
+            continue;
+        }
 
         if (choice == 0)
         {

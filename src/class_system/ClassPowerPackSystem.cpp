@@ -358,7 +358,7 @@ ClassPowerPack ClassPowerPackSystem::getPackForClass(const std::string& classNam
         case ClassArchetype::ShadowAssassin:
             pack.packName = "Pack Ombre & Exécution";
             pack.tacticalSummary = "Fragile mais mortel sur les ouvertures : saignements, angle mort et critiques violents.";
-            pack.identitySkillId = "shadow_step";
+            pack.identitySkillId = "shadow_blade_instinct";
             pack.identitySkillName = "Pas de l'ombre";
             pack.identityIsActive = true;
             pack.identitySummary = "Ouvre l'accès aux frappes d'angle mort et accélère les exécutions.";

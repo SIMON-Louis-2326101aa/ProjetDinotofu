@@ -2,6 +2,7 @@
 // FR: ArtisanTradeSystem.cpp implémente le gameplay métier dédié aux classes d'Artisans, persisté via le journal canonique (sans toucher au schéma de sauvegarde).
 
 #include "world/ArtisanTradeSystem.hpp"
+#include "economy/shop/DynamicGearAndBlueprintSystem.hpp"
 
 #include "core/CanonicalJournalUtils.hpp"
 #include "core/Console.hpp"
@@ -353,10 +354,19 @@ void ArtisanTradeSystem::openArtisanTradeMenu(Player& player, const std::string&
         screen.addOption(3, "Carnet de métier & réputation d'atelier",
             "Consulter ton rang d'artisan, ton nombre total d'ouvrages livrés et tes avantages.",
             true, "world.artisan_trade.ledger");
+        screen.addOption(90, "Plans & Artisanat avancé (" + std::to_string(DynamicGearAndBlueprintSystem::knownBlueprintCount(player)) + "/" + std::to_string(DynamicGearAndBlueprintSystem::totalBlueprintCount()) + ")",
+            "Fabriquer potions %, armes et armures depuis tes plans appris (3 plans connus dès le départ ; d'autres à acheter en Forge/Bibliothèque/Alchimiste ou découvrir sur le terrain).",
+            true, "world.artisan_trade.blueprints");
 
         const int choice = TerminalInterface::askMenuChoiceFromOptions(screen, "Choisis une action d'atelier.");
         Console::clear();
         if (choice == 0) return;
+
+        if (choice == 90)
+        {
+            DynamicGearAndBlueprintSystem::openBlueprintWorkshopMenu(player);
+            continue;
+        }
 
         if (choice == 1)
         {

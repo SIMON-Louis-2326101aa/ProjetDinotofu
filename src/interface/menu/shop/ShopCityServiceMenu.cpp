@@ -5,6 +5,7 @@
 #include "interface/menu/shop/ShopServiceSupport.hpp"
 
 #include "core/Console.hpp"
+#include "character/RaceCatalog.hpp"
 #include "core/Random.hpp"
 #include "entity/Player.hpp"
 #include "economy/Money.hpp"
@@ -1761,6 +1762,7 @@ namespace ShopCityServiceMenu
 
             if (choice == 1)
             {
+                const RaceDietType diet = RaceCatalog::getDietType(player.getRace());
                 std::vector<std::string> lines;
                 if (!payServiceWithSubscriptionVoucherOrGold(player, "lodging", "warm_meal_voucher", "Bon de repas chaud", warmMealCostCopper, lines))
                 {
@@ -1770,19 +1772,52 @@ namespace ShopCityServiceMenu
 
                 const int beforeHp = player.getHp();
                 const int beforeMana = player.getMana();
-                const int mealHealPercent = std::clamp(14 + lodgingContext.serviceQualityScore / 8, 17, 26);
-                const int mealManaPercent = std::clamp(6 + lodgingContext.serviceQualityScore / 12, 8, 15);
+                int mealHealPercent = std::clamp(14 + lodgingContext.serviceQualityScore / 8, 17, 26);
+                int mealManaPercent = std::clamp(6 + lodgingContext.serviceQualityScore / 12, 8, 15);
+                std::string mealDesc = "Repas pris : soupe chaude, pain correct et aucune assiette maudite repérée.";
+
+                switch (diet)
+                {
+                    case RaceDietType::MechanicalMaintenance:
+                        mealHealPercent = std::clamp(12 + lodgingContext.serviceQualityScore / 10, 14, 22);
+                        mealManaPercent = std::clamp(10 + lodgingContext.serviceQualityScore / 10, 12, 20);
+                        mealDesc = "Entretien mécanique (régime Automate) : l'aubergiste remplace la soupe par un flacon d'huile tiède et un nettoyage des joints.";
+                        break;
+                    case RaceDietType::UndeadNoFood:
+                        mealHealPercent = std::clamp(10 + lodgingContext.serviceQualityScore / 12, 12, 18);
+                        mealManaPercent = std::clamp(12 + lodgingContext.serviceQualityScore / 10, 14, 22);
+                        mealDesc = "Repos d'os et encens (régime Mort-vivant) : inutile de manger — un peu d'encens minéral et de calme consolident ta structure.";
+                        break;
+                    case RaceDietType::SanguineNocturnal:
+                        mealHealPercent = std::clamp(16 + lodgingContext.serviceQualityScore / 8, 19, 28);
+                        mealDesc = "Calice discret de l'arrière-salle (régime Sanguin nocturne) : l'aubergiste sert une coupe rouge sombre loin des regards.";
+                        break;
+                    case RaceDietType::GelatinousAbsorption:
+                        mealHealPercent = std::clamp(15 + lodgingContext.serviceQualityScore / 8, 18, 26);
+                        mealDesc = "Bouillon minéral et résidus sucrés (régime Absorption gélatineuse) : parfait pour densifier ta membrane sans irriter la salle.";
+                        break;
+                    case RaceDietType::Carnivore:
+                        mealDesc = "Assiette de viande rôtie bien saignante (régime Carnivore) : exactement ce qu'il faut pour reprendre des forces.";
+                        break;
+                    case RaceDietType::Vegetarian:
+                        mealDesc = "Potée de légumes racines, herbes et pain chaud (régime Végétarien) : repas sain, sans viande ni mauvaise surprise.";
+                        break;
+                    case RaceDietType::Omnivore:
+                    default:
+                        break;
+                }
+
                 const int healAmount = std::max(1, player.getMaxHp() * mealHealPercent / 100);
                 player.heal(healAmount);
                 player.restoreMana(std::max(4, player.getMaxMana() * mealManaPercent / 100));
                 lines.push_back("Qualité locale du service : " + std::to_string(lodgingContext.serviceQualityScore) + "/100.");
-                lines.push_back("Repas pris : soupe chaude, pain correct et aucune assiette maudite repérée.");
+                lines.push_back(mealDesc);
                 lines.push_back("PV récupérés : " + std::to_string(player.getHp() - beforeHp)
                     + " (" + std::to_string(beforeHp) + " -> " + std::to_string(player.getHp()) + ").");
                 lines.push_back("Mana récupéré : " + std::to_string(player.getMana() - beforeMana)
                     + " (" + std::to_string(beforeMana) + " -> " + std::to_string(player.getMana()) + "/" + std::to_string(player.getMaxMana()) + ").");
-                player.recordCanonicalEvent("repas_auberge", player.getCurrentCityId(), "Repas chaud à l'auberge");
-                player.recordCanonicalEvent("fatigue_route_reduite", player.getCurrentCityId(), "Repas chaud : petite récupération sans dormir");
+                player.recordCanonicalEvent("repas_auberge", player.getCurrentCityId(), "Repas adapté à l'auberge");
+                player.recordCanonicalEvent("fatigue_route_reduite", player.getCurrentCityId(), "Repas d'auberge : petite récupération sans dormir");
                 showLocalServiceResult("REPAS TERMINÉ", "shop.lodging.meal.success", player, lines, 1);
             }
             else if (choice == 2)

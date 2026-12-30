@@ -41,6 +41,18 @@ namespace
 
     bool isCombatScreenId(const std::string& screenId)
     {
+        // Pre-combat selection menus & out-of-combat potion notices must NEVER force the red combat lock theme.
+        if (screenId == "combat.pve.encounter_type"
+            || screenId == "pvp.ai.opponent_type"
+            || screenId.rfind("pvp.ai.class.", 0) == 0
+            || screenId.rfind("pvp.ai.matt.", 0) == 0
+            || screenId.rfind("pvp.ai.special.", 0) == 0
+            || screenId.rfind("combat.boss.select", 0) == 0
+            || screenId.rfind("boss.select", 0) == 0
+            || screenId.rfind("combat.potion.", 0) == 0)
+        {
+            return false;
+        }
         return screenId.rfind("combat.", 0) == 0
             || screenId.rfind("pve.", 0) == 0
             || screenId.rfind("pvp.", 0) == 0
@@ -1439,7 +1451,7 @@ void GameSessionScreen::renderMenuScreenOnUi(
         clearComparePin();
     }
 
-    const bool combatScreen = combatThemeActive || Console::isActiveCombatLocked() || isCombatScreenId(screen.getScreenId());
+    const bool combatScreen = Console::isActiveCombatLocked() || isCombatScreenId(screen.getScreenId());
     applyCombatVisualTheme(combatScreen);
     refreshContextualBannerForScreen(screen.getScreenId());
 

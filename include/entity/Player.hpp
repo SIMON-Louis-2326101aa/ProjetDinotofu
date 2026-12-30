@@ -548,6 +548,13 @@ public:
     void applyManaExhaustion(int turns);
     bool consumeManaExhaustionTurn();
     void setLoadedManaState(int mana, int exhaustionTurns);
+    void applyPermanentClassEvolution(
+        const std::string& evolvedClassName,
+        int hpGain,
+        int minDamageGain,
+        int maxDamageGain,
+        int critGain
+    );
     std::string getMagicChannelingStyleLabel() const;
     std::string getMagicRecoveryLabel() const;
     std::string getMagicSupportStatusLine() const;

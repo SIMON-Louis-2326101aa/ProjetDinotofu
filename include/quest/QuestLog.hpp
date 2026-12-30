@@ -89,6 +89,7 @@ public:
     void prioritizeGuildBoardForCity(const City& city);
     bool removeGuildBoardOfferAt(int offerIndex, int currentDay);
     int getGuildBoardCombatsBeforeRefresh(int currentCombatsStarted) const;
+    static std::string estimateOfferRemainingRangeText(const Quest& offer, int currentDay);
     int getGuildBoardPendingReplacements() const;
     int getGuildBoardTargetSize() const;
     int getGuildBoardCreatedAtCombat() const;

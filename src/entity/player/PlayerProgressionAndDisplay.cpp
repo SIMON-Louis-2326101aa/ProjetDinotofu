@@ -4,6 +4,8 @@
 #include "entity/Player.hpp"
 #include "entity/player/PlayerUiSupport.hpp"
 #include "character/RaceCatalog.hpp"
+#include "class_system/ClassCatalog.hpp"
+#include "class_system/ClassPowerPackSystem.hpp"
 #include "combat/system/CombatClassSystem.hpp"
 #include "economy/Money.hpp"
 #include "interface/menu/common/MessageScreen.hpp"
@@ -615,6 +617,7 @@ void Player::levelUp()
     if (level == 25)
     {
         levelUpLines.push_back("Palier niveau 25 : les flirts et la recherche de couple sont désormais activables (Paramètres ou Rencontres locales ; mariage au niveau 30).");
+        levelUpLines.push_back("Palier niveau 25 : l'épreuve volontaire d'Éveil de classe est désormais consultable au Terrain d'entraînement (conditions multiples requises).");
     }
     if (level == 30)
     {
@@ -1030,4 +1033,39 @@ void Player::setLoadedLanguageKnowledge(const std::vector<PlayerLanguageKnowledg
         languageKnowledge.push_back(entry);
     }
     LanguageSystem::ensureStarterLanguages(*this);
+}
+
+void Player::applyPermanentClassEvolution(
+    const std::string& evolvedClassName,
+    int hpGain,
+    int minDamageGain,
+    int maxDamageGain,
+    int critGain
+)
+{
+    if (!evolvedClassName.empty())
+    {
+        type = evolvedClassName;
+    }
+
+    const int safeHpGain = std::max(0, hpGain);
+    if (safeHpGain > 0)
+    {
+        maxHp += safeHpGain;
+        if (hp > 0)
+        {
+            hp = std::min(maxHp, hp + safeHpGain);
+        }
+    }
+
+    minDamage += std::max(0, minDamageGain);
+    maxDamage += std::max(0, maxDamageGain);
+    if (maxDamage < minDamage)
+    {
+        maxDamage = minDamage;
+    }
+    criticalDamage += std::max(0, critGain);
+
+    refreshLevelAndIdentitySkills();
+    refreshCareerSkillProgress();
 }

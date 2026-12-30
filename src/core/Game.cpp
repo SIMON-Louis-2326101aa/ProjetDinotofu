@@ -38,6 +38,8 @@
 #include "progression/DndSystem.hpp"
 #include "progression/TournamentSystem.hpp"
 #include "progression/statistics/DeathRecord.hpp"
+#include "world/City.hpp"
+#include "world/LivingWorldPulseSystem.hpp"
 #include "world/home/HomeLifeAndRomanceSystem.hpp"
 #include "interface/menu/quest/QuestMenu.hpp"
 #include "interface/menu/quest/QuestDeadlineSupport.hpp"
@@ -173,8 +175,14 @@ namespace
         const std::string dayPart = player.formatWorldDayPartLine();
         const int hpPercent = player.getMaxHp() > 0 ? player.getHp() * 100 / player.getMaxHp() : 100;
         const std::string cityId = player.getCurrentCityId().empty() ? "valebrume" : player.getCurrentCityId();
+        const City* currentCity = City::findById(cityId);
+        const std::string cityDisplayName = (currentCity != nullptr) ? currentCity->getName() : cityId;
 
-        lines.push_back("Repère local : ville actuelle " + cityId + " | guilde locale " + (player.isRegisteredAtCurrentCityGuild() ? "connue" : "non enregistrée") + ".");
+        lines.push_back("Repère local : ville actuelle " + cityDisplayName + " | guilde locale " + (player.isRegisteredAtCurrentCityGuild() ? "connue" : "non enregistrée") + ".");
+        for (const std::string& pulseLine : LivingWorldPulseSystem::buildCompactWorldLines(player))
+        {
+            lines.push_back(pulseLine);
+        }
         if (player.getWorldDaysElapsed() > 0)
         {
             lines.push_back("Temps de voyage : " + std::to_string(player.getWorldDaysElapsed()) + " jour(s) se sont déjà inscrits dans ton carnet.");
@@ -1444,7 +1452,7 @@ bool Game::runFromGuiSession(
                     mainPlayer.grantTitle("Maître des flèches (du clavier)");
                 }
                 displaySelectedMode();
-                publishGuiHud(selectedMode == GameMode::AIPvp || selectedMode == GameMode::MonsterPve || selectedMode == GameMode::BossPve);
+                publishGuiHud(Console::isActiveCombatLocked());
                 launchSelectedMode();
                 publishGuiHud(false);
                 if (Console::consumeCancelledCtrlCFlag())

@@ -343,11 +343,14 @@ int CombatClassSystem::getOutgoingFlatBonus(const Entity& entity)
         return 3;
     }
 
+    if (className.find("arbal") != std::string::npos || className.find("tireur") != std::string::npos)
+    {
+        return 4;
+    }
+
     if (className.find("archer") != std::string::npos
         || className.find("rôdeur") != std::string::npos
         || className.find("rodeur") != std::string::npos
-        || className.find("arbal") != std::string::npos
-        || className.find("tireur") != std::string::npos
         || className.find("guetteur") != std::string::npos
         || className.find("trappeur") != std::string::npos)
     {
@@ -357,11 +360,6 @@ int CombatClassSystem::getOutgoingFlatBonus(const Entity& entity)
     if (className.find("forgeron") != std::string::npos)
     {
         return 2;
-    }
-
-    if (className.find("arbal") != std::string::npos || className.find("tireur") != std::string::npos)
-    {
-        return 4;
     }
 
     if (className.find("assassin") != std::string::npos
@@ -395,21 +393,47 @@ bool CombatClassSystem::hasWeaponAffinity(
     switch (weaponType)
     {
         case WeaponType::Sword:
-            return containsAny(className, {"épéiste", "epeiste", "chevalier", "guerrier", "duelliste", "paladin", "templier", "mage-lame", "sabreur", "faucheur", "lame tellurique", "juge novice"});
+            return containsAny(className, {
+                "épéiste", "epeiste", "chevalier", "guerrier", "duelliste", "paladin", "templier",
+                "mage-lame", "sabreur", "faucheur", "lame tellurique", "juge novice",
+                "maître d'armes", "maitre d'armes", "gladiateur", "rempart lourd", "tank sacré", "tank sacre",
+                "protecteur", "corsaire", "brise-rune", "fauche-âme", "fauche-ame", "porte-lanterne", "barde", "chantre"
+            });
         case WeaponType::Dagger:
-            return containsAny(className, {"assassin", "ombrelame", "voleur", "lanceur de dagues", "dague", "danseur lunaire", "messager arm"});
+            return containsAny(className, {
+                "assassin", "ombrelame", "voleur", "lanceur de dagues", "dague", "danseur lunaire", "messager arm",
+                "maître d'armes", "maitre d'armes", "alchimiste", "herboriste", "médecin", "medecin", "infirmier",
+                "cartographe", "cuisinier", "récupérateur", "recuperateur", "scribe", "corsaire", "fauche-âme", "fauche-ame"
+            });
         case WeaponType::Spear:
-            return containsAny(className, {"lancier", "javelinier", "garde", "chevalier", "sentinelle"});
+            return containsAny(className, {
+                "lancier", "javelinier", "garde", "chevalier", "sentinelle",
+                "maître d'armes", "maitre d'armes", "hallebardier", "gladiateur", "rempart lourd", "protecteur", "tank sacré", "tank sacre"
+            });
         case WeaponType::Bow:
-            return containsAny(className, {"archer", "rôdeur", "rodeur", "chasseur", "tireur", "arbal", "trappeur", "guetteur", "messager arm", "pisteur", "frondeur", "fauconnier", "arquebusier", "sentinelle", "éclaireur", "eclaireur"})
-                || weapon.find("arbal") != std::string::npos;
+            return containsAny(className, {
+                "archer", "rôdeur", "rodeur", "chasseur", "tireur", "arbal", "trappeur", "guetteur",
+                "messager arm", "pisteur", "frondeur", "fauconnier", "arquebusier", "sentinelle",
+                "éclaireur", "eclaireur", "artificier", "bricoleur", "mécanicien", "mecanicien"
+            });
         case WeaponType::Staff:
-            return containsAny(className, {"mage", "sorcier", "arcaniste", "clerc", "prêtre", "pretre", "druide", "invoc", "nécro", "necro", "occultiste", "mancien", "démoniste", "demoniste", "runiste", "enchanteur", "oracle", "totémiste", "totemiste", "pactisant", "marionnettiste", "conjurateur", "reliquaire", "appelant", "shaman", "chaman", "aumônier", "aumonier"});
+            return containsAny(className, {
+                "mage", "magicien", "miragien", "sorcier", "arcaniste", "clerc", "prêtre", "pretre", "druide",
+                "invoc", "nécro", "necro", "occultiste", "mancien", "démoniste", "demoniste", "runiste",
+                "enchanteur", "oracle", "totémiste", "totemiste", "pactisant", "marionnettiste", "conjurateur",
+                "reliquaire", "appelant", "shaman", "chaman", "aumônier", "aumonier", "archiviste", "alchimiste",
+                "joaillier", "porte-lanterne", "barde"
+            });
         case WeaponType::Axe:
         case WeaponType::Hammer:
-            return containsAny(className, {"berserker", "barbare", "briseur", "colosse", "forgeron", "gardien", "orc", "faucheur", "siège", "siege", "lame tellurique", "martelier", "ravageur", "charpentier"});
+            return containsAny(className, {
+                "berserker", "barbare", "briseur", "colosse", "forgeron", "gardien", "orc", "faucheur",
+                "siège", "siege", "lame tellurique", "martelier", "ravageur", "charpentier",
+                "maître d'armes", "maitre d'armes", "rempart lourd", "tank sacré", "tank sacre", "protecteur",
+                "artificier", "bricoleur", "mécanicien", "mecanicien", "intendant", "brise-rune"
+            });
         case WeaponType::BareHands:
-            return containsAny(className, {"moine", "pugiliste", "bagarreur"});
+            return containsAny(className, {"moine", "pugiliste", "bagarreur", "gladiateur"});
         default:
             return false;
     }

@@ -18,7 +18,7 @@ int main()
 
     assert(TitleCatalog::catalogVersion() == "V3.70.02");
     const auto& titles = TitleCatalog::availableTitleDefinitions();
-    assert(titles.size() == 654);
+    assert(titles.size() == 669);
 
     const auto* lvl1PermadeathTitle = TitleCatalog::findTitleDefinition("Premier pas, dernier souffle");
     assert(lvl1PermadeathTitle != nullptr && !lvl1PermadeathTitle->requiredForUltimate);
@@ -51,7 +51,21 @@ int main()
         "Carnet d'atelier",
         "Trouvé dans la poussière",
         "Sceau du maître-œuvre",
-        "Alchimie proportionnelle"
+        "Alchimie proportionnelle",
+        "Pièce singulière",
+        "Travail de légende",
+        "Système D",
+        "Une impression de déjà vu",
+        "Miroir sur le sable",
+        "Équipe 100 % maison",
+        "Un peu narcissique quand même",
+        "Pris(e) la main dans le multivers",
+        "Dernier adieu d'un écho",
+        "Mets-le moi de côté",
+        "C'est pas toi qui décides",
+        "J'avais oublié mon ticket",
+        "Savoir-faire local",
+        "Aux couleurs de la région"
     };
     for (const char* tName : newFeatureTrophies)
     {

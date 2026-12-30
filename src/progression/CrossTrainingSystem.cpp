@@ -5,9 +5,12 @@
 
 #include "progression/CrossTrainingSystem.hpp"
 
+#include "class_system/ClassCatalog.hpp"
+#include "class_system/ClassPowerPackSystem.hpp"
 #include "core/CanonicalJournalUtils.hpp"
 #include "core/TextUtils.hpp"
 #include "economy/Money.hpp"
+#include "economy/shop/DynamicGearAndBlueprintSystem.hpp"
 #include "entity/Player.hpp"
 #include "progression/magic/MagicStudyRules.hpp"
 
@@ -222,5 +225,216 @@ bool CrossTrainingSystem::performMeleeCrossTrainingSession(Player& player, std::
         );
         outLines.push_back("Maîtrise martiale croisée acquise : tes gestes de mêlée gagnent en tenue et en régularité.");
     }
+    return true;
+}
+
+ClassEvolutionAwakeningStatus CrossTrainingSystem::evaluateClassEvolution(const Player& player)
+{
+    ClassEvolutionAwakeningStatus status;
+    status.currentClassName = player.getType();
+    const ClassPowerPack pack = ClassPowerPackSystem::getPackForClass(status.currentClassName);
+    status.targetClassName = pack.evolvedClassName.empty() ? "Vocation éveillée" : pack.evolvedClassName;
+    status.alreadyEvolved = ClassPowerPackSystem::isEvolvedClassName(status.currentClassName)
+        || status.currentClassName == status.targetClassName;
+
+    if (status.alreadyEvolved)
+    {
+        status.conditionsMet = status.totalConditions;
+        status.checklistLines.push_back("Éveil de classe déjà accompli : tu incarnes déjà " + status.currentClassName + ".");
+        return status;
+    }
+
+    // 1. Niveau minimum
+    const bool levelOk = player.getLevel() >= CLASS_EVOLUTION_MIN_LEVEL;
+    status.checklistLines.push_back(
+        std::string(levelOk ? "[OK] " : "[MANQUE] ")
+        + "1. Maturité : Niveau " + std::to_string(CLASS_EVOLUTION_MIN_LEVEL)
+        + "+ (actuel : " + std::to_string(player.getLevel()) + ")."
+    );
+
+    // 2. Épreuve du feu (boss vaincu OU 25 victoires réelles)
+    const bool trialOk = (player.getBossesKilled() >= 1) || (player.getVictories() >= CLASS_EVOLUTION_MIN_VICTORIES_ALT);
+    status.checklistLines.push_back(
+        std::string(trialOk ? "[OK] " : "[MANQUE] ")
+        + "2. Épreuve du feu : au moins 1 boss vaincu ou " + std::to_string(CLASS_EVOLUTION_MIN_VICTORIES_ALT)
+        + " victoires en combat (boss : " + std::to_string(player.getBossesKilled())
+        + ", victoires : " + std::to_string(player.getVictories()) + ")."
+    );
+
+    // 3. Attribut D&D dominant de la vocation >= 18
+    const DndAttributes& attrs = player.getAttributes();
+    bool attrOk = false;
+    std::string attrReqLabel;
+    switch (pack.archetype)
+    {
+        case ClassArchetype::MartialVanguard:
+        case ClassArchetype::HeavyBastion:
+        case ClassArchetype::FuryBreaker:
+            attrOk = (attrs.getStrength() >= CLASS_EVOLUTION_MIN_ATTR || attrs.getConstitution() >= CLASS_EVOLUTION_MIN_ATTR);
+            attrReqLabel = "FOR ou CON >= 18 (actuel FOR " + std::to_string(attrs.getStrength()) + " / CON " + std::to_string(attrs.getConstitution()) + ")";
+            break;
+        case ClassArchetype::AgileDuelist:
+        case ClassArchetype::ShadowAssassin:
+        case ClassArchetype::OpportunistRogue:
+        case ClassArchetype::MarksmanTracker:
+            attrOk = (attrs.getDexterity() >= CLASS_EVOLUTION_MIN_ATTR);
+            attrReqLabel = "DEX >= 18 (actuel " + std::to_string(attrs.getDexterity()) + ")";
+            break;
+        case ClassArchetype::ArcaneElementalist:
+        case ClassArchetype::SummonerCaller:
+            attrOk = (attrs.getIntelligence() >= CLASS_EVOLUTION_MIN_ATTR);
+            attrReqLabel = "INT >= 18 (actuel " + std::to_string(attrs.getIntelligence()) + ")";
+            break;
+        case ClassArchetype::SacredSupport:
+        case ClassArchetype::FieldTacticianSupport:
+            attrOk = (attrs.getWisdom() >= CLASS_EVOLUTION_MIN_ATTR || attrs.getCharisma() >= CLASS_EVOLUTION_MIN_ATTR);
+            attrReqLabel = "SAG ou CHA >= 18 (actuel SAG " + std::to_string(attrs.getWisdom()) + " / CHA " + std::to_string(attrs.getCharisma()) + ")";
+            break;
+        case ClassArchetype::SpellbladeHybrid:
+            attrOk = (attrs.getStrength() >= 16 && attrs.getIntelligence() >= 16)
+                || attrs.getStrength() >= CLASS_EVOLUTION_MIN_ATTR
+                || attrs.getIntelligence() >= CLASS_EVOLUTION_MIN_ATTR;
+            attrReqLabel = "FOR+INT >= 16 ou FOR/INT >= 18 (actuel FOR " + std::to_string(attrs.getStrength()) + " / INT " + std::to_string(attrs.getIntelligence()) + ")";
+            break;
+        case ClassArchetype::AlchemistArtificer:
+        case ClassArchetype::GuildArtisan:
+        default:
+            attrOk = (attrs.getIntelligence() >= CLASS_EVOLUTION_MIN_ATTR
+                || attrs.getConstitution() >= CLASS_EVOLUTION_MIN_ATTR
+                || attrs.getDexterity() >= CLASS_EVOLUTION_MIN_ATTR);
+            attrReqLabel = "INT, CON ou DEX >= 18 (actuel INT " + std::to_string(attrs.getIntelligence())
+                + " / CON " + std::to_string(attrs.getConstitution()) + " / DEX " + std::to_string(attrs.getDexterity()) + ")";
+            break;
+    }
+    status.checklistLines.push_back(
+        std::string(attrOk ? "[OK] " : "[MANQUE] ") + "3. Attribut de vocation : " + attrReqLabel + "."
+    );
+
+    // 4. Preuve de pratique réelle propre à l'archétype
+    bool practiceOk = false;
+    std::string practiceLabel;
+    switch (pack.archetype)
+    {
+        case ClassArchetype::GuildArtisan:
+        case ClassArchetype::AlchemistArtificer:
+        {
+            const int crafts = player.getCanonicalJournalCategoryTotal("plans_artisanat_fabriques")
+                + player.getCanonicalJournalCategoryTotal("commandes_atelier")
+                + player.getCanonicalJournalCategoryTotal("artisanat_combat");
+            const int knownPlans = DynamicGearAndBlueprintSystem::knownBlueprintCount(player);
+            practiceOk = (crafts >= 3 && knownPlans >= 3);
+            practiceLabel = "Artisanat : 3+ fabrications/commandes (" + std::to_string(crafts) + "/3) et 3+ plans connus (" + std::to_string(knownPlans) + "/3)";
+            break;
+        }
+        case ClassArchetype::ArcaneElementalist:
+        case ClassArchetype::SummonerCaller:
+        {
+            const int knowledge = MagicStudyRules::magicKnowledgeScore(player);
+            const int casts = player.getCanonicalJournalCategoryTotal("sorts_lances")
+                + player.getCanonicalJournalCategoryTotal("invocations_combat");
+            practiceOk = (knowledge >= 10 || casts >= 5);
+            practiceLabel = "Maîtrise arcanique : Connaissances magiques 10+ (" + std::to_string(knowledge) + "/10) ou 5+ sorts/invocations (" + std::to_string(casts) + "/5)";
+            break;
+        }
+        case ClassArchetype::ShadowAssassin:
+        case ClassArchetype::OpportunistRogue:
+        {
+            const int rogueActs = player.getCanonicalJournalCategoryTotal("actions_furtives")
+                + player.getCanonicalJournalCategoryTotal("pieges_dejoues_explo")
+                + player.getCanonicalJournalCategoryTotal("contrats_proceduraux_total")
+                + player.getCanonicalJournalCategoryTotal("d20_crit_success");
+            practiceOk = (rogueActs >= 6);
+            practiceLabel = "Pratique de l'ombre : 6+ actions furtives, pièges, critiques ou contrats (" + std::to_string(rogueActs) + "/6)";
+            break;
+        }
+        case ClassArchetype::SacredSupport:
+        case ClassArchetype::FieldTacticianSupport:
+        {
+            const int supportActs = player.getCanonicalJournalCategoryTotal("contrats_proceduraux_total")
+                + player.getCanonicalJournalCategoryTotal("rites_eglise")
+                + player.getCanonicalJournalCategoryTotal("soins_combat")
+                + static_cast<int>(player.getTitles().size()) / 3;
+            practiceOk = (supportActs >= 6);
+            practiceLabel = "Vocation de soutien : 6+ contrats, rites, soins ou faits reconnus (" + std::to_string(supportActs) + "/6)";
+            break;
+        }
+        default:
+        {
+            const int martialActs = player.getCanonicalJournalCategoryTotal("garde_utilisee")
+                + player.getCanonicalJournalCategoryTotal("observations_combat")
+                + player.getCanonicalJournalCategoryTotal("contrats_proceduraux_total")
+                + player.getCanonicalJournalCategoryTotal("entrainement_arme_terrain")
+                + player.getVictories();
+            practiceOk = (martialActs >= 12);
+            practiceLabel = "Pratique de terrain : 12+ faits d'armes, gardes, entraînements ou contrats (" + std::to_string(martialActs) + "/12)";
+            break;
+        }
+    }
+    status.checklistLines.push_back(
+        std::string(practiceOk ? "[OK] " : "[MANQUE] ") + "4. " + practiceLabel + "."
+    );
+
+    // 5. Composants de rituel d'éveil de classe
+    const int ironShards = player.getInventory().countMaterialById("runic_iron_shard");
+    const int arcaneDust = player.getInventory().countMaterialById("arcane_dust");
+    const bool reagentsOk = (ironShards >= 2 && arcaneDust >= 1);
+    status.checklistLines.push_back(
+        std::string(reagentsOk ? "[OK] " : "[MANQUE] ")
+        + "5. Composants de rituel : Éclat de fer runique (" + std::to_string(ironShards) + "/2) et Poussière arcanique (" + std::to_string(arcaneDust) + "/1)."
+    );
+
+    status.conditionsMet = (levelOk ? 1 : 0) + (trialOk ? 1 : 0) + (attrOk ? 1 : 0) + (practiceOk ? 1 : 0) + (reagentsOk ? 1 : 0);
+    status.readyToEvolve = (status.conditionsMet == status.totalConditions);
+    return status;
+}
+
+bool CrossTrainingSystem::performClassEvolutionRitual(Player& player, std::vector<std::string>& outLines)
+{
+    const ClassEvolutionAwakeningStatus status = evaluateClassEvolution(player);
+    if (status.alreadyEvolved)
+    {
+        outLines.insert(outLines.end(), status.checklistLines.begin(), status.checklistLines.end());
+        return false;
+    }
+    if (!status.readyToEvolve)
+    {
+        outLines.push_back("L'éveil de classe (" + status.currentClassName + " -> " + status.targetClassName + ") demande toutes les preuves ci-dessous (" + std::to_string(status.conditionsMet) + "/" + std::to_string(status.totalConditions) + ") :");
+        outLines.insert(outLines.end(), status.checklistLines.begin(), status.checklistLines.end());
+        return false;
+    }
+
+    if (!player.getInventory().removeMaterialQuantityById("runic_iron_shard", 2)
+        || !player.getInventory().removeMaterialQuantityById("arcane_dust", 1))
+    {
+        outLines.push_back("Impossible de prélever les composants du rituel d'éveil de classe.");
+        return false;
+    }
+
+    const ClassPowerPack pack = ClassPowerPackSystem::getPackForClass(status.currentClassName);
+    const PlayerClass evolved = ClassCatalog::createEvolvedClassFromClass(status.currentClassName);
+    const int hpGain = std::max(0, pack.evolvedHpBonus);
+    const int minGain = std::max(0, pack.evolvedMinDamageBonus);
+    const int maxGain = std::max(0, pack.evolvedMaxDamageBonus);
+    const int critGain = std::max(0, pack.evolvedCritBonus);
+
+    player.applyPermanentClassEvolution(evolved.getName(), hpGain, minGain, maxGain, critGain);
+    player.recordCanonicalEvent(
+        "evolution_classe",
+        evolved.getName(),
+        status.currentClassName + " -> " + evolved.getName() + " | level=" + std::to_string(player.getLevel()),
+        1
+    );
+    player.recordHistoricalEvent(
+        "class_evolution_awakening",
+        evolved.getName(),
+        "Éveil volontaire de classe accompli au Terrain d'entraînement : " + status.currentClassName + " -> " + evolved.getName() + ".",
+        true
+    );
+    player.grantTitle("Éveil de vocation");
+
+    outLines.push_back("ÉVEIL DE CLASSE ACCOMPLI : " + status.currentClassName + " -> " + evolved.getName() + " !");
+    outLines.push_back(pack.evolutionSummary);
+    outLines.push_back("Bonus permanents : +" + std::to_string(hpGain) + " PV max, +" + std::to_string(minGain) + "/+" + std::to_string(maxGain) + " dégâts, +" + std::to_string(critGain) + " critique.");
+    outLines.push_back("Trophée débloqué : Éveil de vocation !");
     return true;
 }

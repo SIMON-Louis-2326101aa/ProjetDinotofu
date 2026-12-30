@@ -27,6 +27,11 @@ public:
     // EN: run declares or implements a focused behavior used by this module.
     // FR: run déclare ou implémente un comportement précis utilisé par ce module.
     static void run(Player& player1, Random& random);
+    static void runFriendlyDuelAgainst(
+        Player& player1,
+        Player& aiOpponent,
+        Random& random
+    );
     static void resumePendingDuel(
         Player& player1,
         Random& random,

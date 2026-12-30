@@ -1521,7 +1521,6 @@ void BossPveMode::runWithBossInstance(
             }
             LegacyAndScarSystem::recordLastFatalContext(player1, "Chute face à un boss", boss.getName(), "Arène de boss : " + boss.getName());
             player1.recordDeath(true);
-            DeathPenaltySystem::displayLethalDeathCorruption();
             return;
         }
 
@@ -1698,7 +1697,6 @@ void BossPveMode::runWithBossInstance(
                     return;
                 }
                 player1.recordDeath(true);
-                DeathPenaltySystem::displayLethalDeathCorruption();
                 return;
             }
 

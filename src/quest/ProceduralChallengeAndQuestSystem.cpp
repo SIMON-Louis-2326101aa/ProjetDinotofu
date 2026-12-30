@@ -7,6 +7,7 @@
 #include "core/Console.hpp"
 #include "core/Random.hpp"
 #include "economy/Money.hpp"
+#include "economy/shop/DynamicGearAndBlueprintSystem.hpp"
 #include "entity/Player.hpp"
 #include "interface/TerminalInterface.hpp"
 #include "interface/menu/common/MessageScreen.hpp"
@@ -304,6 +305,8 @@ std::vector<ProceduralCityContract> ProceduralChallengeAndQuestSystem::dailyCont
 {
     const int day = player.getWorldDaysElapsed();
     const int lv = std::max(1, player.getLevel());
+    const int tier = DynamicGearAndBlueprintSystem::tierForPlayerLevel(lv);
+    const std::string roman = DynamicGearAndBlueprintSystem::tierRomanLabel(tier);
     const City* city = City::findById(cityId);
     const std::string cityName = (city != nullptr) ? city->getName() : cityId;
 
@@ -329,9 +332,112 @@ std::vector<ProceduralCityContract> ProceduralChallengeAndQuestSystem::dailyCont
         {"Livraison", "Courrier urgent dans ", "Acheminer un pli scellé en respectant le délai et le trajet sûr dans ", 100, 95}
     }};
 
+    struct RegionalRequestDef
+    {
+        const char* archetype;
+        const char* client;
+        const char* title;
+        const char* briefing;
+        int copperFactor;
+        int xpFactor;
+    };
+
+    auto regionalRequestsFor = [&](const std::string& cid) -> std::vector<RegionalRequestDef> {
+        if (cid == "karak_nain")
+        {
+            return {
+                {"Régional / Forge", "Maître-forgeron de Karak", "Stabiliser un fourneau runique profond", "Vérifier les conduits thermiques des forges souterraines de Karak-Sous-Pierre.", 122, 115},
+                {"Régional / Galerie", "Contremaître des rails", "Sécuriser la galerie de fer-froid", "Inspecter les étais et baliser une veine instable sous la montagne.", 118, 122}
+            };
+        }
+        if (cid == "fleche_lymerie")
+        {
+            return {
+                {"Régional / Canopée", "Gardienne de la Flèche", "Pister des braconniers sous la canopée", "Relever des pièges illégaux et protéger les sentiers suspendus de Lymerie.", 120, 124},
+                {"Régional / Sylvain", "Herboriste de Lymerie", "Récolter une sève lumineuse rare", "Prélever proprement une résine fragile sans abîmer l'arbre-mère.", 116, 118}
+            };
+        }
+        if (cid == "lys_de_givre")
+        {
+            return {
+                {"Régional / Boréal", "Garde boréal du Nord", "Baliser le col des vents blancs", "Replacer les fanions d'orientation avant qu'une tempête ne coupe le passage.", 124, 120},
+                {"Régional / Sanctuaire", "Soigneuse du Lys", "Relever une fissure de givre ancien", "Mesurer la progression du froid près des arches gelées.", 118, 125}
+            };
+        }
+        if (cid == "oasis_protecteur")
+        {
+            return {
+                {"Régional / Caravane", "Guide des dunes", "Sécuriser un convoi d'eau pure", "Escorter un ravitaillement vital entre les puits extérieurs d'Oasis.", 125, 118},
+                {"Régional / Alchimie", "Apothicaire solaire", "Filtrer le sel d'une source chaude", "Prélever des cristaux thermiques pour les élixirs de l'Oasis.", 120, 122}
+            };
+        }
+        if (cid == "port_lanterne")
+        {
+            return {
+                {"Régional / Quais", "Capitaine des lanternes", "Contrôler les amarres de marée basse", "Surveiller les débarquements nocturnes et éviter un sabotage de quai.", 122, 116},
+                {"Régional / Route salée", "Négociante du port", "Auditer une cargaison suspecte", "Démêler un manifeste de cargaison trafiqué sous les arches.", 124, 120}
+            };
+        }
+        if (cid == "rocheveille")
+        {
+            return {
+                {"Régional / Mine", "Chef des puits de Rocheveille", "Inspecter les treuils d'extraction", "Prévenir une rupture de câble avant la relève des mineurs.", 118, 118},
+                {"Régional / Filon", "Prospecteur local", "Cartographier un couloir effondré", "Repérer un contournement sûr pour récupérer des éclats de fer runique.", 122, 120}
+            };
+        }
+        if (cid == "bastion_pyrite")
+        {
+            return {
+                {"Régional / Cratère", "Veilleur de Pyrite", "Surveiller une coulée de cendre", "Signaler les poches de gaz sulfureux autour de l'Avant-poste de Pyrite.", 126, 124},
+                {"Régional / Basalte", "Artificier du bastion", "Récupérer un noyau de pyrite tiède", "Extraire un fragment stable sans déclencher de combustion.", 124, 120}
+            };
+        }
+        if (cid == "umbra_noctis")
+        {
+            return {
+                {"Régional / Ombres", "Veilleur des toits", "Vérifier un relais de lanternes sourdes", "Parcourir les corniches d'Umbra Noctis sans éveiller les patrouilles.", 124, 124},
+                {"Régional / Ruelles", "Archiviste nocturne", "Recouper une rumeur d'effraction", "Identifier qui a déplacé un sceau dans les passages bas.", 120, 122}
+            };
+        }
+        if (cid == "palentopia")
+        {
+            return {
+                {"Régional / Dôme", "Érudit du Dôme", "Calibrer un prisme de protection", "Ajuster les lentilles de mana aux abords de Palentopia.", 126, 126},
+                {"Régional / Reliques", "Conservateur arcanique", "Escorter une caisse de grimoires", "Protéger un transfert d'ouvrages rares entre deux ailes du Dôme.", 122, 122}
+            };
+        }
+        return {
+            {"Régional / Brume", "Patrouilleur de Valebrume", "Surveiller la lisière de brume", "Contrôler les lanternes de bordure autour de la forêt ancienne.", 116, 118},
+            {"Régional / Village", "Intendant des murs", "Collecter résine et pieux de renfort", "Rassembler de quoi consolider les palissades extérieures de Valebrume.", 114, 116}
+        };
+    };
+
+    // Rewards scale smoothly across all 10 D&D-aligned tiers (no premature cap!).
+    const int baseCopper = 55 + tier * 95 + lv * 10;
+    const int baseXp = 36 + tier * 48 + lv * 6;
+
     std::vector<ProceduralCityContract> result;
     result.reserve(4);
-    for (int i = 0; i < 4; ++i)
+
+    // 2 local/regional specialty requests unique to the current city + 2 rotating general guild requests.
+    const std::vector<RegionalRequestDef> regList = regionalRequestsFor(cityId);
+    for (std::size_t r = 0; r < regList.size() && result.size() < 2; ++r)
+    {
+        const RegionalRequestDef& req = regList[r];
+        ProceduralCityContract c;
+        c.id = "pc_reg_" + cityId + "_d" + std::to_string(day) + "_" + std::to_string(r);
+        c.cityId = cityId;
+        c.clientName = req.client;
+        c.archetype = std::string(req.archetype) + " | Palier " + roman;
+        c.title = req.title;
+        c.briefing = req.briefing;
+        c.recommendedLevel = std::max(1, lv);
+        c.rewardCopper = std::max(40, baseCopper * req.copperFactor / 100);
+        c.rewardXp = std::max(25, baseXp * req.xpFactor / 100);
+        result.push_back(c);
+    }
+
+    for (int i = 0; i < 2; ++i)
     {
         const std::uint32_t h = stableHash(cityId + ":proc_contract:" + std::to_string(day) + ":" + std::to_string(i));
         const auto& arch = archetypes[h % archetypes.size()];
@@ -341,12 +447,10 @@ std::vector<ProceduralCityContract> ProceduralChallengeAndQuestSystem::dailyCont
         c.id = "pc_" + cityId + "_d" + std::to_string(day) + "_" + std::to_string(i);
         c.cityId = cityId;
         c.clientName = client;
-        c.archetype = arch.archetype;
+        c.archetype = std::string(arch.archetype) + " | Palier " + roman;
         c.title = std::string(arch.titlePrefix) + cityName;
         c.briefing = std::string(arch.briefingTemplate) + cityName + ".";
         c.recommendedLevel = std::max(1, lv - 1 + (i % 3));
-        const int baseCopper = 60 + std::min(300, lv * 9);
-        const int baseXp = 38 + std::min(220, lv * 5);
         c.rewardCopper = std::max(30, baseCopper * arch.copperFactor / 100);
         c.rewardXp = std::max(20, baseXp * arch.xpFactor / 100);
         result.push_back(c);
@@ -375,14 +479,22 @@ ProceduralContractResolution ProceduralChallengeAndQuestSystem::resolveContract(
     const int copper = trialSucceeded ? (contract.rewardCopper * 120 / 100) : (contract.rewardCopper * 80 / 100);
     const int xp = trialSucceeded ? (contract.rewardXp * 120 / 100) : (contract.rewardXp * 85 / 100);
 
-    player.getInventory().earnCopper(copper);
-    player.gainExperience(xp);
-    player.advanceWorldDayUnits(2);
-
+    // Record daily counter BEFORE advancing time so day rollover never resets today's quota or skips Lunar nights!
     const std::string dayKey = "day_" + std::to_string(player.getWorldDaysElapsed());
     player.recordCanonicalEvent("contrats_proceduraux_jour", dayKey, contract.id, 1);
     player.recordCanonicalEvent("contrats_proceduraux_ids", contract.id, contract.title, 1);
     player.recordCanonicalEvent("contrats_proceduraux_total", "done", contract.archetype, 1);
+    if (contract.archetype.find("Régional") != std::string::npos)
+    {
+        player.recordCanonicalEvent("contrats_regionaux_reussis", contract.id, contract.title, 1);
+    }
+
+    player.getInventory().earnCopper(copper);
+    player.gainExperience(xp);
+    if (player.getWorldDayProgressUnits() < 4)
+    {
+        player.advanceWorldDayUnits(1);
+    }
     if (trialSucceeded)
     {
         ActionMasterySystem::recordPractice(player, ActionMasteryKind::DetailObservation, 1);

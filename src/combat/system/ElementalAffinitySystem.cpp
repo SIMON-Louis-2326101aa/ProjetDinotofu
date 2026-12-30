@@ -199,20 +199,62 @@ namespace
         }
     }
 
-    void addEquipmentAffinity(const Player& player, const std::string& elementId, int& resistance, int& weakness)
+    void addSingleEquipmentItemAffinity(
+        const std::string& itemName,
+        const std::string& itemDesc,
+        const std::string& enchantments,
+        const std::string& elementId,
+        int& resistance,
+        int& weakness
+    )
     {
-        std::string equipmentText;
-        if (player.hasEquippedWeapon())
+        const bool hasExplicitRegionalTags = containsAny(
+            enchantments,
+            {"résistance ", "resistance ", "faiblesse ", "vulnérable ", "vulnerable "}
+        );
+
+        if (hasExplicitRegionalTags)
         {
-            Weapon weapon = player.getEquippedWeapon();
-            equipmentText += " " + weapon.getName() + " " + weapon.getDescription() + " " + weapon.getEnchantmentSummaryText();
-        }
-        if (player.hasEquippedArmor())
-        {
-            Armor armor = player.getEquippedArmor();
-            equipmentText += " " + armor.getName() + " " + armor.getDescription() + " " + armor.getEnchantmentSummaryText();
+            // Explicit regional & native elemental traits are authoritative on this piece and do not collide with generic material heuristics.
+            auto extractTagBonus = [&](const std::vector<std::string>& keys, int defaultRegional, int defaultNative) -> int {
+                if (!containsAny(enchantments, keys)) return 0;
+                const std::string norm = normalizeAffinityText(enchantments);
+                if (norm.find("+24%") != std::string::npos || norm.find("+22%") != std::string::npos) return defaultRegional;
+                if (norm.find("+20%") != std::string::npos) return 20;
+                if (norm.find("+18%") != std::string::npos) return 18;
+                if (norm.find("+16%") != std::string::npos) return defaultNative;
+                return defaultRegional;
+            };
+
+            if (elementId == "fire")
+            {
+                resistance += extractTagBonus({"résistance feu", "resistance feu"}, 24, 16);
+                weakness += extractTagBonus({"faiblesse feu", "vulnérable feu", "vulnerable feu"}, 20, 16);
+            }
+            else if (elementId == "frost")
+            {
+                resistance += extractTagBonus({"résistance givre", "resistance givre"}, 24, 16);
+                weakness += extractTagBonus({"faiblesse givre", "vulnérable givre", "vulnerable givre"}, 20, 16);
+            }
+            else if (elementId == "shock")
+            {
+                resistance += extractTagBonus({"résistance foudre", "resistance foudre"}, 24, 16);
+                weakness += extractTagBonus({"faiblesse foudre", "vulnérable foudre", "vulnerable foudre"}, 20, 16);
+            }
+            else if (elementId == "poison")
+            {
+                resistance += extractTagBonus({"résistance poison", "resistance poison"}, 24, 16);
+                weakness += extractTagBonus({"faiblesse poison", "vulnérable poison", "vulnerable poison"}, 20, 16);
+            }
+            else if (elementId == "bleeding")
+            {
+                resistance += extractTagBonus({"résistance saignement", "resistance saignement"}, 22, 16);
+                weakness += extractTagBonus({"faiblesse saignement", "vulnérable saignement", "vulnerable saignement"}, 18, 16);
+            }
+            return;
         }
 
+        const std::string equipmentText = itemName + " " + itemDesc + " " + enchantments;
         if (equipmentText.empty()) return;
 
         if (containsAny(equipmentText, {"fer", "acier", "métal", "metal", "plaques", "lourde", "conducteur"}))
@@ -249,6 +291,34 @@ namespace
         {
             if (elementId == "frost") resistance += 24;
             if (elementId == "fire" && containsAny(equipmentText, {"isolant", "thermique"})) resistance += 6;
+        }
+    }
+
+    void addEquipmentAffinity(const Player& player, const std::string& elementId, int& resistance, int& weakness)
+    {
+        if (player.hasEquippedWeapon())
+        {
+            const Weapon weapon = player.getEquippedWeapon();
+            addSingleEquipmentItemAffinity(
+                weapon.getName(),
+                weapon.getDescription(),
+                weapon.getEnchantmentSummaryText(),
+                elementId,
+                resistance,
+                weakness
+            );
+        }
+        if (player.hasEquippedArmor())
+        {
+            const Armor armor = player.getEquippedArmor();
+            addSingleEquipmentItemAffinity(
+                armor.getName(),
+                armor.getDescription(),
+                armor.getEnchantmentSummaryText(),
+                elementId,
+                resistance,
+                weakness
+            );
         }
     }
 

@@ -1,21 +1,18 @@
-// EN: DynamicGearAndBlueprintSystem provides level-scaled shop gear, 1-day/3-day/constant stock cycles,
-//     dynamic promo/high-demand pricing, and learnable/discoverable crafting blueprints (potions, weapons, armors).
-// FR: DynamicGearAndBlueprintSystem fournit l'équipement évolutif par niveau, les cycles boutique (Constant / 3j / Jour J),
-//     les prix dynamiques (Promo / Convoité) et les plans d'artisanat achetables/découvrables (potions, armes, armures).
+// EN: Dynamic level-scaled shop gear (10 D&D-aligned tiers), regional city specialties with elemental traits, stock cycles (Constant/7d/3d/Daily), and crafting blueprints.
+// FR: Équipements dynamiques adaptés au niveau (10 paliers façon D&D), spécialités régionales des 10 villes avec effets/résistances/faiblesses, rotations (Constant/7j/3j/Jour J) et plans d'artisanat.
 
 #ifndef INCLUDE_ECONOMY_SHOP_DYNAMICGEARANDBLUEPRINTSYSTEM_HPP
 #define INCLUDE_ECONOMY_SHOP_DYNAMICGEARANDBLUEPRINTSYSTEM_HPP
 
+#include "core/Random.hpp"
 #include "economy/shop/ShopInventory.hpp"
+#include "entity/Player.hpp"
 #include "item/armor/Armor.hpp"
 #include "item/consumable/Consumable.hpp"
 #include "item/weapon/Weapon.hpp"
 
 #include <string>
 #include <vector>
-
-class Player;
-class Random;
 
 struct BlueprintIngredientSpec
 {
@@ -30,18 +27,37 @@ struct CraftingBlueprintSpec
     std::string name;
     std::string category; // "Potion", "Arme", "Armure"
     std::string outputDynamicItemId;
-    int recommendedTier = 1;
-    int shopBuyPrice = 150;
+    int recommendedTier = 1; // 1..10
+    int shopBuyPrice = 120;
     bool starterKnown = false;
     std::string description;
     std::vector<BlueprintIngredientSpec> ingredients;
 };
 
+struct RegionalGearSignature
+{
+    std::string cityId;
+    std::string cityLabel;
+    std::string weaponPrefix;
+    WeaponType weaponType = WeaponType::Sword;
+    std::string armorPrefix;
+    ArmorType armorType = ArmorType::Chainmail;
+    std::string weaponTrait;
+    std::string armorTrait;
+    std::string resistanceTag;
+    std::string weaknessTag;
+    std::string loreNote;
+};
+
 class DynamicGearAndBlueprintSystem
 {
 public:
-    // Maps player level (1..255) to gear tier (1..6).
+    static constexpr int MAX_GEAR_TIER = 10;
+
+    // Maps player level (1..255) to D&D-aligned gear tier (1..10).
     static int tierForPlayerLevel(int level);
+    static std::string tierRomanLabel(int tier);
+    static RegionalGearSignature regionalSignatureForCity(const std::string& cityId);
 
     // Dynamic item factories (used by shop previews, shop purchases, and blueprint crafting).
     static bool isDynamicItemId(const std::string& itemId);
@@ -52,7 +68,7 @@ public:
     static bool tryCreateDynamicArmor(const std::string& itemId, Armor& outArmor);
     static bool tryCreateDynamicConsumable(const std::string& itemId, Consumable& outConsumable);
 
-    // Adds constant, 3-day rotating, and daily (Jour J) level-adapted items + price dynamics (Promo / Convoité) to a shop.
+    // Adds constant, weekly (7d max), 3-day rotating, daily (Jour J), and regional specialty offers + price dynamics (Promo / Convoité).
     static void augmentShopForPlayer(const Player& player, ShopInventory& shop);
 
     // Blueprint catalog & persistence (canonical journal, zero SaveSchemaVersion bump).
@@ -81,15 +97,13 @@ public:
         std::vector<std::string>& outLines
     );
 
-    // Crafting from a learned blueprint (potions, weapons, armors with masterwork chance).
+    // Crafting execution & interactive workshop menu.
     static bool canCraftBlueprint(const Player& player, const std::string& blueprintId);
     static bool craftBlueprint(
         Player& player,
         const std::string& blueprintId,
         std::vector<std::string>& outLines
     );
-
-    // Interactive submenu launched from the crafting workshop.
     static void openBlueprintWorkshopMenu(Player& player);
 };
 

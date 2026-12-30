@@ -12,6 +12,7 @@
 #include "combat/action/CombatPotion.hpp"
 #include "combat/ai/CombatAI.hpp"
 #include "combat/group/AdventurerRecruitPoolSystem.hpp"
+#include "combat/system/CombatClassSystem.hpp"
 #include "combat/system/DamageSystem.hpp"
 #include "combat/system/ElementalAffinitySystem.hpp"
 #include "combat/wave/WaveGenerator.hpp"
@@ -26,12 +27,17 @@
 #include "economy/GuildFinanceSystem.hpp"
 #include "economy/shop/DynamicGearAndBlueprintSystem.hpp"
 #include "economy/shop/ShopCatalog.hpp"
+#include "economy/shop/ShopPriceRules.hpp"
+#include "economy/shop/ShopReservationSystem.hpp"
 #include "economy/shop/ShopTransactionSystem.hpp"
 #include "entity/Player.hpp"
 #include "interface/menu/PostCombatMenu.hpp"
+#include "item/ItemQualityAndTraitSystem.hpp"
+#include "item/equipment/EquipmentWeightRules.hpp"
 #include "item/inventory/CarryLoadSystem.hpp"
 #include "item/material/MaterialCatalog.hpp"
 #include "progression/ActionMasterySystem.hpp"
+#include "progression/CrossTrainingSystem.hpp"
 #include "progression/DndSystem.hpp"
 #include "progression/OathSystem.hpp"
 #include "progression/TitleCatalog.hpp"
@@ -43,6 +49,9 @@
 #include "save/SaveJsonCodec.hpp"
 #include "save/SaveManager.hpp"
 #include "security/Ed25519Verifier.hpp"
+#include "world/AccountCharacterEchoSystem.hpp"
+#include "world/LivingWorldPulseSystem.hpp"
+#include "world/reapers/ReaperWorldSystem.hpp"
 #include "world/ArtisanTradeSystem.hpp"
 #include "world/City.hpp"
 #include "world/CityTravelRules.hpp"
@@ -255,7 +264,7 @@ int main()
         RuntimeLog::recordAction("e2e_test", "Action de E2E_Voyageur sur compte e2e_secret_acct");
         std::string reportPath;
         assert(RuntimeLog::exportAnonymizedDiagnosticReport(
-            "3.72.00",
+            "3.73.00",
             "Test E2E",
             hero.getLevel(),
             hero.getCurrentCityId(),
@@ -1516,61 +1525,74 @@ int main()
     }
 
     // -------------------------------------------------------------------------
-    // 17. Dynamic Level-Scaled Gear & Shop Cycles (Constant/3d/Daily + Promo/Demand), Blueprints Crafting & Delete Active Combat Purge
+    // 17. Dynamic 10-Tier Gear, Regional Specialties (Resistances/Weaknesses), Shop Cycles, 24 Blueprints & Delete Active Combat Purge
     // -------------------------------------------------------------------------
     {
         assert(DynamicGearAndBlueprintSystem::tierForPlayerLevel(15) == 1);
         assert(DynamicGearAndBlueprintSystem::tierForPlayerLevel(70) == 3);
-        assert(DynamicGearAndBlueprintSystem::tierForPlayerLevel(150) == 4);
-        assert(DynamicGearAndBlueprintSystem::tierForPlayerLevel(248) == 6);
-        assert(DynamicGearAndBlueprintSystem::totalBlueprintCount() == 18);
+        assert(DynamicGearAndBlueprintSystem::tierForPlayerLevel(150) == 7);
+        assert(DynamicGearAndBlueprintSystem::tierForPlayerLevel(248) == 10);
+        assert(DynamicGearAndBlueprintSystem::totalBlueprintCount() == 24);
 
         Player highLvlHero("CraftScaleHero", ClassCatalog::createClassByName("Chevalier"));
         highLvlHero.setLoadedProgress(150, 0, 3500);
-        highLvlHero.getInventory().earnCopper(500000);
+        highLvlHero.setCurrentCityId("lys_de_givre");
+        highLvlHero.getInventory().earnCopper(800000);
 
-        // Dynamic shop offers adapt to level 150 (Tier 4 weapons/armors + % healing potions + blueprints)
+        // Dynamic shop offers adapt to level 150 (Tier 7 weapons/armors + Lys-de-Givre regional specialty + % healing potions + blueprints)
         ShopInventory wpnShop = ShopCatalog::createPreviewShop(ShopType::Weapon);
         DynamicGearAndBlueprintSystem::augmentShopForPlayer(highLvlHero, wpnShop);
-        bool sawDynT4Wpn = false;
-        bool sawConstantTag = false;
-        bool sawWeeklyTag = false;
-        bool saw3DayTag = false;
-        bool sawDailyTag = false;
+        bool sawDynT7Wpn = false;
+        bool sawRegionalWpn = false;
+        bool sawDailyArrival = false;
         int dynWpnIdx = -1;
+        int regWpnIdx = -1;
         auto& wpnItems = wpnShop.getMutableItems();
         for (int i = 0; i < static_cast<int>(wpnItems.size()); ++i)
         {
             const ShopItem& it = wpnItems[i];
-            if (it.getId().rfind("dyn_wpn_t4_", 0) == 0)
+            if (it.getId().rfind("dyn_wpn_t7_", 0) == 0)
             {
-                sawDynT4Wpn = true;
+                sawDynT7Wpn = true;
                 if (dynWpnIdx < 0) dynWpnIdx = i;
+                assert(it.getName().find("[Palier ") == std::string::npos); // Clean RP display name without [Palier X] clutter
+                assert(it.getName().find("encore ") == std::string::npos);  // Natural stock turnover, no artificial countdown
             }
-            if (it.getName().find("[Constant]") != std::string::npos) sawConstantTag = true;
-            if (it.getName().find("[Semaine 7j]") != std::string::npos) sawWeeklyTag = true;
-            if (it.getName().find("[Offre 3j]") != std::string::npos) saw3DayTag = true;
-            if (it.getName().find("[Jour J !]") != std::string::npos) sawDailyTag = true;
+            if (it.getId().rfind("dyn_reg_wpn_lys_de_givre_t7", 0) == 0)
+            {
+                sawRegionalWpn = true;
+                regWpnIdx = i;
+            }
+            if (it.getName().find("arrivage du jour") != std::string::npos) sawDailyArrival = true;
         }
-        assert(sawDynT4Wpn && sawConstantTag && sawWeeklyTag && saw3DayTag && sawDailyTag && dynWpnIdx >= 0);
+        assert(sawDynT7Wpn && sawRegionalWpn && sawDailyArrival && dynWpnIdx >= 0 && regWpnIdx >= 0);
 
-        // Buying a dynamic weapon adds the exact Tier 4 weapon to inventory
+        // Buying a dynamic weapon & regional Lys-de-Givre weapon adds exact Tier 7 stats & frost resistance/fire weakness traits
         const int wpnsBefore = highLvlHero.getInventory().getWeaponCount();
         assert(ShopTransactionSystem::buyItem(highLvlHero, wpnItems[dynWpnIdx], wpnItems[dynWpnIdx].getBuyPrice()));
         assert(highLvlHero.getInventory().getWeaponCount() == wpnsBefore + 1);
-        assert(highLvlHero.getInventory().getWeapon(wpnsBefore).getMaxDamageBonus() >= 130);
+        assert(highLvlHero.getInventory().getWeapon(wpnsBefore).getMaxDamageBonus() >= 170);
+        assert(ShopTransactionSystem::buyItem(highLvlHero, wpnItems[regWpnIdx], wpnItems[regWpnIdx].getBuyPrice()));
+        const Weapon regWpn = highLvlHero.getInventory().getWeapon(wpnsBefore + 1);
+        assert(regWpn.getEnchantmentSummaryText().find("Résistance Givre") != std::string::npos);
+        assert(regWpn.getEnchantmentSummaryText().find("Faiblesse Feu") != std::string::npos);
+        assert(highLvlHero.hasTitle("Savoir-faire local"));
 
-        // Percentage healing potions (45%, 65%, 85%) appear in Consumable shop
+        // Percentage healing potions (45%, 65%, 85%) appear in Consumable shop and register as Healing in inventory
         ShopInventory potShop = ShopCatalog::createPreviewShop(ShopType::Consumable);
         DynamicGearAndBlueprintSystem::augmentShopForPlayer(highLvlHero, potShop);
         auto& potItems = potShop.getMutableItems();
         int pot85Idx = -1;
         for (int i = 0; i < static_cast<int>(potItems.size()); ++i)
         {
-            if (potItems[i].getId() == "dyn_pot_heal_85") pot85Idx = i;
+            if (potItems[i].getId().rfind("dyn_pot_heal_85", 0) == 0) pot85Idx = i;
         }
         assert(pot85Idx >= 0);
+        const int consBefore = highLvlHero.getInventory().getConsumableCount();
         assert(ShopTransactionSystem::buyItem(highLvlHero, potItems[pot85Idx], potItems[pot85Idx].getBuyPrice()));
+        assert(highLvlHero.getInventory().getConsumableCount() == consBefore + 1);
+        assert(highLvlHero.getInventory().getConsumable(consBefore).getType() == ConsumableType::Healing);
+        assert(highLvlHero.getInventory().getConsumable(consBefore).isPercentageBasedHealing());
 
         // Buying a blueprint in Library learns it permanently via canonical journal
         ShopInventory libShop = ShopCatalog::createPreviewShop(ShopType::Library);
@@ -1641,6 +1663,488 @@ int main()
         assert(SaveManager::deletePlayableCharacter(delSummaries.front()));
         assert(!CombatResumeSystem::loadPendingCombat(delAcct, delHero.getName(), pendingSnap));
         CombatResumeSystem::clearActiveSession();
+    }
+
+    // -------------------------------------------------------------------------
+    // 18. Zero-Bug Fixes (Crossbow, Race Prices, Evolved Class Reload), Living World 10-Tier Regional Contracts & REAPERS-13 Covert Ops
+    // -------------------------------------------------------------------------
+    {
+        // Crossbow is NO LONGER universal across all classes, and Maitre d'armes regains weapon affinity
+        Player mageHero("MageCheck", ClassCatalog::createClassByName("Mage"));
+        Player archerHero("ArcherCheck", ClassCatalog::createClassByName("Archer"));
+        Player weaponsMaster("MaitreCheck", ClassCatalog::createClassByName("Maître d'armes"));
+        assert(!CombatClassSystem::hasWeaponAffinity(mageHero, WeaponType::Bow, "Arbalète d'occasion"));
+        assert(CombatClassSystem::hasWeaponAffinity(archerHero, WeaponType::Bow, "Arbalète d'occasion"));
+        assert(CombatClassSystem::hasWeaponAffinity(weaponsMaster, WeaponType::Sword, "Épée de sentinelle"));
+
+        // Racial shop price rules match RaceCatalog across all 26 races (including semi-civilized monsters)
+        assert(ShopPriceRules::applyBuyModifier(100, "Gobelin de comptoir", "Voleur") == 115);
+        assert(ShopPriceRules::applyBuyModifier(100, "Squelette lettré", "Nécromancien") == 120);
+        assert(ShopPriceRules::applyBuyModifier(100, "Démon", "Chevalier") == 125);
+
+        // ClassCatalog reloads any evolved class cleanly instead of falling back to Chevalier
+        const PlayerClass evolvedPyro = ClassCatalog::createEvolvedClassFromClass("Pyromancien");
+        const PlayerClass reloadedPyro = ClassCatalog::createClassByName(evolvedPyro.getName());
+        assert(reloadedPyro.getName() == evolvedPyro.getName());
+
+        // LivingWorldPulseSystem & 10-tier regional city contracts (no silent night-skip on contract resolution)
+        Player worldHero("WorldPulseHero", ClassCatalog::createClassByName("Chevalier"));
+        worldHero.setLoadedProgress(130, 0, 1200);
+        worldHero.setCurrentCityId("karak_nain");
+        const LivingWorldBulletin bull = LivingWorldPulseSystem::bulletinFor(worldHero);
+        assert(bull.worldTier == 6 && !bull.eraLabel.empty() && !bull.npcMovementLine.empty() && !bull.regionalEventLine.empty());
+        const auto karakContracts = ProceduralChallengeAndQuestSystem::dailyContractsForCity(worldHero, "karak_nain");
+        assert(karakContracts.size() == 4);
+        assert(karakContracts[0].archetype.find("Régional") != std::string::npos);
+        assert(karakContracts[0].archetype.find("Palier VI") != std::string::npos);
+        const int dayBeforeContract = worldHero.getWorldDaysElapsed();
+        worldHero.napUntilNight();
+        const auto cRes = ProceduralChallengeAndQuestSystem::resolveContract(worldHero, karakContracts[0], true);
+        assert(cRes.completed);
+        assert(worldHero.getWorldDaysElapsed() == dayBeforeContract); // Did not silently skip Night!
+        assert(worldHero.hasTitle("Aux couleurs de la région"));
+
+        // REAPERS-13 optional covert progression unlocks ranks 1..4 and all 11 REAPERS-13 titles cleanly
+        Player opHero("EchoAgent", ClassCatalog::createClassByName("Assassin"));
+        opHero.setLoadedProgress(80, 0, 500);
+        assert(!ReaperWorldSystem::hasCredibleKnowledge(opHero));
+        assert(ReaperWorldSystem::currentRankLevel(opHero) == 0);
+        opHero.recordCanonicalEvent("reapers13_knowledge", "field_trace:test", "Trace crédible", 1);
+        assert(ReaperWorldSystem::hasCredibleKnowledge(opHero));
+        // Boost attributes so disciplined covert operations succeed deterministically during test
+        DndAttributes highOps;
+        highOps.setValues(20, 30, 20, 30, 30, 20);
+        opHero.setLoadedAttributes(highOps, 0);
+        Random opRng;
+        for (int opIdx = 1; opIdx <= 4; ++opIdx)
+        {
+            const auto r = ReaperWorldSystem::executeOperation(opHero, opIdx, 1, opRng);
+            assert(r.executed && r.cleanExecution && r.newRankLevel == opIdx);
+        }
+        assert(ReaperWorldSystem::currentRankLevel(opHero) == 4);
+        assert(opHero.hasTitle("Ils t'ont choisi"));
+        assert(opHero.hasTitle("Observer avant d'agir"));
+        assert(opHero.hasTitle("Echo dans l'ombre"));
+        assert(opHero.hasTitle("La treizième ligne"));
+        assert(opHero.hasTitle("La fuite est terminée"));
+        assert(opHero.hasTitle("Operational-Reaper"));
+        assert(opHero.hasTitle("Pas pour la gloire"));
+        assert(opHero.hasTitle("Aucune erreur"));
+        assert(opHero.hasTitle("Reaper-Warden"));
+        assert(opHero.hasTitle("Black Flag"));
+        assert(opHero.hasTitle("Cible prioritaire"));
+
+        // Voluntary multi-condition class evolution ritual at Training Ground + 'Éveil de vocation' trophy
+        Player evoHero("EvoHero", ClassCatalog::createClassByName("Chevalier"));
+        evoHero.setLoadedProgress(25, 0, 100);
+        const auto evoBlocked = CrossTrainingSystem::evaluateClassEvolution(evoHero);
+        assert(!evoBlocked.alreadyEvolved && !evoBlocked.readyToEvolve && evoBlocked.conditionsMet < evoBlocked.totalConditions);
+        std::vector<std::string> evoFailLines;
+        assert(!CrossTrainingSystem::performClassEvolutionRitual(evoHero, evoFailLines));
+        // Satisfy all 5 milestones: level >= 25, boss kill, STR >= 18, martial/shield practice >= 10, reagents
+        evoHero.recordBossKill();
+        DndAttributes evoAttrs;
+        evoAttrs.setValues(19, 14, 16, 12, 12, 12);
+        evoHero.setLoadedAttributes(evoAttrs, 0);
+        evoHero.recordCanonicalEvent("entrainement_arme_terrain", "epreuve_test", "Entraînement martial", 12);
+        evoHero.getInventory().addMaterial(MaterialCatalog::createRunicIronShard(2));
+        evoHero.getInventory().addMaterial(MaterialCatalog::createArcaneDust(1));
+        const auto evoReady = CrossTrainingSystem::evaluateClassEvolution(evoHero);
+        assert(evoReady.readyToEvolve && evoReady.conditionsMet == 5);
+        std::vector<std::string> evoOkLines;
+        assert(CrossTrainingSystem::performClassEvolutionRitual(evoHero, evoOkLines));
+        assert(evoHero.getType() == ClassCatalog::createEvolvedClassFromClass("Chevalier").getName());
+        assert(evoHero.hasTitle("Éveil de vocation"));
+        assert(CrossTrainingSystem::evaluateClassEvolution(evoHero).alreadyEvolved);
+
+        // Equipment audit surgical fixes: weight rules (name-only light priority), regional elemental affinities (>=118 weakness, <=80 resist), survival armors buyable
+        Armor coldIronCoat;
+        assert(DynamicGearAndBlueprintSystem::tryCreateDynamicArmor("dyn_arm_t2_light", coldIronCoat));
+        assert(EquipmentWeightRules::getArmorWeightClass(coldIronCoat) == EquipmentWeightClass::Light);
+
+        Player elemHero("ElemTester", ClassCatalog::createClassByName("Voyageur"));
+        Armor lysArmor;
+        assert(DynamicGearAndBlueprintSystem::tryCreateDynamicArmor("dyn_reg_arm_lys_de_givre_t2", lysArmor));
+        elemHero.getInventory().addArmor(lysArmor);
+        assert(elemHero.equipArmor(elemHero.getInventory().getArmorCount() - 1));
+        assert(ElementalAffinitySystem::getElementalModifierPercent(elemHero, "frost") <= 80);
+        assert(ElementalAffinitySystem::getElementalModifierPercent(elemHero, "fire") >= 118);
+
+        Weapon portSabre;
+        assert(DynamicGearAndBlueprintSystem::tryCreateDynamicWeapon("dyn_reg_wpn_port_lanterne_t2", portSabre));
+        elemHero.getInventory().addWeapon(portSabre);
+        assert(elemHero.equipWeapon(elemHero.getInventory().getWeaponCount() - 1));
+        assert(ElementalAffinitySystem::getElementalModifierPercent(elemHero, "shock") <= 80);
+        assert(ElementalAffinitySystem::getElementalModifierPercent(elemHero, "fire") >= 118);
+
+        ShopItem parkaItem("cold_survival_parka", "Parka", "Test", ShopItemCategory::Armor, 100, 30, 1);
+        ShopItem heatItem("heat_survival_suit", "Tenue", "Test", ShopItemCategory::Armor, 100, 30, 1);
+        ShopItem coatItem("insulated_explorer_coat", "Manteau", "Test", ShopItemCategory::Armor, 100, 30, 1);
+        assert(ShopTransactionSystem::canBeBoughtNow(parkaItem));
+        assert(ShopTransactionSystem::canBeBoughtNow(heatItem));
+        assert(ShopTransactionSystem::canBeBoughtNow(coatItem));
+    }
+
+    // -------------------------------------------------------------------------
+    // 19. RP Item Qualities (9 Tiers x Category), Native Bonus/Malus Traits, Living-World Shop/Resale & Material-Driven Craft
+    // -------------------------------------------------------------------------
+    {
+        // Category-aware RP labels
+        assert(ItemQualityAndTraitSystem::qualityLabel(ItemQualityCategory::Weapon, ItemQualityTier::Flawed) == "Mal forgé");
+        assert(ItemQualityAndTraitSystem::qualityLabel(ItemQualityCategory::Consumable, ItemQualityTier::Flawed) == "Diluée");
+        assert(ItemQualityAndTraitSystem::qualityLabel(ItemQualityCategory::Consumable, ItemQualityTier::Mythic) == "Absolue");
+        assert(ItemQualityAndTraitSystem::qualityLabel(ItemQualityCategory::Material, ItemQualityTier::Mythic) == "Primordial");
+
+        // Encoding / decoding variant suffix inside dynamic IDs produces real stats, native traits & scaled value (for resale too!)
+        RolledItemVariant flawVar{ItemQualityTier::Flawed, 1, 0, 100, ""};
+        RolledItemVariant legVar{ItemQualityTier::Legendary, 4, 8, 100, ""};
+        const std::string flawId = ItemQualityAndTraitSystem::encodeVariantIntoId("dyn_wpn_t3_sword", flawVar);
+        const std::string legId = ItemQualityAndTraitSystem::encodeVariantIntoId("dyn_wpn_t3_sword", legVar);
+        Weapon flawWpn, legWpn;
+        assert(DynamicGearAndBlueprintSystem::tryCreateDynamicWeapon(flawId, flawWpn));
+        assert(DynamicGearAndBlueprintSystem::tryCreateDynamicWeapon(legId, legWpn));
+        assert(legWpn.getMaxDamageBonus() > flawWpn.getMaxDamageBonus());
+        assert(legWpn.getValue() > flawWpn.getValue() * 3);
+        assert(legWpn.getEnchantmentSummaryText().find("Finition vive") != std::string::npos);
+        assert(legWpn.getEnchantmentSummaryText().find("Résistance Feu +16%") != std::string::npos);
+
+        // Native elemental trait applies in ElementalAffinitySystem
+        Player natElemHero("NativeElemHero", ClassCatalog::createClassByName("Voyageur"));
+        natElemHero.getInventory().addWeapon(legWpn);
+        assert(natElemHero.equipWeapon(natElemHero.getInventory().getWeaponCount() - 1));
+        assert(ElementalAffinitySystem::getElementalModifierPercent(natElemHero, "fire") <= 85);
+
+        // Same item returning across 3-day resets can roll DIFFERENT quality / native traits
+        Player cycleHero("CycleHero", ClassCatalog::createClassByName("Chevalier"));
+        cycleHero.setLoadedProgress(60, 0, 100);
+        cycleHero.setCurrentCityId("karak_nain");
+        std::set<std::string> distinctVariants;
+        for (int c = 0; c < 12; ++c)
+        {
+            const RolledItemVariant rv = ItemQualityAndTraitSystem::rollShopVariant(
+                cycleHero, ShopType::Weapon, ItemQualityCategory::Weapon, "dyn_wpn_t3_sword", c, false
+            );
+            distinctVariants.insert(ItemQualityAndTraitSystem::encodeVariantIntoId("dyn_wpn_t3_sword", rv));
+        }
+        assert(distinctVariants.size() >= 4);
+
+        // Potion >100% vitality caps at 100% + triggers native Regeneration overflow in combat!
+        RolledItemVariant absPotVar{ItemQualityTier::Mythic, 24, 25, 100, ""};
+        const std::string absPotId = ItemQualityAndTraitSystem::encodeVariantIntoId("dyn_pot_heal_85", absPotVar);
+        Consumable absPot;
+        assert(DynamicGearAndBlueprintSystem::tryCreateDynamicConsumable(absPotId, absPot));
+        assert(absPot.getPower() == 100);
+        assert(absPot.getDescription().find("Excédent vital") != std::string::npos);
+        assert(absPot.getDescription().find("Distillation de garde") != std::string::npos);
+
+        // Buying flawed & legendary dynamic items unlocks 'Système D', 'Pièce singulière' and 'Travail de légende'
+        Player buyerHero("QualityBuyer", ClassCatalog::createClassByName("Chevalier"));
+        buyerHero.getInventory().earnCopper(500000);
+        ShopItem flawShopItem(flawId, "Épée test [Mal forgé]", "Test", ShopItemCategory::Weapon, 200, 60, 1);
+        ShopItem legShopItem(legId, "Épée test [Légendaire]", "Test", ShopItemCategory::Weapon, 2000, 600, 1);
+        assert(ShopTransactionSystem::buyItem(buyerHero, flawShopItem, 200));
+        assert(buyerHero.hasTitle("Système D"));
+        assert(ShopTransactionSystem::buyItem(buyerHero, legShopItem, 2000));
+        assert(buyerHero.hasTitle("Pièce singulière"));
+        assert(buyerHero.hasTitle("Travail de légende"));
+
+        // Resale value reflects quality & traits (Legendary sells dramatically higher than Flawed)
+        const int flawIdx = buyerHero.getInventory().getWeaponCount() - 2;
+        const int legIdx = buyerHero.getInventory().getWeaponCount() - 1;
+        assert(ShopTransactionSystem::getSellPriceForEntry(buyerHero, ShopType::Weapon, legIdx)
+            > ShopTransactionSystem::getSellPriceForEntry(buyerHero, ShopType::Weapon, flawIdx) * 3);
+
+        // Material quality extensions ('sain', 'parfait', 'primordial') drive high-quality blueprint craft
+        Material primIron = MaterialCatalog::createRunicIronShard(4);
+        primIron.setQuality("primordial");
+        assert(primIron.getQualityLabel() == "Primordial");
+        assert(primIron.getQualityPricePercent() == 400);
+        assert(primIron.getQualityCraftWeight() == 6);
+
+        // Trusted-shopper item reservation (+10% holding fee, 30% deposit, 7-day hold preserving exact quality/trait)
+        Player resHero("ReserveTester", ClassCatalog::createClassByName("Chevalier"));
+        resHero.setCurrentCityId("valebrume");
+        resHero.getInventory().earnCopper(50000);
+        std::string trustReason;
+        assert(!ShopReservationSystem::canPlayerReserve(resHero, trustReason)); // Newcomer refused
+        resHero.recordCanonicalEvent("achats_boutique", "a1", "Achat", 3);
+        assert(ShopReservationSystem::canPlayerReserve(resHero, trustReason)); // Regular trusted!
+        ShopItem resTarget(legId, "Épée réservée", "Test", ShopItemCategory::Weapon, 1000, 300, 1);
+        std::vector<std::string> resLines;
+        std::string resReason;
+        assert(ShopReservationSystem::reserveItem(resHero, ShopType::Weapon, resTarget, 1000, resLines, resReason));
+        assert(resHero.hasTitle("Mets-le moi de côté"));
+        const auto activeRes = ShopReservationSystem::activeReservations(resHero, "valebrume", ShopType::Weapon);
+        assert(activeRes.size() == 1 && activeRes[0].totalReservedPrice == 1100 && activeRes[0].depositPaid == 330 && activeRes[0].remainingBalance == 770);
+        const int wpnsBeforeClaim = resHero.getInventory().getWeaponCount();
+        std::vector<std::string> claimLines;
+        std::string claimReason;
+        assert(ShopReservationSystem::claimReservation(resHero, activeRes[0].reservationKey, claimLines, claimReason));
+        assert(resHero.getInventory().getWeaponCount() == wpnsBeforeClaim + 1);
+        assert(resHero.getInventory().getWeapon(wpnsBeforeClaim).getEnchantmentSummaryText().find("Finition vive") != std::string::npos);
+        assert(ShopReservationSystem::activeReservations(resHero, "valebrume", ShopType::Weapon).empty());
+
+        // Grace period (+4 days) + overdue resale + in-person 25% deposit refund (vendor next visit OR Guild relay after +7 days)
+        ShopItem resLate1(flawId, "Épée retard boutique", "Test", ShopItemCategory::Weapon, 400, 120, 1);
+        ShopItem resLate2(flawId, "Épée retard guilde", "Test", ShopItemCategory::Weapon, 400, 120, 1);
+        assert(ShopReservationSystem::reserveItem(resHero, ShopType::Weapon, resLate1, 400, resLines, resReason));
+        assert(ShopReservationSystem::reserveItem(resHero, ShopType::Armor, resLate2, 400, resLines, resReason));
+        // Total = 440, deposit = 132, 25% refund = 33 PC
+        // Still claimable during the +4 grace days (day 7 + 3 = day 10)
+        resHero.advanceWorldDays(10);
+        const auto graceList = ShopReservationSystem::activeReservations(resHero, "valebrume", ShopType::Weapon);
+        assert(graceList.size() == 1 && graceList[0].inGracePeriod);
+        // After +4 grace days (day 12): resold to another client, NO magical refund yet until visiting vendor!
+        resHero.advanceWorldDays(2);
+        assert(ShopReservationSystem::activeReservations(resHero, "valebrume", ShopType::Weapon).empty());
+        const long long economyBeforeVendorRefund = resHero.getInventory().getEconomyUnits();
+        std::vector<std::string> vendorRefLines;
+        const int refundedByVendor = ShopReservationSystem::deliverPendingShopRefunds(resHero, "valebrume", ShopType::Weapon, vendorRefLines);
+        assert(refundedByVendor == 33);
+        assert(resHero.getInventory().getEconomyUnits() == economyBeforeVendorRefund + 33);
+        assert(resHero.hasTitle("J'avais oublié mon ticket"));
+        // Guild relay not ready yet on day 12 (needs forfeitAtDay + 7 = day 18)
+        std::vector<std::string> earlyGuildLines;
+        assert(ShopReservationSystem::deliverPendingGuildRefunds(resHero, earlyGuildLines) == 0);
+        // 7 days after forfeiture (day 18): Guild counter hands over the 25% deposit refund!
+        resHero.advanceWorldDays(6);
+        std::vector<std::string> guildRefLines;
+        const int refundedByGuild = ShopReservationSystem::deliverPendingGuildRefunds(resHero, guildRefLines);
+        assert(refundedByGuild == 33);
+        assert(ShopReservationSystem::deliverPendingGuildRefunds(resHero, guildRefLines) == 0); // Paid once only
+    }
+
+    // -------------------------------------------------------------------------
+    // 20. Account Living Mirror Echoes (Read-Only Save Isolation, Mirror AI, Team Recruit, Social/Romance & 4 Trophies)
+    // -------------------------------------------------------------------------
+    {
+        const std::string echoAcct = "echo_mirror_unit_acct";
+        Player heroA("EchoHeroA", ClassCatalog::createClassByName("Chevalier"));
+        heroA.setOwnershipMetadata(echoAcct, echoAcct);
+        heroA.setLoadedProgress(26, 0, 500);
+        heroA.setCurrentCityId("valebrume");
+
+        Player heroB("EchoHeroB", ClassCatalog::createClassByName("Archer"));
+        heroB.setOwnershipMetadata(echoAcct, echoAcct);
+        heroB.setRace(CharacterRace::Elf);
+        heroB.setLoadedProgress(25, 0, 400); // Within +-3 levels AND >= 15
+
+        Player heroC("EchoHeroC", ClassCatalog::createClassByName("Pyromancien"));
+        heroC.setOwnershipMetadata(echoAcct, echoAcct);
+        heroC.setRace(CharacterRace::Tiefling);
+        heroC.setLoadedProgress(16, 0, 200); // Eligible via legend threshold (>= 15)
+
+        Player heroLow("EchoTooLow", ClassCatalog::createClassByName("Voleur"));
+        heroLow.setOwnershipMetadata(echoAcct, echoAcct);
+        heroLow.setLoadedProgress(5, 0, 50); // Neither +-3 nor >= 15 -> excluded
+
+        assert(SaveManager::savePlayerSnapshot(heroA, echoAcct, DifficultyMode::Normal, DeathRuleMode::NonDefinitive));
+        assert(SaveManager::savePlayerSnapshot(heroB, echoAcct, DifficultyMode::Normal, DeathRuleMode::NonDefinitive));
+        assert(SaveManager::savePlayerSnapshot(heroC, echoAcct, DifficultyMode::Normal, DeathRuleMode::NonDefinitive));
+        assert(SaveManager::savePlayerSnapshot(heroLow, echoAcct, DifficultyMode::Normal, DeathRuleMode::NonDefinitive));
+
+        const auto echoes = AccountCharacterEchoSystem::eligibleEchoesFor(heroA);
+        assert(echoes.size() == 2); // HeroB and HeroC only (HeroA self-excluded, HeroLow excluded)
+
+        // Capture exact file bytes of HeroB before interactions to prove 100% read-only isolation!
+        std::string heroBSavePath;
+        for (const auto& s : SaveManager::listPlayableCharacters(echoAcct))
+        {
+            if (s.characterName == "EchoHeroB") heroBSavePath = s.path;
+        }
+        assert(!heroBSavePath.empty());
+        std::ifstream fBefore(heroBSavePath, std::ios::binary);
+        const std::string bytesBefore((std::istreambuf_iterator<char>(fBefore)), std::istreambuf_iterator<char>());
+
+        // RP encounter -> 'Une impression de déjà vu'
+        std::vector<std::string> encLines;
+        assert(AccountCharacterEchoSystem::recordEchoEncounter(heroA, echoes[0], encLines));
+        assert(heroA.hasTitle("Une impression de déjà vu"));
+
+        // Mirror AI combatant construction & friendly duel tracking -> 'Miroir sur le sable'
+        const Player mirrorAi = AccountCharacterEchoSystem::buildMirrorCombatant(heroA, echoes[0]);
+        assert(mirrorAi.getName() == echoes[0].characterName);
+        assert(mirrorAi.getLevel() == echoes[0].mirrorLevel);
+        AccountCharacterEchoSystem::recordFriendlyDuelCompleted(heroA, echoes[0]);
+        assert(heroA.hasTitle("Miroir sur le sable"));
+
+        // Retain 2 account echoes into mirror team -> 'Équipe 100 % maison'
+        std::vector<std::string> teamLines;
+        std::string teamReason;
+        assert(AccountCharacterEchoSystem::retainEchoAsTeamMember(heroA, echoes[0], teamLines, teamReason));
+        assert(AccountCharacterEchoSystem::retainEchoAsTeamMember(heroA, echoes[1], teamLines, teamReason));
+        assert(heroA.hasTitle("Équipe 100 % maison"));
+
+        // Social circle & romance compatibility -> 'Un peu narcissique quand même'
+        std::vector<std::string> socLines;
+        std::string socReason;
+        assert(AccountCharacterEchoSystem::addEchoToSocialCircle(heroA, echoes[0], socLines, socReason));
+        AdventurerRecruitPoolSystem::setRomanceSearchMode(heroA, RomanceSearchMode::Open);
+        std::vector<std::string> romLines;
+        std::string romReason;
+        assert(HomeLifeAndRomanceSystem::spendTimeWithNpc(heroA, echoes[0].echoId, romLines, romReason));
+        heroA.advanceWorldDays(1);
+        assert(HomeLifeAndRomanceSystem::spendTimeWithNpc(heroA, echoes[0].echoId, romLines, romReason));
+        assert(heroA.hasTitle("Un peu narcissique quand même"));
+
+        // Setting OFF cleanly hides all account echoes
+        AccountCharacterEchoSystem::setEchoesEnabled(heroA, false);
+        assert(AccountCharacterEchoSystem::eligibleEchoesFor(heroA).empty());
+
+        // Verify HeroB's save file is 100% untouched byte-for-byte
+        std::ifstream fAfter(heroBSavePath, std::ios::binary);
+        const std::string bytesAfter((std::istreambuf_iterator<char>(fAfter)), std::istreambuf_iterator<char>());
+        assert(bytesBefore == bytesAfter);
+
+        // Causal milestones verification:
+        // (a) Evolved real character at level 35 -> low-level player (L4) sees base class at L5, then evolved class at L36!
+        // (b) Non-evolved real character (HeroC) -> when echo reaches L28, evolutionLockedByParadox == true!
+        // (c) Betrayal conflict when real HeroB marries someone else ("Élodie")!
+        // (d) Fallen real character (died at L75 in dead/) -> ALIVE when player is L10, Omen at L70, Departed farewell at L74!
+        AccountCharacterEchoSystem::setEchoesEnabled(heroA, true);
+        Player evoSource("EchoEvoB", ClassCatalog::createClassByName("Chevalier"));
+        evoSource.setOwnershipMetadata(echoAcct, echoAcct);
+        evoSource.setLoadedProgress(47, 0, 900);
+        evoSource.applyPermanentClassEvolution("Paladin", 30, 5, 10, 4);
+        evoSource.recordCanonicalEvent("evolution_classe", "Paladin", "Chevalier -> Paladin | level=35", 1);
+        evoSource.getMutableHomeState().npcSpouseName = "Élodie";
+        evoSource.recordCanonicalEvent("quete_bague_lien", "spouse_id", "npc_id=elodie | npc_name=Élodie | level=30", 1);
+        assert(SaveManager::savePlayerSnapshot(evoSource, echoAcct, DifficultyMode::Normal, DeathRuleMode::NonDefinitive));
+
+        // Low-level hero (L4) sees EchoEvoB as base Chevalier (not yet evolved at L5!)
+        Player youngHero("EchoYoung", ClassCatalog::createClassByName("Voyageur"));
+        youngHero.setOwnershipMetadata(echoAcct, echoAcct);
+        youngHero.setLoadedProgress(4, 0, 20);
+        bool sawYoungUnEvolved = false;
+        for (const auto& e : AccountCharacterEchoSystem::eligibleEchoesFor(youngHero))
+        {
+            if (e.characterName == "EchoEvoB")
+            {
+                assert(e.mirrorLevel == 5);
+                assert(e.className == "Chevalier" && !e.evolutionActiveNow);
+                sawYoungUnEvolved = true;
+            }
+        }
+        assert(sawYoungUnEvolved);
+
+        // High-level heroA (L36) sees EchoEvoB evolved into Paladin + EchoHeroC locked by paradox + betrayal conflict!
+        heroA.setLoadedProgress(36, 0, 800);
+        AccountEchoProfile evoAt36;
+        bool sawEvolved36 = false;
+        bool sawParadoxLockC = false;
+        for (const auto& e : AccountCharacterEchoSystem::eligibleEchoesFor(heroA))
+        {
+            if (e.characterName == "EchoEvoB")
+            {
+                assert(e.evolutionActiveNow && e.className == "Paladin");
+                evoAt36 = e;
+                sawEvolved36 = true;
+            }
+            if (e.characterName == "EchoHeroC")
+            {
+                assert(e.evolutionLockedByParadox && !e.evolutionActiveNow);
+                sawParadoxLockC = true;
+            }
+        }
+        assert(sawEvolved36 && sawParadoxLockC);
+        heroA.recordCanonicalEvent("echo_compte_refus_eveil", "acct_echo_echoheroc", "EchoHeroC", 1);
+        assert(heroA.hasTitle("C'est pas toi qui décides"));
+
+        // Bond heroA with EchoEvoB then resolve multiverse betrayal scene -> 'Pris(e) la main dans le multivers'
+        std::vector<std::string> bSoc;
+        std::string bReason;
+        assert(AccountCharacterEchoSystem::addEchoToSocialCircle(heroA, evoAt36, bSoc, bReason));
+        heroA.recordCanonicalEvent("affinite_pnj_foyer", evoAt36.echoId, "Lien", 2);
+        bool sawBetrayal = false;
+        for (const auto& e : AccountCharacterEchoSystem::eligibleEchoesFor(heroA))
+        {
+            if (e.characterName == "EchoEvoB" && e.betrayalConflictActive)
+            {
+                std::vector<std::string> confLines;
+                assert(AccountCharacterEchoSystem::resolveMultiverseBetrayalScene(heroA, e, 3, confLines));
+                assert(heroA.hasTitle("Pris(e) la main dans le multivers"));
+                sawBetrayal = true;
+            }
+        }
+        assert(sawBetrayal);
+
+        // Fallen hero (died at L75 in assets/saves/characters/dead/): alive at L10, omen at L70, departed farewell at L74!
+        Player deadHero("EchoFallen75", ClassCatalog::createClassByName("Chevalier"));
+        deadHero.setOwnershipMetadata(echoAcct, echoAcct);
+        deadHero.setLoadedProgress(75, 0, 2000);
+        assert(SaveManager::savePlayerSnapshot(deadHero, echoAcct, DifficultyMode::Normal, DeathRuleMode::Definitive));
+        std::string fallenPlayablePath;
+        for (const auto& s : SaveManager::listPlayableCharacters(echoAcct))
+        {
+            if (s.characterName == "EchoFallen75") fallenPlayablePath = s.path;
+        }
+        assert(!fallenPlayablePath.empty());
+        const std::filesystem::path deadTarget = std::filesystem::path("assets/saves/characters/dead") / std::filesystem::path(fallenPlayablePath).filename();
+        std::filesystem::create_directories(deadTarget.parent_path(), ec);
+        std::filesystem::rename(fallenPlayablePath, deadTarget, ec);
+        assert(!ec);
+
+        // Case 1: youngHero only briefly met EchoFallen75 (no duel/team/social -> never knew its real stats) -> still Departed early with tavern rumor surprise!
+        youngHero.setLoadedProgress(10, 0, 50);
+        youngHero.recordCanonicalEvent("echos_compte_rencontres", "acct_echo_echofallen75", "name=EchoFallen75 | class=Chevalier | level=10", 1);
+        bool casualMetFallenDepartedAt10 = false;
+        for (const auto& e : AccountCharacterEchoSystem::eligibleEchoesFor(youngHero))
+        {
+            if (e.characterName == "EchoFallen75")
+            {
+                assert(e.fatePhase == EchoFatePhase::Departed);
+                casualMetFallenDepartedAt10 = true;
+            }
+        }
+        assert(casualMetFallenDepartedAt10);
+
+        // Case 2: youngHero ALREADY fought a duel / bonded with EchoFallen75 (knew its real stats) -> protected Alive at L10, Omen at L70, Departed farewell at L74!
+        youngHero.recordCanonicalEvent("echos_compte_duels", "acct_echo_echofallen75", "Duel amical", 1);
+        bool bondedFallenAliveAt10 = false;
+        for (const auto& e : AccountCharacterEchoSystem::eligibleEchoesFor(youngHero))
+        {
+            if (e.characterName == "EchoFallen75")
+            {
+                assert(e.fatePhase == EchoFatePhase::Alive);
+                bondedFallenAliveAt10 = true;
+            }
+        }
+        assert(bondedFallenAliveAt10);
+
+        heroA.recordCanonicalEvent("echos_compte_duels", "acct_echo_echofallen75", "Duel amical", 1);
+        heroA.setLoadedProgress(70, 0, 1500);
+        bool fallenOmenAt70 = false;
+        for (const auto& e : AccountCharacterEchoSystem::eligibleEchoesFor(heroA))
+        {
+            if (e.characterName == "EchoFallen75")
+            {
+                assert(e.fatePhase == EchoFatePhase::OmenWarning);
+                fallenOmenAt70 = true;
+            }
+        }
+        assert(fallenOmenAt70);
+
+        heroA.setLoadedProgress(74, 0, 1800);
+        bool fallenDepartedAt74 = false;
+        for (const auto& e : AccountCharacterEchoSystem::eligibleEchoesFor(heroA))
+        {
+            if (e.characterName == "EchoFallen75")
+            {
+                assert(e.fatePhase == EchoFatePhase::Departed);
+                std::vector<std::string> fwLines;
+                assert(AccountCharacterEchoSystem::collectEchoFarewellMemory(heroA, e, fwLines));
+                assert(heroA.hasTitle("Dernier adieu d'un écho"));
+                fallenDepartedAt74 = true;
+            }
+        }
+        assert(fallenDepartedAt74);
+
+        // Cleanup temporary test characters (playable + dead)
+        std::filesystem::remove(deadTarget, ec);
+        for (const auto& s : SaveManager::listPlayableCharacters(echoAcct))
+        {
+            SaveManager::deletePlayableCharacter(s);
+        }
     }
 
     std::filesystem::remove_all(tempRoot, ec);

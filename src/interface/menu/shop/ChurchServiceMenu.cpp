@@ -1324,6 +1324,14 @@ void ChurchServiceMenu::open(Player& player)
         screen.addLine("Chaque diagnostic peut échouer : 10% de chance de lecture inutilisable.");
         screen.addLine("Temps : " + worldTimeLineForPlayer(player));
         screen.addLine(PantheonDatabase::localChurchDevotionLine(player.getCurrentCityId()));
+        if (player.getRace() == CharacterRace::ScholarSkeleton)
+        {
+            screen.addLine("Accueil du temple : les prêtres gardent leurs distances devant un Squelette lettré — la lumière sacrée brûle légèrement tes os.");
+        }
+        else if (player.getRace() == CharacterRace::Vampire || player.getRace() == CharacterRace::Demon)
+        {
+            screen.addLine("Accueil du temple : un malaise glacé traverse la nef à ton passage ; les exorcistes surveillent chacun de tes gestes.");
+        }
         screen.addLine("Argent : " + player.getInventory().getWalletLine());
         screen.addLine("Traces actives : " + std::to_string(player.getActiveCurseCount()) + ".");
         screen.addLine(serviceCostLine(player, "sanctuary_candle", "Cierge de veille", 32));
