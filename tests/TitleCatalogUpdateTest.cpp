@@ -16,7 +16,7 @@ int main()
     namespace fs = std::filesystem;
     fs::remove_all("assets/saves");
 
-    assert(TitleCatalog::catalogVersion() == "V3.70.02");
+    assert(TitleCatalog::catalogVersion() == "V3.73.00");
     const auto& titles = TitleCatalog::availableTitleDefinitions();
     assert(titles.size() == 669);
 

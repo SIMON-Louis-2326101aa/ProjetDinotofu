@@ -885,7 +885,7 @@ namespace TitleCatalog
 
     std::string catalogVersion()
     {
-        return "V3.70.02";
+        return "V3.73.00";
     }
 
     std::string canonicalizeTitleName(const std::string& titleName)
